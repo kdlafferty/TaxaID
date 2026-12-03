@@ -108,8 +108,8 @@ query sequence exceeding the marker's expected length (via
 \code{TaxaTools::resolve_barcode_lengths(barcode_term)}) is trimmed to its
 amplicon region (via \code{TaxaTools::resolve_barcode_primers(barcode_term)}
 \itemize{
-\item the same primer-matching algorithm as \code{TaxaLikely::trim_to_amplicon()},
-duplicated here -- see \code{.extract_amplicon_one_tm()}'s own documentation)
+\item the primer matcher \code{TaxaLikely::trim_to_amplicon()} also uses, so
+references and queries are cut by one rule)
 before being BLASTed, instead of submitting the full sequence.
 BLASTing a full-length over-length reference (e.g. a complete
 mitogenome, ~16.5kb) against a broad database is dramatically more
