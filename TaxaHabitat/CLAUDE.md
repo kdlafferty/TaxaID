@@ -12,10 +12,11 @@ reasoning behind them -- lives in the TaxaID_dev repository at
 `ecosystem_docs/session_notes/TaxaHabitat_CLAUDE_2026-10.md`. This file carries current
 state only.
 
-## Exported functions (15)
+## Exported functions (17)
 
 | Function | Purpose |
 |---|---|
+| `apply_habitat_overrides` | Apply analyst habitat overrides to a habitat lookup, logged |
 | `apply_spatial_review_decisions` | Apply saved spatial-flag decisions before (or instead of) the gadget |
 | `assign_habitat_biological` | Assign Habitat to Points Using Biological Consensus |
 | `build_habitat_lookup` | Build a per-taxon habitat lookup with an on-disk cache |
@@ -24,6 +25,7 @@ state only.
 | `example_habitat_scheme` | Example Custom Habitat Scheme |
 | `flag_habitat_inconsistencies` | Flag Spatially Inconsistent Habitat Assignments |
 | `flag_institution_candidates` | Tier Institution-Proximity Flags by Suspicion |
+| `habitat_site_weights` | Per-record site weights from a habitat lookup (max(p_site, f); median for unscored) |
 | `parse_hierarchical_habitat_response` | Parse a Weighted Habitat Response from an LLM |
 | `report_habitat` | Generate a Report Section for Habitat Assignment |
 | `resolve_habitat_by_geography` | Resolve Unassigned Habitats From Point Geography |

@@ -149,7 +149,8 @@ kernel_budget_sensitivity <- function(fit,
       lon_col = .col("lon_col", "decimalLongitude"),
       habitat_col = .col("habitat_col", "main_habitat"),
       sampling_group_col = p$sampling_group_col,
-      support_weight = settings$support_weight[i]
+      support_weight = settings$support_weight[i],
+      site_weight_col = p$site_weight_col
     )
     b <- f$budget
     b$lambda_km <- settings$lambda_km[i]

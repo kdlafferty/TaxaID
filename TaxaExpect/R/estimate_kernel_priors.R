@@ -209,6 +209,17 @@
 #'   The fit stores that weight under every name its records carry for the
 #'   taxon, so [plot_theta_surface()], which matches records by name, weights
 #'   them as the fit did.
+#' @param site_weight_col `NULL` (default) or the name of a numeric column of
+#'   per-record site weights in `[0, 1]`, no `NA` (for example from
+#'   `TaxaHabitat::habitat_site_weights()`: a taxon's affinity for the site's
+#'   own habitat parts). A record's contribution to `W`, `n_eff`, `theta` and
+#'   the regional composition is multiplied by its weight. The singleton and
+#'   doubleton tallies (`f1`, `f2`) still count WHOLE detections: the weight
+#'   is applied after they are counted, so `missing_mass` and
+#'   `theta_present` are weighted (they are built from the weighted
+#'   composition, in the units of `theta`) while `f1` and `f2` are not.
+#'   `NULL` reproduces the unweighted fit exactly. The column name is
+#'   recorded in `$params$site_weight_col`.
 #'
 #' @return An object of class `"taxaexpect_kernel_priors"`: a list with
 #'   \describe{
@@ -281,7 +292,8 @@ estimate_kernel_priors <- function(occurrence_data,
                                    support_weight = exp(-3),
                                    habitat_levels = NULL,
                                    habitat_weights = NULL,
-                                   registry = NULL) {
+                                   registry = NULL,
+                                   site_weight_col = NULL) {
   # ---- validation -----------------------------------------------------------
   if (!is.data.frame(occurrence_data) || nrow(occurrence_data) == 0L) {
     stop("occurrence_data must be a non-empty data frame.")
@@ -352,6 +364,7 @@ estimate_kernel_priors <- function(occurrence_data,
       stop(sprintf("count_col '%s' must be numeric, non-negative and non-NA.", count_col))
     }
   }
+  .chk_site_weight_col(occurrence_data, site_weight_col)
   if (is.null(site_id)) {
     site_id <- sprintf("Site_%.4f_%.4f", site_lat, site_lon)
   }
@@ -408,6 +421,9 @@ estimate_kernel_priors <- function(occurrence_data,
   # n_eff, never a detection that makes its taxon a singleton.
   n_whole <- n_rec * as.numeric(hw$weight[keep] >= 1)
   n_rec <- n_rec * hw$weight[keep]
+  # Site weight: applied AFTER n_whole, so a down-weighted record is still a
+  # whole detection for f1/f2 while it counts as its fraction everywhere else.
+  if (!is.null(site_weight_col)) n_rec <- n_rec * as.numeric(rec[[site_weight_col]])
   if (!is.null(habitat_levels)) {
     message(sprintf(
       paste0(
@@ -702,7 +718,7 @@ estimate_kernel_priors <- function(occurrence_data,
   priors <- tibble::as_tibble(priors)
   singletons <- tibble::as_tibble(singletons)
 
-  structure(list(
+  out <- structure(list(
     priors = priors,
     n_eff = n_eff,
     W = W,
@@ -742,6 +758,9 @@ estimate_kernel_priors <- function(occurrence_data,
       n_records_whole = sum(n_whole)
     )
   ), class = "taxaexpect_kernel_priors")
+  # Recorded only when used, so an unweighted fit's params are unchanged.
+  if (!is.null(site_weight_col)) out$params$site_weight_col <- site_weight_col
+  out
 }
 
 # A record count that may be fractional: whole numbers print without

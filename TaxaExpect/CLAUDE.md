@@ -12,12 +12,13 @@ reasoning behind them -- lives in the TaxaID_dev repository at
 `ecosystem_docs/session_notes/TaxaExpect_CLAUDE_2026-10.md`. This file carries current
 state only.
 
-## Exported functions (17)
+## Exported functions (18)
 
 | Function | Purpose |
 |---|---|
 | `apply_undetected_evidence` | Elevate the dark-diversity floor prior for species with external occurrence-plausibility evidenc |
 | `calibrate_kernel_bandwidth` | Calibrate kernel bandwidths by leave-one-block-out composition prediction |
+| `checklist_site_records` | Site records from a site species checklist (presence at the site, k = distinct sources) |
 | `condition_evidence_on_habitat` | Condition Presence Evidence on the Site Habitat |
 | `estimate_kernel_priors` | Estimate site priors by distance-kernel weighting of occurrence records |
 | `estimate_kernel_priors_from_counts` | Estimate site priors from GBIF band counts (no record download) |
