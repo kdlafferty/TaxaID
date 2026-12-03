@@ -253,14 +253,18 @@ trim_to_amplicon <- function(reference_df,
   n_trimmed <- 0L
 
   for (i in idx_to_check) {
-    result <- .extract_amplicon_one(
+    # The shared primer matcher (TaxaMatch's; one implementation for references
+    # and queries). It keeps in-bounds primer hits only, so a reference that
+    # begins or ends inside a primer site gets a note instead of a stop.
+    result <- TaxaMatch:::.extract_amplicon_one_tm(
       seq_char       = seq_df$sequence[i],
       fwd_pattern    = primer_fwd,
       rev_pattern_rc = primer_rev_rc,
       fwd_max_mm     = fwd_max_mm,
       rev_max_mm     = rev_max_mm,
       min_len        = span_min,
-      max_len        = span_max
+      max_len        = span_max,
+      strip_primers  = FALSE
     )
     amplicon_trim_note[i] <- result$note
     if (result$trimmed) {
@@ -296,75 +300,4 @@ trim_to_amplicon <- function(reference_df,
   seq_df$amplicon_trimmed <- amplicon_trimmed
   seq_df$amplicon_trim_note <- amplicon_trim_note
   seq_df
-}
-
-
-#' Extract the amplicon from one sequence via primer matching, trying both strands
-#' @param seq_char Character scalar, one DNA sequence.
-#' @param fwd_pattern Character scalar, forward primer, 5'-3'.
-#' @param rev_pattern_rc Character scalar, reverse-complement of the reverse
-#'   primer (i.e. the pattern to search for on the same strand as `fwd_pattern`).
-#' @param fwd_max_mm,rev_max_mm Integer. Max mismatches allowed for each primer.
-#' @param min_len,max_len Integer. Plausible amplicon length range; a match
-#'   implying a span outside this range is rejected.
-#' @return List with `sequence` (character or `NA`), `trimmed` (logical),
-#'   `note` (character).
-#' @noRd
-.extract_amplicon_one <- function(seq_char, fwd_pattern, rev_pattern_rc,
-                                  fwd_max_mm, rev_max_mm, min_len, max_len) {
-  if (is.na(seq_char) || !nzchar(seq_char)) {
-    return(list(sequence = NA_character_, trimmed = FALSE, note = "missing_sequence"))
-  }
-
-  seq_upper <- toupper(seq_char)
-  if (!grepl("^[ACGTRYSWKMBDHVN]+$", seq_upper)) {
-    return(list(sequence = NA_character_, trimmed = FALSE, note = "non_iupac_dna_skipped"))
-  }
-
-  dna_plus <- tryCatch(Biostrings::DNAString(seq_upper), error = function(e) NULL)
-  if (is.null(dna_plus)) {
-    return(list(sequence = NA_character_, trimmed = FALSE, note = "invalid_dna_string"))
-  }
-  dna_minus <- Biostrings::reverseComplement(dna_plus)
-
-  for (strand in c("sense", "antisense")) {
-    subj <- if (strand == "sense") dna_plus else dna_minus
-
-    # fixed = "subject": the primer's own IUPAC ambiguity codes are
-    # interpreted (a degenerate primer base matches any compatible sequence
-    # base), while ambiguity codes already present in the *subject* sequence
-    # (e.g. runs of N in a draft assembly) are treated literally rather than
-    # matching every primer base for free -- confirmed empirically that
-    # fixed = FALSE (both interpreted) produces spurious matches across long
-    # N-runs, which fixed = "subject" avoids.
-    fwd_hits <- Biostrings::matchPattern(fwd_pattern, subj,
-      max.mismatch = fwd_max_mm, fixed = "subject"
-    )
-    if (length(fwd_hits) == 0L) next
-
-    rev_hits <- Biostrings::matchPattern(rev_pattern_rc, subj,
-      max.mismatch = rev_max_mm, fixed = "subject"
-    )
-    if (length(rev_hits) == 0L) next
-
-    fwd_start <- min(Biostrings::start(fwd_hits))
-    fwd_end <- min(Biostrings::end(fwd_hits)[Biostrings::start(fwd_hits) == fwd_start])
-
-    rev_starts <- Biostrings::start(rev_hits)
-    downstream <- rev_starts[rev_starts > fwd_end]
-    if (length(downstream) == 0L) next
-    rev_end <- Biostrings::end(rev_hits)[which(rev_starts == min(downstream))[1L]]
-
-    amplicon_width <- rev_end - fwd_start + 1L
-    if (amplicon_width < min_len || amplicon_width > max_len) next
-
-    amplicon <- Biostrings::subseq(subj, start = fwd_start, end = rev_end)
-    return(list(
-      sequence = as.character(amplicon),
-      trimmed  = TRUE,
-      note     = paste0("extracted_via_primer_match_", strand, "_strand")
-    ))
-  }
-
-  list(sequence = NA_character_, trimmed = FALSE, note = "primers_not_found_or_implausible_span")
 }

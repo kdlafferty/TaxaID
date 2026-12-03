@@ -1614,8 +1614,8 @@ utils::globalVariables(c(
 #'   query sequence exceeding the marker's expected length (via
 #'   `TaxaTools::resolve_barcode_lengths(barcode_term)`) is trimmed to its
 #'   amplicon region (via `TaxaTools::resolve_barcode_primers(barcode_term)`
-#'   + the same primer-matching algorithm as `TaxaLikely::trim_to_amplicon()`,
-#'   duplicated here -- see `.extract_amplicon_one_tm()`'s own documentation)
+#'   + the primer matcher `TaxaLikely::trim_to_amplicon()` also uses, so
+#'   references and queries are cut by one rule)
 #'   before being BLASTed, instead of submitting the full sequence.
 #'   BLASTing a full-length over-length reference (e.g. a complete
 #'   mitogenome, ~16.5kb) against a broad database is dramatically more
