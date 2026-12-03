@@ -76,6 +76,8 @@ Review pulled: 2026-07-31
 
 - .beta_mean (file: TaxaExpect/R/utils_internal.R, introduced: 2026-08-04)
 - .beta_sd (file: TaxaExpect/R/utils_internal.R, introduced: 2026-08-04)
+- .checklist_cell_codes (file: TaxaExpect/R/checklist_site_records.R, introduced: 2026-12-04)
+- .chk_site_weight_col (file: TaxaExpect/R/utils_internal.R, introduced: 2026-12-04)
 - .empty_undetected_evidence_result (file: TaxaExpect/R/apply_undetected_evidence.R, introduced: 2026-08-26)
 - .resolve_evidence_groups (file: TaxaExpect/R/apply_undetected_evidence.R, introduced: 2026-09-04)
 - .resolve_gbif_taxon_key (file: TaxaExpect/R/generate_regional_proximity_evidence.R, introduced: 2026-08-26)
@@ -100,6 +102,7 @@ Review pulled: 2026-07-31
 - .theta_surface_wkt_to_polys (file: TaxaExpect/R/plot_theta_surface.R, introduced: 2026-09-02)
 - apply_undetected_evidence (file: TaxaExpect/R/apply_undetected_evidence.R, introduced: 2026-08-26)
 - calibrate_kernel_bandwidth (file: TaxaExpect/R/calibrate_kernel_bandwidth.R, introduced: 2026-08-30)
+- checklist_site_records (file: TaxaExpect/R/checklist_site_records.R, introduced: 2026-12-04)
 - condition_evidence_on_habitat (file: TaxaExpect/R/condition_evidence_on_habitat.R, introduced: 2026-09-12)
 - estimate_kernel_priors (file: TaxaExpect/R/estimate_kernel_priors.R, introduced: 2026-08-30)
 - fit_regional_presence_curve (file: TaxaExpect/R/fit_regional_presence_curve.R, introduced: 2026-08-28)
@@ -206,6 +209,8 @@ Removed since review:
 ## TaxaHabitat
 Review pulled: 2026-08-03
 
+- apply_habitat_overrides (file: TaxaHabitat/R/habitat_site_weights.R, introduced: 2026-12-04)
+- habitat_site_weights (file: TaxaHabitat/R/habitat_site_weights.R, introduced: 2026-12-04)
 - .bulk_gate_decision (file: TaxaHabitat/R/utils_plot.R, introduced: 2026-09-18)
 - .candidate_habitat_cols (file: TaxaHabitat/R/report_habitat.R, introduced: 2026-09-10)
 - .candidate_habitats (file: TaxaHabitat/R/utils_plot.R, introduced: 2026-09-18)

@@ -87,7 +87,12 @@ CONFIG <- list(
   invasive_watch_p_conc = list("INVASIVE_WATCH_P_CONC", "0.9",       "Concentration for watch-list evidence"),
   match_list_taxa   = list("MATCH_LIST_TAXA",   "NULL",              "Candidate taxa to evidence-price, or NULL"),
   taxonomy_lookup   = list("TAXONOMY_LOOKUP",   "NULL",              "Optional taxonomy table for evidence rows"),
-  plot_theta_surface_taxon = list("PLOT_THETA_SURFACE_TAXON", "NULL", "Taxon to render a prior field for, or NULL")
+  plot_theta_surface_taxon = list("PLOT_THETA_SURFACE_TAXON", "NULL", "Taxon to render a prior field for, or NULL"),
+  site_weight_parts = list("SITE_WEIGHT_PARTS", "NULL",              "Habitat-lookup columns making up the site's habitat; NULL = unweighted prior"),
+  habitat_overrides = list("HABITAT_OVERRIDES", "NULL",              "Analyst habitat overrides (data frame, frozen before the run), or NULL"),
+  site_checklist    = list("SITE_CHECKLIST",    "NULL",              "Taxa known at the site (name-matched, with a rank column), or NULL"),
+  site_checklist_columns = list("SITE_CHECKLIST_COLUMNS", "NULL",    "The checklist's source-code columns"),
+  site_checklist_code_key = list("SITE_CHECKLIST_CODE_KEY", 'c("<integer>" = "published reference")', "What each checklist source code means; codes not listed stop the run")
 )
 
 # Dataflow placeholders: resolved from the graph's own edge wiring, never typed.

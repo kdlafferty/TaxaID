@@ -11,6 +11,58 @@
 
 std_occurrences <- {{input_var}}
 
+# Step 0 (optional): the site's own habitat and its species checklist enter
+# the prior. Both are off by default (NULL), and the prior is then exactly the
+# unweighted kernel fit.
+#   {{site_weight_parts}}: the habitat-lookup columns that make up the site's
+#     habitat. Each record is weighted by its taxon's affinity for those parts,
+#     max(p_site, f) (TaxaHabitat::habitat_site_weights()). Analyst overrides,
+#     {{habitat_overrides}} (NULL, or a data frame decided and frozen before the
+#     run), are applied to a copy of the lookup first
+#     (TaxaHabitat::apply_habitat_overrides()). The weight enters both the
+#     calibration (predictor only) and the estimator.
+#   {{site_checklist}}: NULL, or a data frame of taxa known at the site, already
+#     matched to the occurrence names (taxon_name) with a `rank` column
+#     ("species" or "genus"). {{site_checklist_columns}} names its source-code
+#     columns and {{site_checklist_code_key}} what each code means. Each entry
+#     becomes k records AT the site, k = its distinct sources
+#     (TaxaExpect::checklist_site_records()); they REPLACE any one-row
+#     "literature" stand-in for the checklist, so do not add those as well.
+#     They enter the estimator only; the bandwidth is calibrated on the
+#     occurrence records.
+.cal_weight_col <- NULL
+if (!is.null({{site_weight_parts}})) {
+  .site_lookup <- TaxaHabitat::apply_habitat_overrides({{habitat_lookup_var}}, {{habitat_overrides}})
+  std_occurrences$site_weight <- as.numeric(TaxaHabitat::habitat_site_weights(
+    std_occurrences, .site_lookup, {{site_weight_parts}}, {{site_habitat}}
+  ))
+  .cal_weight_col <- "site_weight"
+}
+std_occurrences_fit <- std_occurrences
+.fit_weight_col <- .cal_weight_col
+if (!is.null({{site_checklist}})) {
+  if (!"genus" %in% names(std_occurrences)) {
+    stop("site_checklist needs a genus column in the occurrence data to split genus entries over the local species.")
+  }
+  .site_recs <- TaxaExpect::checklist_site_records(
+    {{site_checklist}},
+    columns      = {{site_checklist_columns}},
+    code_key     = {{site_checklist_code_key}},
+    site_lat     = {{lat}},
+    site_lon     = {{lon}},
+    site_stratum = {{site_habitat}},
+    pool         = unique(std_occurrences[!is.na(std_occurrences$genus), c("taxon_name", "genus")])
+  )
+  print(attr(.site_recs, "report"))
+  if (is.null(.fit_weight_col)) {
+    std_occurrences_fit$site_weight <- 1
+    .fit_weight_col <- "site_weight"
+  }
+  std_occurrences_fit <- dplyr::bind_rows(std_occurrences_fit, .site_recs[, intersect(
+    names(.site_recs), c("taxon_name", "decimalLatitude", "decimalLongitude", "main_habitat", "site_weight")
+  ), drop = FALSE])
+}
+
 # Step 1: calibrate the kernel bandwidth via leave-one-block-out composition
 # prediction (this path's replacement for the GLMM path's AIC formula
 # screening). Seconds, offline, no live network calls.
@@ -27,7 +79,8 @@ std_occurrences <- {{input_var}}
 kernel_cal <- TaxaExpect::calibrate_kernel_bandwidth(
   std_occurrences,
   site_habitat = {{site_habitat}},
-  lambda_grid  = c(1, 2, 5, 10, 25, 50, 100)
+  lambda_grid  = c(1, 2, 5, 10, 25, 50, 100),
+  site_weight_col = .cal_weight_col
 )
 message(sprintf(
   "Calibrated kernel bandwidth: lambda = %g km (LOBO loss %.3f)",
@@ -65,12 +118,13 @@ if (!is.na(.gain) && .gain <= 0) {
 
 # Step 2: estimate site priors from the calibrated bandwidth.
 kernel_priors_fit <- TaxaExpect::estimate_kernel_priors(
-  std_occurrences,
+  std_occurrences_fit,
   site_lat     = {{lat}},
   site_lon     = {{lon}},
   site_habitat = {{site_habitat}},
   lambda_km    = kernel_cal$best$lambda_km,
-  site_id      = sprintf("Site_%.2f_%.2f", {{lat}}, {{lon}})
+  site_id      = sprintf("Site_%.2f_%.2f", {{lat}}, {{lon}}),
+  site_weight_col = .fit_weight_col
 )
 print(kernel_priors_fit)
 
@@ -301,7 +355,11 @@ if (isTRUE({{include_evidence_block}})) {
 # this lives here rather than in the generic priors_to_map.R edge. Set
 # {{plot_theta_surface_taxon}} to NULL (default) to skip; a real taxon_name
 # string (e.g. "Gadus morhua") renders the field for just that taxon.
-if (!is.null({{plot_theta_surface_taxon}})) {
+# plot_theta_surface() maps an unweighted fit only, so it is skipped when
+# Step 0 weighted this one.
+if (!is.null({{plot_theta_surface_taxon}}) && !is.null(.fit_weight_col)) {
+  message("plot_theta_surface skipped: the fit is site-weighted (Step 0), which the surface does not reproduce.")
+} else if (!is.null({{plot_theta_surface_taxon}})) {
   theta_surface <- TaxaExpect::plot_theta_surface(
     kernel_fit      = kernel_priors_fit,
     occurrence_data = std_occurrences,

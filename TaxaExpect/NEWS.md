@@ -1,3 +1,19 @@
+# TaxaExpect (development version)
+
+* `estimate_kernel_priors()` and `calibrate_kernel_bandwidth()` take
+  `site_weight_col`, a per-record site weight in [0, 1] (for example from
+  `TaxaHabitat::habitat_site_weights()`). `NULL`, the default, gives the
+  unweighted fit exactly. The weight leaves the singleton and doubleton
+  counts (`f1`, `f2`) on whole detections, and in calibration it weights the
+  prediction only, never the held-out target.
+* New `checklist_site_records()`: a site species checklist enters the prior as
+  presence at the site, k records per taxon (k = its distinct independent
+  sources; excluded codes such as molecular detections are dropped), with a
+  genus entry split equally over its species in the local pool.
+* `kernel_budget_sensitivity()` re-fits with the fit's `site_weight_col`;
+  `plot_theta_surface()` refuses a site-weighted fit instead of drawing the
+  unweighted field.
+
 # TaxaExpect 1.0.0
 
 * First public release.

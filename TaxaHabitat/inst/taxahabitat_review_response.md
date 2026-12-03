@@ -13,8 +13,10 @@ answered from the review's own stale line numbers.
 
 | Function | File | Purpose | Tests |
 |---|---|---|---|
+| `apply_habitat_overrides()` | `R/habitat_site_weights.R` | Apply analyst habitat overrides to a lookup: listed parts set, the rest rescaled, compounds re-derived, every change logged | test-habitat_site_weights.R |
 | `apply_spatial_review_decisions()` | `R/spatial_review_decisions.R` | Apply saved spatial-flag decisions before (or instead of) the gadget | test-spatial_review_decisions.R |
 | `build_habitat_lookup()` | `R/build_habitat_lookup.R` | Build a per-taxon habitat lookup with an on-disk cache | test-build_habitat_lookup.R |
+| `habitat_site_weights()` | `R/habitat_site_weights.R` | Per-record site weights from a habitat lookup: max(p_site, f), the median for unscored taxa | test-habitat_site_weights.R |
 | `resolve_habitat_by_geography()` | `R/resolve_habitat_geography.R` | Resolve Unassigned Habitats From Point Geography | test-resolve_habitat_geography.R |
 | `save_spatial_review_decisions()` | `R/spatial_review_decisions.R` | Save a reviewer's spatial-flag decisions | test-spatial_review_decisions.R |
 | `taxahabitat_clear_cache()` | `R/build_habitat_lookup.R` | Report and clear TaxaHabitat's on-disk habitat-verdict cache | test-build_habitat_lookup.R |

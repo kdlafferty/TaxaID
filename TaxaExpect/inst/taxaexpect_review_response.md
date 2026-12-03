@@ -31,6 +31,7 @@ isolated unit tests.
 |---|---|---|---|
 | `apply_undetected_evidence()` | `R/apply_undetected_evidence.R` | Elevate the dark-diversity floor prior for species with external occurrence-plausibility evidence | test-apply_undetected_evidence.R, test-condition_evidence_on_habitat.R, test-estimate_kernel_priors.R, test-generate_inat_range_evidence.R, test-generate_presence_curve_evidence.R, test-generate_uncertain_habitat_evidence.R |
 | `calibrate_kernel_bandwidth()` | `R/calibrate_kernel_bandwidth.R` | Calibrate kernel bandwidths by leave-one-block-out composition prediction | test-calibrate_kernel_bandwidth_groups.R, test-estimate_kernel_priors.R |
+| `checklist_site_records()` | `R/checklist_site_records.R` | Site records from a site species checklist: k records at the site per taxon (k = distinct sources), genus entries split 1/n | test-checklist_site_records.R |
 | `condition_evidence_on_habitat()` | `R/condition_evidence_on_habitat.R` | Condition Presence Evidence on the Site Habitat | test-condition_evidence_on_habitat.R |
 | `estimate_kernel_priors_from_counts()` | `R/estimate_kernel_priors_from_counts.R` | Kernel priors from GBIF band counts, returning the same object as `estimate_kernel_priors()` | test-estimate_kernel_priors_from_counts.R |
 | `estimate_kernel_priors()` | `R/estimate_kernel_priors.R` | Estimate site priors by distance-kernel weighting of occurrence records | test-apply_undetected_evidence.R, test-estimate_kernel_priors.R, test-generate_presence_curve_evidence.R, test-generate_uncertain_habitat_evidence.R, test-generate_undetected_diversity.R, test-kernel_budget_sensitivity.R, test-plot_theta_surface.R |
@@ -46,7 +47,7 @@ isolated unit tests.
 | `as.data.frame.taxaexpect_theta_surface()` | `R/plot_theta_surface.R` | Long-format data frame (lon, lat, taxon, theta, n_eff, W) of a rendered surface, masked cells dropped by default | test-plot_theta_surface.R |
 | `theta_surface_at()` | `R/plot_theta_surface.R` | Theta and support at query points from an already-built surface, with the distance to the matched cell | test-plot_theta_surface.R |
 
-27 new internal helper functions have also been added since the review (most in
+29 new internal helper functions have also been added since the review (most in
 `plot_theta_surface.R`'s rendering internals).
 
 Behaviour of an already-listed function: `plot_theta_surface()` gained
@@ -717,6 +718,8 @@ errors, 0 warnings, 0 notes. Reinstalled to `~/Library/R/4.0/library`.
 
 Not new functions (see "Added after the review" near the top for those) -- new behavior
 on functions this document already covers above.
+
+- `estimate_kernel_priors()` and `calibrate_kernel_bandwidth()` gain `site_weight_col` (last argument, default `NULL` = unchanged, tested identical() to the unweighted fit): a per-record site weight in [0, 1], typically from `TaxaHabitat::habitat_site_weights()`. In the estimator it is applied after the whole-detection count, so `f1`/`f2` still count whole detections. In the calibration it weights the predictor only, never the held-out target or the reference rows. `kernel_budget_sensitivity()` passes it through; `plot_theta_surface()` refuses a site-weighted fit. Tests: test-site_weight_col.R.
 
 - `estimate_kernel_priors()` gains `count_col`: a row of count n is exactly n identical one-record rows (every sum is count-weighted), so aggregated inputs reuse the estimator. `NULL` (default) is unchanged. Tested by expanded-vs-aggregated equality in test-estimate_kernel_priors.R.
 
