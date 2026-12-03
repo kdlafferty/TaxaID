@@ -22,7 +22,8 @@ calibrate_kernel_bandwidth(
   lon_col = "decimalLongitude",
   habitat_col = "main_habitat",
   habitat_levels = NULL,
-  habitat_weights = NULL
+  habitat_weights = NULL,
+  site_weight_col = NULL
 )
 }
 \arguments{
@@ -79,6 +80,16 @@ weight -- as that fraction of a record when it is a prediction target
 and as that fraction of its kernel weight when it is held out -- so the
 bandwidth is chosen on the pool the estimator will see. Pass the same
 two arguments to both functions.}
+
+\item{site_weight_col}{\code{NULL} (default) or the name of a numeric column of
+per-record site weights in \verb{[0, 1]}, no \code{NA}, as on
+\code{\link[=estimate_kernel_priors]{estimate_kernel_priors()}}. The weight enters the PREDICTOR only: each
+held-out record's kernel weight and its share of the regional back-off
+are multiplied by it, so the bandwidth is chosen under the weighting the
+estimator uses. The held-out TARGET counts are not weighted, and neither
+are the two reference rows (\code{regional}, \code{nearest_block}), so weighted
+and unweighted runs are scored against the same target. \code{NULL}
+reproduces the unweighted calibration exactly.}
 }
 \value{
 A list with \describe{
