@@ -4,10 +4,16 @@
 .hab_lookup <- function() data.frame(taxon_name = c("Hypsurus caryi", "Embiotoca jacksoni"), Marine = c(0.8, 0.9),
                                      Freshwater = c(0.2, 0.1), stringsAsFactors = FALSE)
 
-test_that("registry is the LAST formal, default NULL, on all three habitat-join functions", {
-  for (f in list(condition_evidence_on_habitat, estimate_kernel_priors, estimate_kernel_priors_from_counts)) {
-    expect_identical(utils::tail(names(formals(f)), 1L), "registry")
-    expect_null(formals(f)$registry)
+test_that("registry closes the 1.0 formals, default NULL, on all three habitat-join functions", {
+  # Only arguments added after it may follow it: site_weight_col on estimate_kernel_priors().
+  later <- list(condition_evidence_on_habitat = character(0), estimate_kernel_priors = "site_weight_col",
+                estimate_kernel_priors_from_counts = character(0))
+  for (fn in names(later)) {
+    nm <- names(formals(get(fn)))
+    i <- match("registry", nm)
+    expect_false(is.na(i))
+    expect_identical(nm[-seq_len(i)], later[[fn]])
+    expect_null(formals(get(fn))$registry)
   }
 })
 
