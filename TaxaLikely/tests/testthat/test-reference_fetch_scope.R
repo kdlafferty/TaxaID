@@ -43,7 +43,8 @@ test_that("[new path] scope 'pool' without priors is identical() to today's list
 })
 
 test_that("[new path] scope 'pool' appends the pool's new taxa after the hits, sorted, and reports every pool species", {
-  out <- expect_message(reference_fetch_scope(.fs_match, priors = .fs_priors, scope = "pool", rank = "genus",
+  # expect_message() returns the condition, not the value: assign inside it
+  expect_message(out <- reference_fetch_scope(.fs_match, priors = .fs_priors, scope = "pool", rank = "genus",
                                               taxonomy = .fs_tax), "Nomen nudum")
   expect_identical(as.vector(out), c("Sebastes", "Atherinops", "Embiotoca", "Girella", "Hermosilla",
                                      "Oncorhynchus", "Paralabrax"))
