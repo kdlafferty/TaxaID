@@ -15,7 +15,7 @@
 # Pool: one species whose genus is already a hit, two new genera (one in a new family), one species
 # missing from the taxonomy, one transport row and one resident_undetected row in new genera.
 .fs_priors <- data.frame(
-  taxon_name   = c("Sebastes carnatus", "Girella nigricans", "Hermosilla azurea", "Nomen nudum",
+  taxon_name   = c("Sebastes carnatus", "Girella nigricans", "Hermosilla azurea", "Gobiidae sp. A",
                    "Oncorhynchus mykiss", "Paralabrax clathratus"),
   prior_branch = c("kernel_estimated", "kernel_estimated", "kernel_estimated", "kernel_estimated",
                    "transport", "resident_undetected"),
@@ -45,12 +45,12 @@ test_that("[new path] scope 'pool' without priors is identical() to today's list
 test_that("[new path] scope 'pool' appends the pool's new taxa after the hits, sorted, and reports every pool species", {
   # expect_message() returns the condition, not the value: assign inside it
   expect_message(out <- reference_fetch_scope(.fs_match, priors = .fs_priors, scope = "pool", rank = "genus",
-                                              taxonomy = .fs_tax), "Nomen nudum")
+                                              taxonomy = .fs_tax), "Gobiidae sp. A")
   expect_identical(as.vector(out), c("Sebastes", "Atherinops", "Embiotoca", "Girella", "Hermosilla",
                                      "Oncorhynchus", "Paralabrax"))
   rep <- attr(out, "report")
   expect_s3_class(rep, "data.frame")
-  expect_identical(names(rep), c("taxon", "from", "species", "status"))
+  expect_identical(names(rep), c("taxon", "from", "species", "status", "lineage"))
   hits <- rep[rep$from == "hits", ]
   expect_identical(hits$taxon, c("Sebastes", "Atherinops", "Embiotoca"))
   expect_true(all(hits$status == "hit") && all(is.na(hits$species)))
