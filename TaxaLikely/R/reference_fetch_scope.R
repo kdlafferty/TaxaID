@@ -18,8 +18,11 @@
 #' prior expects is referenced even when no read matched its genus or family.
 #'
 #' The pool's taxa come after the hits, sorted, each once. A pool species is
-#' placed in its genus or family by `taxonomy`; one that `taxonomy` does not
-#' cover is listed in a message and in the report, and adds nothing.
+#' placed in its genus or family by `taxonomy`. At `rank = "genus"`, a binomial
+#' whose genus `taxonomy` leaves missing or empty takes the first word of its
+#' name, and a `taxonomy` genus that differs from that word is kept and counted.
+#' A family is never inferred. A species still without a taxon is listed in a
+#' message and in the report, and adds nothing.
 #'
 #' Inputs needed: a match table carrying a `genus` or `family` column. For
 #' `"pool"`, also a prior table and a lineage table. Without a prior table
@@ -44,9 +47,11 @@
 #' @return Character vector of taxa at `rank`. With `scope = "pool"` and a
 #'   prior table, `attr(, "report")` is a data frame with one row per hit
 #'   taxon (`from = "hits"`, `status = "hit"`) and one per distinct pool
-#'   species (`from = "pool"`), columns `taxon`, `from`, `species`, `status`;
-#'   a pool `status` is `"added"`, `"already_in_hits"`, `"unmapped"` or
-#'   `"not_kernel_estimated"`.
+#'   species (`from = "pool"`), columns `taxon`, `from`, `species`, `status`,
+#'   `lineage`; a pool `status` is `"added"`, `"already_in_hits"`,
+#'   `"unmapped"` or `"not_kernel_estimated"`, and `lineage` is `"taxonomy"`,
+#'   `"genus_from_binomial"` or `NA`. The report's attribute `lineage_counts`
+#'   gives `genus_from_binomial` and `genus_disagrees_binomial`.
 #' @seealso [fetch_ncbi_reference_sequences()]
 #' @examples
 #' m <- data.frame(genus = c("Sebastes", "Atherinops", "Sebastes"))
@@ -114,6 +119,23 @@ reference_fetch_scope <- function(match_df, priors = NULL, scope = c("hits", "po
   species <- unique(sp_all[keep_row])
   sp_kernel <- vapply(species, function(s) any(kernel[keep_row & sp_all == s]), logical(1L))
   taxon <- tx$tx[match(species, tx$sp)]
+  lineage <- ifelse(is.na(taxon), NA_character_, "taxonomy")
+  # A binomial's genus is its first word. Where the lineage gives none (NA, empty or absent), use it; where the lineage
+  # gives a different genus, keep the lineage and count the disagreement. Families are never guessed.
+  n_from_binomial <- 0L; n_disagree <- 0L
+  if (rank == "genus") {
+    binomial <- grepl("^[A-Z][a-z-]+ [a-z-]+$", species)
+    first <- sub(" .*$", "", species)
+    fill <- is.na(taxon) & binomial
+    n_disagree <- sum(!is.na(taxon) & binomial & taxon != first)
+    taxon[fill] <- first[fill]
+    lineage[fill] <- "genus_from_binomial"
+    n_from_binomial <- sum(fill)
+    if (n_from_binomial > 0L || n_disagree > 0L) {
+      message("reference_fetch_scope(): ", n_from_binomial, " pool species took their genus from the binomial (no genus in ",
+              "taxonomy); ", n_disagree, " have a taxonomy genus that differs from their binomial (taxonomy kept)")
+    }
+  }
   status <- dplyr::case_when(!unname(sp_kernel) ~ "not_kernel_estimated",
                              is.na(taxon) ~ "unmapped",
                              taxon %in% hits ~ "already_in_hits",
@@ -130,6 +152,9 @@ reference_fetch_scope <- function(match_df, priors = NULL, scope = c("hits", "po
     from    = c(rep("hits", length(hits)), rep("pool", length(species))),
     species = c(rep(NA_character_, length(hits)), species),
     status  = c(rep("hit", length(hits)), unname(status)),
+    lineage = c(rep(NA_character_, length(hits)), lineage),
     stringsAsFactors = FALSE)
+  attr(attr(out, "report"), "lineage_counts") <- c(genus_from_binomial = as.integer(n_from_binomial),
+                                                   genus_disagrees_binomial = as.integer(n_disagree))
   out
 }
