@@ -41,9 +41,11 @@ name. Default \code{"taxon_name"}.}
 Character vector of taxa at \code{rank}. With \code{scope = "pool"} and a
 prior table, \code{attr(, "report")} is a data frame with one row per hit
 taxon (\code{from = "hits"}, \code{status = "hit"}) and one per distinct pool
-species (\code{from = "pool"}), columns \code{taxon}, \code{from}, \code{species}, \code{status};
-a pool \code{status} is \code{"added"}, \code{"already_in_hits"}, \code{"unmapped"} or
-\code{"not_kernel_estimated"}.
+species (\code{from = "pool"}), columns \code{taxon}, \code{from}, \code{species}, \code{status},
+\code{lineage}; a pool \code{status} is \code{"added"}, \code{"already_in_hits"},
+\code{"unmapped"} or \code{"not_kernel_estimated"}, and \code{lineage} is \code{"taxonomy"},
+\code{"genus_from_binomial"} or \code{NA}. The report's attribute \code{lineage_counts}
+gives \code{genus_from_binomial} and \code{genus_disagrees_binomial}.
 }
 \description{
 Builds the \code{taxa} vector for \code{\link[=fetch_ncbi_reference_sequences]{fetch_ncbi_reference_sequences()}}. With
@@ -55,8 +57,11 @@ prior expects is referenced even when no read matched its genus or family.
 }
 \details{
 The pool's taxa come after the hits, sorted, each once. A pool species is
-placed in its genus or family by \code{taxonomy}; one that \code{taxonomy} does not
-cover is listed in a message and in the report, and adds nothing.
+placed in its genus or family by \code{taxonomy}. At \code{rank = "genus"}, a binomial
+whose genus \code{taxonomy} leaves missing or empty takes the first word of its
+name, and a \code{taxonomy} genus that differs from that word is kept and counted.
+A family is never inferred. A species still without a taxon is listed in a
+message and in the report, and adds nothing.
 
 Inputs needed: a match table carrying a \code{genus} or \code{family} column. For
 \code{"pool"}, also a prior table and a lineage table. Without a prior table
