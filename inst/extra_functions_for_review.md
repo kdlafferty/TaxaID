@@ -265,6 +265,7 @@ Review pulled: 2026-07-30
 - .smooth_comb (file: TaxaLikely/R/bimodality.R, introduced: 2026-09-14)
 - .with_count_failures (file: TaxaLikely/R/fetch.R, introduced: 2026-09-14)
 - check_cross_genus_sampling_noise (file: TaxaLikely/R/build_sequence.R, introduced: 2026-09-07)
+- reference_fetch_scope (file: TaxaLikely/R/reference_fetch_scope.R, introduced: 2026-12-03)
 - taxalikely_clear_cache (file: TaxaLikely/R/taxalikely_clear_cache.R, introduced: 2026-09-03)
 
 Not counted as new (confirmed cross-package move, not fresh work): suggest_unreferenced_species

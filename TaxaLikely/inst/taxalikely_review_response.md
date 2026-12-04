@@ -20,6 +20,7 @@ the reasoning recorded for a future dedicated session).
 | `taxalikely_clear_cache()` | `R/taxalikely_clear_cache.R` | Report and clear TaxaLikely's on-disk cache | test-fetch-cache-eviction.R, test-taxalikely_clear_cache.R |
 | `estimate_sequence_matrix_size()` | `R/matrix_size.R` | Predict the memory a sequence matrix will need, for a grid of caps | test-matrix-size.R |
 | `match_reference_region()` | `R/match_reference_region.R` | Trim every reference to the stretch of the gene the study's ESVs cover, marker-agnostic, before `build_sequence_matrix()` | test-match-reference-region.R |
+| `reference_fetch_scope()` | `R/reference_fetch_scope.R` | The taxa a reference fetch covers: the matches' hits (default), or those plus every prior species' genus or family | test-reference_fetch_scope.R |
 
 43 new internal helper functions have also been added since the review (mostly in
 `fetch.R`'s reference-cache internals, `bimodality.R` and `matrix_size.R`; 3 of the 43 are
