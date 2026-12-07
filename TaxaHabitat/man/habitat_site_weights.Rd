@@ -12,7 +12,9 @@ habitat_site_weights(
   floor = NULL,
   missing = c("median", "one"),
   taxon_col = "taxon_name",
-  habitat_col = "main_habitat"
+  habitat_col = "main_habitat",
+  local_radius_km = NULL,
+  site_coords = NULL
 )
 }
 \arguments{
@@ -36,13 +38,25 @@ no score.}
 
 \item{taxon_col, habitat_col}{Column names in \code{occurrence_data};
 \code{taxon_col} is also the lookup's taxon column.}
+
+\item{local_radius_km}{\code{NULL} (default: no local rule) or a positive
+number: the radius, in km, within which a record keeps weight 1. Needs
+\code{site_coords}, and \code{decimalLatitude} and \code{decimalLongitude} in
+\code{occurrence_data}; \code{coordinateUncertaintyInMeters} is used when present
+(when absent, every record is treated as having no stated uncertainty,
+with a message).}
+
+\item{site_coords}{\code{NULL} (default) or a data frame with
+\code{decimalLatitude} and \code{decimalLongitude}, one row per site location.}
 }
 \value{
 A numeric vector, one weight per row of \code{occurrence_data}, with
 attributes \code{f} (the floor used), \code{median}, \code{taxa_no_score} (occurring
 taxa with no score) and \code{table} (per occurring taxon: \code{p_site}, \code{weight}
 and the \code{rule} that set it: \code{"score"}, \code{"floor"}, \code{"missing_median"} or
-\code{"missing_one"}).
+\code{"missing_one"}). With the local rule, \code{table} gains \code{n_local} (each
+taxon's local records) and the vector gains attribute \code{local} (one
+logical per record).
 }
 \description{
 The weight a taxon's occurrence records carry in a site prior: its
@@ -66,6 +80,17 @@ columns and the names of the site's parts. Without them no weights are
 computed and the prior is unweighted. Any dataset that supplies a lookup
 is weighted: a taxon with partial affinity for the site's parts has its
 in-stratum records down-weighted. Cost: one pass over the records.
+
+\strong{Local records.} With \code{local_radius_km} and \code{site_coords}, a record
+within \code{local_radius_km} of ANY site location keeps weight 1 whatever its
+taxon's score: a species recorded at the site is local by definition, and
+short-distance bleed from adjacent habitat is kept. Pass every sample
+location of the run; with none, the study centroid as a one-row data frame.
+Distance is equirectangular, in km. A record counts as local only when its
+\code{coordinateUncertaintyInMeters} is at most \code{1000 * local_radius_km} or
+missing; a record with no coordinates is not local. Without these
+arguments the weights do not depend on coordinates. Cost: one distance per
+record and site location.
 }
 \examples{
 lk <- data.frame(taxon_name = c("a", "b"), Estuary = c(0.6, 0), Reef = c(0.4, 1))

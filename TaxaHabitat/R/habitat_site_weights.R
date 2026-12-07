@@ -1,3 +1,33 @@
+# Local records for habitat_site_weights(): within r km of any site location,
+# and coordinate uncertainty <= 1000 r m or missing.
+.local_records <- function(occ, r, sites) {
+  ll <- c("decimalLatitude", "decimalLongitude")
+  if (!all(ll %in% names(occ))) {
+    stop("local_radius_km needs decimalLatitude and decimalLongitude in occurrence_data.")
+  }
+  if (!is.data.frame(sites) || !all(ll %in% names(sites)) || nrow(sites) < 1L ||
+      !all(is.finite(as.numeric(sites$decimalLatitude))) || !all(is.finite(as.numeric(sites$decimalLongitude)))) {
+    stop("site_coords must be a data frame with finite decimalLatitude and decimalLongitude, one row per site location.")
+  }
+  la <- as.numeric(occ$decimalLatitude)
+  lo <- as.numeric(occ$decimalLongitude)
+  d <- rep(Inf, length(la))
+  for (i in seq_len(nrow(sites))) {
+    la0 <- as.numeric(sites$decimalLatitude[i])
+    lo0 <- as.numeric(sites$decimalLongitude[i])
+    di <- 6371 * sqrt((pi / 180 * (la - la0))^2 + (pi / 180 * (lo - lo0) * cos(pi / 180 * la0))^2)
+    d <- pmin(d, di)
+  }
+  uc <- "coordinateUncertaintyInMeters"
+  if (uc %in% names(occ)) {
+    u <- suppressWarnings(as.numeric(occ[[uc]]))
+  } else {
+    message("habitat_site_weights: occurrence_data has no coordinateUncertaintyInMeters column; every record is treated as having no stated uncertainty.")
+    u <- rep(NA_real_, length(la))
+  }
+  !is.na(d) & d <= r & (is.na(u) | u <= 1000 * r)
+}
+
 #' Per-record site weights from a habitat lookup
 #'
 #' The weight a taxon's occurrence records carry in a site prior: its
@@ -21,6 +51,17 @@
 #' is weighted: a taxon with partial affinity for the site's parts has its
 #' in-stratum records down-weighted. Cost: one pass over the records.
 #'
+#' **Local records.** With `local_radius_km` and `site_coords`, a record
+#' within `local_radius_km` of ANY site location keeps weight 1 whatever its
+#' taxon's score: a species recorded at the site is local by definition, and
+#' short-distance bleed from adjacent habitat is kept. Pass every sample
+#' location of the run; with none, the study centroid as a one-row data frame.
+#' Distance is equirectangular, in km. A record counts as local only when its
+#' `coordinateUncertaintyInMeters` is at most `1000 * local_radius_km` or
+#' missing; a record with no coordinates is not local. Without these
+#' arguments the weights do not depend on coordinates. Cost: one distance per
+#' record and site location.
+#'
 #' @param occurrence_data Data frame of occurrence records, with `taxon_col`
 #'   and `habitat_col`.
 #' @param habitat_lookup Data frame from [build_habitat_lookup()] (optionally
@@ -35,11 +76,21 @@
 #'   no score.
 #' @param taxon_col,habitat_col Column names in `occurrence_data`;
 #'   `taxon_col` is also the lookup's taxon column.
+#' @param local_radius_km `NULL` (default: no local rule) or a positive
+#'   number: the radius, in km, within which a record keeps weight 1. Needs
+#'   `site_coords`, and `decimalLatitude` and `decimalLongitude` in
+#'   `occurrence_data`; `coordinateUncertaintyInMeters` is used when present
+#'   (when absent, every record is treated as having no stated uncertainty,
+#'   with a message).
+#' @param site_coords `NULL` (default) or a data frame with
+#'   `decimalLatitude` and `decimalLongitude`, one row per site location.
 #' @return A numeric vector, one weight per row of `occurrence_data`, with
 #'   attributes `f` (the floor used), `median`, `taxa_no_score` (occurring
 #'   taxa with no score) and `table` (per occurring taxon: `p_site`, `weight`
 #'   and the `rule` that set it: `"score"`, `"floor"`, `"missing_median"` or
-#'   `"missing_one"`).
+#'   `"missing_one"`). With the local rule, `table` gains `n_local` (each
+#'   taxon's local records) and the vector gains attribute `local` (one
+#'   logical per record).
 #' @examples
 #' lk <- data.frame(taxon_name = c("a", "b"), Estuary = c(0.6, 0), Reef = c(0.4, 1))
 #' occ <- data.frame(taxon_name = c("a", "b", "c"), main_habitat = "Estuary")
@@ -53,7 +104,9 @@ habitat_site_weights <- function(occurrence_data,
                                  floor = NULL,
                                  missing = c("median", "one"),
                                  taxon_col = "taxon_name",
-                                 habitat_col = "main_habitat") {
+                                 habitat_col = "main_habitat",
+                                 local_radius_km = NULL,
+                                 site_coords = NULL) {
   missing <- match.arg(missing)
   if (!is.data.frame(occurrence_data) || !all(c(taxon_col, habitat_col) %in% names(occurrence_data))) {
     stop(sprintf("occurrence_data must be a data frame with columns '%s' and '%s'.", taxon_col, habitat_col))
@@ -67,6 +120,13 @@ habitat_site_weights <- function(occurrence_data,
   }
   if (!is.null(floor) && (!is.numeric(floor) || length(floor) != 1L || is.na(floor) || floor < 0 || floor > 1)) {
     stop("floor must be NULL or a single number in [0, 1].")
+  }
+  if (is.null(local_radius_km) != is.null(site_coords)) {
+    stop("local_radius_km and site_coords must be given together.")
+  }
+  if (!is.null(local_radius_km) && (!is.numeric(local_radius_km) || length(local_radius_km) != 1L ||
+                                    !is.finite(local_radius_km) || local_radius_km <= 0)) {
+    stop("local_radius_km must be NULL or a single positive number (km).")
   }
   lk_tx <- as.character(habitat_lookup[[taxon_col]])
   if (anyDuplicated(lk_tx)) {
@@ -94,6 +154,14 @@ habitat_site_weights <- function(occurrence_data,
   tab <- data.frame(taxon_name = occ_tx, p_site = ps, weight = w_tx, rule = rule, stringsAsFactors = FALSE)
   w <- unname(stats::setNames(w_tx, occ_tx)[tx])
   if (anyNA(w)) stop("habitat_site_weights: occurrence_data has records with a missing taxon name.")
+  loc <- NULL
+  if (!is.null(local_radius_km)) {
+    loc <- .local_records(occurrence_data, local_radius_km, site_coords)
+    w[loc] <- 1
+    tab$n_local <- as.integer(vapply(occ_tx, function(t) sum(loc & tx == t), numeric(1)))
+    message(sprintf("habitat_site_weights: %d of %d records within %.4g km of a site location keep weight 1.",
+                    sum(loc), length(loc), local_radius_km))
+  }
   message(sprintf(
     "habitat_site_weights: %d taxa; floor f = %.4g; %d at the floor; %d with no score at weight %.4g (%s).",
     length(occ_tx), f, sum(rule == "floor"), sum(!has), if (missing == "median") med else 1, missing
@@ -102,6 +170,7 @@ habitat_site_weights <- function(occurrence_data,
   attr(w, "median") <- med
   attr(w, "taxa_no_score") <- occ_tx[!has]
   attr(w, "table") <- tab
+  if (!is.null(loc)) attr(w, "local") <- loc
   w
 }
 
