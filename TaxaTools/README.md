@@ -7,7 +7,7 @@ editor_options:
 # TaxaTools
 
 Shared taxonomic-name and LLM-provider utilities for the
-[TaxaID](https://github.com/kdlafferty/TaxaID) ecosystem. Every other
+[TaxaID](../README.md) ecosystem. Every other
 TaxaID package imports TaxaTools; it has no dependency on any of them,
 which makes it the ecosystem's foundation package. It can also be used
 standalone for cleaning and verifying taxon name lists, resolving
@@ -367,19 +367,14 @@ TaxaTools -> TaxaFetch -> TaxaHabitat -> TaxaExpect -> TaxaAssign -> TaxaFlag
 TaxaTools -> TaxaMatch -> TaxaLikely -> TaxaAssign -> TaxaFlag
 ```
 
-See the [TaxaID README](https://github.com/kdlafferty/TaxaID) for
+See the [TaxaID README](../README.md) for
 ecosystem overview and installation instructions.
 
 ## Citation
 
 Lafferty, K.D., TaxaID: A modular R ecosystem for Bayesian taxonomic
-assignment: U.S. Geological Survey software, provisional release, not
-yet citable. <https://github.com/kdlafferty/TaxaID>
-
-The repository URL above is provisional; see the root TaxaID README.
-
-A citable version with a DOI will be released through the USGS software
-release process.
+assignment: U.S. Geological Survey software release,
+<https://doi.org/10.5066/P16BWWPS>.
 
 ## Software Requirements
 

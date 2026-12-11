@@ -25,7 +25,7 @@ against reference-to-reference comparisons, can then be multiplied by priors
 (see TaxaExpect) to generate Bayesian posterior probabilities for each
 hypothesized assignment -- probabilities relative to the hypotheses offered,
 not calibrated probabilities that an assignment is correct. Part of the
-[TaxaID](https://github.com/kdlafferty/TaxaID) ecosystem.
+[TaxaID](../README.md) ecosystem.
 
 ## Overview
 
@@ -538,7 +538,7 @@ restore; the TaxaTools README describes the registry.
 ## Detecting Mislabeled References {#detecting-mislabeled-references}
 
 The full screen runs upstream, via TaxaMatch's [Reference Accession
-Quality](https://github.com/kdlafferty/TaxaID/blob/main/TaxaMatch/README.md#reference-accession-quality)
+Quality](../TaxaMatch/README.md#reference-accession-quality)
 section: it compares each reference with GenBank deposits outside the
 library and gives the verdicts.
 
@@ -908,19 +908,14 @@ calibrated against reference-to-reference comparisons for TaxaAssign (posterior 
 
 Ecosystem: TaxaMatch -\> TaxaLikely -\> TaxaAssign
 
-See the [TaxaID README](https://github.com/kdlafferty/TaxaID) for
+See the [TaxaID README](../README.md) for
 ecosystem overview and installation instructions.
 
 ## Citation
 
 Lafferty, K.D., TaxaID: A modular R ecosystem for Bayesian taxonomic
-assignment: U.S. Geological Survey software, provisional release, not
-yet citable. <https://github.com/kdlafferty/TaxaID>
-
-The repository URL above is provisional; see the root TaxaID README.
-
-A citable version with a DOI will be released through the USGS software
-release process.
+assignment: U.S. Geological Survey software release,
+<https://doi.org/10.5066/P16BWWPS>.
 
 ## Software Requirements
 

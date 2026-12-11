@@ -7,7 +7,7 @@ editor_options:
 # TaxaAssign
 
 Bayesian taxonomic assignment from match scores and priors. Part of the
-[TaxaID](https://github.com/kdlafferty/TaxaID) ecosystem.
+[TaxaID](../README.md) ecosystem.
 
 ## Overview
 
@@ -372,19 +372,14 @@ assignments to TaxaFlag for quality screening.
 
 Ecosystem: TaxaLikely + TaxaExpect -\> TaxaAssign -\> TaxaFlag
 
-See the [TaxaID README](https://github.com/kdlafferty/TaxaID) for
+See the [TaxaID README](../README.md) for
 ecosystem overview and installation instructions.
 
 ## Citation
 
 Lafferty, K.D., TaxaID: A modular R ecosystem for Bayesian taxonomic
-assignment: U.S. Geological Survey software, provisional release, not
-yet citable. <https://github.com/kdlafferty/TaxaID>
-
-The repository URL above is provisional; see the root TaxaID README.
-
-A citable version with a DOI will be released through the USGS software
-release process.
+assignment: U.S. Geological Survey software release,
+<https://doi.org/10.5066/P16BWWPS>.
 
 ## Software Requirements
 

@@ -7,7 +7,7 @@ editor_options:
 # TaxaMatch
 
 Store and standardize biological match data for the
-[TaxaID](https://github.com/kdlafferty/TaxaID) ecosystem. Ingests raw
+[TaxaID](../README.md) ecosystem. Ingests raw
 match results from external classification tools and produces a
 canonical match object for input to TaxaLikely (likelihood conversion)
 or TaxaAssign (direct assignment).
@@ -644,19 +644,14 @@ TaxaMatch standardizes match data for two downstream paths: TaxaLikely
 
 Ecosystem: TaxaTools -\> TaxaMatch -\> TaxaLikely -\> TaxaAssign
 
-See the [TaxaID README](https://github.com/kdlafferty/TaxaID) for
+See the [TaxaID README](../README.md) for
 ecosystem overview and installation instructions.
 
 ## Citation
 
 Lafferty, K.D., TaxaID: A modular R ecosystem for Bayesian taxonomic
-assignment: U.S. Geological Survey software, provisional release, not
-yet citable. <https://github.com/kdlafferty/TaxaID>
-
-The repository URL above is provisional; see the root TaxaID README.
-
-A citable version with a DOI will be released through the USGS software
-release process.
+assignment: U.S. Geological Survey software release,
+<https://doi.org/10.5066/P16BWWPS>.
 
 ## Software Requirements
 

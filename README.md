@@ -329,16 +329,13 @@ section below for the finer-grained, object-level version.
 # Citation
 
 Lafferty, K.D., TaxaID: A modular R ecosystem for Bayesian taxonomic
-assignment: U.S. Geological Survey software, provisional release, not
-yet citable. <https://github.com/kdlafferty/TaxaID>
+assignment: U.S. Geological Survey software release,
+<https://doi.org/10.5066/P16BWWPS>.
 
 **Repository.** The official repository is `DOI-USGS/TaxaID` (U.S.
 Geological Survey); `https://github.com/kdlafferty/TaxaID` mirrors it and
 is the address to install from and to report issues at until the official
 repository is public.
-
-A citable version with a DOI will be released through the USGS software
-release process.
 
 Kevin D. Lafferty
 [![ORCID](https://img.shields.io/badge/ORCID-0000--0001--7583--4593-green)](https://orcid.org/0000-0001-7583-4593)
@@ -1156,8 +1153,8 @@ reference databases for metabarcoding sequencing data. *Molecular
 Ecology Resources*, 23(3), 725--738.
 
 Lafferty, K.D., TaxaID: A modular R ecosystem for Bayesian taxonomic
-assignment: U.S. Geological Survey software, provisional release, not
-yet citable. <https://github.com/kdlafferty/TaxaID>
+assignment: U.S. Geological Survey software release,
+<https://doi.org/10.5066/P16BWWPS>.
 
 Leray, M., Victor, B. C., Jeunen, G. J., & Robertson, D. R. (2026).
 Seeing Species Where They Are Not: Why eDNA Needs Better Taxonomic

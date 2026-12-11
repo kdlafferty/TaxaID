@@ -271,7 +271,7 @@ generate_report <- function(result,
       paste(format(cite[[2L]], style = "text"), collapse = " ")
     },
     error = function(e) {
-      "Lafferty, K. (2026). TaxaID: A Modular R Ecosystem for Bayesian Taxonomic Assignment. In preparation."
+      "Lafferty, K.D., TaxaID: A modular R ecosystem for Bayesian taxonomic assignment: U.S. Geological Survey software release, https://doi.org/10.5066/P16BWWPS"
     }
   )
 
