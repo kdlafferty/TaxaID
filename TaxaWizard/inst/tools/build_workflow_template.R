@@ -19,7 +19,8 @@
 # Run:  Rscript TaxaWizard/inst/tools/build_workflow_template.R
 # =============================================================================
 
-.libPaths(c(path.expand("~/Library/R/4.0/library"), .libPaths()))
+# An extra library path, if needed, comes from the environment (TAXAID_R_LIB).
+if (nzchar(Sys.getenv("TAXAID_R_LIB"))) .libPaths(c(path.expand(Sys.getenv("TAXAID_R_LIB")), .libPaths()))
 suppressMessages(library(TaxaWizard))
 
 ROOT <- Sys.getenv("TAXAID_ROOT", normalizePath("."))
