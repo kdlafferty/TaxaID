@@ -12,7 +12,7 @@ library(TaxaLikely)
 library(rentrez)
 
 # Set your email and (optionally) NCBI API key
-MY_EMAIL <- "lafferty@ucsb.edu"
+MY_EMAIL <- Sys.getenv("NCBI_EMAIL", unset = "your.email@example.org")
 MY_API_KEY <- Sys.getenv("ENTREZ_KEY", unset = NA_character_)
 if (is.na(MY_API_KEY) || !nzchar(MY_API_KEY)) MY_API_KEY <- NULL
 
