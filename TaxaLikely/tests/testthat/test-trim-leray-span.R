@@ -1,7 +1,8 @@
 # trim_to_amplicon() with coi-leray on a 365 bp primer-to-primer product, the length of the real Leray product
 # (D. melanogaster NC_001709.1 1834-2198; 754 of 761 CI GenBank references with both sites spanned 360-369 bp).
 # Written BEFORE the registry fix (2026-12-10): fails while coi-leray's amplicon_range is primer-inclusive (span 402-422).
-# Synthetic insert; the primers are concrete instances of the registered degenerate pair.
+# The first test uses the real D. melanogaster record; the second a synthetic insert between concrete instances of the
+# registered degenerate primers.
 
 .lr_rc <- function(x) as.character(Biostrings::reverseComplement(Biostrings::DNAString(x)))
 .lr_ins <- function(n, seed) { set.seed(seed); paste(sample(c("A", "C", "G", "T"), n, replace = TRUE), collapse = "") }
@@ -10,13 +11,16 @@
 .lr_f <- "GGAACAGGATGAACAGTATACCCCCC"   # GGWACWGGWTGAACWGTWTAYCCYCC, W = A, Y = C
 .lr_r <- "TAAACTTCAGGGTGACCAAAAAACCA"   # TAAACTTCAGGGTGACCAAARAAYCA, R = A, Y = C
 
-test_that("[new path] a 365 bp Leray product (313 bp insert) inside an over-length reference is extracted", {
+test_that("[new path] the real Drosophila melanogaster Leray product (365 bp) is extracted from a 965 bp reference", {
   skip_if_not_installed("Biostrings")
-  amp <- paste0(.lr_f, .lr_ins(313L, 31L), .lr_rc(.lr_r))
-  expect_identical(nchar(amp), 365L)
-  out <- .lr_trim(paste0(.lr_ins(300L, 32L), amp, .lr_ins(300L, 33L)))   # 965 bp > max_len 900
+  # GenBank U37541.1 (D. melanogaster mitochondrion, the source record of RefSeq NC_001709.1), positions 1534-2498, read
+  # from a local core_nt with blastdbcmd. mlCOIintF sits at 1834-1859 (1 mismatch), dgHCO2198's site at 2173-2198.
+  s <- readLines(test_path("fixtures", "leray_U37541_1534_2498.txt"))
+  expect_identical(nchar(s), 965L)
+  out <- .lr_trim(s)
   expect_true(out$amplicon_trimmed)
-  expect_identical(out$sequence, amp)
+  expect_identical(nchar(out$sequence), 365L)
+  expect_identical(out$sequence, substr(s, 301L, 665L))
 })
 
 test_that("[new path] the observed 359 bp product (307 bp insert) is extracted; a 420 bp product (368 bp insert) is not", {

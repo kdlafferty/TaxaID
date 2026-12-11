@@ -6,8 +6,11 @@
 \format{
 A named list. Each element is a list with \code{fwd}, \code{rev} (character,
 5'-3', IUPAC-degenerate bases allowed) and \code{amplicon_range} (integer
-vector \code{c(min_bp, max_bp)} as reported in the source publication -- note
-this may differ from the wider, deliberately generous bounds in
+vector \code{c(min_bp, max_bp)}: the insert between the two primers, primers
+EXCLUDED -- the trimming functions add both primers' lengths to it to get
+the primer-to-primer span they accept. A product length reported
+primer-inclusive is entered less the two primers' combined length. This
+may differ from the wider, deliberately generous bounds in
 \link{barcode_length_defaults}).
 }
 \usage{
@@ -153,11 +156,11 @@ no representation in \code{Biostrings::DNAString}'s IUPAC alphabet.
 confirmed against the real \emph{Drosophila melanogaster} mitogenome
 (NC_001709.1): unique hit at positions 1834-2198, a 365bp full PCR
 product -- 365 minus both primers' combined length (52bp) is exactly
-313bp, reconciling this measurement with the "313bp Leray fragment"
-figure ubiquitous in the metabarcoding literature, which refers to the
-primer-excluded interior, not the primer-inclusive product this registry
-reports (consistent with how \code{coi-folmer}'s 710bp is also
-primer-inclusive). \strong{Known limitations, from the literature (not
+313bp, the "313bp Leray fragment" of the metabarcoding literature, which
+is the primer-excluded insert; \code{amplicon_range} 298-318 bp is the 350-370
+bp product window less the 52 bp of primers. GenBank COI references
+carrying both sites span 359-399 bp primer to primer (inserts 307-347 bp,
+nearly all 308-317). \strong{Known limitations, from the literature (not
 independently re-verified here):} shorter fragments carry fewer
 phylogenetically informative sites than the full Folmer barcode, and
 resolve species less reliably as a result -- one direct comparison found
