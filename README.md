@@ -370,9 +370,9 @@ functions is using generative AI in its analysis, and should disclose
 that in its own products.
 
 In writing the code: the TaxaID source code was written with the
-assistance of Anthropic Claude models, used through Claude Code
-(Anthropic PBC, San Francisco, California), from 20 May 2026 to
-18 November 2026. The models, with the dates each was used, were:
+assistance of generative AI tools: Anthropic Claude large language
+models, used through Claude Code (Anthropic PBC, San Francisco,
+California), from 20 May 2026 to 10 December 2026. The models, with the dates each was used, were:
 
 - Claude Opus 4.6, 20-21 May 2026;
 - Claude Sonnet 4.6, 22 May-30 June 2026;
@@ -380,7 +380,7 @@ assistance of Anthropic Claude models, used through Claude Code
 - Claude Fable 5, 26 August-2 September 2026;
 - Claude Opus 5 (`claude-opus-5`), 2 September-16 November 2026;
 - Claude Fable 5.1 (`claude-fable-5-1`), 3 September-10 November 2026;
-- Claude Opus 5.5 (`claude-opus-5-5`), 24 September-18 November 2026;
+- Claude Opus 5.5 (`claude-opus-5-5`), 24 September-10 December 2026;
 - Claude Sonnet 5.5 (`claude-sonnet-5-5`), 2 October-18 November 2026,
   for review sub-sessions;
 - Claude Fable 5.2 (`claude-fable-5-2`), 13-18 November 2026, for review.
@@ -1059,7 +1059,7 @@ the U.S. Fish and Wildlife Service improve taxonomic assignment for
 metabarcoding studies of Great Lakes fish communities. Throughout, Joe
 Craine and Nick Schulte helped me understand how Jonah Ventures computes
 taxonomic assignment. Anthropic Claude models, used through Claude
-Code, were used from 20 May 2026 to 18 November 2026 to increase
+Code, were used from 20 May 2026 to 10 December 2026 to increase
 robustness, reduce redundancies, strengthen tests, and write and edit
 the documentation required to make TaxaID useful to others as an R
 package; the models and versions are listed under "Use of Large
