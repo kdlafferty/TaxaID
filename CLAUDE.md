@@ -76,8 +76,7 @@ report, which is never the committed copy.
   argument without the maintainer's explicit yes. New arguments go at the END of the
   formals, so main's ordered names stay an exact prefix of the branch's.
 - No dated, "Session N", "previously", "no longer" or "legacy" text in roxygen, README,
-  vignettes or NEWS. This file, `ecosystem_docs/` and `inst/*_review_response.md` may
-  carry history.
+  vignettes or NEWS. This file and `ecosystem_docs/` may carry history.
 - Decisions must be learned from the data; no rule hardcoded for a particular marker.
 - Minimise errors over species counts.
 - Check `git status` before `git add` in a shared repository, and never use bare
@@ -127,6 +126,5 @@ report, which is never the committed copy.
 `ecosystem_docs/ECOSYSTEM_WORKFLOW.md`, `GLOSSARY_overloaded_terms.md`,
 `RULES_OF_ENGAGEMENT_agents.md`, `EXTERNAL_DATA_SOURCES.md`,
 `STATISTICAL_COMPONENT_CATALOG.md`, `CONSENSUS_METHODS_COMPARISON.md`, plus
-`install_all.R`, `load_all.R` and `taxaid_root.R`. `usgs_release_review/` holds the WERC
-release materials, including the security posture written for the technical reviewer.
-Each package's `inst/*_review_response.md` keeps its own review history.
+`install_all.R`, `load_all.R` and `taxaid_root.R`. Review documents (the WERC
+release review and the per-package code reviews) are kept outside the repository.

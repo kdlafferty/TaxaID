@@ -57,8 +57,8 @@ that a test suite does not catch.
 12. **No dated or historical prose in user-facing documentation.** Roxygen,
     package READMEs and vignettes describe what the code does now, not what
     it used to do or when it changed. No "Session N", no "previously", no "no
-    longer", no "legacy", no measurement dates. `CLAUDE.md`, `ecosystem_docs/`
-    and `inst/*_review_response.md` are where history belongs.
+    longer", no "legacy", no measurement dates. `CLAUDE.md` and `ecosystem_docs/`
+    are where history belongs.
 
     **`NEWS.md` is exempt, because saying what changed is its job.** A release
     note may say "previously", "no longer" or "withdraws a documented
