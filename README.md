@@ -386,15 +386,9 @@ California), from 20 May 2026 to 10 December 2026. The models, with the dates ea
 - Claude Fable 5.2 (`claude-fable-5-2`), 13-18 November 2026, for review.
 
 They were used to write and revise code and tests, to review code, and
-to draft documentation. Nearly every non-merge commit names the
-model that contributed to it in a `Co-Authored-By` trailer -- 1,981 of
-2,043 at `5fa7df57`, counted with `git log --no-merges --grep`
-`='Co-Authored-By: Claude'`; a count of trailer lines rather than
-commits returns one more, because one commit names two models. No trailer
-names Sonnet 5.5 or Fable 5.2, so their use is taken from the Claude Code
-session records rather than checkable there.
-Four commits name "Claude Sonnet" without a version. Opus accounts for
-the largest share, more than half of the trailer lines. Because this assistance was
+to draft documentation. The models and dates above are taken from the
+Claude Code session records. Claude Opus accounts for the largest share
+of the work. Because this assistance was
 continuous rather than confined to particular functions, per-function
 annotation would imply a precision that does not exist, so this
 repository-level statement is the annotation. All of it was reviewed and tested before release: every
