@@ -134,8 +134,11 @@ resolve_barcode_lengths <- function(barcode_term, min_len = NULL,
 #'
 #' @format A named list. Each element is a list with `fwd`, `rev` (character,
 #'   5'-3', IUPAC-degenerate bases allowed) and `amplicon_range` (integer
-#'   vector `c(min_bp, max_bp)` as reported in the source publication -- note
-#'   this may differ from the wider, deliberately generous bounds in
+#'   vector `c(min_bp, max_bp)`: the insert between the two primers, primers
+#'   EXCLUDED -- the trimming functions add both primers' lengths to it to get
+#'   the primer-to-primer span they accept. A product length reported
+#'   primer-inclusive is entered less the two primers' combined length. This
+#'   may differ from the wider, deliberately generous bounds in
 #'   [barcode_length_defaults]).
 #'
 #' @section Verification method:
@@ -250,11 +253,11 @@ resolve_barcode_lengths <- function(barcode_term, min_len = NULL,
 #' confirmed against the real *Drosophila melanogaster* mitogenome
 #' (NC_001709.1): unique hit at positions 1834-2198, a 365bp full PCR
 #' product -- 365 minus both primers' combined length (52bp) is exactly
-#' 313bp, reconciling this measurement with the "313bp Leray fragment"
-#' figure ubiquitous in the metabarcoding literature, which refers to the
-#' primer-excluded interior, not the primer-inclusive product this registry
-#' reports (consistent with how `coi-folmer`'s 710bp is also
-#' primer-inclusive). **Known limitations, from the literature (not
+#' 313bp, the "313bp Leray fragment" of the metabarcoding literature, which
+#' is the primer-excluded insert; `amplicon_range` 298-318 bp is the 350-370
+#' bp product window less the 52 bp of primers. GenBank COI references
+#' carrying both sites span 359-399 bp primer to primer (inserts 307-347 bp,
+#' nearly all 308-317). **Known limitations, from the literature (not
 #' independently re-verified here):** shorter fragments carry fewer
 #' phylogenetically informative sites than the full Folmer barcode, and
 #' resolve species less reliably as a result -- one direct comparison found
@@ -348,37 +351,37 @@ barcode_primer_defaults <- list(
   "16s-palumbi" = list(
     fwd = "CGCCTGTTTATCAAAAACAT",
     rev = "CCGGTCTGAACTCAGATCACGT",
-    amplicon_range = c(500L, 590L)
+    amplicon_range = c(458L, 548L)
   ),
   "coi-folmer" = list(
     fwd = "GGTCAACAAATCATAAAGATATTGG",
     rev = "TAAACTTCAGGGTGACCAAAAAATCA",
-    amplicon_range = c(700L, 710L)
+    amplicon_range = c(649L, 659L)
   ),
   "coi-leray" = list(
     fwd = "GGWACWGGWTGAACWGTWTAYCCYCC",
     rev = "TAAACTTCAGGGTGACCAAARAAYCA",
-    amplicon_range = c(350L, 370L)
+    amplicon_range = c(298L, 318L)
   ),
   "cytb-kocher" = list(
     fwd = "CCATCCAACATCTCAGCATGATGAAA",
     rev = "CCCCTCAGAATGATATTTGTCCTCA",
-    amplicon_range = c(340L, 370L)
+    amplicon_range = c(289L, 319L)
   ),
   "rbcla" = list(
     fwd = "ATGTCACCACAAACAGAGACTAAAGC",
     rev = "GTAAAATCAAGTCCACCRCG",
-    amplicon_range = c(560L, 650L)
+    amplicon_range = c(514L, 604L)
   ),
   "matk-kim" = list(
     fwd = "CGTACAGTACTTTTGTGTTTACGAG",
     rev = "ACCCAGTCCATCTGGAAATCTTGGTTC",
-    amplicon_range = c(820L, 900L)
+    amplicon_range = c(768L, 848L)
   ),
   "trnl-taberlet" = list(
     fwd = "GGGCAATCCTGAGCCAA",
     rev = "CCATTGAGTCTCTGCACCTATC",
-    amplicon_range = c(49L, 182L)
+    amplicon_range = c(10L, 143L)
   ),
   "18s-v9" = list(
     fwd = "TTGTACACACCGCCCGTC",
