@@ -38,7 +38,6 @@ test_that("[regression] the primer sequences and the primer-exclusive entries ar
   expect_identical(barcode_primer_defaults[["mifish-u"]]$amplicon_range, c(163L, 185L))
   expect_identical(barcode_primer_defaults[["mifish-e"]]$amplicon_range, c(170L, 185L))
   expect_identical(barcode_primer_defaults[["18s-v9"]]$amplicon_range, c(85L, 200L))
-  for (k in c("wilder-rv", "wilder-lm", "wilder-wv", "wilder-lg", "wilder-lx"))
-    expect_true(is.integer(barcode_primer_defaults[[k]]$amplicon_range), info = k)
-  expect_identical(barcode_primer_defaults[["wilder-wv"]]$amplicon_range, c(66L, 95L))
+  # item6-clean: the wilder-* entries are not registered on this branch (Kevin 2026-12-12 "1a"), so their checks are left out.
+  expect_false(any(startsWith(names(barcode_primer_defaults), "wilder-")))
 })
