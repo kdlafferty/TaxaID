@@ -4,7 +4,7 @@
 
 Trains a hierarchical Bayesian model on reference-vs-reference match scores (DNA percent identity, image similarity, acoustic scores) and uses it to convert per-observation match scores into likelihoods. For each observation (observation_id), produces score_likelihood, score_likelihood_mean, and score_likelihood_sd across candidate taxa - the columns required by TaxaAssign. Also provides reference database quality tools: detecting mislabeled references and auditing taxonomic completeness. Part of the TaxaID ecosystem.
 
-Version 1.0.0. 33 exported function(s).
+Version 1.0.0. 34 exported function(s).
 
 ## Functions
 
@@ -869,6 +869,30 @@ Supply taxonomy_file instead of taxonomy when your taxonomy lives in a 2-column 
 - Positional (MIDORI2, plain SILVA): Kingdom;Phylum;Class;Order;Family;Genus;Species
 
 A single header row starting with Feature or feature is automatically detected and skipped.
+
+### reference_fetch_scope(match_df, priors = NULL, scope = c("hits", "pool"), rank = c("genus", "family"), in_stratum_only = FALSE, taxonomy = NULL, taxon_col = "taxon_name")
+
+Choose the Taxa a Reference Fetch Covers
+
+Builds the 'taxa' vector for 'fetch_ncbi_reference_sequences()'. With 'scope = "hits"' it returns the distinct, non-missing, non-empty values of 'match_df[[rank]]' in the order they first appear: the list the workflow template has always fetched. With 'scope = "pool"' it adds the genus or family of every species in the site prior table, so that a species the prior expects is referenced even when no read matched its genus or family.
+
+| Param | Required | Default | Doc |
+|---|---|---|---|
+| match_df | yes |  | Data frame of matches with a column named by rank. |
+| priors | no | NULL | Data frame of prior rows (for example the $priors element of TaxaExpect::estimate_kernel_priors()), with a column named by taxon_col, or NULL. |
+| scope | no | c("hits", "pool") | "hits" (default) or "pool". |
+| rank | no | c("genus", "family") | "genus" (default) or "family": the rank of the returned taxa. |
+| in_stratum_only | no | FALSE | Logical. TRUE keeps only pool rows whose prior_branch is "kernel_estimated", dropping "resident_undetected" and "transport" rows. Any other prior_branch value stops. |
+| taxonomy | no | NULL | Data frame with a column named by taxon_col and a column named by rank, one lineage per species. Required for "pool" when priors is given. |
+| taxon_col | no | "taxon_name" | Column of priors and taxonomy holding the species name. Default "taxon_name". |
+
+**Value:** Character vector of taxa at 'rank'. With 'scope = "pool"' and a prior table, 'attr(, "report")' is a data frame with one row per hit taxon ('from = "hits"', 'status = "hit"') and one per distinct pool species ('from = "pool"'), columns 'taxon', 'from', 'species', 'status', 'lineage'; a pool 'status' is '"added"', '"already_in_hits"', '"unmapped"' or '"not_kernel_estimated"', and 'lineage' is '"taxonomy"', '"genus_from_binomial"' or 'NA'. The report's attribute 'lineage_counts' gives 'genus_from_binomial' and 'genus_disagrees_binomial'.
+
+#### Details
+
+The pool's taxa come after the hits, sorted, each once. A pool species is placed in its genus or family by taxonomy. At rank = "genus", a binomial whose genus taxonomy leaves missing or empty takes the first word of its name, and a taxonomy genus that differs from that word is kept and counted. A family is never inferred. A species still without a taxon is listed in a message and in the report, and adds nothing.
+
+Inputs needed: a match table carrying a genus or family column. For "pool", also a prior table and a lineage table. Without a prior table the result is the "hits" list. The function makes no network call; a larger pool means more NCBI queries in the fetch that follows.
 
 ### report_likelihood(model, verbose = FALSE)
 
