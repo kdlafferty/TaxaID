@@ -15,16 +15,20 @@
 out_dir <- file.path("TaxaMatch", "inst", "extdata")
 stopifnot(dir.exists(out_dir))
 
-species <- c("Mytilus californianus", "Pisaster ochraceus", "Hemigrapsus nudus",
-             "Tegula funebralis", "Pollicipes polymerus")
-# Pinned accessions (one full-length COI record per species). NA = search.
-pinned <- c(NA, NA, NA, NA, NA)
+# Candidates in order of preference; the first five with a usable record are kept.
+species <- c("Mytilus californianus", "Pisaster ochraceus", "Strongylocentrotus purpuratus",
+             "Pollicipes polymerus", "Hemigrapsus nudus", "Tegula funebralis",
+             "Mytilus trossulus", "Pagurus samuelis")
+# Pinned accessions, one per species (NA = search). Filled after the first build.
+pinned <- rep(NA_character_, length(species))
 
 fetch_one <- function(sp, acc) {
   if (is.na(acc)) {
-    q <- sprintf('"%s"[Organism] AND (COI[Gene] OR COX1[Gene]) AND 1400:1700[SLEN]', sp)
-    ids <- rentrez::entrez_search("nuccore", q, retmax = 10)$ids
-    if (!length(ids)) stop("no full-length COI record found for ", sp)
+    # Records long enough to extend well past the region on both sides: a full
+    # COI gene or a mitogenome (Folmer-only records end at the region's 3' end).
+    q <- sprintf('"%s"[Organism] AND (COI[Gene] OR COX1[Gene]) AND 1200:20000[SLEN]', sp)
+    ids <- rentrez::entrez_search("nuccore", q, retmax = 5)$ids
+    if (!length(ids)) return(NULL)
   } else {
     ids <- acc
   }
@@ -38,21 +42,35 @@ fetch_one <- function(sp, acc) {
 
 refs <- NULL
 for (i in seq_along(species)) {
+  if (!is.null(refs) && nrow(refs) == 5L) break
   cand <- fetch_one(species[i], pinned[i])
+  Sys.sleep(0.5)
+  if (is.null(cand)) next
   cand <- cand[grepl("^[ACGT]+$", cand$sequence), , drop = FALSE]
+  if (!nrow(cand)) next
   # The region: the Leray COI amplicon, cut by in-silico PCR.
   cut <- TaxaLikely::trim_to_amplicon(
     data.frame(composite_id = cand$accession, sequence = cand$sequence, stringsAsFactors = FALSE),
     barcode_term = "COI-Leray", verbose = FALSE
   )
-  ok <- which(cand$accession %in% cut$composite_id)
-  if (!length(ok)) stop("no record for ", species[i], " carries the Leray region")
-  r <- cand[ok[1], ]
-  r$region <- toupper(cut$sequence[match(r$accession, cut$composite_id)])
-  refs <- rbind(refs, r)
-  Sys.sleep(0.5)
+  cand$region <- toupper(cut$sequence[match(cand$accession, cut$composite_id)])
+  # regexpr() takes one pattern, so locate each record's own region separately
+  cand$pos <- mapply(function(p, x) if (is.na(p)) NA_integer_ else as.integer(regexpr(p, x, fixed = TRUE)),
+                     cand$region, cand$sequence, USE.NAMES = FALSE)
+  # need the region on the plus strand with >= 300 bp 5' and >= 330 bp 3' of it
+  ok <- which(!is.na(cand$pos) & cand$pos > 300L &
+                nchar(cand$sequence) - (cand$pos + nchar(cand$region) - 1L) >= 330L)
+  if (!length(ok)) next
+  r <- cand[ok[1], c("accession", "species", "sequence", "region", "pos")]
+  # Keep a contig-sized window: 300 bp 5' of the region to 600 bp 3' of it.
+  w_start <- r$pos - 300L
+  w_end <- min(nchar(r$sequence), r$pos + nchar(r$region) - 1L + 600L)
+  r$sequence <- substr(r$sequence, w_start, w_end)
+  refs <- rbind(refs, r[, c("accession", "species", "sequence", "region")])
 }
-pos <- regexpr(refs$region, refs$sequence, fixed = TRUE)
+if (is.null(refs) || nrow(refs) < 5L) stop("fewer than 5 species with a usable COI record")
+pos <- mapply(function(p, x) as.integer(regexpr(p, x, fixed = TRUE)), refs$region, refs$sequence,
+              USE.NAMES = FALSE)
 stopifnot(all(pos > 0))
 refs$r_start <- as.integer(pos)
 refs$r_end <- refs$r_start + nchar(refs$region) - 1L
