@@ -97,3 +97,8 @@
   Release. A key that is not a Backbone integer, or an rgbif older than 3.8.4,
   stops the call rather than being reported per taxon as no common name and
   passed to the LLM.
+* `barcode_primer_defaults[["coi-leray"]]` uses the reverse primer published
+  with mlCOIintF by Leray et al. (2013), jgHCO2198 (Geller et al. 2013),
+  stored as `TANACYTCNGGRTGNCCRAARAAYCA` with each inosine as `N`. Meyer's
+  `dgHCO2198`, which binds the same site, missed the reverse site on public
+  COI records that jgHCO2198 finds.
