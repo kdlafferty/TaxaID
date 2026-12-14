@@ -372,18 +372,25 @@ that in its own products.
 In writing the code: the TaxaID source code was written with the
 assistance of generative AI tools: Anthropic Claude large language
 models, used through Claude Code (Anthropic PBC, San Francisco,
-California), from 20 May 2026 to 10 December 2026. The models, with the dates each was used, were:
+California; versions 2.1.276 to 2.1.330 in the session records, which
+are kept from 20 September 2026), from 20 May 2026 to 16 December 2026.
+The models, with the dates each was used, were:
 
 - Claude Opus 4.6, 20-21 May 2026;
 - Claude Sonnet 4.6, 22 May-30 June 2026;
 - Claude Sonnet 5 (`claude-sonnet-5`), 1 July-27 September 2026;
 - Claude Fable 5, 26 August-2 September 2026;
 - Claude Opus 5 (`claude-opus-5`), 2 September-16 November 2026;
-- Claude Fable 5.1 (`claude-fable-5-1`), 3 September-10 November 2026;
-- Claude Opus 5.5 (`claude-opus-5-5`), 24 September-10 December 2026;
-- Claude Sonnet 5.5 (`claude-sonnet-5-5`), 2 October-18 November 2026,
-  for review sub-sessions;
-- Claude Fable 5.2 (`claude-fable-5-2`), 13-18 November 2026, for review.
+- Claude Fable 5.1 (`claude-fable-5-1`), 3 September-14 December 2026;
+- Claude Opus 5.5 (`claude-opus-5-5`), 24 September-16 December 2026;
+- Claude Sonnet 5.5 (`claude-sonnet-5-5`), 2 October-14 December 2026,
+  for review sub-sessions and to draft one workflow script
+  (`TaxaMatch/inst/workflows/capture_contigs_workflow.R`, reviewed with
+  Claude Opus 5.5);
+- Claude Fable 5.2 (`claude-fable-5-2`), 12 November-13 December 2026,
+  for review and design advice;
+- Claude Haiku 5.5 (`claude-haiku-5-5`), 14 December 2026, in one
+  sub-session.
 
 They were used to write and revise code and tests, to review code, and
 to draft documentation. The models and dates above are taken from the
@@ -395,7 +402,9 @@ repository-level statement is the annotation. All of it was reviewed and tested 
 package carries a `testthat` suite, and each was checked with
 `R CMD check` before release. No AI tool is an author. The author
 reviewed the code and takes responsibility for it and the code was
-subject to a human code review as well.
+subject to a human code review as well. Any use of trade, firm, or
+product names is for descriptive purposes only and does not imply
+endorsement by the U.S. Government.
 
 In assisting the user: TaxaWizard has three ways for users to interface
 with LLMs to help write code and generate products.
@@ -1053,7 +1062,7 @@ the U.S. Fish and Wildlife Service improve taxonomic assignment for
 metabarcoding studies of Great Lakes fish communities. Throughout, Joe
 Craine and Nick Schulte helped me understand how Jonah Ventures computes
 taxonomic assignment. Anthropic Claude models, used through Claude
-Code, were used from 20 May 2026 to 10 December 2026 to increase
+Code, were used from 20 May 2026 to 16 December 2026 to increase
 robustness, reduce redundancies, strengthen tests, and write and edit
 the documentation required to make TaxaID useful to others as an R
 package; the models and versions are listed under "Use of Large
