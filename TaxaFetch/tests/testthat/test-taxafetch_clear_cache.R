@@ -3,10 +3,53 @@
 # Fully offline -- everything operates on tempfile() directories.
 
 test_that("taxafetch_clear_cache validates its arguments", {
+  d <- tempfile("empty_cache_")   # never the user's own cache directory
   expect_error(taxafetch_clear_cache(cache_dir = 1L), "cache_dir")
-  expect_error(taxafetch_clear_cache(older_than_days = -1), "older_than_days")
-  expect_error(taxafetch_clear_cache(older_than_days = "a"), "older_than_days")
-  expect_error(taxafetch_clear_cache(dry_run = "yes"), "dry_run")
+  expect_error(taxafetch_clear_cache(cache_dir = d, older_than_days = -1), "older_than_days")
+  expect_error(taxafetch_clear_cache(cache_dir = d, older_than_days = "a"), "older_than_days")
+  expect_error(taxafetch_clear_cache(cache_dir = d, dry_run = "yes"), "dry_run")
+})
+
+test_that("taxafetch_clear_cache validates its arguments BEFORE reading the cache directory", {
+  # A directory holding a non-cache file makes the listing stop; a bad argument must be reported first.
+  d <- tempfile("cache_")
+  dir.create(d)
+  on.exit(unlink(d, recursive = TRUE), add = TRUE)
+  writeLines("y", file.path(d, "not_a_cache_file.txt"))
+  expect_error(taxafetch_clear_cache(cache_dir = d, older_than_days = -1), "older_than_days")
+  expect_error(taxafetch_clear_cache(cache_dir = d, older_than_days = "a"), "older_than_days")
+  expect_error(taxafetch_clear_cache(cache_dir = d, dry_run = "yes"), "dry_run")
+  expect_error(taxafetch_clear_cache(cache_dir = d, force = NA), "force")
+})
+
+test_that("taxafetch_clear_cache lists and clears check_geographic_outliers()' verdict cache", {
+  # check_geographic_outliers() writes gbif_outlier_verdicts_<hash>.rds into the same default cache directory.
+  d <- tempfile("cache_")
+  dir.create(d)
+  on.exit(unlink(d, recursive = TRUE), add = TRUE)
+  f <- file.path(d, "gbif_outlier_verdicts_d226f03667cc5d8259fcaac069f42173.rds")
+  saveRDS(list(), f)
+  out <- taxafetch_clear_cache(cache_dir = d, dry_run = TRUE)
+  expect_identical(basename(out$path), basename(f))
+  expect_true(file.exists(f))
+  taxafetch_clear_cache(cache_dir = d, dry_run = FALSE)
+  expect_false(file.exists(f))
+})
+
+test_that("taxafetch_clear_cache lists and clears the GBIF count and species-classification caches", {
+  # fetch_gbif_occurrence_counts() and plan_gbif_fetch() write these into the same default cache directory.
+  d <- tempfile("cache_")
+  dir.create(d)
+  on.exit(unlink(d, recursive = TRUE), add = TRUE)
+  f1 <- file.path(d, "gbif_counts_0123456789abcdef.rds")
+  f2 <- file.path(d, "gbif_species_classification.rds")
+  saveRDS(list(), f1)
+  saveRDS(list(), f2)
+  out <- taxafetch_clear_cache(cache_dir = d, dry_run = TRUE)
+  expect_setequal(basename(out$path), basename(c(f1, f2)))
+  taxafetch_clear_cache(cache_dir = d, dry_run = FALSE)
+  expect_false(file.exists(f1))
+  expect_false(file.exists(f2))
 })
 
 test_that("taxafetch_clear_cache reports and no-ops on an empty/nonexistent cache dir", {

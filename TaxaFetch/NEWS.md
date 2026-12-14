@@ -27,3 +27,13 @@
   `fetch_gbif_occurrence_counts()` are checked the same way. Name matching
   needs rgbif 3.8.4 or later. The `get_keys_from_context()` cache key carries
   the checklist, so a row cached by a lookup that did not name it is not read.
+* `taxafetch_clear_cache()` recognises every file TaxaFetch writes to its
+  default cache directory, so it clears that directory without
+  `force = TRUE`. Behaviour change: besides the GBIF download zips, checkpoint
+  files, range polygons and literature results, it also clears the verdicts of
+  `check_geographic_outliers()` (`gbif_outlier_verdicts_*.rds`), the occurrence
+  counts of `fetch_gbif_occurrence_counts()` (`gbif_counts_*.rds`) and the
+  species classification of `fetch_gbif_occurrence_counts()` and
+  `plan_gbif_fetch()` (`gbif_species_classification.rds`); each is rebuilt on
+  the next call that needs it. It checks its arguments before reading the
+  directory.
