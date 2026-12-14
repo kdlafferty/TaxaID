@@ -21,12 +21,13 @@
 out_dir <- file.path("TaxaMatch", "inst", "extdata")
 stopifnot(dir.exists(out_dir))
 
-# One public mitochondrial genome per species, each carrying both primer sites.
-pinned <- c(
+# Public mitochondrial genomes per species, each carrying both primer sites; the
+# first one whose window is free of ambiguity codes is used.
+pinned <- list(
   "Pisaster ochraceus"            = "NC_042741.1",
   "Strongylocentrotus purpuratus" = "NC_001453.1",
   "Pollicipes polymerus"          = "NC_005936.1",
-  "Mytilus trossulus"             = "NC_007687.1"
+  "Mytilus trossulus"             = c("NC_007687.1", "AY823625.1", "GU936625.1", "HM462080.1")
 )
 fwd <- "GGWACWGGWTGAACWGTWTAYCCYCC"                    # mlCOIintF
 rev <- gsub("I", "N", "TAIACYTCIGGRTGICCRAARAAYCA")  # jgHCO2198, inosine read as N
@@ -41,8 +42,7 @@ parse_fa <- function(txt) {
 }
 
 refs <- NULL
-for (sp in names(pinned)) {
-  acc <- pinned[[sp]]
+use_record <- function(sp, acc) {
   x <- parse_fa(rentrez::entrez_fetch("nuccore", id = acc, rettype = "fasta"))
   Sys.sleep(0.5)
   s <- Biostrings::DNAString(gsub("[^ACGTRYSWKMBDHVN]", "N", x))
@@ -60,11 +60,23 @@ for (sp in names(pinned)) {
   w_end <- ins_end + 600L
   if (w_start < 1L || w_end > nchar(x)) stop(sprintf("%s %s: window runs off the record", sp, acc))
   win <- substr(x, w_start, w_end)
-  if (!grepl("^[ACGT]+$", win)) stop(sprintf("%s %s: ambiguity code inside the window", sp, acc))
+  if (!grepl("^[ACGT]+$", win)) {
+    cat(sprintf("%-30s %-12s ambiguity code inside the window; next record\n", sp, acc))
+    return(NULL)
+  }
   cat(sprintf("%-30s %-12s fwd@%d rev_end@%d span %d; window %d-%d\n", sp, acc,
               Biostrings::start(f), Biostrings::end(r), span, w_start, w_end))
-  refs <- rbind(refs, data.frame(accession = acc, species = sp, sequence = win,
-                                 region = substr(x, ins_start, ins_end), stringsAsFactors = FALSE))
+  data.frame(accession = acc, species = sp, sequence = win,
+             region = substr(x, ins_start, ins_end), stringsAsFactors = FALSE)
+}
+for (sp in names(pinned)) {
+  got <- NULL
+  for (acc in pinned[[sp]]) {
+    got <- use_record(sp, acc)
+    if (!is.null(got)) break
+  }
+  if (is.null(got)) stop(sprintf("%s: no pinned record has an unambiguous window", sp))
+  refs <- rbind(refs, got)
 }
 refs$r_start <- 151L
 refs$r_end <- refs$r_start + nchar(refs$region) - 1L
