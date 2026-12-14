@@ -77,6 +77,10 @@ INCLUDE_DOWNRANKING        <- TRUE                                   # Allow pos
 SCREEN_REFERENCE_ACCESSIONS <- FALSE                                  # Screen reference accessions for errors; off by default -- see the comment in Step 1 for why
 REVIEW_FLAGGED_REFERENCES  <- TRUE                                   # Send flagged accessions for LLM review
 REMOVE_INCONGRUENT_REFERENCES <- TRUE                                   # Drop references failing hierarchy congruence
+FETCH_SCOPE                <- "hits"                                 # Reference fetch: "hits" (families the matches hit) or "pool" (plus every prior species' family)
+FETCH_SCOPE_PRIORS         <- NULL                                   # Prior table saved from an earlier run, for FETCH_SCOPE = "pool"; NULL = hits only
+FETCH_SCOPE_TAXONOMY       <- NULL                                   # Lineage table (taxon_name, family) placing each prior species
+FETCH_SCOPE_IN_STRATUM     <- FALSE                                  # Pool: keep only kernel_estimated prior rows
 
 # sampling_group_col identifies the DETECTION PROCESS a record came from, not
 # a taxonomic group. Priors and kernel bandwidth are both estimated within it,
@@ -265,9 +269,31 @@ if (grepl("^mifish", .bt_lower))   .barcode_term <- "MiFish"
 if (grepl("^teleo",  .bt_lower))   .barcode_term <- "12S"
 if (grepl("^leray|^mlcoi", .bt_lower)) .barcode_term <- "COI"
 
-# Use families (not individual species) for a proper reference
-ref_families <- unique(taxa$family)
-ref_families <- ref_families[!is.na(ref_families) & nchar(ref_families) > 0L]
+# Use families (not individual species) for a proper reference.
+# FETCH_SCOPE: "hits" (default) fetches the families the matches hit.
+#   "pool" adds the family of every species in a prior table,
+#   FETCH_SCOPE_PRIORS, placed by the lineage table FETCH_SCOPE_TAXONOMY
+#   (columns taxon_name and family), so a species the prior expects is
+#   referenced even when no read matched its family. This path fetches
+#   references before it builds the prior, so "pool" needs a prior table saved
+#   from an earlier run (for example readRDS() of its $priors). Without one the
+#   list is the "hits" list. FETCH_SCOPE_IN_STRATUM = TRUE keeps only
+#   kernel_estimated prior rows. A larger pool means more NCBI queries.
+ref_families <- TaxaLikely::reference_fetch_scope(
+  taxa,
+  priors          = FETCH_SCOPE_PRIORS,
+  scope           = FETCH_SCOPE,
+  rank            = "family",
+  in_stratum_only = FETCH_SCOPE_IN_STRATUM,
+  taxonomy        = FETCH_SCOPE_TAXONOMY
+)
+if (!is.null(attr(ref_families, "report"))) {
+  .scope_report <- attr(ref_families, "report")
+  message("Fetch scope \"pool\": ", sum(.scope_report$status == "added"),
+          " pool species add ", length(ref_families) - sum(.scope_report$from == "hits"),
+          " families to the ", sum(.scope_report$from == "hits"), " the matches hit")
+  ref_families <- as.vector(ref_families)
+}
 message("Searching NCBI for families: ", paste(ref_families, collapse = ", "))
 
 # Extract species from input as priority taxa for the likelihood model.

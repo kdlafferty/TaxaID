@@ -676,5 +676,11 @@
     "code": "!is.na(out$taxon_name) & !out$taxon_name_rank %in% \"species\" &",
     "verdict": "fp",
     "reason": "a ring row's own rank tested against a rank word; taxon_name is only tested for NA, no name is compared"
+  },
+  {
+    "file": "TaxaLikely/R/reference_fetch_scope.R",
+    "code": "taxon <- tx$tx[match(species, tx$sp)]",
+    "verdict": "reviewed",
+    "reason": "places prior species in a caller-supplied lineage table keyed by the same taxon_col; only widens the reference fetch list, a miss falls back to the binomial's first word and is counted in attr(, \"report\"); no call or record is joined"
   }
 ]

@@ -502,6 +502,14 @@ match_reference_region <- function(reference_df,
     for (k in seq_along(todo)) {
       f <- fh[[k]]
       r <- rh[[k]]
+      # Prefer in-bounds hits. matchPattern() also reports partial sites that
+      # overhang a record end; with ONE-site anchoring such a hit is kept when
+      # it is the only one (it marks where a record that begins inside the
+      # primer starts), but it must not win over a full site further along.
+      f_in <- Biostrings::start(f) >= 1L & Biostrings::end(f) <= L[k]
+      if (any(f_in)) f <- f[f_in]
+      r_in <- Biostrings::start(r) >= 1L & Biostrings::end(r) <= L[k]
+      if (any(r_in)) r <- r[r_in]
       st <- en <- NA_integer_
       if (length(f)) {
         f1 <- which.min(Biostrings::start(f))

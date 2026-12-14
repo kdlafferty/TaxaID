@@ -1,13 +1,16 @@
 #' Extract the amplicon from one sequence via primer matching, trying both strands
 #'
-#' Duplicated (algorithm unchanged) from
-#' `TaxaLikely::.extract_amplicon_one()` (`TaxaLikely/R/trim_to_amplicon.R`)
-#' -- TaxaMatch must not depend on TaxaLikely (the ecosystem's documented
-#' dependency direction is TaxaMatch -> TaxaLikely, never the reverse), so
-#' this ~50-line helper is duplicated rather than reached for via `:::`.
-#' Mirrors the existing precedent between these exact two packages
-#' (`.parse_lat_lon()`, `.build_submission_batch_lookup()`/
-#' `.same_submission_batch()`).
+#' The ONE primer matcher of the ecosystem: `TaxaLikely::trim_to_amplicon()`
+#' calls it too (TaxaLikely imports TaxaMatch, the documented dependency
+#' direction), so a reference and a query are cut by the same rule.
+#'
+#' Only IN-BOUNDS primer hits count. With `max.mismatch > 0`,
+#' `Biostrings::matchPattern()` also reports "out of limits" hits that
+#' overhang an end of the sequence (the missing primer bases are counted as
+#' mismatches), so `start()` can be < 1 or `end()` past the sequence. A primer
+#' that is only partly present is not a primer site: such hits are dropped
+#' before the span is chosen, so a partial site at a sequence end neither
+#' stops `subseq()` nor masks a full site further along.
 #'
 #' Used by `evaluate_reference_accessions(barcode_term =)`:
 #' BLASTing a full-length over-length reference (e.g. a complete
@@ -72,14 +75,18 @@
     # matching every primer base for free -- confirmed empirically (see the
     # TaxaLikely original) that fixed = FALSE (both interpreted) produces
     # spurious matches across long N-runs.
+    seq_len <- length(subj)
     fwd_hits <- Biostrings::matchPattern(fwd_pattern, subj,
       max.mismatch = fwd_max_mm, fixed = "subject"
     )
+    # in-bounds hits only (see the documentation above)
+    fwd_hits <- fwd_hits[Biostrings::start(fwd_hits) >= 1L & Biostrings::end(fwd_hits) <= seq_len]
     if (length(fwd_hits) == 0L) next
 
     rev_hits <- Biostrings::matchPattern(rev_pattern_rc, subj,
       max.mismatch = rev_max_mm, fixed = "subject"
     )
+    rev_hits <- rev_hits[Biostrings::start(rev_hits) >= 1L & Biostrings::end(rev_hits) <= seq_len]
     if (length(rev_hits) == 0L) next
 
     fwd_start <- min(Biostrings::start(fwd_hits))
@@ -103,7 +110,6 @@
     # Treat an out-of-bounds/inverted span the same as "not found" rather
     # than letting subseq() error -- this strand's match is unusable either
     # way.
-    seq_len <- length(subj)
     if (fwd_start < 1L || rev_end > seq_len || fwd_start > rev_end) next
 
     amplicon_width <- rev_end - fwd_start + 1L

@@ -1,3 +1,15 @@
+# TaxaLikely (development version)
+
+* New `reference_fetch_scope()`: the taxa a reference fetch covers.
+  `scope = "hits"` (default) is the genera or families the matches hit, the
+  list the workflow template has always fetched. `scope = "pool"` adds the
+  genus or family of every species in a prior table, placed by a lineage
+  table, so a species the prior expects is referenced even when no read
+  matched its genus or family. `in_stratum_only = TRUE` keeps only
+  `kernel_estimated` prior rows. At genus rank a binomial whose lineage gives
+  no genus takes the first word of its name; families are never inferred. The
+  result carries `attr(, "report")`.
+
 # TaxaLikely 1.0.0
 
 * First public release.

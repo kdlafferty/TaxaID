@@ -12,7 +12,7 @@ reasoning behind them -- lives in the TaxaID_dev repository at
 `ecosystem_docs/session_notes/TaxaLikely_CLAUDE_2026-10.md`. This file carries current
 state only.
 
-## Exported functions (33)
+## Exported functions (34)
 
 | Function | Purpose |
 |---|---|
@@ -40,6 +40,7 @@ state only.
 | `match_reference_region` | Trim reference sequences to the region the study's ESVs cover |
 | `read_crabs_output` | Read a CRABS-formatted reference database |
 | `read_reference_fasta` | Read a local FASTA file into a reference data frame |
+| `reference_fetch_scope` | Choose the taxa a reference fetch covers (match hits, or plus the prior pool) |
 | `report_likelihood` | Generate a Report Section for Likelihood Estimation |
 | `restore_suppressed_candidates` | Restore candidates suppressed by upstream pipeline rules |
 | `subset_local_database` | Subset a Large Local Reference Database by Taxon |

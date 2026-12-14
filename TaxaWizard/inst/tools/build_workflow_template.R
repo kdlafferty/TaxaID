@@ -88,7 +88,11 @@ CONFIG <- list(
   invasive_watch_p_conc = list("INVASIVE_WATCH_P_CONC", "0.9",       "Concentration for watch-list evidence"),
   match_list_taxa   = list("MATCH_LIST_TAXA",   "NULL",              "Candidate taxa to evidence-price, or NULL"),
   taxonomy_lookup   = list("TAXONOMY_LOOKUP",   "NULL",              "Optional taxonomy table for evidence rows"),
-  plot_theta_surface_taxon = list("PLOT_THETA_SURFACE_TAXON", "NULL", "Taxon to render a prior field for, or NULL")
+  plot_theta_surface_taxon = list("PLOT_THETA_SURFACE_TAXON", "NULL", "Taxon to render a prior field for, or NULL"),
+  fetch_scope       = list("FETCH_SCOPE",       '"hits"',            "Reference fetch: \"hits\" (families the matches hit) or \"pool\" (plus every prior species' family)"),
+  fetch_scope_priors = list("FETCH_SCOPE_PRIORS", "NULL",            "Prior table saved from an earlier run, for FETCH_SCOPE = \"pool\"; NULL = hits only"),
+  fetch_scope_taxonomy = list("FETCH_SCOPE_TAXONOMY", "NULL",        "Lineage table (taxon_name, family) placing each prior species"),
+  fetch_scope_in_stratum = list("FETCH_SCOPE_IN_STRATUM", "FALSE",   "Pool: keep only kernel_estimated prior rows")
 )
 
 # Dataflow placeholders: resolved from the graph's own edge wiring, never typed.

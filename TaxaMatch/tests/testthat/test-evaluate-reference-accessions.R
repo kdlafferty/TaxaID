@@ -2320,7 +2320,7 @@ test_that("a Folmer-length COI query is marked over the Leray amplicon, and warn
 
 test_that("a correctly-sized Leray query is not marked and does not warn", {
   skip_if_not_installed("Biostrings")  # barcode_term trimming needs it (Bioconductor; Suggests)
-  SEQ <- strrep("ACGT", 83L) # 332 bp: inside the Leray amplicon span
+  SEQ <- paste0(strrep("ACGT", 78L), "A") # 313 bp: the published Leray insert (primers excluded)
   local_mocked_bindings(
     .fetch_reference_accession_records = function(accessions, want_sequence = TRUE,
                                                   ncbi_api_key = NULL, verbose = TRUE) {
@@ -2353,7 +2353,7 @@ test_that("a correctly-sized Leray query is not marked and does not warn", {
     barcode_term = "COI-Leray", cache_dir = NULL, verbose = FALSE
   )
   expect_false(isTRUE(out$query_over_amplicon))
-  expect_equal(out$query_len_submitted, 332L)
+  expect_equal(out$query_len_submitted, 313L)
 })
 
 test_that("query_over_amplicon is NA when no barcode_term fixes an amplicon", {
