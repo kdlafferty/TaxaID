@@ -41,7 +41,8 @@
 }
 
 .td_run <- function(...) suppressMessages(TaxaAssign::summarize_target_detections(...))
-.td_row <- function(res, taxon, group = "G1") res[res$group_id == group & res$target_taxon == taxon, , drop = FALSE]
+# The listed target's own row (a reported, uncounted call on the same taxon is a separate row with in_target_list FALSE).
+.td_row <- function(res, taxon, group = "G1") res[res$group_id == group & res$target_taxon == taxon & res$in_target_list, , drop = FALSE]
 
 # Eight replicates of one group: Pisaster ochraceus called in R1-R3, Mytilus californianus in R4-R8.
 .td_eight <- function() {
@@ -345,20 +346,37 @@ test_that("technical replicates are labelled as repeatability, and the output ha
   expect_setequal(nt$target_taxon, c("Pisaster ochraceus", "Mytilus californianus"))
 })
 
-test_that("it reads posterior_consensus() output as produced", {
+.td_gadus <- function(species_col) {
   pd <- data.frame(observation_id = c("S1", "S1", "S1", "S2", "S2"),
                    taxon_name = c("Gadus morhua", "Gadus chalcogrammus", "Gadus", "Gadus morhua", "Gadus chalcogrammus"),
                    taxon_name_rank = c("species", "species", "genus", "species", "species"),
                    hypothesis_type = "specific_candidate", genus = "Gadus", family = "Gadidae",
                    posterior_mean = c(0.95, 0.04, 0.01, 0.5, 0.5), posterior_point_est = c(0.95, 0.04, 0.01, 0.5, 0.5),
                    stringsAsFactors = FALSE)
+  if (species_col) pd$species <- ifelse(pd$taxon_name_rank == "species", pd$taxon_name, NA_character_)
   cons <- suppressMessages(suppressWarnings(posterior_consensus(pd, cumulative_threshold = 0.9, min_posterior = 0.05)))
   det <- data.frame(observation_id = c("S1", "S2"), group_id = "G", replicate_id = c("A", "B"), count = c(4, 6))
-  res <- .td_run(cons, det, posterior_df = pd, replicate_kind = "field",
-                 targets = data.frame(taxon_name = c("Gadus morhua", "Gadus chalcogrammus")))
-  expect_identical(.td_row(res, "Gadus morhua", "G")$status, "detected")
-  expect_equal(.td_row(res, "Gadus morhua", "G")$k_detected, 1L)
-  expect_identical(.td_row(res, "Gadus chalcogrammus", "G")$status, "clade_support_only")
+  list(cons = cons, res = .td_run(cons, det, posterior_df = pd, replicate_kind = "field",
+                                  targets = data.frame(taxon_name = c("Gadus morhua", "Gadus chalcogrammus"))))
+}
+
+test_that("it reads posterior_consensus() output: a species call is a detection", {
+  x <- .td_gadus(species_col = TRUE)
+  expect_identical(x$cons$consensus_rank[x$cons$observation_id == "S1"], "species")
+  expect_identical(.td_row(x$res, "Gadus morhua", "G")$status, "detected")
+  expect_equal(.td_row(x$res, "Gadus morhua", "G")$k_detected, 1L)
+  expect_identical(.td_row(x$res, "Gadus chalcogrammus", "G")$status, "clade_support_only")
+})
+
+test_that("it reads posterior_consensus() output: with no species column the call is genus, so clade support only", {
+  # twin of the test above: the same posteriors without a species column put no species rank in the rank system, so
+  # posterior_consensus() calls S1 at genus, and no species target may read as detected
+  x <- .td_gadus(species_col = FALSE)
+  expect_identical(x$cons$consensus_rank[x$cons$observation_id == "S1"], "genus")
+  for (sp in c("Gadus morhua", "Gadus chalcogrammus")) {
+    expect_identical(.td_row(x$res, sp, "G")$status, "clade_support_only")
+    expect_equal(.td_row(x$res, sp, "G")$k_detected, 0L)
+  }
 })
 
 test_that("with a registry, a target listed under a synonym is detected by its accepted taxon's call", {
