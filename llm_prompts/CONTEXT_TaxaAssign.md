@@ -4,7 +4,7 @@
 
 Estimates the posterior probability that a biological sample (sequence, image, sound) was produced by a particular taxon, using Bayes' theorem. Combines per-taxon likelihoods (from TaxaLikely) with spatial priors (from TaxaExpect) to compute posteriors via Monte Carlo simulation. Provides consensus taxonomy assignment at the appropriate rank (species, genus, family, etc.), empirical Bayes prior refinement, score-based consensus for comparison, and automated report generation. Part of the TaxaID ecosystem.
 
-Version 1.0.0. 13 exported function(s).
+Version 1.0.0. 14 exported function(s).
 
 ## Functions
 
@@ -522,6 +522,73 @@ rank_thresholds' inability to reliably separate a true species from its closest 
 #### Attributes
 
 attr(out, "report_params") is always set, recording the call's own parameterization for downstream reporting (e.g. TaxaAssign::generate_report()): min_score, max_gap, rank_thresholds, has_whitelist (logical, whether whitelist was supplied), consensus_mode, agreement_fraction, bracket_width (NA_real_ in "gap" mode), and bracket_fallback (NULL in "gap" mode).
+
+### summarize_target_detections(consensus, detections, posterior_df = NULL, registry = NULL, replicate_kind = NULL, targets = NULL, coverage = NULL, hop_flags = NULL)
+
+Summarise detections of a list of target taxa across groups and replicates
+
+Gives one answer per listed target taxon per group (a composite, a field sample, or any unit whose replicates are counted together): detected in k of n replicates, supported only at a coarser rank, evaluated with nothing found, or not evaluable, with the reason. A target that could not have been called never reads as "evaluated, 0". Calls not on the list follow as off-target rows, one per call at the rank it reached. Written for a hybridization-capture bait design, and usable with any target list and any data type (sequence, image, acoustic).
+
+| Param | Required | Default | Doc |
+|---|---|---|---|
+| consensus | yes |  | Data frame. posterior_consensus() output: one row per observation_id, with consensus_taxon and consensus_rank. Read when present: consensus_posterior, consensus_hypothesis_type, consensus_unreferenced_scope, consensus_unreferenced_scope_rank, consensus_scope_n_named, lineage_conflict. |
+| detections | yes |  | Data frame, one row per observation x replicate: observation_id, group_id, count, and optionally replicate_id. Without replicate_id each group is one replicate. A replicate is known only through its rows. Attribute "count_col" (as on a capture sequence table) is carried into the output's count_col. |
+| posterior_df | no | NULL | Data frame or NULL. compute_posterior() output, the source of each call's lineage (its rank columns) and of the referenced candidates. One of posterior_df and registry is required. |
+| registry | no | NULL | A frozen taxon registry (TaxaTools::freeze_taxon_registry()) or NULL. When given, lineage comes from the registry's tree and synonyms resolve to their accepted taxon. |
+| replicate_kind | no | NULL | "technical" or "field"; required when detections has replicate_id. Changes the wording and notes, never the numbers. |
+| targets | no | NULL | Data frame or NULL: taxon_name, optionally rank, and optionally any of kingdom, phylum, class, order, family, genus to place the name. Without it, only off-target rows are returned. |
+| coverage | no | NULL | NULL or the marker's TaxaLikely::audit_barcode_coverage() result (a list with census and unreferenced). Without it a target with no referenced candidate in posterior_df has has_reference = NA. |
+| hop_flags | no | NULL | NULL or TaxaFlag::flag_hopped_detections() output for the same detections (observation_id, replicate_id, validity_flag). Without it k_after_hop_removal is NA. |
+
+**Value:** A data frame, one row per group x target, then one per group x off-target call: 'group_id', 'target_taxon', 'target_rank', 'in_target_list', 'status', 'support_kind', 'k_detected', 'k_clade', 'k_after_hop_removal', 'n_evaluated', 'n_not_evaluated', 'replicate_kind', 'molecules' (summed counts of the supporting detections), 'molecules_by_replicate' ('"replicate:count"' joined by '"; "'), 'finest_rank_reached', 'max_consensus_posterior', 'scope_rank', 'scope_n_named', 'has_reference', 'count_col', 'note'. Attributes '"conservation"' (per group x target rank: 'molecules_on_target', 'molecules_off_target', 'molecules_uncalled', 'molecules_total') and '"notes"'.
+
+#### Details
+
+The function only reads posterior_consensus() calls and joins them to the detections. The target list and the off-target flag are reporting only: they never enter a likelihood, a prior, a posterior or a call.
+
+#### Rules
+
+- A replicate is evaluated when at least one of its observations has a non-NA consensus_taxon. A replicate with nothing called is counted in n_not_evaluated and never toward n_evaluated.
+
+- A call is the target or lies inside it (a species call under a genus target): the target is detected. support_kind says what the call landed on: "sequence" (a referenced candidate), "elimination" (a named row of any unreferenced type, unreferenced_species to unreferenced_class: the sequence settled that an unreferenced relative beats every referenced candidate in the scope, and the name came from the occurrence records of that scope, whose rank and number of named rows are in scope_rank and scope_n_named), "ring" (a generic unreferenced row named for its own clade), "rank_expanded", "unresolved_species", or "node" (a call on a node no single row names, such as a genus over several species).
+
+- A call is a coarser clade that contains the target: support at that rank only. With no detection in any replicate the target is clade_support_only. For a referenced target this is weak evidence against it, since a referenced species present would usually be called to species. An "unresolved_species" call counts as support for its genus only.
+
+- A call whose lineage_conflict is not NA may pool two taxa: it is reported in a row of status not_counted_lineage_conflict and never counted.
+
+- Lineages must agree at every rank where both the call and the target have a value, so a genus name used in two kingdoms supports only the target in its own kingdom. Give the target's kingdom (or another rank) as a column of targets to separate homonyms; a name whose lineage the inputs do not settle is not_evaluable_name_unresolved.
+
+- There is no minimum k. k_detected is reported raw and, with hop_flags, after removing detections flagged "invalid_index_hop" ("questionable_index_hop" is kept). Molecules per replicate are shown so a k resting on one molecule is visible.
+
+- Molecules are conserved per target rank: in the "conservation" attribute, molecules on targets of that rank, off them, and on observations with no counted call sum to the group's total. A molecule inside nested targets (a genus and one of its species) counts under each.
+
+#### Status
+
+- detected: At least one evaluated replicate has a call that is the target or lies inside it.
+
+- clade_support_only: No such call; at least one call is a coarser clade containing the target.
+
+- evaluated_0: No support, and the target has a reference.
+
+- not_evaluable_no_reference: No support, and the target has no reference, so it could not have been called on sequence evidence.
+
+- evaluated_0_reference_unknown: No support, and neither posterior_df nor coverage says whether the target has a reference (no coverage given, a genus the audit never enumerated, or a group whose lookup failed).
+
+- not_evaluated: No replicate of the group made any call.
+
+- not_evaluable_name_unresolved: The target's name or lineage did not resolve (no registry id, or a homonym the inputs do not separate).
+
+- not_counted_lineage_conflict: A call reported, not counted (see Rules).
+
+Zero rows note that zero calls cannot separate absent from present but not detected; for capture data, efficiency falls with divergence from the baits.
+
+#### Technical replicates
+
+With replicate_kind = "technical" (aliquots of one extract or composite), k of n measures the repeatability of capture and sequencing, not occupancy or prevalence, and k is never pooled across groups. Contamination shared by all aliquots cannot be seen by replication, and cross-talk among libraries made from one composite is unobservable without blanks or unrelated libraries on the run. The "notes" attribute says so.
+
+#### Cost
+
+Joins and a lineage test, O(observations x targets); seconds for thousands of observations and hundreds of targets. No network and no LLM calls.
 
 ### update_prior_from_consensus(result, consensus, confirmation_quantile = 0.9, confirmation_discount = 0.25, n_sims = 1000, detections = NULL, group_cols = "sample_id", marker_col = "marker", spatial_group_map = NULL, require_support_columns = TRUE, max_raise_factor = 2000)
 

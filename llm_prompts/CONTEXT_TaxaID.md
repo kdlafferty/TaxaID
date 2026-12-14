@@ -38,6 +38,7 @@ OUTPUT TYPES (what the user wants):
   - prior_map: Prior Map --Spatial prior probabilities as RDS or interactive map
   - likelihood_df: Likelihood Table --Per-hypothesis likelihood estimates saved as RDS, ready for TaxaAssign or standalone analysis
   - report: Pipeline Report --Per-stage markdown report for the whole run: each package reports on its own stage and assemble_report() stitches them into one document, with generate_report() adding an LLM-written Results narrative. This is how a run becomes reproducible prose rather than a pile of .rds files.
+  - target_report: Target Detection Report --Per group x listed target taxon (e.g. a bait design): detected in k of n replicates, clade support only, evaluated with nothing found, or not evaluable; off-target calls as rows
 
 ## Workflow graph (edges, grouped by output node)
 
@@ -160,6 +161,10 @@ that documents their signatures.
 ### -> report (Pipeline Report)
 - `run_to_report`: std_occurrences + priors + model_params + posteriors + consensus + reviewed -> `report` -- Assemble the per-stage pipeline report (requires: none)
   functions: report_fetch, report_habitat, report_priors, report_likelihood, report_assign, report_flags, assemble_report, generate_report (see CONTEXT_TaxaFetch.md, CONTEXT_TaxaHabitat.md, CONTEXT_TaxaExpect.md, CONTEXT_TaxaLikely.md, CONTEXT_TaxaAssign.md, CONTEXT_TaxaFlag.md, CONTEXT_TaxaTools.md)
+
+### -> target_report (Target Detection Report)
+- `consensus_to_target_report`: consensus + posteriors -> `target_report` -- Report detections of a target-taxon list (requires: none)
+  functions: summarize_target_detections (see CONTEXT_TaxaAssign.md)
 
 ## Canonical pipelines
 
