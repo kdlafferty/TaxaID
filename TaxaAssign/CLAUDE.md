@@ -28,6 +28,7 @@ state only.
 | `posterior_consensus` | Derive Consensus Taxonomy from a Posterior Dataframe |
 | `report_assign` | Generate a Report Section for Taxonomic Assignment |
 | `score_consensus` | Derive Consensus Taxonomy from Raw Match Scores |
+| `summarize_target_detections` | Summarise detections of a list of target taxa across groups and replicates |
 | `update_prior_from_consensus` | Update Priors from Consensus Assignments and Recompute Posteriors |
 
 ## Current behaviour worth knowing

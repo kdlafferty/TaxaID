@@ -144,6 +144,11 @@
         "id": "report",
         "label": "Pipeline Report",
         "description": "Per-stage markdown report for the whole run: each package reports on its own stage and assemble_report() stitches them into one document, with generate_report() adding an LLM-written Results narrative. This is how a run becomes reproducible prose rather than a pile of .rds files."
+      },
+      {
+        "id": "target_report",
+        "label": "Target Detection Report",
+        "description": "Per group x listed target taxon (e.g. a bait design): detected in k of n replicates, clade support only, evaluated with nothing found, or not evaluable; off-target calls as rows"
       }
     ]
   },
@@ -714,6 +719,25 @@
         "flag_watch_candidates"
       ],
       "snippet": "consensus_to_flagged.R",
+      "time_estimate": "seconds",
+      "requires": []
+    },
+    {
+      "id": "consensus_to_target_report",
+      "from": [
+        "consensus",
+        "posteriors"
+      ],
+      "to": "target_report",
+      "label": "Report detections of a target-taxon list",
+      "description": "Use this when the study was designed for a list of taxa (a hybridization-capture bait set, or any focal-species list) and the user wants one answer per listed taxon per composite or field sample. Reads the consensus calls and joins them to the per-replicate detections: detected in k of n replicates (support from a referenced sequence, an elimination among unreferenced relatives, or a ring), supported only at a coarser rank, evaluated with nothing found, or not evaluable with the reason (no reference, reference unknown, name unresolved). Off-target calls follow as rows with in_target_list = FALSE at the rank each reached. Reporting only: the target list never enters a likelihood, prior, posterior or call. Optional: the coverage audit (reference status) and flag_hopped_detections() output (k after index-hop removal).",
+      "packages": [
+        "TaxaAssign"
+      ],
+      "functions": [
+        "summarize_target_detections"
+      ],
+      "snippet": "consensus_to_target_report.R",
       "time_estimate": "seconds",
       "requires": []
     },
