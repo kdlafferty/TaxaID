@@ -88,7 +88,6 @@ exclusions: list(
     "inst/workflows/score_image_workflow.R" = list(commented_code_linter = Inf, line_length_linter = Inf),
     "inst/workflows/blast_sequences_workflow.R" = list(commented_code_linter = Inf),
     "inst/workflows/score_acoustic_workflow.R" = list(commented_code_linter = Inf, line_length_linter = Inf),
-    "inst/extra_functions_review_inputs.R" = list(commented_code_linter = Inf, line_length_linter = Inf),
     "vignettes/match-standardization.Rmd" = list(commented_code_linter = Inf),
     "tests/testthat/test-local-corroboration.R" = list(commented_code_linter = Inf, line_length_linter = Inf),
     "tests/testthat/test-trim-query-to-amplicon.R" = list(commented_code_linter = Inf, line_length_linter = Inf),

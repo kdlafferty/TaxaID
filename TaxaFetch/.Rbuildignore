@@ -14,7 +14,6 @@
 ^taxaid_methods_.*\.md$
 ^taxaid_workflow_.*\.R$
 ^.*\.bak_.*$
-^inst/extra_functions_review_inputs\.R$
 ^inst/test_overwrite_cache_manual\.R$
 # The per-package review correspondence: the reviewer comments and our
 # responses. They stay in the repository as the record of the review, but
