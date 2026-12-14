@@ -62,3 +62,7 @@
   prior table), `FETCH_SCOPE_PRIORS`, `FETCH_SCOPE_TAXONOMY` and
   `FETCH_SCOPE_IN_STRATUM`. With the defaults the generated script fetches
   the same families as before.
+* New workflow-graph step `consensus_to_target_report` (output node
+  `target_report`, snippet `inst/graph/snippets/consensus_to_target_report.R`)
+  that reports a target-taxon list, such as a bait design, through
+  `TaxaAssign::summarize_target_detections()`.
