@@ -27,6 +27,9 @@
   `fetch_gbif_occurrence_counts()` are checked the same way. Name matching
   needs rgbif 3.8.4 or later. The `get_keys_from_context()` cache key carries
   the checklist, so a row cached by a lookup that did not name it is not read.
+
+## Changes since the first 1.0.0 build (19 November 2026)
+
 * `taxafetch_clear_cache()` recognises every file TaxaFetch writes to its
   default cache directory, so it clears that directory without
   `force = TRUE`. Behaviour change: besides the GBIF download zips, checkpoint
