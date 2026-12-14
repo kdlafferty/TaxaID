@@ -40,7 +40,7 @@ to prevent double-counting after expansion.
 }
 \note{
 For a fully runnable, non-\verb{\dontrun{}} demonstration, see
-\code{inst/review_function_inputs.R} Section 6 in the package source.
+\code{inst/example_function_inputs.R} Section 6 in the package source.
 }
 \examples{
 \dontrun{

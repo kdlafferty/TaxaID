@@ -1,19 +1,20 @@
 # ==============================================================================
-# review_function_inputs.R
+# example_function_inputs.R
 # TaxaLikely -- small, ready-to-run inputs for the exported functions
 #
 # PURPOSE
 # -------
-# Prepared for external code review: gives the reviewer a concrete, small
-# input for the package's exported functions so each can actually be
-# run/tested, without having to reverse-engineer arguments from source or from
-# production workflows that fetch/train on thousands of real sequences.
+# Gives a concrete, small input for the package's exported functions so
+# each can actually be run, without having to reverse-engineer arguments from
+# source or from production workflows that fetch/train on thousands of real
+# sequences.
 #
-# Seven of the 33 exports have no section below: annotate_reference_support,
+# Eight of the 34 exports have no section below: annotate_reference_support,
 # check_cross_genus_sampling_noise, compute_rank_thresholds,
 # estimate_sequence_matrix_size, match_reference_region,
-# suggest_unreferenced_species and taxalikely_clear_cache. All seven are
-# exercised by the test suite, which is where to find a worked input.
+# reference_fetch_scope, suggest_unreferenced_species and
+# taxalikely_clear_cache. All eight are exercised by the test suite, which is
+# where to find a worked input.
 #
 # Inputs are pulled from three sources, cheapest first:
 #   1. Existing testthat fixtures (already validated, fully offline) -- the
@@ -35,7 +36,7 @@
 #
 # Run OFFLINE/OFFLINE+BIOC/NETWORK sections freely -- none need credentials.
 # The one NETWORK+AUTH section (Xeno-canto) is guarded by RUN_XC_FETCH below,
-# default FALSE, since a reviewer is unlikely to have their own XC_API_KEY.
+# default FALSE, since most users will not have their own XC_API_KEY.
 #
 # FIXTURE NOTE: audit_inat_coverage(), identify_confident_observations() and
 # infer_exclude_predicted() reached this file and their own test files in the
@@ -180,7 +181,7 @@ ref_subset
 # primer site at all (see this package's own "Known Footguns" note on the
 # Sebastes/Paralabrax 0%-rescue finding) -- so a synthetic over-length
 # sequence built around the real, literature-verified MiFish-U primer pair is
-# used here instead, guaranteeing a real, deterministic rescue for review.
+# used here instead, guaranteeing a real, deterministic rescue.
 mf_fwd <- "GTCGGTAAAACTCGTGCCAGC"
 mf_rev <- "CATAGTGGGGTATCTAATCCCAGTTTG"
 mf_rev_rc <- as.character(Biostrings::reverseComplement(Biostrings::DNAString(mf_rev)))

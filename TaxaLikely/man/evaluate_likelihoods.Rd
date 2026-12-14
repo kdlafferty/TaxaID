@@ -364,7 +364,7 @@ species-level training data).
 }
 \note{
 For a fully runnable, non-\verb{\dontrun{}} demonstration (including how
-\code{match_df}/\code{model} are derived), see \code{inst/review_function_inputs.R}
+\code{match_df}/\code{model} are derived), see \code{inst/example_function_inputs.R}
 Section 6 in the package source.
 }
 \section{Confusion risk}{

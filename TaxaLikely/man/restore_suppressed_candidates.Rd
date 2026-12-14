@@ -331,7 +331,7 @@ way (no purpose distinction applies without real score evidence).
 }
 \note{
 For a fully runnable, non-\verb{\dontrun{}} demonstration, see
-\code{inst/review_function_inputs.R} Section 9 in the package source.
+\code{inst/example_function_inputs.R} Section 9 in the package source.
 }
 \section{Measured restored scores}{
 

@@ -34,7 +34,7 @@ Returns the summary tables invisibly for programmatic access.
 }
 \note{
 For a fully runnable, non-\verb{\dontrun{}} demonstration (including how
-\code{ref_matrix} is derived), see \code{inst/review_function_inputs.R}
+\code{ref_matrix} is derived), see \code{inst/example_function_inputs.R}
 Section 11 in the package source.
 }
 \examples{

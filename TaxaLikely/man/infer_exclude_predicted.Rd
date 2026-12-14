@@ -80,7 +80,7 @@ This is safer than \code{ep \%||\% TRUE} because \code{\%||\%} replaces
 }
 \note{
 For a fully runnable, non-\verb{\dontrun{}} demonstration (including how
-\code{match_obj} is derived), see \code{inst/review_function_inputs.R} Section 7
+\code{match_obj} is derived), see \code{inst/example_function_inputs.R} Section 7
 in the package source.
 }
 \examples{

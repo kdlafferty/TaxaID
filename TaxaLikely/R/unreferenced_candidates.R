@@ -42,7 +42,7 @@
 #' @seealso [assign_scores()]
 #'
 #' @note For a fully runnable, non-`\dontrun{}` demonstration (including how
-#'   `match_df` is derived), see `inst/review_function_inputs.R` Section 3
+#'   `match_df` is derived), see `inst/example_function_inputs.R` Section 3
 #'   in the package source.
 #'
 #' @examples

@@ -1729,7 +1729,7 @@ utils::globalVariables(c(
 #' @seealso [train_likelihood_model()], [filter_top_hypotheses()]
 #'
 #' @note For a fully runnable, non-`\dontrun{}` demonstration (including how
-#'   `match_df`/`model` are derived), see `inst/review_function_inputs.R`
+#'   `match_df`/`model` are derived), see `inst/example_function_inputs.R`
 #'   Section 6 in the package source.
 #'
 #' @examples
@@ -2235,7 +2235,7 @@ evaluate_likelihoods <- function(match_df,
 #' @seealso [evaluate_likelihoods()]
 #'
 #' @note For a fully runnable, non-`\dontrun{}` demonstration, see
-#'   `inst/review_function_inputs.R` Section 6 in the package source.
+#'   `inst/example_function_inputs.R` Section 6 in the package source.
 #'
 #' @examples
 #' \dontrun{
