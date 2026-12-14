@@ -859,10 +859,6 @@ Detailed, runnable workflow scripts are provided in each package's
 | Build priors | TaxaExpect | `inst/workflows/generate_priors_workflow.R` |
 | Bayesian assignment | TaxaAssign | `inst/TaxaAssign_bayesian_workflow.R` |
 
-For a step-by-step map of the full pipeline (inputs, outputs, and save
-conventions across all packages) see
-[ECOSYSTEM_WORKFLOW.md](ecosystem_docs/ECOSYSTEM_WORKFLOW.md).
-
 # Caching and resources {#caching-and-resources}
 
 Debugging complex workflows is made tractable because slow or metered

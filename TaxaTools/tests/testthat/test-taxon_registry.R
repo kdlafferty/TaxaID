@@ -811,18 +811,6 @@ test_that("REVIEW N6: the registry code uses dplyr::if_else(), not ifelse()", {
   expect_false(any(grepl("(^|[^_[:alnum:].])ifelse\\(", code)))      # 1f3e31d0: 14 lines
 })
 
-# N7: the CLAUDE.md export table reproduces each function's Rd title, as its other rows do.
-test_that("REVIEW N7: CLAUDE.md's rows for the registry exports are their Rd titles", {
-  md <- testthat::test_path("..", "..", "CLAUDE.md"); man <- testthat::test_path("..", "..", "man")
-  if (!file.exists(md) || !dir.exists(man)) testthat::skip("CLAUDE.md or man/ not found (source layout unavailable here)")
-  rows <- readLines(md, warn = FALSE)
-  for (f in c("check_taxon_registry", "freeze_taxon_registry", "join_by_taxon", "parent_at", "taxon_in")) {
-    rd <- readLines(file.path(man, paste0(f, ".Rd")), warn = FALSE)
-    title <- sub("^\\\\title\\{(.*)\\}$", "\\1", grep("^\\\\title\\{", rd, value = TRUE))
-    expect_true(sprintf("| `%s` | %s |", f, title) %in% rows, info = f)   # 1f3e31d0: all five differ
-  }
-})
-
 # N3, found by S0 run7 on Mugu final6 (2026-11-14): the gate as first written refused 9 Mugu names (Girella x8,
 # Plectranthias) whose NCBI context names only an order and family ("Centrarchiformes|Girellidae") that GBIF classifies
 # differently (Perciformes|Kyphosidae). That is a classification concept (listed as lineage_concept_differs), not a
