@@ -79,8 +79,11 @@ test_that("each fixture contig gets the trim_path its role predicts, with and wi
     expect_identical(unname(path[nm[3]]), "short_of_region", info = bt)
     expect_lt(unname(cov[nm[3]]), cutoff)
     expect_gte(unname(cov[nm[5]]), cutoff)
-    # wholly 3' of the region: no homology to any ESV
-    expect_identical(unname(path[nm[7:8]]), rep("not_placed", 2), info = bt)
+    # wholly 3' of the region: never placed. Whether such a row reads "not_placed" or "short_of_region" depends on
+    # the call's homology threshold, which is low with few references (match_reference_region(), section "Batch
+    # dependence"), so the test asserts only that it is unplaced and covers less than the cutoff.
+    expect_true(all(path[nm[7:8]] %in% c("not_placed", "short_of_region")), info = bt)
+    expect_true(all(is.na(cov[nm[7:8]]) | cov[nm[7:8]] < cutoff), info = bt)
   }
 })
 
@@ -107,7 +110,7 @@ test_that("the summary conserves every contig and count, and a sample with nothi
   expect_setequal(unique(sm$sampleID), c("S1", "S2", "S3"))
   s3 <- sm[sm$sampleID == "S3", ]
   expect_equal(sum(s3$n_contigs[s3$scored_by_taxaid]), 0)
-  expect_equal(sum(s3$n_contigs[s3$trim_path == "not_placed"]), 2)
+  expect_equal(sum(s3$n_contigs[!s3$scored_by_taxaid]), 2)
   # every sample x trim_path combination is present
   expect_equal(nrow(sm), 3L * length(unique(sm$trim_path)))
 })
