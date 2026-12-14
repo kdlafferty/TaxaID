@@ -951,7 +951,7 @@ point_id: If a point_id column already exists in any input frame it will be over
 
 Report and clear TaxaFetch's on-disk cache
 
-TaxaFetch caches GBIF download zips ('download_gbif_occurrences()'), checkpoint files ('fetch_gbif_occurrences()'), iNaturalist range polygons ('check_inat_range()'), and (if enabled) OpenAlex literature results ('search_literature()') under a persistent, user-level cache directory. None of these expire automatically - GBIF zips in particular are permanent until removed by hand. This function reports how much space the cache is using and, unless 'dry_run = TRUE', removes it.
+TaxaFetch caches GBIF download zips ('download_gbif_occurrences()'), checkpoint files ('fetch_gbif_occurrences()'), iNaturalist range polygons ('check_inat_range()'), geographic-outlier verdicts ('check_geographic_outliers()'), GBIF occurrence counts and species classifications ('fetch_gbif_occurrence_counts()', 'plan_gbif_fetch()'), and (if enabled) OpenAlex literature results ('search_literature()') under a persistent, user-level cache directory. None of these expire automatically - GBIF zips in particular are permanent until removed by hand. This function reports how much space the ...
 
 | Param | Required | Default | Doc |
 |---|---|---|---|

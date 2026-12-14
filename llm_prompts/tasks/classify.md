@@ -8,6 +8,7 @@ Identify the user's **input type** (what data they have) and **output type** (wh
 
 INPUT TYPES (what the user starts with):
   - sequences: Raw Sequences --DADA2 sequence table, FASTA file, or DNAStringSet
+  - capture_contigs: Capture Contigs --Hybridization-capture (bait-set) contigs assembled by a capture pipeline: one row per sample x contig with sampleID, contig_name, rel_abund and contig_sequence (e.g. a Jonah Ventures jonah.baits <run>_tax_table.tsv), optionally with contig_umis.tsv. Not amplicon ESV tables (those are sequences).
   - match_df: Match Data --Standardized R data frame already in memory with observation_id, score, and taxonomy columns. Use this ONLY if data is already read into R. Raw BirdNET CSV files = birdnet_detections. Raw image classifier files = image_classifier_output.
   - taxa: Taxon List --Data frame with taxonomy rank columns (e.g. data.frame(family = 'Gobiidae') or data.frame(species = c('Eucyclogobius newberryi', 'Clevelandia ios'))). Column names encode taxonomic rank for GBIF lookups.
   - consensus_df: Consensus Table --Pre-existing consensus assignments (one row per sample)

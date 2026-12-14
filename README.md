@@ -1020,11 +1020,11 @@ describe each in full.
 | TaxaFetch   | 33                 | 30         | Yes      |
 | TaxaHabitat | 15                 | 13         | Yes      |
 | TaxaMatch   | 30                 | 24         | Yes      |
-| TaxaLikely  | 34                 | 53         | Yes      |
+| TaxaLikely  | 34                 | 54         | Yes      |
 | TaxaExpect  | 17                 | 20         | Yes      |
 | TaxaAssign  | 13                 | 36         | Yes      |
 | TaxaFlag    | 17                 | 25         | Yes      |
-| TaxaWizard  | 9                  | 12         | No       |
+| TaxaWizard  | 9                  | 13         | No       |
 
 **Export surface: 233 = 228 functions + 5 data objects.** The per-package counts
 above are checked against the packages themselves whenever the test suite is run
