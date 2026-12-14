@@ -97,6 +97,25 @@
   Release. A key that is not a Backbone integer, or an rgbif older than 3.8.4,
   stops the call rather than being reported per taxon as no common name and
   passed to the LLM.
+## Changes since the first 1.0.0 build (19 November 2026)
+
+* `barcode_primer_defaults`: `amplicon_range` is now the insert between the
+  primers, primers excluded, for every entry, as `trim_to_amplicon()`,
+  `TaxaMatch::trim_query_to_amplicon()` and
+  `TaxaMatch::evaluate_reference_accessions()` assume: they add both primers'
+  lengths to it to get the primer-to-primer span they accept. Seven entries
+  were stored primer-inclusive, so the primers were counted twice and the
+  accepted span was too long by the pair's combined primer length (39-52 bp).
+  Each is now its old window less that length: `coi-folmer` 649-659,
+  `coi-leray` 298-318, `cytb-kocher` 289-319, `16s-palumbi` 458-548,
+  `rbcla` 514-604, `matk-kim` 768-848, `trnl-taberlet` 10-143. Under the old
+  values every product of the published length was rejected for
+  `coi-folmer`, `coi-leray` and `cytb-kocher`, and the shorter part of the
+  published range for the other four. Affected: trimming with one of these
+  seven primer sets without explicit length bounds; a reference set rebuilt
+  from the same records now keeps records the old window dropped.
+  `mifish-u`, `mifish-e`, `18s-v9` and the `wilder-*` entries were already
+  primer-exclusive and are unchanged.
 * `barcode_primer_defaults[["coi-leray"]]` uses the reverse primer published
   with mlCOIintF by Leray et al. (2013), jgHCO2198 (Geller et al. 2013),
   stored as `TANACYTCNGGRTGNCCRAARAAYCA` with each inosine as `N`. Meyer's
