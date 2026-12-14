@@ -134,7 +134,7 @@ unsequenced species, and its generic row is relabelled (or zeroed).
 \note{
 For a fully runnable, non-\verb{\dontrun{}} demonstration (including how
 \code{result}/\code{unreferenced_species_result} are derived), see
-\code{inst/review_function_inputs.R} Section 7 in the package source.
+\code{inst/example_function_inputs.R} Section 7 in the package source.
 }
 \section{Withheld rows}{
 

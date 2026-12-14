@@ -277,7 +277,7 @@ rank for more robust estimation.
 }
 \note{
 For a fully runnable, non-\verb{\dontrun{}} demonstration (including how
-\code{reference_df} is derived), see \code{inst/review_function_inputs.R}
+\code{reference_df} is derived), see \code{inst/example_function_inputs.R}
 Section 2 in the package source.
 }
 \section{Model structure}{

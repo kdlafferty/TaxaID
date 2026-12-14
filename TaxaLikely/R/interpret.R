@@ -36,7 +36,7 @@ utils::globalVariables(c(
 #' @seealso [train_likelihood_model()], [evaluate_likelihoods()]
 #'
 #' @note For a fully runnable, non-`\dontrun{}` demonstration (including how
-#'   `ref_matrix` is derived), see `inst/review_function_inputs.R`
+#'   `ref_matrix` is derived), see `inst/example_function_inputs.R`
 #'   Section 11 in the package source.
 #'
 #' @examples

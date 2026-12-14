@@ -67,7 +67,7 @@ databases such as SILVA SSU, MIDORI2, or Greengenes2.
 For a fully runnable, non-\verb{\dontrun{}} demonstration using a small
 synthetic FASTA + taxonomy fixture (real multi-gigabyte databases like
 SILVA/PR2/MIDORI2 aren't practical to bundle for a doc example), see
-\code{inst/review_function_inputs.R} Section 1 in the package source.
+\code{inst/example_function_inputs.R} Section 1 in the package source.
 }
 \section{Supported database formats}{
 

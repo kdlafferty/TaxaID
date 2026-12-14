@@ -28,7 +28,7 @@ into \code{TaxaTools::assemble_report()} for a unified pipeline report.
 }
 \note{
 For a fully runnable, non-\verb{\dontrun{}} demonstration (including how
-\code{model} is derived), see \code{inst/review_function_inputs.R} Section 12 in
+\code{model} is derived), see \code{inst/example_function_inputs.R} Section 12 in
 the package source.
 }
 \examples{

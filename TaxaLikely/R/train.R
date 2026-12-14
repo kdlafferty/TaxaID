@@ -1074,7 +1074,7 @@ utils::globalVariables(c(
 #' @seealso [evaluate_likelihoods()], [interpret_model()]
 #'
 #' @note For a fully runnable, non-`\dontrun{}` demonstration (including how
-#'   `reference_df` is derived), see `inst/review_function_inputs.R`
+#'   `reference_df` is derived), see `inst/example_function_inputs.R`
 #'   Section 2 in the package source.
 #'
 #' @examples

@@ -49,7 +49,7 @@ The expanded data frame is passed to \code{\link[=assign_scores]{assign_scores()
 }
 \note{
 For a fully runnable, non-\verb{\dontrun{}} demonstration (including how
-\code{match_df} is derived), see \code{inst/review_function_inputs.R} Section 3
+\code{match_df} is derived), see \code{inst/example_function_inputs.R} Section 3
 in the package source.
 }
 \examples{

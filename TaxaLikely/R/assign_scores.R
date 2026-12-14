@@ -89,7 +89,7 @@ utils::globalVariables(c(
 #' @seealso [unreferenced_candidates()], [evaluate_likelihoods()]
 #'
 #' @note For a fully runnable, non-`\dontrun{}` demonstration (including where
-#'   `match_df`/`hyp_df` come from), see `inst/review_function_inputs.R`
+#'   `match_df`/`hyp_df` come from), see `inst/example_function_inputs.R`
 #'   Section 3 in the package source.
 #'
 #' @examples

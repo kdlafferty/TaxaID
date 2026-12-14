@@ -133,7 +133,7 @@ utils::globalVariables(c("hypothesis_type"))
 #'
 #' @note For a fully runnable, non-`\dontrun{}` demonstration (including how
 #'   `result`/`unreferenced_species_result` are derived), see
-#'   `inst/review_function_inputs.R` Section 7 in the package source.
+#'   `inst/example_function_inputs.R` Section 7 in the package source.
 #'
 #' @examples
 #' \dontrun{
