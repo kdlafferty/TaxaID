@@ -692,7 +692,10 @@ test_that(".detect_paths_in_text() does not auto-sniff a mentioned dotfile, even
   on.exit(unlink(dir, recursive = TRUE), add = TRUE)
 
   hidden <- file.path(dir, ".secret.csv")
-  writeLines(c("token", "AKIAFAKEACCESSKEY1234"), hidden)
+  # A fake AWS-style key, assembled at run time so the literal key pattern is
+  # not in the source file (secret scanners match it).
+  fake_key <- paste0("AKIA", "FAKEACCESSKEY1234")
+  writeLines(c("token", fake_key), hidden)
 
   # Quoted (an explicit act) AND inside the trusted tempdir() scratch space --
   # the dot-segment rule must still block it on both counts.
@@ -743,7 +746,9 @@ test_that("sniff_input() reports an oversized .rds by size only, never calling r
 test_that("sniff_input() never echoes raw file content for an unclassifiable/single-column file", {
   dir <- .tw_sniff_dir()
   f <- file.path(dir, "creds.txt")
-  writeLines("AKIAFAKEACCESSKEY1234 supersecretvalue==", f)
+  # Fake AWS-style key, assembled at run time (see the dotfile test above).
+  fake_key <- paste0("AKIA", "FAKEACCESSKEY1234")
+  writeLines(paste(fake_key, "supersecretvalue=="), f)
 
   out <- sniff_input(f)
   expect_false(grepl("AKIAFAKE", out$evidence, fixed = TRUE))
