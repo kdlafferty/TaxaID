@@ -194,9 +194,10 @@ resolve_barcode_lengths <- function(barcode_term, min_len = NULL,
 #'     positions. Inosine has no code in `Biostrings::DNAString`'s IUPAC
 #'     alphabet, so every registered primer is written in that alphabet and
 #'     an inosine is entered as `N`, which the primer matchers read as any
-#'     base. Real inosine pairs with A, C and T but only weakly with G, so
-#'     `N` is slightly more permissive than the oligo. No entry exists for
-#'     Geller et al.'s `jgLCO1490` forward primer.}
+#'     base. That is equivalent, not an approximation: Geller et al. (2013)
+#'     place inosine at these sites because it complements all four natural
+#'     nucleotides. No entry exists for Geller et al.'s `jgLCO1490` forward
+#'     primer.}
 #'   \item{18S: V9 only; no entries for ITS or ITS2}{None of these has one
 #'     canonical primer pair -- studies target different variable regions
 #'     (18S V4 vs V9) or organism groups -- so a bare `"18S"` stays
@@ -248,9 +249,10 @@ resolve_barcode_lengths <- function(barcode_term, min_len = NULL,
 #' text. Geller J, Meyer C, Parker M, Hawk H (2013). Redesign of PCR primers
 #' for mitochondrial cytochrome c oxidase subunit I for marine invertebrates
 #' and application in all-taxa biotic surveys. Molecular Ecology Resources
-#' 13(5): 851-861 (jgHCO2198). The registry stores jgHCO2198 with each
-#' inosine as `N` (`TANACYTCNGGRTGNCCRAARAAYCA`; see Known limitations). It
-#' binds the same site as Folmer's HCO2198 and Meyer's dgHCO2198
+#' 13(5): 851-861 (jgHCO2198, read verbatim from its Table 1: the same
+#' sequence as in Leray et al. 2013). The registry stores jgHCO2198 with
+#' each inosine as `N` (`TANACYTCNGGRTGNCCRAARAAYCA`; see Known
+#' limitations). It binds the same site as Folmer's HCO2198 and Meyer's dgHCO2198
 #' (`TAAACTTCAGGGTGACCAAARAAYCA`); on public COI records, jgHCO2198 finds
 #' the reverse site where dgHCO2198 exceeds the default mismatch rate (e.g.
 #' *Pisaster ochraceus* DQ021906.1: 0 versus 4 mismatches). Empirically
