@@ -4,18 +4,18 @@
 # slash-taxon stage of the pipeline, against a real (curated, small) Mugu
 # 12S fixture cut from a real production checkpoint.
 #
-# Mugu sibling of run_fast_smoketest.R (PtConception 12S) and
-# run_greatlakes_fast_smoketest.R. Structurally different from both: Mugu's
+# Mugu sibling of run_fast_smoketest.R (PtConception 12S). Structurally
+# different from it: Mugu's
 # real production checkpoints (MuguWilderFish_blast_r1_12s.rds, a LIST with
 # $posteriors/$consensus, not a flat match object) don't expose a single
 # match-object-shaped source to re-run evaluate_likelihoods() from -- but
 # $posteriors IS already a real, fully-computed posterior_df (real
 # compute_posterior() output, complete with genuine kernel-priors-derived
 # prior_mean/prior_alpha/prior_beta, NOT a placeholder). That makes this
-# smoke test start one stage LATER than the other two (posterior_consensus()
+# smoke test start one stage LATER than the PtConception one (posterior_consensus()
 # onward) but with GENUINELY REAL priors, not the flat 0.5 placeholder the
-# PtConception/GreatLakes smoke tests need (no cached priors checkpoint
-# exists for either of those datasets).
+# PtConception 12S smoke test needs (no cached priors checkpoint exists
+# for that dataset).
 #
 # Fixture built specifically to guarantee Fundulus lima vs. F. parvipinnis
 # coverage -- the single most-debugged real Mugu edge case in this

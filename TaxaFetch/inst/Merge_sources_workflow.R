@@ -97,7 +97,7 @@ additional_data <- data.frame(
   Latitude = 34.11167,
   Longitude = -119.081667,
   SurveyDate = "1 Jan 2022",
-  site = "Carpinteria",
+  site = "Mugu Lagoon",
   datasource = "govreport",
   stringsAsFactors = FALSE
 ) |>
