@@ -1429,7 +1429,7 @@ sniff_input <- function(path) {
 
   out <- unique(out)
   # Longest first: a real path beats a suffix of itself that also happens to
-  # exist (e.g. "/Users" inside "/Users/x/My Data.rds").
+  # exist (e.g. "/Users" inside "/Users/<name>/My Data.rds").
   out <- out[order(nchar(out), decreasing = TRUE)]
   utils::head(out, max_paths)
 }

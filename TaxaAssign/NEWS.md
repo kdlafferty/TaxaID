@@ -84,3 +84,13 @@
   lands on a tied-anchor ring row, whose `unreferenced_scope` is its member
   clades; it counts only the named rows in the call's own scope, never a ring
   row.
+
+## Changes since the first 1.0.0 build (19 November 2026)
+
+* New `summarize_target_detections()`: one answer per listed target taxon
+  (for example a bait design) per group and replicate set, read from the
+  consensus -- detected in k of n replicates, supported only at a coarser
+  rank, evaluated with nothing found, or not evaluable with the reason -- with
+  off-target calls as rows. A species call on a named unreferenced row counts
+  as a detection, labelled `support_kind = "elimination"`. Reporting only: the
+  target list never enters a likelihood, prior, posterior or call.
