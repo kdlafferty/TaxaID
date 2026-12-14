@@ -42,7 +42,6 @@ Rplots.pdf
 # ── Rendered output (rebuild from source) ───────
 TaxaID_presentation.html
 TaxaID_presentation_files/
-ecosystem_docs/*.html
 **/vignettes/*.html
 **/vignettes/*_files/
 
@@ -109,14 +108,6 @@ pkgdown_sites/
 # ── Patch backups (the ecosystem's *.bak_pre_<change> convention) and rendered README ──
 *.bak_*
 README.html
-
-# ── Rendered README output: build artifacts of ecosystem_docs/readmes/render_readmes.R ──
-# Untracked 2026-09-17. That script rebuilds all ten PDFs on every run, so tracking
-# them meant ten modified binaries in git status whenever any one README changed.
-# Regenerate with: Rscript ecosystem_docs/readmes/render_readmes.R
-ecosystem_docs/readmes/*.pdf
-ecosystem_docs/readmes/*.tex
-ecosystem_docs/readmes/*.log
 
 # ── Ad-hoc session outputs ──────────────────────
 Claude outputs/

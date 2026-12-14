@@ -2,8 +2,7 @@
 # Focused coverage for .preview_one_entity()'s data_url host-allowlist guard
 # (see test-dataone_standardize.R for the underlying .is_trusted_pasta_url()
 # unit tests). This does not attempt full coverage of dataone_preview.R --
-# preview_dataone_occurrences() itself has no test file yet, a pre-existing
-# gap noted in TaxaFetch/CLAUDE.md.
+# preview_dataone_occurrences() itself has no test file yet.
 
 library(testthat)
 

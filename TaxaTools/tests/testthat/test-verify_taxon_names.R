@@ -185,8 +185,7 @@ test_that("whitespace in names is trimmed", {
 # not species-level, and a naive genus-name-duplication fallback elsewhere in
 # the ecosystem manufactured a fabricated pseudo-binomial ("Inu Inu") from
 # it. Confirmed live against the real GNVerifier API across 5 backbones
-# (Catalogue of Life, ITIS, NCBI, WoRMS, GBIF) before this test was written --
-# see TaxaTools/CLAUDE.md's matching session note for the full record,
+# (Catalogue of Life, ITIS, NCBI, WoRMS, GBIF) before this test was written,
 # including confirmation that NCBI's own taxonomy does NOT consider "Inu" a
 # synonym at all (a genuine cross-backbone disagreement, not a bug).
 

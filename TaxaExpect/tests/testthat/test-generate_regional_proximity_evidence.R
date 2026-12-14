@@ -12,7 +12,7 @@
 #
 # 2026-08-22: name resolution switched from a per-taxon rgbif::name_backbone()
 # loop to ONE rgbif::name_backbone_checklist() call (real, verified GBIF-level
-# batching win -- see this file's own top session note in TaxaExpect/CLAUDE.md).
+# batching win).
 # Every mock below targets name_backbone_checklist accordingly; `.mock_key()`
 # now builds a one-row-per-name checklist-shaped response including a
 # `species` column (GBIF's own accepted name for the resolved key -- defaults

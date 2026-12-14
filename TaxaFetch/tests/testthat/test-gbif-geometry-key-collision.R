@@ -6,7 +6,6 @@
 # The key is deliberately unchanged (widening it would orphan every cached GBIF
 # zip at once, 163 MB here and 17-23 GB historically). Instead the geometry is
 # stored inside the cached metadata and verified on read. These tests pin that.
-# See ecosystem_docs/CACHE_POLICY_REVIEW_2026_09_14.md.
 
 test_that("two equal-length geometries really do collide on the cache key", {
   a <- "POLYGON((-122.385 34.1, -122.385 34.9, -121.100 34.9, -122.385 34.1))"

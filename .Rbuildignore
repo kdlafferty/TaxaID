@@ -28,7 +28,6 @@
 ^TaxaWizard$
 
 # Development and release records, and the generated prompt pack.
-^ecosystem_docs$
 ^llm_prompts$
 ^CLAUDE\.md$
 ^code\.json$

@@ -1,6 +1,5 @@
-# Tests for score_reference_labels() / refine_reference_verdicts()
-# (Threads 1-2 of ecosystem_docs/REENTRY_PROMPT_reference_quality_verdicts_
-# and_downstream_use.md). Everything here is offline -- both functions are
+# Tests for score_reference_labels() / refine_reference_verdicts().
+# Everything here is offline -- both functions are
 # pure derivations over columns evaluate_reference_accessions() has already
 # cached, which is the whole point of computing them post-hoc.
 

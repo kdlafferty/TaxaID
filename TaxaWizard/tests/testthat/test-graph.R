@@ -55,8 +55,7 @@ test_that(".compute_paths() finds sequences -> consensus (multiple paths)", {
 test_that(".compute_paths() finds taxa -> priors (manual, multi-hop)", {
   # No single-call wrapper exists for taxa -> priors any more: build_priors()
   # (the old wrapper) was archived 2026-09-09 along with the rest of the
-  # GLMM prior-fitting chain (see TaxaExpect/CLAUDE.md's 2026-09-09 session
-  # note), and no kernel-path wrapper replaced it -- a caller now goes
+  # GLMM prior-fitting chain, and no kernel-path wrapper replaced it -- a caller now goes
   # taxa -> occurrences -> std_occurrences -> priors via separate edges.
   .graph_env$graph <- NULL
   paths <- .compute_paths("taxa", "priors")
@@ -329,7 +328,7 @@ test_that("multi-input edges produce full Bayesian path", {
     # Priors via the kernel-based estimator, grouped-by-sampling-process or
     # plain site-centered (the GLMM/grid paths -- taxa_to_priors_wrapper,
     # dist_to_priors -- were archived 2026-09-09 along with the functions
-    # they called; see TaxaExpect/CLAUDE.md's 2026-09-09 session note)
+    # they called)
     has_priors <- "dist_to_priors_by_group" %in% p$edges ||
       "std_to_priors_kernel" %in% p$edges
     expect_true(has_priors, info = "Bayesian path needs priors")
