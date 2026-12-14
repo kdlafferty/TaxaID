@@ -27,6 +27,7 @@ OUTPUT TYPES (what the user wants):
   - prior_map: Prior Map --Spatial prior probabilities as RDS or interactive map
   - likelihood_df: Likelihood Table --Per-hypothesis likelihood estimates saved as RDS, ready for TaxaAssign or standalone analysis
   - report: Pipeline Report --Per-stage markdown report for the whole run: each package reports on its own stage and assemble_report() stitches them into one document, with generate_report() adding an LLM-written Results narrative. This is how a run becomes reproducible prose rather than a pile of .rds files.
+  - target_report: Target Detection Report --Per group x listed target taxon (e.g. a bait design): detected in k of n replicates, clade support only, evaluated with nothing found, or not evaluable; off-target calls as rows
 
 # THE USER'S MACHINE
 
