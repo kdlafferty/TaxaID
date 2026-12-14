@@ -896,9 +896,8 @@ as.data.frame.taxaexpect_theta_surface <- function(x, row.names = NULL, optional
   # is a per-taxon list) -- computed once, for the dedicated support panel
   # only (see roxygen @section Why no opacity fade for why it is never
   # multiplied into a taxon panel's colour). W spans orders of magnitude
-  # (weights are exp(-d/lambda)), so it is log10-scaled, matching the same
-  # choice already validated in
-  # eDNA/CaliforniaIntertidal/theta_surface_render.R.
+  # (weights are exp(-d/lambda)), so it is log10-scaled, the same choice
+  # validated earlier in a standalone rendering script.
   support_raw <- if (identical(support_field, "W")) {
     log10(pmax(as.numeric(surf$W), .Machine$double.xmin))
   } else {
