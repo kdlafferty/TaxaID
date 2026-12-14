@@ -346,12 +346,24 @@ Associated Manuscript: Lafferty, K.D. In prep. TaxaID: A modular R
 ecosystem for Bayesian taxonomic assignment from sequence, image, and
 acoustic data.
 
+# Contact
+
+Kevin D. Lafferty, U.S. Geological Survey, Western Ecological Research
+Center, <klafferty@usgs.gov>.
+
+Please report bugs and request features as issues at
+<https://github.com/DOI-USGS/TaxaID/issues> (while that repository is
+private, see **Repository.** above). How to propose changes is described in
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
 # Licensing
 
 Creative Commons 1.0 Universal (CC0 1.0;
 <https://creativecommons.org/publicdomain/zero/1.0/>)
 
-See [LICENSE.md](LICENSE.md) for details.
+See [LICENSE.md](LICENSE.md) for details. Third-party data included in
+the repository, with their sources and terms, are listed in
+[THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
 
 # Use of Large Language Models
 
