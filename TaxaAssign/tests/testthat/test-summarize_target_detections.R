@@ -394,3 +394,19 @@ test_that("with a registry, a target listed under a synonym is detected by its a
   r0 <- .td_row(.td_run(cons, det, posterior_df = pd, replicate_kind = "field", targets = tg), "Embiotoca caryi")
   expect_equal(r0$k_detected, 0L)
 })
+
+test_that("a call on a named row of any unreferenced_* type is elimination support, with its scope", {
+  # twin of the unreferenced_species case: family-, order- and class-scope named rows are the same kind of evidence
+  # (the name comes from the scope's records), only over a wider clade, which scope_rank reports
+  for (ty in c("unreferenced_genus", "unreferenced_family", "unreferenced_order", "unreferenced_class")) {
+    sr <- sub("unreferenced_", "", ty)
+    scope <- c(genus = "Pisaster", family = "Asteriidae", order = "Forcipulatida", class = "Asteroidea")[[sr]]
+    pd <- .td_post("o1", "Pisaster brevispinus", type = ty)
+    cons <- .td_cons("o1", "Pisaster brevispinus", "species", ty, scope, sr, 1L)
+    r <- .td_row(.td_run(cons, .td_det("o1", "R1"), posterior_df = pd, replicate_kind = "field",
+                         targets = data.frame(taxon_name = "Pisaster brevispinus")), "Pisaster brevispinus")
+    expect_identical(r$status, "detected", info = ty)
+    expect_identical(r$support_kind, "elimination", info = ty)
+    expect_identical(r$scope_rank, sr, info = ty)
+  }
+})
