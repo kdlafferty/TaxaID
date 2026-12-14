@@ -16,8 +16,6 @@ These scripts exercise code paths. Their numbers are not results.
 |---|---|
 | `ptcon12s_fast_match_obj.rds` | Point Conception 12S match object: 374 observations, 1,259 rows. Companion model: `ptcon12s_fast_lik_model_calibrated.rds`. No priors checkpoint; the smoke test uses a flat placeholder prior and says so. |
 | `run_fast_smoketest.R` | `evaluate_likelihoods()` -> `compute_posterior()` -> `posterior_consensus()` -> `add_slash_taxon()` on the Point Conception 12S fixture. About 3 seconds. |
-| `greatlakes_fast_match_obj.rds` | Great Lakes 12S match object: 257 observations, 4,592 rows, including 78 *Perca flavescens* observations. Companion model: `greatlakes_fast_lik_model_calibrated.rds`. Flat placeholder prior, so the perch share posterior mass with congeners as expected. |
-| `run_greatlakes_fast_smoketest.R` | Same chain on the Great Lakes fixture. About 6 seconds. |
 | `mugu12s_fast_posterior_df.rds` | Mugu 12S `compute_posterior()` output with real kernel priors: 75 observations, 546 rows. |
 | `run_mugu_fast_smoketest.R` | `posterior_consensus()` -> `add_slash_taxon()` on the Mugu fixture. Under a second. Every *Fundulus* observation resolves to *F. parvipinnis*. |
 | `ptcon18s_fast_match_obj.rds` | Point Conception 18S match object, 200 observations. Companions: `ptcon18s_fast_lik_model_calibrated.rds` and `ptcon18s_fast_taxaexpect_priors.rds`, the real single-site kernel priors (`grid_id` `"Site_34.40_-120.40"`). |
