@@ -27,7 +27,7 @@ fetch_one <- function(sp, acc) {
     # Records long enough to extend well past the region on both sides: a full
     # COI gene or a mitogenome (Folmer-only records end at the region's 3' end).
     q <- sprintf('"%s"[Organism] AND (COI[Gene] OR COX1[Gene]) AND 1200:20000[SLEN]', sp)
-    ids <- rentrez::entrez_search("nuccore", q, retmax = 5)$ids
+    ids <- rentrez::entrez_search("nuccore", q, retmax = 10)$ids
     if (!length(ids)) return(NULL)
   } else {
     ids <- acc
@@ -45,27 +45,40 @@ for (i in seq_along(species)) {
   if (!is.null(refs) && nrow(refs) == 5L) break
   cand <- fetch_one(species[i], pinned[i])
   Sys.sleep(0.5)
-  if (is.null(cand)) next
-  cand <- cand[grepl("^[ACGT]+$", cand$sequence), , drop = FALSE]
-  if (!nrow(cand)) next
+  if (is.null(cand)) {
+    cat(sprintf("%-30s no record found\n", species[i]))
+    next
+  }
   # The region: the Leray COI amplicon, cut by in-silico PCR.
   cut <- TaxaLikely::trim_to_amplicon(
     data.frame(composite_id = cand$accession, sequence = cand$sequence, stringsAsFactors = FALSE),
     barcode_term = "COI-Leray", verbose = FALSE
   )
+  # trim_to_amplicon() returns every row and leaves a failed one as deposited:
+  # take only rows it actually cut on the sense strand.
+  cut <- cut[cut$amplicon_trimmed & cut$amplicon_trim_note == "extracted_via_primer_match_sense_strand", ]
   cand$region <- toupper(cut$sequence[match(cand$accession, cut$composite_id)])
   # regexpr() takes one pattern, so locate each record's own region separately
   cand$pos <- mapply(function(p, x) if (is.na(p)) NA_integer_ else as.integer(regexpr(p, x, fixed = TRUE)),
                      cand$region, cand$sequence, USE.NAMES = FALSE)
-  # need the region on the plus strand with >= 300 bp 5' and >= 330 bp 3' of it
-  ok <- which(!is.na(cand$pos) & cand$pos > 300L &
+  # need the region on the plus strand with >= 150 bp 5' and >= 330 bp 3' of it
+  ok <- which(!is.na(cand$pos) & cand$pos > 150L &
                 nchar(cand$sequence) - (cand$pos + nchar(cand$region) - 1L) >= 330L)
-  if (!length(ok)) next
-  r <- cand[ok[1], c("accession", "species", "sequence", "region", "pos")]
-  # Keep a contig-sized window: 300 bp 5' of the region to 600 bp 3' of it.
-  w_start <- r$pos - 300L
-  w_end <- min(nchar(r$sequence), r$pos + nchar(r$region) - 1L + 600L)
-  r$sequence <- substr(r$sequence, w_start, w_end)
+  # Keep a contig-sized window: 150 bp 5' of the region to 600 bp 3' of it.
+  # Ambiguity codes are judged on the window, not on a whole mitogenome.
+  win <- rep(NA_character_, nrow(cand))
+  for (j in ok) {
+    w <- substr(cand$sequence[j], cand$pos[j] - 150L,
+                min(nchar(cand$sequence[j]), cand$pos[j] + nchar(cand$region[j]) - 1L + 600L))
+    if (grepl("^[ACGT]+$", w) && grepl("^[ACGT]+$", cand$region[j])) win[j] <- w
+  }
+  cat(sprintf("%-30s fetched %d, region cut %d, on plus strand %d, flanked %d, unambiguous %d\n",
+              species[i], nrow(cand), sum(!is.na(cand$region)), sum(!is.na(cand$pos) & cand$pos > 0L),
+              length(ok), sum(!is.na(win))))
+  keep <- which(!is.na(win))
+  if (!length(keep)) next
+  r <- cand[keep[1], c("accession", "species", "region")]
+  r$sequence <- win[keep[1]]
   refs <- rbind(refs, r[, c("accession", "species", "sequence", "region")])
 }
 if (is.null(refs) || nrow(refs) < 5L) stop("fewer than 5 species with a usable COI record")
