@@ -86,6 +86,10 @@ if (is.null(capture_umis)) {
   capture_contigs$count <- as.numeric(capture_umis$n_umis[capture_umi_row])
   message("Capture counts: n_umis (distinct UMIs per contig).")
 }
+if (anyNA(capture_contigs$count)) {
+  stop("count column ", capture_count_col, " has ", sum(is.na(capture_contigs$count)),
+       " missing or non-numeric value(s)")
+}
 
 # Cut every contig to the study's amplicon region (both strands). Existing
 # defaults decide placement: min_coverage, the no-homology null, the primer
@@ -124,6 +128,10 @@ capture_region_summary$count <- vapply(capture_sum_key, function(k) sum(capture_
 capture_region_summary$scored_by_taxaid <- capture_region_summary$trim_path %in% capture_placed_paths
 capture_region_summary$count_col <- capture_count_col
 capture_region_summary$export_version <- capture_export_version
+if (sum(capture_region_summary$n_contigs) != nrow(capture_contigs)) {
+  stop("capture_region_summary accounts for ", sum(capture_region_summary$n_contigs),
+       " of ", nrow(capture_contigs), " contigs")
+}
 
 # Contigs TaxaID does not score, with the capture pipeline's own labels.
 capture_unscored_df <- capture_contigs[!capture_is_placed,
