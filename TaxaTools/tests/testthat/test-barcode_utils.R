@@ -138,7 +138,13 @@ test_that("resolve_barcode_primers distinguishes COI-Folmer from COI-Leray", {
   expect_false(identical(folmer$fwd, leray$fwd))
   expect_false(identical(folmer$rev, leray$rev))
   expect_equal(leray$fwd, "GGWACWGGWTGAACWGTWTAYCCYCC")
-  expect_equal(leray$rev, "TAAACTTCAGGGTGACCAAARAAYCA")
+  # jgHCO2198 (Geller et al. 2013), the reverse primer Leray et al. (2013) published with mlCOIintF; inosine stored as N
+  expect_equal(leray$rev, "TANACYTCNGGRTGNCCRAARAAYCA")
+})
+
+test_that("every registered primer uses only the IUPAC DNA alphabet (inosine stored as N, never I)", {
+  p <- unlist(lapply(barcode_primer_defaults, function(e) c(e$fwd, e$rev)))
+  expect_true(all(grepl("^[ACGTRYSWKMBDHVN]+$", p)), info = paste(p[!grepl("^[ACGTRYSWKMBDHVN]+$", p)], collapse = ", "))
 })
 
 test_that("resolve_barcode_primers errors (not guesses) on ambiguous bare 'COI' now that two variants are registered", {

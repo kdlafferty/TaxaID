@@ -9,12 +9,12 @@
 .lr_trim <- function(s) trim_to_amplicon(data.frame(composite_id = "planted", sequence = s, stringsAsFactors = FALSE),
                                          barcode_term = "coi-leray", verbose = FALSE)
 .lr_f <- "GGAACAGGATGAACAGTATACCCCCC"   # GGWACWGGWTGAACWGTWTAYCCYCC, W = A, Y = C
-.lr_r <- "TAAACTTCAGGGTGACCAAAAAACCA"   # TAAACTTCAGGGTGACCAAARAAYCA, R = A, Y = C
+.lr_r <- "TAAACTTCAGGGTGACCAAAAAACCA"   # one concrete instance of TANACYTCNGGRTGNCCRAARAAYCA (jgHCO2198, I as N)
 
 test_that("[new path] the real Drosophila melanogaster Leray product (365 bp) is extracted from a 965 bp reference", {
   skip_if_not_installed("Biostrings")
   # GenBank U37541.1 (D. melanogaster mitochondrion, the source record of RefSeq NC_001709.1), positions 1534-2498, read
-  # from a local core_nt with blastdbcmd. mlCOIintF sits at 1834-1859 (1 mismatch), dgHCO2198's site at 2173-2198.
+  # from a local core_nt with blastdbcmd. mlCOIintF sits at 1834-1859 (1 mismatch), the reverse (jgHCO2198) site at 2173-2198.
   s <- readLines(test_path("fixtures", "leray_U37541_1534_2498.txt"))
   expect_identical(nchar(s), 965L)
   out <- .lr_trim(s)

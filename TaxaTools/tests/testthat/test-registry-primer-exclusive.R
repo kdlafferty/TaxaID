@@ -34,7 +34,7 @@ test_that("[new path] trnl-taberlet's range is the paper's P6 loop, 10-143 bp, p
 
 test_that("[regression] the primer sequences and the primer-exclusive entries are unchanged", {
   expect_identical(barcode_primer_defaults[["coi-leray"]]$fwd, "GGWACWGGWTGAACWGTWTAYCCYCC")
-  expect_identical(barcode_primer_defaults[["coi-leray"]]$rev, "TAAACTTCAGGGTGACCAAARAAYCA")
+  expect_identical(barcode_primer_defaults[["coi-leray"]]$rev, "TANACYTCNGGRTGNCCRAARAAYCA")
   expect_identical(barcode_primer_defaults[["mifish-u"]]$amplicon_range, c(163L, 185L))
   expect_identical(barcode_primer_defaults[["mifish-e"]]$amplicon_range, c(170L, 185L))
   expect_identical(barcode_primer_defaults[["18s-v9"]]$amplicon_range, c(85L, 200L))
