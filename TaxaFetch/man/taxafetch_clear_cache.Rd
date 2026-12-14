@@ -64,7 +64,10 @@ Invisibly, a data frame of the targeted files (\code{path},
 \description{
 TaxaFetch caches GBIF download zips (\code{download_gbif_occurrences()}),
 checkpoint files (\code{fetch_gbif_occurrences()}), iNaturalist range
-polygons (\code{check_inat_range()}), and (if enabled) OpenAlex literature
+polygons (\code{check_inat_range()}), geographic-outlier verdicts
+(\code{check_geographic_outliers()}), GBIF occurrence counts and species
+classifications (\code{fetch_gbif_occurrence_counts()},
+\code{plan_gbif_fetch()}), and (if enabled) OpenAlex literature
 results (\code{search_literature()}) under a persistent, user-level cache
 directory. None of these expire automatically -- GBIF zips in particular
 are permanent until removed by hand. This function reports how much space

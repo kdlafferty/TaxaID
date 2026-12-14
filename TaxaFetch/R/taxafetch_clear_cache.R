@@ -17,11 +17,15 @@
 #' (\code{fetch_gbif_occurrences()}), iNaturalist range GeoJSON files
 #' (\code{check_inat_range()}), and OpenAlex literature-search cache files
 #' (\code{search_literature(cache_dir=)}, disabled by default but the same
-#' file shape if a caller points it at a shared cache directory).
+#' file shape if a caller points it at a shared cache directory), plus the
+#' outlier verdicts (\code{check_geographic_outliers()}), occurrence counts
+#' and species classifications (\code{fetch_gbif_occurrence_counts()},
+#' \code{plan_gbif_fetch()}) written to the same default directory.
 #' @noRd
 .taxafetch_cache_patterns <- c(
   "\\.zip($|\\.)", "^gbif_dl_.*_meta\\.rds$", "^gbif_fetch_.*\\.rds$",
-  "\\.geojson$", "^openalex_cache_.*\\.rds$"
+  "\\.geojson$", "^openalex_cache_.*\\.rds$", "^gbif_outlier_verdicts_.*\\.rds$",
+  "^gbif_counts_.*\\.rds$", "^gbif_species_classification\\.rds$"
 )
 
 
@@ -44,7 +48,10 @@
 #'
 #' TaxaFetch caches GBIF download zips (\code{download_gbif_occurrences()}),
 #' checkpoint files (\code{fetch_gbif_occurrences()}), iNaturalist range
-#' polygons (\code{check_inat_range()}), and (if enabled) OpenAlex literature
+#' polygons (\code{check_inat_range()}), geographic-outlier verdicts
+#' (\code{check_geographic_outliers()}), GBIF occurrence counts and species
+#' classifications (\code{fetch_gbif_occurrence_counts()},
+#' \code{plan_gbif_fetch()}), and (if enabled) OpenAlex literature
 #' results (\code{search_literature()}) under a persistent, user-level cache
 #' directory. None of these expire automatically -- GBIF zips in particular
 #' are permanent until removed by hand. This function reports how much space
@@ -104,6 +111,21 @@ taxafetch_clear_cache <- function(cache_dir = tools::R_user_dir("TaxaFetch", "ca
                                   zips_only = FALSE,
                                   dry_run = FALSE,
                                   force = FALSE) {
+  # Every argument is checked before the cache directory is read, so a bad
+  # argument is reported as such even when the directory listing would stop.
+  if (!is.character(cache_dir) || length(cache_dir) != 1L || is.na(cache_dir)) {
+    stop("taxafetch_clear_cache: 'cache_dir' must be a single character string.")
+  }
+  if (!is.null(older_than_days) && (!is.numeric(older_than_days) || length(older_than_days) != 1L ||
+    is.na(older_than_days) || older_than_days < 0)) {
+    stop("taxafetch_clear_cache: 'older_than_days' must be a single non-negative number or NULL.")
+  }
+  if (!is.logical(dry_run) || length(dry_run) != 1L || is.na(dry_run)) {
+    stop("taxafetch_clear_cache: 'dry_run' must be TRUE or FALSE.")
+  }
+  if (!is.logical(force) || length(force) != 1L || is.na(force)) {
+    stop("taxafetch_clear_cache: 'force' must be TRUE or FALSE.")
+  }
   if (!is.logical(orphans_only) || length(orphans_only) != 1L || is.na(orphans_only)) {
     stop("taxafetch_clear_cache: 'orphans_only' must be TRUE or FALSE.")
   }
