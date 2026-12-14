@@ -798,13 +798,12 @@ with no network calls and no API key:
 # from the repository root; fixture paths are resolved via system.file()
 # against the installed (or devtools::load_all()'d) TaxaWizard package
 library(TaxaWizard)
-source(system.file("fast_workflows", "run_fast_smoketest.R", package = "TaxaWizard"))            # a few seconds
-source(system.file("fast_workflows", "run_greatlakes_fast_smoketest.R", package = "TaxaWizard")) # ~6 s
+source(system.file("fast_workflows", "run_fast_smoketest.R", package = "TaxaWizard")) # a few seconds
 ```
 
-Both print warnings about hypotheses below `min_posterior` and about
-genus-level names in `plausible_taxa`. Those are expected: the fixtures
-use a flat placeholder prior, which is labelled in each script. See
+It prints warnings about hypotheses below `min_posterior` and about
+genus-level names in `plausible_taxa`. Those are expected: the fixture
+uses a flat placeholder prior, which is labelled in the script. See
 `TaxaWizard/inst/fast_workflows/README.md`.
 
 For a run with real data and keys, four tutorial scripts chain through

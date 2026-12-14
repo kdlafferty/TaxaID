@@ -66,3 +66,8 @@
   `target_report`, snippet `inst/graph/snippets/consensus_to_target_report.R`)
   that reports a target-taxon list, such as a bait design, through
   `TaxaAssign::summarize_target_detections()`.
+* The Great Lakes fast-workflow fixtures (`greatlakes_fast_match_obj.rds`,
+  `greatlakes_fast_lik_model_calibrated.rds`) and their smoke test
+  `run_greatlakes_fast_smoketest.R` are removed from
+  `inst/fast_workflows/`; `run_fast_smoketest.R` and the Mugu and Point
+  Conception 18S smoke tests remain.

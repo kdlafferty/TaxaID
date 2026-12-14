@@ -11,7 +11,7 @@
 # stable, not a live write) as
 # ptcon18s_fast_lik_model_calibrated.rds.
 #
-# Differs from run_fast_smoketest.R/run_greatlakes_fast_smoketest.R in one
+# Differs from run_fast_smoketest.R in one
 # structural way: this dataset already has a REAL taxaexpect_priors checkpoint
 # (ptcon18s_fast_taxaexpect_priors.rds, kernel-priors output
 # from a single-site kernel fit -- confirmed exactly 1 unique grid_id,
@@ -119,7 +119,7 @@ print(table(slashed$irreducible_consensus, useNA = "ifany"))
 cat(sprintf("\nTotal wall time: %.1fs\n", as.numeric(Sys.time() - t0, units = "secs")))
 
 # --- Notes -----------------------------------------------------------------
-# Unlike the PtConception 12S / GreatLakes smoke tests, results here ARE
+# Unlike the PtConception 12S smoke test, results here ARE
 # meaningful (real trained model + real kernel priors), not just a pipeline-
 # mechanics check -- though still a small, curated subset (200 observations),
 # not the full real 18S consensus. No always_include_taxa guaranteed taxa were

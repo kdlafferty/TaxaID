@@ -22,7 +22,7 @@
 # these lines must stay free of regex-special characters.
 ^inst/.*_review\.Rmd$
 ^inst/.*_review_response\.md$
-# A development script in fast_workflows/. The four run_*_smoketest.R
+# A development script in fast_workflows/. The three run_*_smoketest.R
 # scripts and their fixtures are user material and still ship; this one does
 # not. build_fast_fixture.R is the fixture builder, driven by hand against
 # checkpoints the developer supplies. It stays in the repository and does
