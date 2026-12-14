@@ -125,6 +125,20 @@ test_that("unscored contigs are kept with the capture pipeline's labels and neve
   expect_false(any(run$capture_seq_df$sequence %in% toupper(tab$contig_sequence[c(3, 7, 8)])))
 })
 
+test_that("a contig the region step could not place is never counted as a region", {
+  # Planted twin: match_reference_region(keep_unplaced = TRUE) hands an unplaced row back with its sequence as
+  # deposited, so a step that read every returned sequence as "the region" would count whole contigs.
+  .cs_skip()
+  run <- suppressMessages(.cs_run(.cs_table()))
+  placed <- run$capture_contigs$trim_path %in% c("esv_aligned", "esv_aligned_reverse_complement",
+                                                 "primer_anchored", "primer_anchored_reverse_complement")
+  expect_true(any(!placed))
+  expect_true(all(is.na(run$capture_contigs$region_sequence[!placed])))
+  expect_false(anyNA(run$capture_contigs$region_sequence[placed]))
+  expect_true(all(nchar(run$capture_contigs$region_sequence[placed]) <
+                    nchar(run$capture_contigs$contig_sequence[placed])))
+})
+
 test_that("the sequence table has one row per region sequence and a count column per sample", {
   .cs_skip()
   run <- suppressMessages(.cs_run(.cs_table()))

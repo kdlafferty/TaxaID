@@ -6,95 +6,77 @@
 #   capture_region_esvs.fasta         the "study ESVs" that define the region
 #   capture_contigs_example_README.md accessions and the role of every contig
 #
+# The region is the Leray COI fragment, located by this script's own primer
+# scan: forward mlCOIintF and reverse jgHCO2198 as published by Leray et al.
+# (2013, Frontiers in Zoology 10:34), with inosine read as N, at most 15%
+# mismatches per primer, both sites required on the plus strand with a
+# primer-inclusive span of 365 bp. The region is the 313 bp insert between the
+# primers. This is independent of the reverse primer TaxaID stores for
+# "COI-Leray", which is not used here.
+#
 # Run once from the repository root (needs network access to NCBI E-utilities,
-# about 2 requests per species, and TaxaLikely + Biostrings installed):
+# one request per accession, and Biostrings installed):
 #   Rscript TaxaMatch/inst/extdata/build_capture_contigs_example.R
-# The accessions are pinned below after the first search, so a rebuild fetches
-# the same records.
 
 out_dir <- file.path("TaxaMatch", "inst", "extdata")
 stopifnot(dir.exists(out_dir))
 
-# Candidates in order of preference; the first five with a usable record are kept.
-species <- c("Mytilus californianus", "Pisaster ochraceus", "Strongylocentrotus purpuratus",
-             "Pollicipes polymerus", "Hemigrapsus nudus", "Tegula funebralis",
-             "Mytilus trossulus", "Pagurus samuelis")
-# Pinned accessions, one per species (NA = search). Filled after the first build.
-pinned <- rep(NA_character_, length(species))
+# One public mitochondrial genome per species, each carrying both primer sites.
+pinned <- c(
+  "Pisaster ochraceus"            = "NC_042741.1",
+  "Strongylocentrotus purpuratus" = "NC_001453.1",
+  "Pollicipes polymerus"          = "NC_005936.1",
+  "Mytilus trossulus"             = "NC_007687.1"
+)
+fwd <- "GGWACWGGWTGAACWGTWTAYCCYCC"                    # mlCOIintF
+rev <- gsub("I", "N", "TAIACYTCIGGRTGICCRAARAAYCA")  # jgHCO2198, inosine read as N
+rev_rc <- as.character(Biostrings::reverseComplement(Biostrings::DNAString(rev)))
+span_expected <- 365L
 
-fetch_one <- function(sp, acc) {
-  if (is.na(acc)) {
-    # Records long enough to extend well past the region on both sides: a full
-    # COI gene or a mitogenome (Folmer-only records end at the region's 3' end).
-    q <- sprintf('"%s"[Organism] AND (COI[Gene] OR COX1[Gene]) AND 1200:20000[SLEN]', sp)
-    ids <- rentrez::entrez_search("nuccore", q, retmax = 10)$ids
-    if (!length(ids)) return(NULL)
-  } else {
-    ids <- acc
-  }
-  fa <- rentrez::entrez_fetch("nuccore", id = ids, rettype = "fasta")
-  tf <- tempfile(fileext = ".fasta")
-  writeLines(fa, tf)
-  s <- Biostrings::readDNAStringSet(tf)
-  data.frame(accession = sub(" .*$", "", names(s)), species = sp,
-             sequence = toupper(as.character(s)), stringsAsFactors = FALSE)
+parse_fa <- function(txt) {
+  l <- strsplit(txt, "\n", fixed = TRUE)[[1]]
+  l <- l[nzchar(l)]
+  stopifnot(grepl("^>", l[1]))
+  toupper(paste(l[-1], collapse = ""))
 }
 
 refs <- NULL
-for (i in seq_along(species)) {
-  if (!is.null(refs) && nrow(refs) == 5L) break
-  cand <- fetch_one(species[i], pinned[i])
+for (sp in names(pinned)) {
+  acc <- pinned[[sp]]
+  x <- parse_fa(rentrez::entrez_fetch("nuccore", id = acc, rettype = "fasta"))
   Sys.sleep(0.5)
-  if (is.null(cand)) {
-    cat(sprintf("%-30s no record found\n", species[i]))
-    next
+  s <- Biostrings::DNAString(gsub("[^ACGTRYSWKMBDHVN]", "N", x))
+  f <- Biostrings::matchPattern(fwd, s, max.mismatch = floor(nchar(fwd) * 0.15), fixed = "subject")
+  r <- Biostrings::matchPattern(rev_rc, s, max.mismatch = floor(nchar(rev) * 0.15), fixed = "subject")
+  if (length(f) != 1L || length(r) != 1L) {
+    stop(sprintf("%s %s: %d fwd and %d rev sites (need 1 each)", sp, acc, length(f), length(r)))
   }
-  # The region: the Leray COI amplicon, cut by in-silico PCR.
-  cut <- TaxaLikely::trim_to_amplicon(
-    data.frame(composite_id = cand$accession, sequence = cand$sequence, stringsAsFactors = FALSE),
-    barcode_term = "COI-Leray", verbose = FALSE
-  )
-  # trim_to_amplicon() returns every row and leaves a failed one as deposited:
-  # take only rows it actually cut on the sense strand.
-  cut <- cut[cut$amplicon_trimmed & cut$amplicon_trim_note == "extracted_via_primer_match_sense_strand", ]
-  cand$region <- toupper(cut$sequence[match(cand$accession, cut$composite_id)])
-  # regexpr() takes one pattern, so locate each record's own region separately
-  cand$pos <- mapply(function(p, x) if (is.na(p)) NA_integer_ else as.integer(regexpr(p, x, fixed = TRUE)),
-                     cand$region, cand$sequence, USE.NAMES = FALSE)
-  # need the region on the plus strand with >= 150 bp 5' and >= 330 bp 3' of it
-  ok <- which(!is.na(cand$pos) & cand$pos > 150L &
-                nchar(cand$sequence) - (cand$pos + nchar(cand$region) - 1L) >= 330L)
-  # Keep a contig-sized window: 150 bp 5' of the region to 600 bp 3' of it.
-  # Ambiguity codes are judged on the window, not on a whole mitogenome.
-  win <- rep(NA_character_, nrow(cand))
-  for (j in ok) {
-    w <- substr(cand$sequence[j], cand$pos[j] - 150L,
-                min(nchar(cand$sequence[j]), cand$pos[j] + nchar(cand$region[j]) - 1L + 600L))
-    if (grepl("^[ACGT]+$", w) && grepl("^[ACGT]+$", cand$region[j])) win[j] <- w
-  }
-  cat(sprintf("%-30s fetched %d, region cut %d, on plus strand %d, flanked %d, unambiguous %d\n",
-              species[i], nrow(cand), sum(!is.na(cand$region)), sum(!is.na(cand$pos) & cand$pos > 0L),
-              length(ok), sum(!is.na(win))))
-  keep <- which(!is.na(win))
-  if (!length(keep)) next
-  r <- cand[keep[1], c("accession", "species", "region")]
-  r$sequence <- win[keep[1]]
-  refs <- rbind(refs, r[, c("accession", "species", "sequence", "region")])
+  span <- Biostrings::end(r) - Biostrings::start(f) + 1L
+  if (span != span_expected) stop(sprintf("%s %s: primer span %d, expected %d", sp, acc, span, span_expected))
+  ins_start <- Biostrings::end(f) + 1L
+  ins_end <- Biostrings::start(r) - 1L
+  # A contig-sized window: 150 bp 5' of the insert to 600 bp 3' of it.
+  w_start <- ins_start - 150L
+  w_end <- ins_end + 600L
+  if (w_start < 1L || w_end > nchar(x)) stop(sprintf("%s %s: window runs off the record", sp, acc))
+  win <- substr(x, w_start, w_end)
+  if (!grepl("^[ACGT]+$", win)) stop(sprintf("%s %s: ambiguity code inside the window", sp, acc))
+  cat(sprintf("%-30s %-12s fwd@%d rev_end@%d span %d; window %d-%d\n", sp, acc,
+              Biostrings::start(f), Biostrings::end(r), span, w_start, w_end))
+  refs <- rbind(refs, data.frame(accession = acc, species = sp, sequence = win,
+                                 region = substr(x, ins_start, ins_end), stringsAsFactors = FALSE))
 }
-if (is.null(refs) || nrow(refs) < 5L) stop("fewer than 5 species with a usable COI record")
-pos <- mapply(function(p, x) as.integer(regexpr(p, x, fixed = TRUE)), refs$region, refs$sequence,
-              USE.NAMES = FALSE)
-stopifnot(all(pos > 0))
-refs$r_start <- as.integer(pos)
+refs$r_start <- 151L
 refs$r_end <- refs$r_start + nchar(refs$region) - 1L
-# The near-cutoff twins need the median region length to equal their own.
+stopifnot(all(substr(refs$sequence, refs$r_start, refs$r_end) == refs$region))
+# The near-cutoff twins need every region the same length (median ESV length).
 stopifnot(length(unique(nchar(refs$region))) == 1L)
 L <- nchar(refs$region[1])
 
 revcomp <- function(x) as.character(Biostrings::reverseComplement(Biostrings::DNAString(x)))
 # A contig that keeps the 5' flank and the first `frac` of the region: no
-# reverse-primer site, so neither the ESV alignment nor the primer fallback can
-# reach min_coverage (0.8) when frac < 0.8.
+# reverse-primer site, so neither the ESV alignment nor a primer fallback can
+# reach match_reference_region()'s default min_coverage (0.8) when frac < 0.8.
 head_part <- function(i, frac) substr(refs$sequence[i], 1L, refs$r_start[i] + floor(frac * L) - 1L)
 # A contig wholly 3' of the region (30 bp gap), so it shares no stretch with it.
 off_region <- function(i) substr(refs$sequence[i], refs$r_end[i] + 31L, nchar(refs$sequence[i]))
@@ -107,7 +89,7 @@ rows <- list(
   list("S2", 3, head_part(3, 0.81), "covers 0.81 of the region (at or above min_coverage 0.8)", 30),
   list("S2", 1, refs$sequence[1], "spans the region; same region sequence as an S1 contig", 15),
   list("S3", 4, off_region(4), "3' of the region only", 25),
-  list("S3", 5, off_region(5), "3' of the region only", 10)
+  list("S3", 2, off_region(2), "3' of the region only", 10)
 )
 tab <- do.call(rbind, lapply(seq_along(rows), function(k) {
   x <- rows[[k]]
@@ -148,16 +130,20 @@ Biostrings::writeXStringSet(
 readme <- c(
   "# Capture-contig example (synthetic layout, public sequences)",
   "",
-  "Built by `build_capture_contigs_example.R` from public GenBank COI records.",
+  "Built by `build_capture_contigs_example.R` from public GenBank mitochondrial genomes.",
   "The table follows the jonah.baits export layout; no sequence comes from a real capture run.",
   "",
   "| GenBank accession | Species |", "|---|---|",
   sprintf("| %s | %s |", refs$accession, refs$species),
   "",
-  sprintf("Region: the Leray COI amplicon (%d bp), cut from each record by in-silico PCR; these are the study ESVs in `capture_region_esvs.fasta`.", L),
+  sprintf(paste0("Region: the %d bp Leray COI insert, located by the builder's own primer scan with mlCOIintF and ",
+                 "jgHCO2198 as published by Leray et al. (2013, Frontiers in Zoology 10:34), inosine read as N, ",
+                 "independent of the reverse primer TaxaID stores for COI-Leray. These inserts are the study ESVs ",
+                 "in `capture_region_esvs.fasta`. Each contig is a window of its record from 150 bp 5' to 600 bp 3' ",
+                 "of the insert."), L),
   "",
   "| contig_name | sampleID | role |", "|---|---|---|",
   sprintf("| %s | %s | %s |", tab$contig_name, tab$sampleID, tab$role)
 )
 writeLines(readme, file.path(out_dir, "capture_contigs_example_README.md"))
-cat("Accessions to pin:", paste(sprintf('"%s"', refs$accession), collapse = ", "), "\n")
+cat("DONE\n")

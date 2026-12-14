@@ -174,10 +174,12 @@ if (nrow(capture_placed) != nrow(capture_contigs)) {
 }
 capture_contigs$trim_path <- capture_placed$trim_path
 capture_contigs$region_coverage <- capture_placed$region_coverage
-capture_contigs$region_sequence <- capture_placed$sequence
 capture_placed_paths <- c("esv_aligned", "esv_aligned_reverse_complement",
                           "primer_anchored", "primer_anchored_reverse_complement")
 capture_is_placed <- capture_contigs$trim_path %in% capture_placed_paths
+# match_reference_region() returns an unplaced row with its sequence as
+# deposited; that is the whole contig, not a region, so it is not kept as one.
+capture_contigs$region_sequence <- ifelse(capture_is_placed, capture_placed$sequence, NA_character_)
 message(sprintf("Step 3: %d of %d contigs placed on the region.",
                 sum(capture_is_placed), nrow(capture_contigs)))
 
