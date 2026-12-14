@@ -6,13 +6,15 @@
 # -------
 # Gives a concrete, small input for the package's exported functions so
 # each can actually be run, without having to reverse-engineer arguments from
-# source or from production workflows that fetch/train on thousands of real sequences.
+# source or from production workflows that fetch/train on thousands of real
+# sequences.
 #
 # Eight of the 34 exports have no section below: annotate_reference_support,
 # check_cross_genus_sampling_noise, compute_rank_thresholds,
 # estimate_sequence_matrix_size, match_reference_region,
 # reference_fetch_scope, suggest_unreferenced_species and
-# taxalikely_clear_cache. All eight are exercised by the test suite, which is where to find a worked input.
+# taxalikely_clear_cache. All eight are exercised by the test suite, which is
+# where to find a worked input.
 #
 # Inputs are pulled from three sources, cheapest first:
 #   1. Existing testthat fixtures (already validated, fully offline) -- the
