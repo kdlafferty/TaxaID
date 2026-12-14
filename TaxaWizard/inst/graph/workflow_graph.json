@@ -7,6 +7,11 @@
         "description": "DADA2 sequence table, FASTA file, or DNAStringSet"
       },
       {
+        "id": "capture_contigs",
+        "label": "Capture Contigs",
+        "description": "Hybridization-capture (bait-set) contigs assembled by a capture pipeline: one row per sample x contig with sampleID, contig_name, rel_abund and contig_sequence (e.g. a Jonah Ventures jonah.baits <run>_tax_table.tsv), optionally with contig_umis.tsv. Not amplicon ESV tables (those are sequences)."
+      },
+      {
         "id": "match_df",
         "label": "Match Data",
         "description": "Standardized R data frame already in memory with observation_id, score, and taxonomy columns. Use this ONLY if data is already read into R. Raw BirdNET CSV files = birdnet_detections. Raw image classifier files = image_classifier_output."
@@ -176,6 +181,26 @@
         "key:ENTREZ_KEY",
         "bin:blastn",
         "pkg:rBLAST"
+      ]
+    },
+    {
+      "id": "contigs_to_seq",
+      "from": [
+        "capture_contigs"
+      ],
+      "to": "sequences",
+      "label": "Cut capture contigs to the amplicon region",
+      "description": "Use this when the user has hybridization-capture (bait-set) data as assembled contigs per sample, not amplicon ESVs. Cuts each contig to the stretch of the gene the study's amplicon ESVs cover (match_reference_region, both strands) so the likelihood model sees the same region it was trained on, and returns a per-sample sequence table for seq_to_match. Contigs that do not cover the region are counted per sample and kept with the capture pipeline's own taxonomy, never scored. One count column per run: distinct UMIs when contig_umis is supplied for every contig, otherwise mapped reads (rel_abund). Counts are presence support, not abundance.",
+      "packages": [
+        "TaxaLikely"
+      ],
+      "functions": [
+        "match_reference_region"
+      ],
+      "snippet": "contigs_to_seq.R",
+      "time_estimate": "1-10 min (depends on the number of contigs)",
+      "requires": [
+        "pkg:Biostrings"
       ]
     },
     {
