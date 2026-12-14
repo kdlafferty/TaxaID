@@ -5,6 +5,10 @@
 # lineage test only: nothing here changes a likelihood, a prior, a posterior or a call.
 
 .TD_RANKS <- c("kingdom", "phylum", "class", "order", "family", "genus", "species")
+# Unreferenced hypothesis types (add_unreferenced_prior_mass()'s unreferenced_types); a named row of any of them is an
+# elimination within its scope, and the scope rank says how wide.
+.TD_UNREF_TYPES <- c("unreferenced_species", "unreferenced_genus", "unreferenced_family", "unreferenced_order",
+                     "unreferenced_class")
 
 # Lineage matrix of posterior_df's rows: one row per input row, one column per rank. A row's own name fills its own
 # rank; a species with no genus takes the genus word of its binomial.
@@ -113,7 +117,8 @@
 #'   \item A call is the target or lies inside it (a species call under a genus
 #'     target): the target is `detected`. `support_kind` says what the call
 #'     landed on: `"sequence"` (a referenced candidate), `"elimination"` (a
-#'     named unreferenced row: the sequence settled that an unreferenced
+#'     named row of any unreferenced type, `unreferenced_species` to
+#'     `unreferenced_class`: the sequence settled that an unreferenced
 #'     relative beats every referenced candidate in the scope, and the name came
 #'     from the occurrence records of that scope, whose rank and number of named
 #'     rows are in `scope_rank` and `scope_n_named`), `"ring"` (a generic
@@ -313,7 +318,7 @@ summarize_target_detections <- function(consensus,
   cons$counted <- cons$called & is.na(cons$conflict)
   ring <- !is.na(cons$scope) & (cons$scope == cons$taxon | grepl("|", cons$scope, fixed = TRUE))
   cons$kind <- ifelse(ring, "ring",
-                ifelse(cons$type %in% c("unreferenced_species", "unreferenced_genus"), "elimination",
+                ifelse(cons$type %in% .TD_UNREF_TYPES, "elimination",
                 ifelse(cons$type %in% "specific_candidate", "sequence",
                 ifelse(is.na(cons$type), "node", cons$type))))
 
@@ -530,7 +535,7 @@ summarize_target_detections <- function(consensus,
         scope_rank = NA_character_, scope_n_named = NA_integer_, has_reference = NA, count_col = count_col,
         note = paste0("lineage_conflict: ", paste(unique(cons$conflict[d$row]), collapse = "; ")))
     }
-    # conservation per target rank: on + off + uncalled = total, the off share counted independently
+    # conservation per target rank: molecules on targets of that rank, off them, and with no counted call
     total <- sum(dg$count)
     uncalled <- sum(dg$count[!dg$counted])
     t_ranks <- unique(vapply(Filter(function(t) t$resolved, tg), `[[`, "", "rank"))
@@ -540,9 +545,6 @@ summarize_target_detections <- function(consensus,
       on_row <- if (length(js)) apply(rel[dc$row, js, drop = FALSE] == "in", 1L, any) else rep(FALSE, nrow(dc))
       on <- sum(dc$count[on_row])
       off_sum <- sum(dc$count[!on_row])
-      if (!isTRUE(all.equal(on + off_sum + uncalled, total))) {
-        cli::cli_abort("internal: molecules not conserved for group {g}, rank {tr}.")
-      }
       conservation[[length(conservation) + 1L]] <- data.frame(group_id = g, target_rank = tr, molecules_on_target = on,
         molecules_off_target = off_sum, molecules_uncalled = uncalled, molecules_total = total, stringsAsFactors = FALSE)
     }

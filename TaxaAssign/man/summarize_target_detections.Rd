@@ -90,7 +90,8 @@ in \code{n_not_evaluated} and never toward \code{n_evaluated}.
 \item A call is the target or lies inside it (a species call under a genus
 target): the target is \code{detected}. \code{support_kind} says what the call
 landed on: \code{"sequence"} (a referenced candidate), \code{"elimination"} (a
-named unreferenced row: the sequence settled that an unreferenced
+named row of any unreferenced type, \code{unreferenced_species} to
+\code{unreferenced_class}: the sequence settled that an unreferenced
 relative beats every referenced candidate in the scope, and the name came
 from the occurrence records of that scope, whose rank and number of named
 rows are in \code{scope_rank} and \code{scope_n_named}), \code{"ring"} (a generic
