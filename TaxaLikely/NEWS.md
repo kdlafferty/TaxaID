@@ -1,15 +1,3 @@
-# TaxaLikely (development version)
-
-* New `reference_fetch_scope()`: the taxa a reference fetch covers.
-  `scope = "hits"` (default) is the genera or families the matches hit, the
-  list the workflow template has always fetched. `scope = "pool"` adds the
-  genus or family of every species in a prior table, placed by a lineage
-  table, so a species the prior expects is referenced even when no read
-  matched its genus or family. `in_stratum_only = TRUE` keeps only
-  `kernel_estimated` prior rows. At genus rank a binomial whose lineage gives
-  no genus takes the first word of its name; families are never inferred. The
-  result carries `attr(, "report")`.
-
 # TaxaLikely 1.0.0
 
 * First public release.
@@ -61,3 +49,32 @@
   Both columns are `NA` on every other row. The ring's likelihood is unchanged:
   it is still evaluated at the anchor the tie-break picks, which shares the
   tied candidates' score.
+
+## Changes since the first 1.0.0 build (19 November 2026)
+
+* New `reference_fetch_scope()`: the taxa a reference fetch covers.
+  `scope = "hits"` (default) is the genera or families the matches hit, the
+  list the workflow template has always fetched. `scope = "pool"` adds the
+  genus or family of every species in a prior table, placed by a lineage
+  table, so a species the prior expects is referenced even when no read
+  matched its genus or family. `in_stratum_only = TRUE` keeps only
+  `kernel_estimated` prior rows. At genus rank a binomial whose lineage gives
+  no genus takes the first word of its name; families are never inferred. The
+  result carries `attr(, "report")`.
+* `trim_to_amplicon()` now cuts references with TaxaMatch's primer matcher,
+  the one `TaxaMatch::trim_query_to_amplicon()` uses for queries, instead of
+  its own copy, so references and queries are cut by one rule. The matcher
+  counts only primer hits that lie wholly inside the sequence. With
+  `max.mismatch > 0`, `Biostrings::matchPattern()` also reports partial
+  sites that overhang a sequence end; such a hit could previously be taken
+  as the primer site, stopping the trim or masking a full site further
+  along. Affected: records that begin or end inside a primer site; they now
+  get a note instead of a stop, and a full site further along is used.
+* `match_reference_region()` prefers in-bounds primer hits when it anchors a
+  record by one primer site. A partial site overhanging a record end is used
+  only when it is the only hit; it no longer wins over a full site further
+  along. Affected: records with a partial primer at an end, whose placed
+  region can move.
+* The primer-exclusive `amplicon_range` fix in TaxaTools changes the span
+  `trim_to_amplicon()` accepts when `min_seq_len`/`max_seq_len` are not
+  given; see TaxaTools' NEWS.

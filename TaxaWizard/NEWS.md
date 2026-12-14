@@ -47,3 +47,18 @@
   likelihood step's unresolved set), so a second run in one R session uses
   only what that run built. The prior step passes no registry: the registry
   is built after it.
+
+## Changes since the first 1.0.0 build (19 November 2026)
+
+* New workflow-graph step for hybridization-capture (bait-set) data: a
+  `capture_contigs` node and a `contigs_to_seq` edge (snippet
+  `inst/graph/snippets/contigs_to_seq.R`) that cut each assembled contig to
+  the amplicon region with `TaxaLikely::match_reference_region()`. Contigs
+  that do not cover the region are counted and kept apart, not scored.
+* The workflow template and the `taxa_to_refs` snippet build the reference
+  fetch list with `TaxaLikely::reference_fetch_scope()`, set by four new
+  knobs: `FETCH_SCOPE` (`"hits"`, the default, fetches the families the
+  matches hit, as before; `"pool"` adds the family of every species in a
+  prior table), `FETCH_SCOPE_PRIORS`, `FETCH_SCOPE_TAXONOMY` and
+  `FETCH_SCOPE_IN_STRATUM`. With the defaults the generated script fetches
+  the same families as before.
