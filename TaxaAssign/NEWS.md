@@ -84,6 +84,9 @@
   lands on a tied-anchor ring row, whose `unreferenced_scope` is its member
   clades; it counts only the named rows in the call's own scope, never a ring
   row.
+
+## Changes since the first 1.0.0 build (19 November 2026)
+
 * New `summarize_target_detections()`: one answer per listed target taxon
   (for example a bait design) per group and replicate set, read from the
   consensus -- detected in k of n replicates, supported only at a coarser
