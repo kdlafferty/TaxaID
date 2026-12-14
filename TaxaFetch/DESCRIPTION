@@ -14,7 +14,7 @@ Description: Provides tools for acquiring, combining, and preparing taxonomic
     Part of the TaxaID ecosystem.
 License: CC0
 URL: https://doi.org/10.5066/P16BWWPS, https://github.com/kdlafferty/TaxaID
-BugReports: https://github.com/kdlafferty/TaxaID/issues
+BugReports: https://github.com/DOI-USGS/TaxaID/issues
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 Depends:

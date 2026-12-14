@@ -47,7 +47,7 @@ Useful links:
 \itemize{
   \item \url{https://doi.org/10.5066/P16BWWPS}
   \item \url{https://github.com/kdlafferty/TaxaID}
-  \item Report bugs at \url{https://github.com/kdlafferty/TaxaID/issues}
+  \item Report bugs at \url{https://github.com/DOI-USGS/TaxaID/issues}
 }
 
 }

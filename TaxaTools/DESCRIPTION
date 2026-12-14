@@ -13,7 +13,7 @@ Description: Provides helper functions for cleaning, verifying, and
     drafting methods and results sections. Part of the TaxaID ecosystem.
 License: CC0
 URL: https://doi.org/10.5066/P16BWWPS, https://github.com/kdlafferty/TaxaID
-BugReports: https://github.com/kdlafferty/TaxaID/issues
+BugReports: https://github.com/DOI-USGS/TaxaID/issues
 Encoding: UTF-8
 Depends: R (>= 4.1.0)
 Roxygen: list(markdown = TRUE)
