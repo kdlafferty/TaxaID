@@ -682,5 +682,11 @@
     "code": "taxon <- tx$tx[match(species, tx$sp)]",
     "verdict": "reviewed",
     "reason": "places prior species in a caller-supplied lineage table keyed by the same taxon_col; only widens the reference fetch list, a miss falls back to the binomial's first word and is counted in attr(, \"report\"); no call or record is joined"
+  },
+  {
+    "file": "TaxaAssign/R/summarize_target_detections.R",
+    "code": "sc <- which(posterior_df$hypothesis_type %in% \"specific_candidate\" & !is.na(posterior_df$taxon_name))",
+    "verdict": "fp",
+    "reason": "not a cross-table name join: %in% tests hypothesis_type against a constant; taxon_name appears only inside !is.na()"
   }
 ]
