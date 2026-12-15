@@ -1398,7 +1398,8 @@ test_that("posterior_consensus() attaches its own settings, and the species guar
   fx <- .clupea_fixture(L = c(1, 0.2))
   cons <- posterior_consensus(fx$result, cumulative_threshold = 0.8, min_posterior = 0.05)
   cs <- attr(cons, "consensus_settings")
-  expect_identical(sort(names(cs)), sort(setdiff(names(formals(posterior_consensus)), "posterior_df")))
+  # bar_restored_species is recorded only when TRUE, so at the default it is absent
+  expect_identical(sort(names(cs)), sort(setdiff(names(formals(posterior_consensus)), c("posterior_df", "bar_restored_species"))))
   expect_identical(cs$cumulative_threshold, 0.8)
   expect_identical(cs$consensus_method, "credible_node") # match.arg()'d, as the call used it
   # the guard's consensus is called with exactly those settings

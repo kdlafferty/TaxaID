@@ -44,7 +44,7 @@ library(dplyr)
 
 test_that("reference_snapshot follows the earlier formals (then registry) and defaults to NULL", {
   f <- formals(posterior_consensus)
-  expect_identical(utils::tail(names(f), 2L), c("reference_snapshot", "registry"))
+  expect_identical(utils::tail(names(f), 3L), c("reference_snapshot", "registry", "bar_restored_species"))
   expect_null(f$reference_snapshot)
 })
 

@@ -119,7 +119,7 @@ test_that("ring keying reads the candidates' own lineage from taxonomy_lookup wh
 
 test_that("posterior_consensus(registry =) fills unreferenced lineage from the tree and makes no lookup", {
   .rg_skip(); reg <- .rg_registry()
-  expect_identical(utils::tail(names(formals(posterior_consensus)), 1L), "registry")
+  expect_identical(utils::tail(names(formals(posterior_consensus)), 2L), c("registry", "bar_restored_species"))
   lik <- .jr_lik(c("Embiotoca caryi", "Embiotoca jacksoni", "Embiotocidae"), ranks = c("species", "species", "family"),
                  types = c("specific_candidate", "specific_candidate", "unreferenced_genus"))
   jp <- .jp(.rg_stamp(lik, reg, "joined"), .rg_stamp(.jr_pri(c("Hypsurus caryi", "Embiotoca jacksoni"), c(20, 5)), reg, "priors"), registry = reg)
