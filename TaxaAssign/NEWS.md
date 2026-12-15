@@ -94,3 +94,11 @@
   off-target calls as rows. A species call on a named unreferenced row counts
   as a detection, labelled `support_kind = "elimination"`. Reporting only: the
   target list never enters a likelihood, prior, posterior or call.
+* `posterior_consensus()` gains `bar_restored_species` (default `FALSE`, no
+  change). With `TRUE`, a candidate added by
+  `TaxaLikely::restore_suppressed_candidates()` can inform the back-off to
+  genus but is never the called species, including a dropped-hit replacement
+  scored by the query's own alignment, which can otherwise win on that
+  alignment. Restored rows are found by the `is_restored` column, which
+  `join_priors()` and `add_unreferenced_prior_mass()` set to `FALSE` on the
+  rows they create. New column `restored_call_barred`.

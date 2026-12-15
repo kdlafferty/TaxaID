@@ -256,6 +256,8 @@ utils::globalVariables(c(
       # Ensure finest rank regardless of whether taxon_name_rank was in override_cols
       nr$taxon_name_rank <- finest_rank
       nr$hypothesis_type <- "rank_expanded"
+      # created here, so never a restored candidate (see .restored_false_fill())
+      for (mk in intersect(c("is_restored", "restored_measured"), names(nr))) nr[[mk]] <- FALSE
       nr_k <- nr_k + 1L
       new_rows_l[[nr_k]] <- nr
     }
@@ -2013,8 +2015,25 @@ join_priors <- function(likelihoods,
   }
 
   if (!is.null(.jp_rg)) result <- .jp_registry_finish(result, .jp_rg, .jp_stamp)
+  result <- .restored_false_fill(result)
   cli::cli_inform(
     "join_priors: {nrow(result)} row(s) ready for {.fn compute_posterior}."
   )
   result
+}
+
+
+# The restoration markers TaxaLikely::evaluate_likelihoods() carries
+# (is_restored, restored_measured) are FALSE on every row this package CREATES
+# (rank-expanded, ring floor, mass and named unreferenced rows): such a row was
+# not added by restore_suppressed_candidates(). Rows inherited from the input
+# keep their values. A marker the input does not carry is not invented, so
+# posterior_consensus(bar_restored_species = TRUE) still refuses an input
+# without it.
+#' @noRd
+.restored_false_fill <- function(df) {
+  for (col in intersect(c("is_restored", "restored_measured"), names(df))) {
+    df[[col]][is.na(df[[col]])] <- FALSE
+  }
+  df
 }

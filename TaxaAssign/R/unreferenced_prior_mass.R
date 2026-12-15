@@ -303,6 +303,7 @@ add_unreferenced_prior_mass <- function(joined,
   # Registry path: put the tables' own names back on the output (the working copies carried ids in taxon_name and
   # in the lineage columns), give each named species row its own taxon_id, and attach the id-side diagnostics.
   .finish <- function(out) {
+    out <- .restored_false_fill(out)
     if (is.null(rg)) return(out)
     n0 <- nrow(joined_in)
     lin_cols <- intersect(rg$lin, names(joined_in))
@@ -634,6 +635,8 @@ add_unreferenced_prior_mass <- function(joined,
     new$taxon_name <- mem$taxon_name
     new$taxon_name_rank <- "species"
     new$hypothesis_type <- "unreferenced_species"
+    # created here, so never a restored candidate (see .restored_false_fill())
+    for (cc in intersect(c("is_restored", "restored_measured"), names(new))) new[[cc]] <- FALSE
     if ("species" %in% names(new)) new$species <- mem$taxon_name
     tx <- tax[match(mem$taxon_name, tax$taxon_name), , drop = FALSE]
     for (rc in intersect(setdiff(names(tax), "taxon_name"), names(new))) new[[rc]] <- tx[[rc]]

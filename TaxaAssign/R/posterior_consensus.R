@@ -488,6 +488,31 @@
 #'   the registry's tree, and groups that land on one id are summed. A name
 #'   with no single id in the registry is an error, as in
 #'   `TaxaTools::attach_taxon_ids()`.
+#' @param bar_restored_species `TRUE` or `FALSE` (default). With
+#'   `consensus_method = "credible_node"` only. `TRUE` bars every candidate
+#'   added by [TaxaLikely::restore_suppressed_candidates()] from being the
+#'   called taxon at any rank finer than genus, whether its score was measured
+#'   from the query's own alignment or imputed. The function restores a
+#'   congener to test whether the anchor's apparent win is real; the restored
+#'   row was not among the read's own hits, so it may inform the back-off to a
+#'   coarser node but is not itself the call. The row keeps its posterior in
+#'   the total and in every node at genus or coarser; only the nodes finer than
+#'   genus are formed without it, and the call is the existing search over what
+#'   remains (no new threshold): the finest node holding
+#'   `cumulative_threshold`, else no call. Restored rows are found by the
+#'   column `is_restored`, which [TaxaLikely::evaluate_likelihoods()] carries
+#'   and [join_priors()], [add_unreferenced_prior_mass()] and
+#'   [compute_posterior()] keep; with `TRUE` it must be present with no `NA`,
+#'   and `rank_system` must include `"genus"`. `TRUE` therefore requires
+#'   [TaxaLikely::restore_suppressed_candidates()] upstream and aborts
+#'   otherwise: a workflow that never restores has nothing to bar and leaves
+#'   the argument `FALSE`. The column `restored_measured` (whether the row's
+#'   score was measured from the query's own alignment) is carried for
+#'   reporting only and is not read here. Nothing may find restored rows by
+#'   `hypothesis_type`: they carry the type of the row they were copied from.
+#'   A call the reference would narrow back onto a barred taxon (see
+#'   `species_reference`) keeps its coarser node. Adds the column
+#'   `restored_call_barred`.
 #' @return A dataframe with one row per `observation_id`:
 #'   \describe{
 #'     \item{`observation_id`}{Sample identifier (same type as input).}
@@ -582,6 +607,11 @@
 #'       runner-up phylum holds at least `cross_phylum_eps` of the posterior;
 #'       the call is the finest node at phylum or coarser holding the
 #'       threshold, or none.}
+#'     \item{`restored_call_barred`}{Present only with
+#'       `bar_restored_species = TRUE`. `TRUE` when the call differs from the
+#'       one made with no row barred: a restored candidate would have been the
+#'       call, or would have formed it, at a rank finer than genus. Computed by
+#'       making the call both ways, never inferred from the call's rank.}
 #'     \item{`robust_lower_posterior`}{With `consensus_method =
 #'       "credible_node"` and `robust_prior_s > 0`: the lower bound of the
 #'       reported taxon's posterior over the imprecise-prior neighbourhood
@@ -835,7 +865,8 @@
 #'   reads it so that Round 2's species guard uses the same settings. Given a
 #'   registry, `consensus_settings$registry` holds the whole frozen registry
 #'   (`NULL` without one), so Round 2 replays it; a saved consensus therefore
-#'   carries the registry too. Row subsetting keeps it; [merge()],
+#'   carries the registry too. `bar_restored_species` appears in it only when
+#'   `TRUE`. Row subsetting keeps it; [merge()],
 #'   [dplyr::summarise()] or rebuilding the data frame drop it.
 #'
 #'   When `reference_snapshot` is set: attribute `reference_snapshot` and a
@@ -906,7 +937,8 @@ posterior_consensus <- function(posterior_df,
                                 robust_prior_s = 0,
                                 cross_phylum_eps = 0,
                                 reference_snapshot = NULL,
-                                registry = NULL) {
+                                registry = NULL,
+                                bar_restored_species = FALSE) {
   consensus_method <- match.arg(consensus_method)
   if (!is.null(registry)) .registry_check_ids(posterior_df, registry, "posterior_df")
   if (!is.null(reference_snapshot) &&
@@ -921,8 +953,29 @@ posterior_consensus <- function(posterior_df,
   # This call's own settings, attached to the result for Round 2's species
   # guard (update_prior_from_consensus() reads them back). Captured AFTER the
   # cross_phylum_eps check so an invalid value aborts before it is recorded.
+  if (!is.logical(bar_restored_species) || length(bar_restored_species) != 1L || is.na(bar_restored_species)) {
+    cli::cli_abort("{.arg bar_restored_species} must be TRUE or FALSE.")
+  }
+  if (bar_restored_species && consensus_method != "credible_node") {
+    cli::cli_abort("{.arg bar_restored_species} = TRUE applies to {.code consensus_method = \"credible_node\"} only.")
+  }
+  if (bar_restored_species) {
+    # A missing marker never means "nothing was restored". restored_measured is
+    # reporting only and is not required.
+    for (marker in "is_restored") {
+      if (!marker %in% names(posterior_df)) {
+        cli::cli_abort("{.arg bar_restored_species} = TRUE needs a {.field {marker}} column in {.arg posterior_df}.")
+      }
+      if (!is.logical(posterior_df[[marker]]) || anyNA(posterior_df[[marker]])) {
+        cli::cli_abort("{.arg bar_restored_species} = TRUE needs {.field {marker}} to be logical with no NA.")
+      }
+    }
+  }
+  # Written into the settings only when TRUE, so at the default the attribute
+  # is the one a call without the argument gives.
   consensus_settings <- mget(setdiff(names(formals(posterior_consensus)), "posterior_df"),
     envir = environment())
+  if (!bar_restored_species) consensus_settings[["bar_restored_species"]] <- NULL
   if (!is.logical(pool_tail) || length(pool_tail) != 1L || is.na(pool_tail)) {
     cli::cli_abort("{.arg pool_tail} must be TRUE or FALSE.")
   }
@@ -1047,6 +1100,9 @@ posterior_consensus <- function(posterior_df,
     ))
   }
   # The cross-phylum rule needs phylum values; say so when it cannot apply.
+  if (bar_restored_species && !"genus" %in% rank_system_eff) {
+    cli::cli_abort("{.arg bar_restored_species} = TRUE needs {.val genus} in {.arg rank_system}: the bar applies to the ranks finer than genus.")
+  }
   if (consensus_method == "credible_node" && cross_phylum_eps > 0 &&
     (!"phylum" %in% rank_system_eff || "phylum" %in% unsupplied)) {
     message("posterior_consensus: cross_phylum_eps is not applied: rank_system has no \"phylum\" carried by posterior_df.")
@@ -1241,7 +1297,7 @@ posterior_consensus <- function(posterior_df,
       cumulative_threshold, min_posterior, posterior_col,
       group_priors, min_effective_records, pool_tail, unnamed_in_threshold,
       consensus_method, robust_prior_s, unsupplied, cross_phylum_eps,
-      lineage_map = lineage_map
+      lineage_map = lineage_map, bar_restored = bar_restored_species
     )
   })
 
@@ -1304,6 +1360,28 @@ posterior_consensus <- function(posterior_df,
           if ("downranked" %in% names(result)) result$downranked[.moved] <- FALSE
         }
       }
+      # bar_restored_species: a call the reference narrowed onto a barred taxon
+      # (a restored row of the same observation, at a rank finer than genus) keeps its node from before the narrowing, as the
+      # cross-phylum withholding above does.
+      if (bar_restored_species && "downranked" %in% names(result)) {
+        .gi <- match("genus", rank_system_eff)
+        .brw <- posterior_df$is_restored %in% TRUE & !is.na(posterior_df$taxon_name)
+        .keys <- unlist(lapply(rank_system_eff[seq_along(rank_system_eff) > .gi], function(r) {
+          v <- .extract_rank_values(posterior_df, r, rank_system_eff)
+          if (is.null(v)) return(character(0))
+          k <- .brw & !is.na(v)
+          paste(posterior_df$observation_id[k], r, v[k], sep = "\r")
+        }))
+        .onto <- result$downranked %in% TRUE &
+          paste(result$observation_id, result$consensus_rank, result$consensus_taxon, sep = "\r") %in% .keys
+        if (any(.onto)) {
+          result$consensus_taxon[.onto] <- .pre_taxon[.onto]
+          result$consensus_rank[.onto] <- .pre_rank[.onto]
+          result$is_resolved[.onto] <- .pre_resolved[.onto]
+          result$downranked[.onto] <- FALSE
+          result$.restored_call_barred[.onto] <- TRUE
+        }
+      }
     }
   }
 
@@ -1318,6 +1396,14 @@ posterior_consensus <- function(posterior_df,
   # cross-phylum amendment and anything else that can move the call.
   result <- .add_consensus_row_provenance(result, posterior_df)
 
+  if (bar_restored_species) {
+    result$restored_call_barred <- if (".restored_call_barred" %in% names(result)) {
+      result$.restored_call_barred %in% TRUE
+    } else {
+      rep(FALSE, nrow(result))
+    }
+    result$.restored_call_barred <- NULL
+  }
   attr(result, "report_params") <- list(
     cumulative_threshold = cumulative_threshold,
     min_posterior        = min_posterior,
@@ -1474,7 +1560,7 @@ posterior_consensus <- function(posterior_df,
                            unsupplied = character(0), cross_phylum_eps = 0,
                            lineage_map = NULL,
                            robust_variant = "relative_gated", s_records = 1, alpha = NULL, local = NULL,
-                           gate = NULL, member_records = 0) {
+                           gate = NULL, member_records = 0, bar_restored = FALSE) {
   out <- list(taxon = NA_character_, rank = NA_character_, lower = NA_real_, limit = NA_character_,
     cross_phylum_pending = FALSE)
   w[is.na(w) | w < 0] <- 0
@@ -1520,10 +1606,18 @@ posterior_consensus <- function(posterior_df,
     Ls <- if (any(out_ok)) max(L[out_ok]) else 0
     (1 - e) * sum(w[inn]) / ((1 - e) * tot + e * Ls)
   }
-  vals <- lapply(rank_system, function(r) {
+  # bar_restored_species: a restored row (measured or imputed) forms no node
+  # finer than genus. Only the node labels are masked; w, tot, named, local and
+  # alpha are untouched, so the row stays in the total and in every node at
+  # genus or coarser.
+  barred <- if (bar_restored) chunk$is_restored %in% TRUE else rep(FALSE, nrow(chunk))
+  genus_i <- match("genus", rank_system)
+  vals <- lapply(seq_along(rank_system), function(i) {
+    r <- rank_system[i]
     v <- .extract_rank_values(chunk, r, rank_system)
     if (is.null(v)) v <- rep(NA_character_, nrow(chunk))
     v[!named] <- NA_character_
+    if (bar_restored && i > genus_i) v[barred] <- NA_character_
     v
   })
   best_at <- function(i, e) {
@@ -1604,6 +1698,7 @@ posterior_consensus <- function(posterior_df,
   backbone <- vapply(seq_along(finer), function(k) {
     i <- finer[k]
     gap <- named & is.na(vals[[i]]) & (is.na(row_depth) | row_depth >= i)
+    if (bar_restored && i > genus_i) gap <- gap & !barred
     plain[[k]]$p < threshold && any(gap) && plain[[k]]$p + sum(w[gap]) / tot >= threshold
   }, logical(1))
   not_supplied <- rank_system[finer] %in% unsupplied
@@ -1877,7 +1972,7 @@ posterior_consensus <- function(posterior_df,
 #   lower(v) = (1 - eps) A_v / ((1 - eps) sum(L pi) + eps max_{h not in v} L_h).
 # Returns the finest node whose lower posterior reaches the threshold.
 .credible_node_robust <- function(chunk, rank_system, s, threshold, unsupplied = character(0),
-                                  cross_phylum_eps = 0, lineage_map = NULL) {
+                                  cross_phylum_eps = 0, lineage_map = NULL, bar_restored = FALSE) {
   L <- chunk$score_likelihood
   L[is.na(L) | L < 0] <- 0
   pi <- chunk$prior_mean
@@ -1916,7 +2011,7 @@ posterior_consensus <- function(posterior_df,
     pr_flat <- pi
     if (any(spec)) pr_flat[spec] <- mean(pi[spec])
     lk <- .credible_node(chunk, L * pr_flat, rank_system, threshold, eps = 0, L = L, unsupplied = unsupplied,
-      lineage_map = lineage_map, cross_phylum_eps = cross_phylum_eps)
+      lineage_map = lineage_map, cross_phylum_eps = cross_phylum_eps, bar_restored = bar_restored)
     gate <- list(i = if (is.na(lk$rank)) NA_integer_ else match(lk$rank, rank_system), taxon = lk$taxon)
   }
   alpha <- if ("prior_alpha" %in% names(chunk)) chunk$prior_alpha else NULL
@@ -1926,7 +2021,7 @@ posterior_consensus <- function(posterior_df,
     lineage_map = lineage_map,
     cross_phylum_eps = cross_phylum_eps,
     robust_variant = robust_variant, s_records = s, alpha = alpha, local = local, gate = gate,
-    member_records = member_records)
+    member_records = member_records, bar_restored = bar_restored)
 }
 
 .row_col_or <- function(row, col, default = NA_real_) {
@@ -1956,7 +2051,8 @@ posterior_consensus <- function(posterior_df,
                                        robust_prior_s = 0,
                                        unsupplied = character(0),
                                        cross_phylum_eps = 0,
-                                       lineage_map = NULL) {
+                                       lineage_map = NULL,
+                                       bar_restored = FALSE) {
   # credible_node sums every hypothesis, so no hypothesis is dropped below
   # min_posterior: the tail is always part of the plausible set.
   if (consensus_method == "credible_node") pool_tail <- TRUE
@@ -2139,11 +2235,12 @@ posterior_consensus <- function(posterior_df,
   robust_skip <- NA_character_
   consensus_limit <- NA_character_
   cross_phylum_pending <- FALSE
+  restored_call_barred <- FALSE
   if (consensus_method == "credible_node") {
     has_cols <- all(c("score_likelihood", "prior_mean", "prior_alpha", "prior_beta") %in% names(chunk))
     can_robust <- robust_prior_s > 0 && has_cols
     node <- if (can_robust) .credible_node_robust(chunk, rank_system, robust_prior_s, cumulative_threshold, unsupplied,
-      cross_phylum_eps, lineage_map = lineage_map)
+      cross_phylum_eps, lineage_map = lineage_map, bar_restored = bar_restored)
     # Record WHY the robust bound did not run, so the caller can be told once
     # per call: the fallback below is a less conservative call than requested.
     if (robust_prior_s > 0 && !has_cols) robust_skip <- "missing_columns"
@@ -2156,7 +2253,19 @@ posterior_consensus <- function(posterior_df,
       # governs the "lca" method only)
       .credible_node(chunk, chunk[[posterior_col]], rank_system, cumulative_threshold, unsupplied = unsupplied,
         lineage_map = lineage_map,
-        cross_phylum_eps = cross_phylum_eps)
+        cross_phylum_eps = cross_phylum_eps, bar_restored = bar_restored)
+    }
+    if (bar_restored) {
+      # The same call with no row barred, on the same path (robust or plain):
+      # restored_call_barred records whether the bar changed the call.
+      node0 <- if (can_robust) {
+        .credible_node_robust(chunk, rank_system, robust_prior_s, cumulative_threshold, unsupplied,
+          cross_phylum_eps, lineage_map = lineage_map, bar_restored = FALSE)
+      } else {
+        .credible_node(chunk, chunk[[posterior_col]], rank_system, cumulative_threshold, unsupplied = unsupplied,
+          lineage_map = lineage_map, cross_phylum_eps = cross_phylum_eps, bar_restored = FALSE)
+      }
+      restored_call_barred <- !identical(node0$taxon, node$taxon) || !identical(node0$rank, node$rank)
     }
     lca$taxon <- node$taxon
     lca$rank <- node$rank
@@ -2471,6 +2580,8 @@ posterior_consensus <- function(posterior_df,
     cur <- out$consensus_taxon
     out$taxon_changed <- !is.na(v1) & (is.na(cur) | cur != v1)
   }
+  # internal: posterior_consensus() turns it into restored_call_barred
+  if (bar_restored) out$.restored_call_barred <- restored_call_barred
 
   out
 }
