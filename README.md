@@ -1033,7 +1033,7 @@ describe each in full.
 | TaxaMatch   | 30                 | 24         | Yes      |
 | TaxaLikely  | 34                 | 54         | Yes      |
 | TaxaExpect  | 17                 | 20         | Yes      |
-| TaxaAssign  | 14                 | 37         | Yes      |
+| TaxaAssign  | 14                 | 39         | Yes      |
 | TaxaFlag    | 17                 | 25         | Yes      |
 | TaxaWizard  | 9                  | 14         | No       |
 
