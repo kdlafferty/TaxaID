@@ -688,5 +688,23 @@
     "code": "sc <- which(posterior_df$hypothesis_type %in% \"specific_candidate\" & !is.na(posterior_df$taxon_name))",
     "verdict": "fp",
     "reason": "not a cross-table name join: %in% tests hypothesis_type against a constant; taxon_name appears only inside !is.na()"
+  },
+  {
+    "file": "TaxaAssign/R/posterior_consensus.R",
+    "code": ".brw <- posterior_df$is_restored %in% TRUE & !is.na(posterior_df$taxon_name)",
+    "verdict": "fp",
+    "reason": "not a cross-table name join: %in% tests the logical is_restored against TRUE; taxon_name appears only inside !is.na()"
+  },
+  {
+    "file": "TaxaAssign/R/posterior_consensus.R",
+    "code": ".gi <- match(\"genus\", rank_system_eff)",
+    "verdict": "fp",
+    "reason": "not a cross-table name join: position of the rank \"genus\" in the rank system"
+  },
+  {
+    "file": "TaxaAssign/R/posterior_consensus.R",
+    "code": "genus_i <- match(\"genus\", rank_system)",
+    "verdict": "fp",
+    "reason": "not a cross-table name join: position of the rank \"genus\" in the rank system"
   }
 ]
