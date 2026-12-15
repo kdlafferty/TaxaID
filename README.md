@@ -199,7 +199,8 @@ strongly among confusable candidates, the prior is a simplification.
 support from other observations in the same group, but it does not estimate
 observation rates or update a joint posterior. Coupled classification and
 occupancy models (e.g., Wright et al. 2020; Spiers et al. 2022) estimate
-occupancy, observation rates and species identities jointly across samples.
+occupancy, misclassification and relative activity or encounter rates
+jointly across samples.
 They are the fuller alternative when a study's design supports them.
 
 Where a study has repeat visits to many sites and a subset of detections
