@@ -219,7 +219,7 @@ They are the fuller alternative when a study's design supports them.
 #### Re-running as records and references grow
 
 Every step reads saved inputs: the match table, the reference library and
-the occurrence records. A detection that looked implausible this year can
+the occurrence records. A detection that looks implausible today can
 become plausible after new local records or new reference sequences are
 added, so the same data can be re-assigned rather than re-collected. Refresh
 the occurrence caches (`TaxaFetch::taxafetch_clear_cache(older_than_days = )`),
