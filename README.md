@@ -202,6 +202,16 @@ occupancy models (e.g., Wright et al. 2020; Spiers et al. 2022) estimate
 occupancy, observation rates and species identities jointly across samples.
 They are the fuller alternative when a study's design supports them.
 
+Where a study has repeat visits to many sites and a subset of detections
+verified by an expert, such a model may be worth considering instead of
+Round 2. These models estimate occupancy, misclassification and relative
+activity or encounter rates jointly from the survey itself (e.g., acoustic
+bat data, Wright et al. 2020; carabid beetle specimens, Spiers et al.
+2022). Because their prior is estimated from the survey, they do not replace
+an independent prior such as TaxaExpect's. They also need a verified subset
+of detections and a model fitted for each study. Whether TaxaID's likelihood
+tables could serve as their classifier input has not been tested.
+
 #### Terms
 
 -   Accuracy: the share of calls that are correct.
