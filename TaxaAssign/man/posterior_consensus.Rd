@@ -24,7 +24,8 @@ posterior_consensus(
   robust_prior_s = 0,
   cross_phylum_eps = 0,
   reference_snapshot = NULL,
-  registry = NULL
+  registry = NULL,
+  bar_restored_species = FALSE
 )
 }
 \arguments{
@@ -373,6 +374,32 @@ reference's coarser rank columns are replaced by that id's ancestors in
 the registry's tree, and groups that land on one id are summed. A name
 with no single id in the registry is an error, as in
 \code{TaxaTools::attach_taxon_ids()}.}
+
+\item{bar_restored_species}{\code{TRUE} or \code{FALSE} (default). With
+\code{consensus_method = "credible_node"} only. \code{TRUE} bars every candidate
+added by \code{\link[TaxaLikely:restore_suppressed_candidates]{TaxaLikely::restore_suppressed_candidates()}} from being the
+called taxon at any rank finer than genus, whether its score was measured
+from the query's own alignment or imputed. The function restores a
+congener to test whether the anchor's apparent win is real; the restored
+row was not among the read's own hits, so it may inform the back-off to a
+coarser node but is not itself the call. The row keeps its posterior in
+the total and in every node at genus or coarser; only the nodes finer than
+genus are formed without it, and the call is the existing search over what
+remains (no new threshold): the finest node holding
+\code{cumulative_threshold}, else no call. Restored rows are found by the
+column \code{is_restored}, which \code{\link[TaxaLikely:evaluate_likelihoods]{TaxaLikely::evaluate_likelihoods()}} carries
+and \code{\link[=join_priors]{join_priors()}}, \code{\link[=add_unreferenced_prior_mass]{add_unreferenced_prior_mass()}} and
+\code{\link[=compute_posterior]{compute_posterior()}} keep; with \code{TRUE} it must be present with no \code{NA},
+and \code{rank_system} must include \code{"genus"}. \code{TRUE} therefore requires
+\code{\link[TaxaLikely:restore_suppressed_candidates]{TaxaLikely::restore_suppressed_candidates()}} upstream and aborts
+otherwise: a workflow that never restores has nothing to bar and leaves
+the argument \code{FALSE}. The column \code{restored_measured} (whether the row's
+score was measured from the query's own alignment) is carried for
+reporting only and is not read here. Nothing may find restored rows by
+\code{hypothesis_type}: they carry the type of the row they were copied from.
+A call the reference would narrow back onto a barred taxon (see
+\code{species_reference}) keeps its coarser node. Adds the column
+\code{restored_call_barred}.}
 }
 \value{
 A dataframe with one row per \code{observation_id}:
@@ -469,6 +496,11 @@ with no class for ray-finned fishes). A message names such ranks.
 runner-up phylum holds at least \code{cross_phylum_eps} of the posterior;
 the call is the finest node at phylum or coarser holding the
 threshold, or none.}
+\item{\code{restored_call_barred}}{Present only with
+\code{bar_restored_species = TRUE}. \code{TRUE} when the call differs from the
+one made with no row barred: a restored candidate would have been the
+call, or would have formed it, at a rank finer than genus. Computed by
+making the call both ways, never inferred from the call's rank.}
 \item{\code{robust_lower_posterior}}{With \code{consensus_method = "credible_node"} and \code{robust_prior_s > 0}: the lower bound of the
 reported taxon's posterior over the imprecise-prior neighbourhood
 (see \code{robust_prior_s}). \code{NA} otherwise.}
@@ -720,7 +752,8 @@ used (everything except \code{posterior_df}). \code{\link[=update_prior_from_con
 reads it so that Round 2's species guard uses the same settings. Given a
 registry, \code{consensus_settings$registry} holds the whole frozen registry
 (\code{NULL} without one), so Round 2 replays it; a saved consensus therefore
-carries the registry too. Row subsetting keeps it; \code{\link[=merge]{merge()}},
+carries the registry too. \code{bar_restored_species} appears in it only when
+\code{TRUE}. Row subsetting keeps it; \code{\link[=merge]{merge()}},
 \code{\link[dplyr:summarise]{dplyr::summarise()}} or rebuilding the data frame drop it.
 
 When \code{reference_snapshot} is set: attribute \code{reference_snapshot} and a
