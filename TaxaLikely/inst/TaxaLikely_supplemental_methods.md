@@ -58,7 +58,7 @@ The pipeline decomposes this into three independent stages:
 | Stage | Package | Responsibility |
 |-------|---------|---------------|
 | **Likelihood** P(D \| H) | **TaxaLikely** | Learn class-conditional score distributions from reference data |
-| **Prior** P(H) | **TaxaExpect** | Estimate taxon occurrence probability from geographic, habitat, and ecological data |
+| **Prior** P(H) | **TaxaExpect** | Estimate each taxon's expected share of detections at the site (theta) from geographic, habitat, and ecological data; not an occupancy probability |
 | **Posterior** P(H \| D) | **TaxaAssign** | Combine likelihood and prior via Bayes' theorem; compute posteriors with Monte Carlo uncertainty |
 
 This separation means the same likelihood model can be reused across sites with
@@ -294,7 +294,7 @@ Both H2 and H3 are evaluated at the best-scoring candidate's position in the
 (score, gap) space. This means the model asks: "Given the best match we see,
 how likely is it that the true taxon is actually absent?" These generic H2/H3
 rows can later be expanded into named unreferenced species by
-`TaxaAssign::expand_unreferenced_hypotheses()` using taxonomic plausibility
+`TaxaLikely::expand_unreferenced_hypotheses()` using taxonomic plausibility
 information.
 
 ### A load-bearing assumption, and where it breaks down
@@ -478,7 +478,7 @@ outliers before density evaluation, preventing numerically spurious likelihoods.
 Raw density values are normalized to likelihood ratios: each hypothesis's
 density is divided by the maximum density across all hypotheses for that query.
 The best hypothesis always has a likelihood ratio of 1.0; weaker hypotheses have
-ratios less than 1.0. Candidates below `ratio_threshold` (default 0.01) are
+ratios less than 1.0. Candidates below `ratio_threshold` (default 0, which keeps every candidate) are
 dropped -- TaxaAssign treats absent rows as likelihood = 0.
 
 ### Closed-World Assumption and Posterior Inflation
@@ -510,7 +510,7 @@ Two structural features of TaxaID partially mitigate this inflation:
    any referenced species, H2/H3 absorbs probability mass and suppresses the H1
    posteriors accordingly.
 
-2. **Unreferenced-species expansion.** `TaxaAssign::expand_unreferenced_hypotheses()`
+2. **Unreferenced-species expansion.** `TaxaLikely::expand_unreferenced_hypotheses()`
    and `TaxaLikely::unreferenced_candidates()` widen the denominator by adding
    placeholder rows for unreferenced congeners before posterior
    computation, further limiting the inflation from a short H1 list.
