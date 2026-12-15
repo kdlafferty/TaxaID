@@ -165,8 +165,9 @@ avoid such mistakes.
     near-identical scores, conventional systems uprank to genus (or
     higher) to avoid a false positive, sacrificing species-level
     resolution. Spatial priors from TaxaExpect can break these ties.
-    Dynamic Bayesian updating further sharpens priors within a sample
-    after high-confidence detections support a species' presence.
+    A second round (`TaxaAssign::update_prior_from_consensus()`) raises
+    a species' prior in other observations from the same sample when
+    their posteriors support it (see "What a posterior means here").
 
 #### What a posterior means here
 
@@ -180,6 +181,52 @@ called confidently to the nearest referenced one. `poor_absolute_fit` and
 `best_identity_rank` flag that case; they do not change the call. "Calibrated"
 applies only to the per-marker likelihood training on reference-to-reference
 comparisons.
+
+The posterior is about one observation: which of the offered hypotheses
+produced this sequence, image or sound. It is not the probability that the
+species occupies the site. Occupancy is a site-level quantity, which an
+occupancy model estimates from all samples together while allowing for
+imperfect detection. The prior that enters the posterior (theta, from
+TaxaExpect) is each taxon's expected share of the reports near the site. It
+therefore carries whatever occurrence records reflect: abundance, how readily
+people detect and report a species, and where they look. It does not carry
+the detection process of your own instrument, such as calling rates, DNA
+shedding, biomass or primer amplification efficiency. Where those differ
+strongly among confusable candidates, the prior is a simplification.
+
+`update_prior_from_consensus()` is a one-pass approximation. It borrows
+support from other observations in the same group, but it does not estimate
+observation rates or update a joint posterior. Coupled classification and
+occupancy models (e.g., Wright et al. 2020; Spiers et al. 2022) estimate
+occupancy, observation rates and species identities jointly across samples.
+They are the fuller alternative when a study's design supports them.
+
+#### Terms
+
+-   Accuracy: the share of calls that are correct.
+-   Precision: of the calls made, the share that are correct (true
+    positives divided by all positive calls).
+-   Recall: of the detections that truly belong to a taxon, the share
+    called to it.
+-   Resolution: the taxonomic rank of a call. A species call is more
+    resolved than a genus call. These pages say "resolution", not
+    "precision", for this sense.
+-   Calibrated: a probability is calibrated when, among calls given
+    probability p, a fraction p is correct. As stated above, TaxaID's
+    posteriors are relative to the hypotheses offered and have not been
+    shown to be calibrated in this sense.
+
+#### Re-running as records and references grow
+
+Every step reads saved inputs: the match table, the reference library and
+the occurrence records. A detection that looked implausible this year can
+become plausible after new local records or new reference sequences are
+added, so the same data can be re-assigned rather than re-collected. Refresh
+the occurrence caches (`TaxaFetch::taxafetch_clear_cache(older_than_days = )`),
+rebuild the priors, and follow the TaxaAssign vignette for updating
+assignments after new reference data. Pass a label of your choice to
+`posterior_consensus(reference_snapshot = )` to record on every row which
+reference state a call used.
 
 ### Package Descriptions
 
@@ -1222,6 +1269,11 @@ Ovaskainen, O. (2017). Quantifying uncertainty of taxonomic placement in
 DNA barcoding and metabarcoding. *Methods in Ecology and Evolution*,
 8(4), 398--407.
 
+Spiers, A.I., Royle, J.A., Torrens, C.L. and Joseph, M.B. (2022).
+Estimating species misclassification with occupancy dynamics and
+encounter rates: A semi-supervised, individual-level approach. *Methods
+in Ecology and Evolution*, 13, 1528--1539.
+
 Tabak, M.A., Norouzzadeh, M.S., Wolfson, D.W., Sweeney, S.J.,
 Vercauteren, K.C., Snow, N.P., Halseth, J.M., Di Salvo, P.A., Lewis,
 J.S., White, M.D., Teton, B., Beasley, J.C., Schlichting, P.E.,
@@ -1248,6 +1300,11 @@ bacterial taxonomy. *Applied and Environmental Microbiology*, 73(16),
 
 Wood, D.E., Lu, J. and Langmead, B. (2019). Improved metagenomic
 analysis with Kraken 2. *Genome Biology*, 20, 257.
+
+Wright, W.J., Irvine, K.M., Almberg, E.S. and Litt, A.R. (2020).
+Modelling misclassification in multi-species acoustic data when
+estimating occupancy and relative activity. *Methods in Ecology and
+Evolution*, 11, 71--81.
 
 Zaiko, A., Greenfield, P., Abbott, C., von Ammon, U., Bilewitch, J.,
 Bunce, M., Cristescu, M.E., Chariton, A., Dowle, E., Geller, J., Ardura
