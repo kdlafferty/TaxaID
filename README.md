@@ -166,8 +166,9 @@ avoid such mistakes.
     higher) to avoid a false positive, sacrificing species-level
     resolution. Spatial priors from TaxaExpect can break these ties.
     A second round (`TaxaAssign::update_prior_from_consensus()`) raises
-    a species' prior in other observations from the same sample when
-    their posteriors support it (see "What a posterior means here").
+    a species' prior in other observations from the same sample (by
+    default; the grouping is the caller's choice) when their posteriors
+    support it (see "What a posterior means here").
 
 #### What a posterior means here
 
@@ -1273,6 +1274,7 @@ Spiers, A.I., Royle, J.A., Torrens, C.L. and Joseph, M.B. (2022).
 Estimating species misclassification with occupancy dynamics and
 encounter rates: A semi-supervised, individual-level approach. *Methods
 in Ecology and Evolution*, 13, 1528--1539.
+<https://doi.org/10.1111/2041-210X.13858>
 
 Tabak, M.A., Norouzzadeh, M.S., Wolfson, D.W., Sweeney, S.J.,
 Vercauteren, K.C., Snow, N.P., Halseth, J.M., Di Salvo, P.A., Lewis,
@@ -1304,7 +1306,7 @@ analysis with Kraken 2. *Genome Biology*, 20, 257.
 Wright, W.J., Irvine, K.M., Almberg, E.S. and Litt, A.R. (2020).
 Modelling misclassification in multi-species acoustic data when
 estimating occupancy and relative activity. *Methods in Ecology and
-Evolution*, 11, 71--81.
+Evolution*, 11, 71--81. <https://doi.org/10.1111/2041-210X.13315>
 
 Zaiko, A., Greenfield, P., Abbott, C., von Ammon, U., Bilewitch, J.,
 Bunce, M., Cristescu, M.E., Chariton, A., Dowle, E., Geller, J., Ardura
