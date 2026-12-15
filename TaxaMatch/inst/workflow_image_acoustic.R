@@ -66,6 +66,10 @@ print(head(match_raw[, c(
 # vision_score  = CNN output (no location)
 # combined_score = vision × geomodel prior (used as score_original)
 # geo_prior_weight = combined / vision  (>1 → boosted by location; <1 → suppressed)
+# combined_score already contains iNaturalist's geographic prior. If you join
+# TaxaExpect priors downstream (A5), use the vision score instead so that
+# geography is not counted twice:
+#   match_raw$score_original <- match_raw$vision_score
 
 cat("\nScore range:\n")
 print(summary(match_raw[, c(
