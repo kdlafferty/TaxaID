@@ -74,7 +74,9 @@
 #' indicator from the iNaturalist geomodel and is not a raw frequency. Neither
 #' score is a true likelihood in the Bayesian sense; \code{combined_score} is
 #' used as \code{score_original} because it is the most informative predictor
-#' when location is available.
+#' when location is available. Because \code{combined_score} already contains
+#' a geographic prior, set \code{score_original <- vision_score} before
+#' joining TaxaExpect priors, or the geographic prior is counted twice.
 #'
 #' \strong{EXIF extraction:} When \code{lat}, \code{lng}, or \code{observed_on}
 #' are \code{NULL}, the function attempts to read these values from each image's

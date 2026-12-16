@@ -418,7 +418,7 @@ Inference:
 -   `restore_suppressed_candidates()`: check whether a top candidate's
     apparent win is real or an artifact of upstream suppression, and add
     back same-genus congeners as `suppressed_candidate` rows so
-    downstream consensus can back off from a false-precision call
+    downstream consensus can back off from a falsely resolved call
 -   `assign_scores()`: set `score_likelihood` values, uniform
     (`"none"`), passed through unchanged (`"direct"`, for use after
     `restore_suppressed_candidates()`, which pre-imputes scores for
@@ -814,6 +814,22 @@ posteriors <- TaxaAssign::compute_posterior(joined)
 If you only have top-1 BirdNET output and cannot recover the full ranked
 list, use `score_type = "none"`: posteriors will be proportional to
 TaxaExpect priors alone (the confidence score is ignored).
+
+### What `score_type = "probability"` assumes
+
+This path uses a classifier's softmax score as a likelihood, which needs
+two cautions. First, a softmax score is closer to a posterior than to a
+likelihood. It carries the frequencies of the classes the classifier was
+trained on, and sometimes a built-in location prior (see the TaxaMatch
+README on iNaturalist's `combined_score`). Second, H2 and H3 receive the
+median ratio of their referenced relatives, so their likelihood never
+exceeds the best referenced candidate's. The evidence alone can never
+favour an unreferenced species over the best match; only its prior can.
+A trained model avoids both problems when reference-vs-reference scores
+exist for the classifier (`train_likelihood_model()`, then
+`evaluate_likelihoods()`). There, each hypothesis's likelihood is a
+density of the observed score and gap, and a weak match can favour H2
+over H1.
 
 ### Common names in classifier output
 

@@ -343,6 +343,21 @@ match_df <- score_image_inat(
 )
 ```
 
+Scores that already contain a prior: `combined_score` (the
+`score_original` that `score_image_inat()` returns, and the default
+`score_type` of `read_inaturalist_cv_output()`) is the vision score
+weighted by iNaturalist's geomodel, so it already carries a geographic
+prior. If TaxaExpect priors are joined downstream, geography is counted
+twice. In that case use the vision score as the likelihood input:
+`match_df$score_original <- match_df$vision_score` after
+`score_image_inat()`, or `score_type = "score"` in
+`read_inaturalist_cv_output()`. Keep `combined_score` only when no
+TaxaExpect prior is used. The same applies to any classifier run with
+its own location or species-list filter: run it without the filter, or
+treat its candidate list as already screened by its own range model.
+`read_speciesnet_output()` reads SpeciesNet's scores from before
+geofencing, so it needs no change.
+
 iNaturalist computer vision (saved JSON): returns a ranked list of up to
 10 candidate taxa (species, genus, or family) with softmax confidence
 scores (0--1) via the public API (`https://api.inaturalist.org/v2/`).

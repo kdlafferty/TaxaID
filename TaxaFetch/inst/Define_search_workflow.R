@@ -44,7 +44,7 @@ taxamatch_output <- data.frame(
 # Expand the GBIF query to all species within this rank that are represented
 # in the TaxaMatch output. E.g., "family" fetches all family members, not
 # just the exact species in the sample. This captures co-occurring species
-# that inform the occupancy model even if they were not in the sample.
+# that inform the TaxaExpect prior even if they were not in the sample.
 taxonomy_ranks <- c(
   "kingdom", "phylum", "class", "order",
   "family", "genus", "species"
