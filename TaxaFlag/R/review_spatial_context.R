@@ -1055,13 +1055,24 @@ review_spatial_context <- function(input_df,
 #' httr2 (already required by this gadget).
 #' @noRd
 .resolve_gbif_taxon_key <- function(name) {
-  resp <- httr2::req_perform(
-    httr2::req_url_query(
-      httr2::request("https://api.gbif.org/v1/species/match"),
-      name = name
+  tax <- TaxaTools::taxaid_gbif_taxonomy()
+  if (identical(tax, TaxaTools::taxaid_gbif_taxonomy("backbone"))) {
+    resp <- httr2::req_perform(
+      httr2::req_url_query(
+        httr2::request("https://api.gbif.org/v1/species/match"),
+        name = name
+      )
     )
-  )
-  key <- httr2::resp_body_json(resp)$usageKey
-  # /v1/species/match answers with GBIF Backbone keys (S6b step 3 moves this to the session taxonomy)
+    key <- httr2::resp_body_json(resp)$usageKey
+  } else {
+    # COL (S6b step 3): GBIF's v2 match takes the checklist; v1 answers only with Backbone keys
+    resp <- httr2::req_perform(
+      httr2::req_url_query(
+        httr2::request("https://api.gbif.org/v2/species/match"),
+        scientificName = name, checklistKey = tax
+      )
+    )
+    key <- httr2::resp_body_json(resp)$usage$key
+  }
   if (is.null(key)) NA_character_ else format(key, scientific = FALSE, trim = TRUE)
 }

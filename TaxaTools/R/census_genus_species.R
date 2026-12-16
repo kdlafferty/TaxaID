@@ -88,10 +88,10 @@ census_genus_species <- function(genus_keys,
       call. = FALSE
     )
   }
-  # Keys as character GBIF Backbone keys (S6b): name_usage(data = "children") is Backbone-only until the
-  # ChecklistBank wrapper replaces it, so the keys are checked against the Backbone, never cast to a number.
+  # Keys as character, checked against the session taxonomy (S6b), never cast to a number. Children come from
+  # rgbif's name_usage under the Backbone and from ChecklistBank (.col_children) under COL.
   nms <- names(genus_keys)
-  genus_keys <- .gbif_taxon_key(genus_keys, "census_genus_species", .GBIF_BACKBONE_CHECKLIST)
+  genus_keys <- .gbif_taxon_key(genus_keys, "census_genus_species")
   names(genus_keys) <- nms
   if (any(is.na(genus_keys))) {
     stop("`genus_keys` values must be GBIF Backbone usageKeys (no NA).", call. = FALSE)
@@ -196,6 +196,20 @@ census_genus_species <- function(genus_keys,
 
 # --- Internal helpers ---
 
+#' Children of one taxon key in the session taxonomy, as list(data = <data.frame>) with rgbif's columns
+#' (key, canonicalName, rank, taxonomicStatus): rgbif::name_usage under the Backbone, ChecklistBank under COL
+#' @noRd
+.taxon_children <- function(key, target_rank, taxonomy = taxaid_gbif_taxonomy()) {
+  if (identical(taxonomy, .GBIF_BACKBONE_CHECKLIST)) {
+    return(.gbif_quiet_backbone_notice(rgbif::name_usage(key = key, data = "children", limit = 1000)))
+  }
+  # COL: descend through intermediate nodes (subfamily/tribe/unranked; subgenus/section) to the target rank
+  d <- .col_descend(key, target_rank)
+  n <- attr(d, "col_nodes_crossed")
+  if (n > 0L) message(sprintf("  Catalogue of Life: crossed %d intermediate node(s) below %s to reach %s rank.", n, key, tolower(target_rank)))
+  list(data = as.data.frame(d, stringsAsFactors = FALSE), col_nodes_crossed = n)
+}
+
 #' Fetch species children of a GBIF taxon key
 #'
 #' @param key Integer GBIF usageKey.
@@ -205,7 +219,7 @@ census_genus_species <- function(genus_keys,
 .fetch_children_species <- function(key, status_filter) {
   # GBIF API returns paginated results; default limit is 100, max 1000
 
-  resp <- .gbif_quiet_backbone_notice(rgbif::name_usage(key = key, data = "children", limit = 1000))
+  resp <- .taxon_children(key, "species")
 
   if (is.null(resp$data) || nrow(resp$data) == 0L) {
     return(character(0))
@@ -331,7 +345,7 @@ census_genus_species <- function(genus_keys,
 #' @return Data frame with `name` and `key` columns.
 #' @noRd
 .fetch_children_genera <- function(key) {
-  resp <- .gbif_quiet_backbone_notice(rgbif::name_usage(key = key, data = "children", limit = 1000))
+  resp <- .taxon_children(key, "genus")
 
   if (is.null(resp$data) || nrow(resp$data) == 0L) {
     return(data.frame(

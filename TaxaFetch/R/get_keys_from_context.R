@@ -233,7 +233,7 @@ get_keys_from_context <- function(hierarchy_df, return_keys = FALSE, cache_dir =
   api_args$name <- target_name
   api_args$rank <- toupper(target_rank)
   api_args$verbose <- FALSE
-  api_args$checklistKey <- .gbif_backbone_checklist() # Backbone keys, whatever rgbif's default checklist
+  api_args$checklistKey <- TaxaTools::taxaid_gbif_taxonomy() # the session taxonomy, whatever rgbif's default checklist
   .gbif_require_checklist_rgbif("get_keys_from_context")
 
   # Cache: keyed on the whole request plus return_keys; a hit skips the call
@@ -250,7 +250,7 @@ get_keys_from_context <- function(hierarchy_df, return_keys = FALSE, cache_dir =
         .gkfc_state$cache_hits <- .gkfc_state$cache_hits + 1L   # counted for lookup_gbif_taxa(); output unchanged
         # A row cached before keys were character (S6b) holds integer keys: convert on read, so an
         # integer key never reaches a join with a character one.
-        return(.gkfc_character_keys(hit$row))
+        return(.gkfc_character_keys(hit$row, api_args$checklistKey))
       }
     }
   }
@@ -266,7 +266,7 @@ get_keys_from_context <- function(hierarchy_df, return_keys = FALSE, cache_dir =
       if (is.null(usage_key) || length(usage_key) == 0) usage_key <- NA_character_
 
       result <- data.frame(
-        usageKey = .gbif_taxon_key(usage_key, "get_keys_from_context", .gbif_backbone_checklist()),
+        usageKey = .gbif_taxon_key(usage_key, "get_keys_from_context", api_args$checklistKey),
         matchType = as.character(record$matchType %||% NA_character_),
         gbif_rank = as.character(record[["rank"]] %||% NA_character_),
         stringsAsFactors = FALSE
@@ -278,11 +278,11 @@ get_keys_from_context <- function(hierarchy_df, return_keys = FALSE, cache_dir =
       # key at the expected rank. This handles deprecated/split taxa that
       # name_backbone() fails to resolve.
       result <- .recover_higherrank(result, target_name, target_rank, valid_ranks,
-        context = rank_values
+        context = rank_values, taxonomy = api_args$checklistKey
       )
       recovery_failed <- isTRUE(attr(result, "recovery_failed"))   # read before cbind(), which drops it
       attr(result, "recovery_failed") <- NULL
-      if (return_keys) result <- cbind(result, .gkfc_key_columns(record, result))
+      if (return_keys) result <- cbind(result, .gkfc_key_columns(record, result, api_args$checklistKey))
       if (!is.null(ckey) && !identical(result$matchType, "ERROR") && !recovery_failed) {
         saveRDS(list(key = ckey, row = result, written_at = Sys.time()), cpath)
       }
@@ -342,7 +342,7 @@ get_keys_from_context <- function(hierarchy_df, return_keys = FALSE, cache_dir =
 #'   result with the recovered key and matchType = "LOOKUP_RECOVERED".
 #' @noRd
 .recover_higherrank <- function(result, target_name, target_rank, valid_ranks,
-                                context = list()) {
+                                context = list(), taxonomy = TaxaTools::taxaid_gbif_taxonomy()) {
   if (is.na(result$matchType) || result$matchType != "HIGHERRANK") {
     return(result)
   }
@@ -362,11 +362,18 @@ get_keys_from_context <- function(hierarchy_df, return_keys = FALSE, cache_dir =
   # Rank jump is too large -- attempt recovery via name_lookup()
   recovered <- tryCatch(
     {
-      lookup <- .gbif_quiet_backbone_notice(rgbif::name_lookup(
-        query = target_name,
-        rank  = toupper(target_rank),
-        limit = 20L
-      ))
+      lookup <- if (identical(taxonomy, .gbif_backbone_checklist())) {
+        .gbif_quiet_backbone_notice(rgbif::name_lookup(
+          query = target_name,
+          rank  = toupper(target_rank),
+          limit = 20L
+        ))
+      } else {
+        # COL (S6b step 3): the same vote over ChecklistBank usages of the release GBIF serves; a synonym
+        # votes for its accepted id, which plays the role name_lookup's nubKey plays for the Backbone
+        .col <- TaxaTools::taxaid_col_search(target_name, rank = target_rank, limit = 20L)$result
+        list(data = data.frame(nubKey = .col$accepted_id, rank = .col$rank, kingdom = .col$kingdom, stringsAsFactors = FALSE))
+      }
 
       if (is.null(lookup$data) || nrow(lookup$data) == 0L) {
         return(result)
@@ -396,7 +403,7 @@ get_keys_from_context <- function(hierarchy_df, return_keys = FALSE, cache_dir =
 
       # Use the most common nubKey (consensus across checklist datasets)
       nub_counts <- table(hits$nubKey)
-      best_nub <- .gbif_taxon_key(names(which.max(nub_counts)), "get_keys_from_context", .gbif_backbone_checklist())
+      best_nub <- .gbif_taxon_key(names(which.max(nub_counts)), "get_keys_from_context", taxonomy)
 
       message(sprintf(
         "  get_keys_from_context: '%s' resolved to %s via name_backbone; recovered %s key %s via name_lookup.",
@@ -434,9 +441,9 @@ get_keys_from_context <- function(hierarchy_df, return_keys = FALSE, cache_dir =
 
 #' One row of identifier columns from a name_backbone record ([[ ]]: absent fields are NULL, not warnings)
 #' @noRd
-.gkfc_key_columns <- function(record, result) {
+.gkfc_key_columns <- function(record, result, taxonomy = .gbif_backbone_checklist()) {
   g <- function(f, as) { v <- tryCatch(record[[f]], error = function(e) NULL); if (is.null(v) || !length(v)) as(NA) else as(v[[1L]]) }
-  key <- function(v) .gbif_taxon_key(v, "get_keys_from_context", .gbif_backbone_checklist())
+  key <- function(v) .gbif_taxon_key(v, "get_keys_from_context", taxonomy)
   out <- list(gbif_acceptedUsageKey = g("acceptedUsageKey", key), gbif_status = g("status", as.character),
               gbif_synonym = g("synonym", as.logical), gbif_canonicalName = g("canonicalName", as.character))
   for (r in .GKFC_RANKS) {
@@ -451,9 +458,9 @@ get_keys_from_context <- function(hierarchy_df, return_keys = FALSE, cache_dir =
 
 #' Key columns of a (possibly old, integer-keyed) cached row as character Backbone keys
 #' @noRd
-.gkfc_character_keys <- function(row) {
+.gkfc_character_keys <- function(row, taxonomy = .gbif_backbone_checklist()) {
   kc <- intersect(c("usageKey", grep("Key$", .GKFC_KEY_COLUMNS, value = TRUE)), names(row))
-  for (cc in kc) row[[cc]] <- .gbif_taxon_key(row[[cc]], "get_keys_from_context", .gbif_backbone_checklist())
+  for (cc in kc) row[[cc]] <- .gbif_taxon_key(row[[cc]], "get_keys_from_context", taxonomy)
   row
 }
 

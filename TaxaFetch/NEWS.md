@@ -1,6 +1,10 @@
 # TaxaFetch 1.0.0
 
 * First public release.
+* `get_keys_from_context()` matches names against the session taxonomy
+  (`TaxaTools::taxaid_gbif_taxonomy()`); under the Catalogue of Life its
+  rank-recovery step searches ChecklistBank (`TaxaTools::taxaid_col_search()`)
+  instead of `rgbif::name_lookup()`, with the same kingdom-narrowed vote.
 * GBIF taxon keys are character end to end (Backbone keys are integer-shaped strings),
   checked against `TaxaTools::taxaid_gbif_taxonomy()` (class
   `taxaid_gbif_key_wrong_taxonomy`); no function casts a key to a number, so a

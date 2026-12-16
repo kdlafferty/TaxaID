@@ -1,6 +1,8 @@
 # TaxaFlag 1.0.0
 
 * First public release.
+* `review_spatial_context()` resolves a typed name against the session GBIF
+  taxonomy (GBIF's v2 name match under the Catalogue of Life).
 * `check_gbif_tile_range()` and the `review_spatial_context()` map name the
   session GBIF taxonomy (`checklistKey`) in every tile request: GBIF's maps read
   a key against the Backbone otherwise, and a Catalogue of Life key alone

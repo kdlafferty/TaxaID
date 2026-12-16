@@ -103,8 +103,8 @@ relative detection frequency directly. Collapsing
 to one row per unique combination of \code{taxon_col} (case-insensitive),
 \code{date_col} (or \code{year}/\code{month}/\code{day} when
 \code{date_col} is absent), and \code{lat_col}/\code{lon_col} rounded to
-\code{coord_precision} answers the occupancy-modeling question this
-ecosystem actually wants: \emph{was the species documented here, on this
+\code{coord_precision} answers the question TaxaExpect's composition prior
+asks of each record: \emph{was the species documented here, on this
 occasion} -- not \emph{how many people documented it}.
 
 Only rows with a non-missing value for every key component participate --
@@ -119,7 +119,7 @@ records agreeing on species, date, and location to ~100 m are extremely
 unlikely to be genuinely independent occasions. Set
 \code{collapse_duplicate_occasions = FALSE} to keep one row per raw report
 instead (e.g. if you deliberately want observer-effort/reporting-volume as
-your own signal, rather than TaxaExpect's occupancy framing).
+your own signal, rather than TaxaExpect's one-record-per-occasion framing).
 
 \strong{Missing columns:} \code{occurrence_data} is a data table, and a
 missing key column is a data problem, not something to silently paper

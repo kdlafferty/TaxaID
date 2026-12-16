@@ -281,8 +281,9 @@ common_to_scientific <- function(common_names,
     )
   }
   .gbif_require_checklist_rgbif("scientific_to_common")
+  tax <- taxaid_gbif_taxonomy()
   bb <- tryCatch(
-    rgbif::name_backbone(name = name, strict = FALSE, checklistKey = .GBIF_BACKBONE_CHECKLIST),
+    rgbif::name_backbone(name = name, strict = FALSE, checklistKey = tax),
     error = function(e) NULL
   )
   if (is.null(bb) || identical(bb$matchType, "NONE")) {
@@ -297,9 +298,13 @@ common_to_scientific <- function(common_names,
   if (is.null(key) || is.na(key)) {
     return(NULL)
   }
-  key <- .gbif_taxon_key(key, "scientific_to_common", .GBIF_BACKBONE_CHECKLIST)
+  key <- .gbif_taxon_key(key, "scientific_to_common", tax)
   vn <- tryCatch(
-    .gbif_quiet_backbone_notice(rgbif::name_usage(key = key, data = "vernacularNames")),
+    if (identical(tax, .GBIF_BACKBONE_CHECKLIST)) {
+      .gbif_quiet_backbone_notice(rgbif::name_usage(key = key, data = "vernacularNames"))
+    } else {
+      list(data = .col_vernacular(key)$result) # COL: rgbif's name_usage is Backbone-only (S6b step 3)
+    },
     error = function(e) NULL
   )
   if (is.null(vn) || is.null(vn$data) || nrow(vn$data) == 0L) {

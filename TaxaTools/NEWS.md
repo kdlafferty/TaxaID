@@ -1,6 +1,13 @@
 # TaxaTools 1.0.0
 
 * First public release.
+* Under the Catalogue of Life taxonomy (`options(TaxaID.gbif_taxonomy =
+  taxaid_gbif_taxonomy("col"))`), child taxa (`census_genus_species()`) and
+  common names (`scientific_to_common()`) are read from ChecklistBank, from the
+  COL release GBIF currently serves (resolved from the DOI on GBIF's COL
+  record); rgbif's name functions answer only for the GBIF Backbone. New
+  exports `taxaid_col_search()` and `taxaid_col_release()`. Under the Backbone
+  (the default) nothing changes.
 * `census_genus_species()` keeps GBIF keys as character (it no longer coerces
   them to numbers) and refuses a key that is not a GBIF Backbone key.
 * `taxaid_gbif_taxonomy()` is the one source of the GBIF checklist keys TaxaID

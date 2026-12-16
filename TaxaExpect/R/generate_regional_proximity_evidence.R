@@ -509,7 +509,7 @@ generate_regional_proximity_evidence <- function(
 .resolve_gbif_taxon_key <- function(taxon_name) {
   .gbif_require_checklist_rgbif("generate_regional_proximity_evidence")
   res <- tryCatch(
-    rgbif::name_backbone(name = taxon_name, rank = "species", checklistKey = .gbif_backbone_checklist()),
+    rgbif::name_backbone(name = taxon_name, rank = "species", checklistKey = TaxaTools::taxaid_gbif_taxonomy()),
     error = function(e) NULL
   )
   if (is.null(res) || !"usageKey" %in% names(res) || length(res$usageKey) == 0L) {
@@ -519,7 +519,7 @@ generate_regional_proximity_evidence <- function(
   if (is.na(resolved_rank) || resolved_rank != "SPECIES") {
     return(NA_real_)
   }
-  .gbif_taxon_key(res$usageKey[[1]], "generate_regional_proximity_evidence", .gbif_backbone_checklist())
+  .gbif_taxon_key(res$usageKey[[1]], "generate_regional_proximity_evidence")
 }
 
 #' Batch-resolve taxon names to GBIF backbone usageKeys, one name_backbone_checklist() call
@@ -595,7 +595,7 @@ generate_regional_proximity_evidence <- function(
       rgbif::name_backbone_checklist(
         name_data   = data.frame(name = taxon_names, stringsAsFactors = FALSE),
         rank        = "species",
-        checklistKey = .gbif_backbone_checklist(),
+        checklistKey = TaxaTools::taxaid_gbif_taxonomy(),
         bucket_size = att$bucket_size,
         sleep       = att$sleep
       ),
@@ -646,7 +646,7 @@ generate_regional_proximity_evidence <- function(
   ok <- rep(FALSE, length(taxon_names))
   ok[has_idx] <- is_species[idx[has_idx]]
 
-  out$usage_key[ok] <- .gbif_taxon_key(res$usageKey[idx[ok]], "generate_regional_proximity_evidence", .gbif_backbone_checklist())
+  out$usage_key[ok] <- .gbif_taxon_key(res$usageKey[idx[ok]], "generate_regional_proximity_evidence")
   out$gbif_species[ok] <- resolved_species[idx[ok]]
 
   out

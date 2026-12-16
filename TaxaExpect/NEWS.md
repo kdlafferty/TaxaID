@@ -1,6 +1,8 @@
 # TaxaExpect 1.0.0
 
 * First public release.
+* `generate_regional_proximity_evidence()` resolves names against the
+  session GBIF taxonomy.
 * `generate_regional_proximity_evidence()` keeps resolved GBIF keys as
   character.
 * Estimates theta priors -- each taxon's expected share of the detections at a
