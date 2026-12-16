@@ -517,7 +517,7 @@ test_that(".resolve_gbif_taxon_keys_batch() resolves multiple names correctly, m
   )
   out <- .resolve_gbif_taxon_keys_batch(c("Homo sapiens", "Canis lupus", "Felis catus"))
   expect_equal(out$taxon_name, c("Homo sapiens", "Canis lupus", "Felis catus"))
-  expect_equal(out$usage_key, c(1, 2, 3))
+  expect_equal(out$usage_key, c("1", "2", "3"))
   expect_equal(out$gbif_species, c("Homo sapiens", "Canis lupus", "Felis catus"))
 })
 
@@ -534,7 +534,7 @@ test_that(".resolve_gbif_taxon_keys_batch() gives NA for a fictional name, a gen
     .package = "rgbif"
   )
   out <- .resolve_gbif_taxon_keys_batch(c("Homo sapiens", "Fictional sp.", "Ictalurus"))
-  expect_equal(out$usage_key, c(1, NA_real_, NA_real_))
+  expect_equal(out$usage_key, c("1", NA_character_, NA_character_))
   expect_equal(out$gbif_species, c("Homo sapiens", NA_character_, NA_character_))
 })
 
@@ -550,7 +550,7 @@ test_that(".resolve_gbif_taxon_keys_batch() gives the ACCEPTED species name for 
   )
   out <- .resolve_gbif_taxon_keys_batch("Erimonax monachus")
   expect_equal(out$taxon_name, "Erimonax monachus")
-  expect_equal(out$usage_key, 2367386)
+  expect_equal(out$usage_key, "2367386")
   expect_equal(out$gbif_species, "Cyprinella monacha")
 })
 
@@ -583,7 +583,7 @@ test_that(".resolve_gbif_taxon_keys_batch() gives NA for a name absent from the 
     .package = "rgbif"
   )
   out <- .resolve_gbif_taxon_keys_batch(c("Homo sapiens", "Never Queried Back"))
-  expect_equal(out$usage_key[out$taxon_name == "Homo sapiens"], 1)
+  expect_equal(out$usage_key[out$taxon_name == "Homo sapiens"], "1")
   expect_true(is.na(out$usage_key[out$taxon_name == "Never Queried Back"]))
 })
 
@@ -606,7 +606,7 @@ test_that(".resolve_gbif_taxon_keys_batch() retries with a smaller bucket_size/l
     .package = "rgbif"
   )
   out <- .resolve_gbif_taxon_keys_batch("Homo sapiens")
-  expect_equal(out$usage_key, 1)
+  expect_equal(out$usage_key, "1")
   expect_equal(length(call_args), 2L)
   expect_true(call_args[[2]]$bucket_size < call_args[[1]]$bucket_size)
   expect_true(call_args[[2]]$sleep > call_args[[1]]$sleep)
@@ -637,7 +637,7 @@ test_that(".resolve_gbif_taxon_keys_batch() succeeds on the first attempt with n
     .package = "rgbif"
   )
   expect_no_warning(out <- .resolve_gbif_taxon_keys_batch("Homo sapiens"))
-  expect_equal(out$usage_key, 1)
+  expect_equal(out$usage_key, "1")
   expect_equal(n_calls, 1L)
 })
 
@@ -649,7 +649,7 @@ test_that(".resolve_gbif_taxon_keys_batch() falls back to NA gbif_species (not a
     .package = "rgbif"
   )
   out <- .resolve_gbif_taxon_keys_batch("Homo sapiens")
-  expect_equal(out$usage_key, 1)
+  expect_equal(out$usage_key, "1")
   expect_true(is.na(out$gbif_species))
 })
 
@@ -832,7 +832,7 @@ test_that("regional proximity resolves names to Backbone keys, so rgbif 3.9.0 st
   skip_if_not_installed("rgbif")
   local_mocked_bindings(name_backbone_checklist = .nbc_390, .package = "rgbif")
   out <- TaxaExpect:::.resolve_gbif_taxon_keys_batch("Cyprinella monacha")
-  expect_identical(out$usage_key, 2367386)
+  expect_identical(out$usage_key, "2367386")
   expect_identical(out$gbif_species, "Cyprinella monacha")
 })
 
@@ -858,5 +858,5 @@ test_that("the single-name resolver also asks for the Backbone checklist", {
     },
     .package = "rgbif"
   )
-  expect_identical(TaxaExpect:::.resolve_gbif_taxon_key("Cyprinella monacha"), 2367386)
+  expect_identical(TaxaExpect:::.resolve_gbif_taxon_key("Cyprinella monacha"), "2367386")
 })

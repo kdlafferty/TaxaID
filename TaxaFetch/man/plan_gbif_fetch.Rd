@@ -22,7 +22,8 @@ plan_gbif_fetch(
 )
 }
 \arguments{
-\item{keys}{Numeric vector of GBIF backbone taxon keys defining the taxonomic
+\item{keys}{Character vector (or numeric, for Backbone keys) of GBIF taxon keys,
+read against the session taxonomy (named in every request), defining the taxonomic
 scope -- the same keys you would pass to \code{\link[=download_gbif_occurrences]{download_gbif_occurrences()}}
 (typically from \code{\link[=get_keys_from_context]{get_keys_from_context()}}). Any rank; a record counts
 when any of its lineage keys matches.}

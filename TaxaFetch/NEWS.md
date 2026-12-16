@@ -1,6 +1,20 @@
 # TaxaFetch 1.0.0
 
 * First public release.
+* GBIF taxon keys are character end to end (Backbone keys are integer-shaped strings),
+  checked against `TaxaTools::taxaid_gbif_taxonomy()` (class
+  `taxaid_gbif_key_wrong_taxonomy`); no function casts a key to a number, so a
+  Catalogue of Life key can never silently become `NA`. `usageKey` and the
+  `gbif_*Key` columns of `get_keys_from_context()`, and every `capped_keys`
+  attribute, are character. Rows cached with integer keys are converted on read.
+* `fetch_gbif_occurrences()` uses `rgbif::occ_search()` instead of `occ_data()`,
+  because `occ_data()` cannot name a checklist (rgbif 3.8.5 and 3.9.0); every
+  request names the session taxonomy (`checklistKey`). The returned records are
+  the same; occ_search adds some columns (e.g. `gadm`, `recordedByIDs`, `X.eDNA.`)
+  and omits `datasetCategory` and `dnaSequenceID`. Its `nucleotideSequence.*`
+  columns (raw DNA) are dropped.
+* `fetch_gbif_occurrence_counts()` and `plan_gbif_fetch()` name the session
+  taxonomy (`checklistKey`) in every occurrence-search request.
 * `download_gbif_occurrences()` names its GBIF checklist (the Backbone, from
   `TaxaTools::taxaid_gbif_taxonomy()`) at the request root and on every taxon
   predicate, building the request itself so this holds on any rgbif version.

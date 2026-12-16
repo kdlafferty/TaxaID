@@ -3,7 +3,7 @@
 #
 # Strategy:
 #   - Input validation: no rgbif needed.
-#   - Behaviour / output structure: mock rgbif::occ_data.
+#   - Behaviour / output structure: mock rgbif::occ_search (S6b: occ_search carries checklistKey; occ_data cannot).
 #   - .fetch_chunk hierarchy validation: tested directly with fake data.
 #   - Live API: guarded by skip_if_not_installed + skip_if_offline.
 
@@ -15,8 +15,9 @@ library(testthat)
 
 .bbox <- make_bbox_wkt(34.5, -120.0, 1.0)
 
-# Minimal fake occ_data response matching rgbif structure
+# Minimal fake occ_search response matching rgbif structure
 .make_occ_resp <- function(key, n = 3) {
+  key <- as.integer(key) # keys reach the mock as character (S6b); GBIF returns integer key columns
   df <- data.frame(
     decimalLatitude  = runif(n, 33.5, 35.5),
     decimalLongitude = runif(n, -121, -119),
@@ -87,7 +88,7 @@ test_that("removes duplicate keys before processing", {
   skip_if_not_installed("rgbif")
   call_count <- 0L
   local_mocked_bindings(
-    occ_data = function(...) {
+    occ_search = function(...) {
       call_count <<- call_count + 1L
       .make_occ_resp(1L)
     },
@@ -104,7 +105,7 @@ test_that("NA keys are silently dropped before processing", {
   skip_if_not_installed("rgbif")
   call_count <- 0L
   local_mocked_bindings(
-    occ_data = function(...) {
+    occ_search = function(...) {
       call_count <<- call_count + 1L
       .make_occ_resp(1L)
     },
@@ -124,7 +125,7 @@ test_that("NA keys are silently dropped before processing", {
 test_that("returns a data frame", {
   skip_if_not_installed("rgbif")
   local_mocked_bindings(
-    occ_data = function(taxonKey, ...) .make_occ_resp(taxonKey),
+    occ_search = function(taxonKey, ...) .make_occ_resp(taxonKey),
     .package = "rgbif"
   )
   out <- fetch_gbif_occurrences(
@@ -137,7 +138,7 @@ test_that("returns a data frame", {
 test_that("returns rows from all keys combined", {
   skip_if_not_installed("rgbif")
   local_mocked_bindings(
-    occ_data = function(taxonKey, ...) .make_occ_resp(taxonKey, n = 3),
+    occ_search = function(taxonKey, ...) .make_occ_resp(taxonKey, n = 3),
     .package = "rgbif"
   )
   out <- fetch_gbif_occurrences(
@@ -150,7 +151,7 @@ test_that("returns rows from all keys combined", {
 test_that("warns and returns empty tibble when no records pass", {
   skip_if_not_installed("rgbif")
   local_mocked_bindings(
-    occ_data = function(...) list(data = NULL),
+    occ_search = function(...) list(data = NULL),
     .package = "rgbif"
   )
   expect_warning(
@@ -167,7 +168,7 @@ test_that("geometry = NULL issues an unrestricted global search", {
   skip_if_not_installed("rgbif")
   captured_geometry <- "unset"
   local_mocked_bindings(
-    occ_data = function(taxonKey, geometry, ...) {
+    occ_search = function(taxonKey, geometry, ...) {
       captured_geometry <<- geometry
       .make_occ_resp(taxonKey)
     },
@@ -268,13 +269,13 @@ test_that("splits keys into correct number of chunks", {
   skip_if_not_installed("rgbif")
   call_count <- 0L
   local_mocked_bindings(
-    occ_data = function(taxonKey, ...) {
+    occ_search = function(taxonKey, ...) {
       call_count <<- call_count + 1L
       .make_occ_resp(taxonKey)
     },
     .package = "rgbif"
   )
-  # 5 keys, chunk_size = 2 -> 3 chunks, 5 occ_data calls
+  # 5 keys, chunk_size = 2 -> 3 chunks, 5 occ_search calls
   fetch_gbif_occurrences(
     keys = 1L:5L, geometry = .bbox,
     chunk_size = 2L, pause_seconds = 0
@@ -291,7 +292,7 @@ test_that("hierarchy validation retains records where query key is in lineage", 
   key <- 42L
   resp <- .make_occ_resp(key, n = 4)
   local_mocked_bindings(
-    occ_data = function(...) resp,
+    occ_search = function(...) resp,
     .package = "rgbif"
   )
   out <- TaxaFetch:::.fetch_chunk(
@@ -311,7 +312,7 @@ test_that("hierarchy validation drops records where query key is absent from lin
   key <- 42L
   resp <- .make_occ_resp_mismatch(key, n = 3)
   local_mocked_bindings(
-    occ_data = function(...) resp,
+    occ_search = function(...) resp,
     .package = "rgbif"
   )
   out <- TaxaFetch:::.fetch_chunk(
@@ -335,7 +336,7 @@ test_that("records kept when no hierarchy columns are present (can't validate)",
     stringsAsFactors = FALSE
   )
   local_mocked_bindings(
-    occ_data = function(...) list(data = df_no_hier),
+    occ_search = function(...) list(data = df_no_hier),
     .package = "rgbif"
   )
   out <- TaxaFetch:::.fetch_chunk(
@@ -368,7 +369,7 @@ test_that("checkpoint's remaining_keys includes the failed key itself, not just 
   on.exit(unlink(cache_dir, recursive = TRUE), add = TRUE)
 
   local_mocked_bindings(
-    occ_data = function(taxonKey, ...) {
+    occ_search = function(taxonKey, ...) {
       if (taxonKey == 4L) stop("simulated API error")
       .make_occ_resp(taxonKey)
     },
@@ -398,7 +399,7 @@ test_that("checkpoint's remaining_keys includes the failed key itself, not just 
 test_that("a failing key aborts the run with an error (no silent partial results)", {
   skip_if_not_installed("rgbif")
   local_mocked_bindings(
-    occ_data = function(taxonKey, ...) {
+    occ_search = function(taxonKey, ...) {
       if (taxonKey == 999L) stop("simulated API error")
       .make_occ_resp(taxonKey)
     },

@@ -95,7 +95,8 @@ plan_gbif_fetch <- function(keys,
     filter_gb_per_million = 4, counts_sec_per_request = 0.25,
     name_lookups_per_sec = 28, download_queue_min = 10
   ), rates)
-  keys <- sort(unique(stats::na.omit(as.numeric(keys))))
+  taxonomy <- TaxaTools::taxaid_gbif_taxonomy()
+  keys <- sort(unique(stats::na.omit(.gbif_taxon_key(keys, "plan_gbif_fetch", taxonomy))))
   if (!length(keys)) stop("plan_gbif_fetch: `keys` is empty.")
   n_bands <- if (!is.null(breaks_km)) length(breaks_km) else if (!is.null(lambda_km)) 9L else {
     stop("plan_gbif_fetch: supply `lambda_km` or `breaks_km`, as for fetch_gbif_occurrence_counts().")
@@ -105,13 +106,14 @@ plan_gbif_fetch <- function(keys,
   batches <- split(keys, ceiling(seq_along(keys) / key_batch_size))
   base <- paste0(
     base_url, "/occurrence/search?limit=0&occurrenceStatus=PRESENT&hasCoordinate=true&hasGeospatialIssue=false",
+    "&checklistKey=", taxonomy, # keys are read against the session taxonomy, never GBIF's default
     "&facet=speciesKey&facetLimit=", .facet_limit,
     if (!is.null(year_range)) paste0("&year=", year_range) else "",
     if (length(basis_of_record)) paste0("&basisOfRecord=", basis_of_record, collapse = "") else "",
     if (!is.null(geometry)) paste0("&geometry=", utils::URLencode(geometry, reserved = TRUE)) else ""
   )
   urls <- vapply(batches, function(b) {
-    paste0(base, paste0("&taxonKey=", format(b, scientific = FALSE, trim = TRUE), collapse = ""))
+    paste0(base, paste0("&taxonKey=", b, collapse = ""))
   }, character(1))
   res <- .gbif_get_json_parallel(urls, max_active)
   n_records <- sum(vapply(res, function(z) as.numeric(z$count), numeric(1)))

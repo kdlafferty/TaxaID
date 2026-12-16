@@ -25,7 +25,7 @@ skip_if_not_installed("png")
 # A point-occupied mock, same shape as test-check_gbif_tile_range.R's first
 # test -- deterministic, no escalation, cheap to reason about.
 .mock_point_occupied <- function(call_counter = NULL) {
-  function(base_url, zoom, x, y, taxon_key, tile_size) {
+  function(base_url, zoom, x, y, taxon_key, tile_size, ...) {
     if (!is.null(call_counter)) {
       assign("n", get("n", call_counter) + 1L, call_counter)
     }
@@ -128,7 +128,7 @@ test_that("(c) a foreign/corrupted key stored at the expected hash path forces a
     cache_dir = cache_dir
   )
   expect_gt(get("n", ctr), 0L) # forced a real fetch, not the colliding file's row
-  expect_equal(out$taxon_key, taxon_key)
+  expect_equal(out$taxon_key, as.character(taxon_key)) # keys are character (S6b)
   expect_true(out$point_occupied) # the REAL mocked verdict, not the bogus cached one
 })
 
@@ -138,7 +138,7 @@ test_that("(d) a fetch that errors (unusable) is never cached -- the next call r
 
   ctr <- new.env()
   assign("n", 0L, ctr)
-  mock_fail <- function(base_url, zoom, x, y, taxon_key, tile_size) {
+  mock_fail <- function(base_url, zoom, x, y, taxon_key, tile_size, ...) {
     assign("n", get("n", ctr) + 1L, ctr)
     stop("simulated unusable tile response")
   }
@@ -236,7 +236,7 @@ test_that("(g) a verdict built on a tile GBIF did not return is reported but nev
   cache_dir <- .new_cache_dir()
   on.exit(unlink(cache_dir, recursive = TRUE), add = TRUE)
   ctr <- new.env(); assign("n", 0L, ctr)
-  failing <- function(base_url, zoom, x, y, taxon_key, tile_size) {
+  failing <- function(base_url, zoom, x, y, taxon_key, tile_size, ...) {
     assign("n", get("n", ctr) + 1L, ctr)
     structure(matrix(0, tile_size, tile_size), fetch_failed = TRUE)   # what a 5xx returns
   }

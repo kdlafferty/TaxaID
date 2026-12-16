@@ -27,7 +27,7 @@ test_that("a key returning exactly the limit is detected, warned, and reported",
     ),
     "TRUNCATED"
   )
-  expect_equal(attr(out, "capped_keys"), 1L)
+  expect_equal(attr(out, "capped_keys"), "1")
 })
 
 test_that("on_cap = 'error' stops and 'warn' is the default", {

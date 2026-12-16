@@ -207,7 +207,7 @@ get_keys_from_context <- function(hierarchy_df, return_keys = FALSE, cache_dir =
 
   if (length(rank_values) == 0) {
     return(data.frame(
-      usageKey = NA_integer_,
+      usageKey = NA_character_,
       matchType = "NO_DATA",
       gbif_rank = NA_character_,
       stringsAsFactors = FALSE
@@ -248,7 +248,9 @@ get_keys_from_context <- function(hierarchy_df, return_keys = FALSE, cache_dir =
       age <- if (!is.null(hit) && inherits(hit$written_at, "POSIXct")) as.numeric(difftime(Sys.time(), hit$written_at, units = "days")) else NA_real_
       if (!is.null(hit) && identical(hit$key, ckey) && is.data.frame(hit$row) && !is.na(age) && age <= .GKFC_CACHE_TTL_DAYS) {
         .gkfc_state$cache_hits <- .gkfc_state$cache_hits + 1L   # counted for lookup_gbif_taxa(); output unchanged
-        return(hit$row)
+        # A row cached before keys were character (S6b) holds integer keys: convert on read, so an
+        # integer key never reaches a join with a character one.
+        return(.gkfc_character_keys(hit$row))
       }
     }
   }
@@ -261,10 +263,10 @@ get_keys_from_context <- function(hierarchy_df, return_keys = FALSE, cache_dir =
       # matchType "NONE"; tibble's $ warns "Unknown or uninitialised column"
       # on every such miss (9 in one production run), [[ ]] is silent.
       usage_key <- record[["usageKey"]]
-      if (is.null(usage_key) || length(usage_key) == 0) usage_key <- NA_integer_
+      if (is.null(usage_key) || length(usage_key) == 0) usage_key <- NA_character_
 
       result <- data.frame(
-        usageKey = .gbif_backbone_key(usage_key, "get_keys_from_context"),
+        usageKey = .gbif_taxon_key(usage_key, "get_keys_from_context", .gbif_backbone_checklist()),
         matchType = as.character(record$matchType %||% NA_character_),
         gbif_rank = as.character(record[["rank"]] %||% NA_character_),
         stringsAsFactors = FALSE
@@ -294,7 +296,7 @@ get_keys_from_context <- function(hierarchy_df, return_keys = FALSE, cache_dir =
         target_name, conditionMessage(e)
       ), call. = FALSE)
       data.frame(
-        usageKey = NA_integer_,
+        usageKey = NA_character_,
         matchType = "ERROR",
         gbif_rank = NA_character_,
         stringsAsFactors = FALSE
@@ -394,10 +396,10 @@ get_keys_from_context <- function(hierarchy_df, return_keys = FALSE, cache_dir =
 
       # Use the most common nubKey (consensus across checklist datasets)
       nub_counts <- table(hits$nubKey)
-      best_nub <- as.integer(names(which.max(nub_counts)))
+      best_nub <- .gbif_taxon_key(names(which.max(nub_counts)), "get_keys_from_context", .gbif_backbone_checklist())
 
       message(sprintf(
-        "  get_keys_from_context: '%s' resolved to %s via name_backbone; recovered %s key %d via name_lookup.",
+        "  get_keys_from_context: '%s' resolved to %s via name_backbone; recovered %s key %s via name_lookup.",
         target_name, result$gbif_rank, toupper(target_rank), best_nub
       ))
 
@@ -434,7 +436,7 @@ get_keys_from_context <- function(hierarchy_df, return_keys = FALSE, cache_dir =
 #' @noRd
 .gkfc_key_columns <- function(record, result) {
   g <- function(f, as) { v <- tryCatch(record[[f]], error = function(e) NULL); if (is.null(v) || !length(v)) as(NA) else as(v[[1L]]) }
-  key <- function(v) .gbif_backbone_key(v, "get_keys_from_context")
+  key <- function(v) .gbif_taxon_key(v, "get_keys_from_context", .gbif_backbone_checklist())
   out <- list(gbif_acceptedUsageKey = g("acceptedUsageKey", key), gbif_status = g("status", as.character),
               gbif_synonym = g("synonym", as.logical), gbif_canonicalName = g("canonicalName", as.character))
   for (r in .GKFC_RANKS) {
@@ -447,13 +449,21 @@ get_keys_from_context <- function(hierarchy_df, return_keys = FALSE, cache_dir =
   as.data.frame(out, stringsAsFactors = FALSE)[.GKFC_KEY_COLUMNS]
 }
 
+#' Key columns of a (possibly old, integer-keyed) cached row as character Backbone keys
+#' @noRd
+.gkfc_character_keys <- function(row) {
+  kc <- intersect(c("usageKey", grep("Key$", .GKFC_KEY_COLUMNS, value = TRUE)), names(row))
+  for (cc in kc) row[[cc]] <- .gbif_taxon_key(row[[cc]], "get_keys_from_context", .gbif_backbone_checklist())
+  row
+}
+
 #' Every row gets every identifier column (NA where the row has none: NO_DATA, ERROR, NONE)
 #' @noRd
 .gkfc_ensure_key_columns <- function(results) {
   int <- grepl("Key$", .GKFC_KEY_COLUMNS)
   for (i in seq_along(.GKFC_KEY_COLUMNS)) {
     cc <- .GKFC_KEY_COLUMNS[i]
-    if (!cc %in% names(results)) results[[cc]] <- if (int[i]) NA_integer_ else if (cc == "gbif_synonym") NA else NA_character_
+    if (!cc %in% names(results)) results[[cc]] <- if (cc == "gbif_synonym") NA else NA_character_
   }
   results[, c(setdiff(names(results), .GKFC_KEY_COLUMNS), .GKFC_KEY_COLUMNS), drop = FALSE]
 }

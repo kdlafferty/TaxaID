@@ -49,7 +49,8 @@
 #' and doubleton counts are exact at that radius, and `6 * lambda_km`, the
 #' kernel's fetch-radius check.
 #'
-#' @param keys Numeric vector of GBIF backbone taxon keys defining the taxonomic
+#' @param keys Character vector (or numeric, for Backbone keys) of GBIF taxon keys,
+#'   read against the session taxonomy (named in every request), defining the taxonomic
 #'   scope -- the same keys you would pass to [download_gbif_occurrences()]
 #'   (typically from [get_keys_from_context()]). Any rank; a record counts
 #'   when any of its lineage keys matches.
@@ -106,7 +107,8 @@ fetch_gbif_occurrence_counts <- function(keys,
                                     cache_dir = tools::R_user_dir("TaxaFetch", "cache"),
                                     max_active = 4L,
                                     base_url = "https://api.gbif.org/v1") {
-  keys <- sort(unique(stats::na.omit(as.numeric(.gbif_backbone_key(keys, "fetch_gbif_occurrence_counts")))))
+  taxonomy <- TaxaTools::taxaid_gbif_taxonomy()
+  keys <- sort(unique(stats::na.omit(.gbif_taxon_key(keys, "fetch_gbif_occurrence_counts", taxonomy))))
   if (!length(keys)) stop("fetch_gbif_occurrence_counts: `keys` is empty.")
   for (nm in c("site_lat", "site_lon")) {
     v <- get(nm)
@@ -149,6 +151,7 @@ fetch_gbif_occurrence_counts <- function(keys,
   t0 <- Sys.time()
   filt <- paste0(
     "limit=0&occurrenceStatus=PRESENT&hasCoordinate=true&hasGeospatialIssue=false",
+    "&checklistKey=", taxonomy, # keys are read against the session taxonomy, never GBIF's default
     "&facet=speciesKey&facetLimit=", .facet_limit,
     if (!is.null(year_range)) paste0("&year=", year_range) else "",
     if (length(basis_of_record)) paste0("&basisOfRecord=", basis_of_record, collapse = "") else ""
@@ -164,7 +167,7 @@ fetch_gbif_occurrence_counts <- function(keys,
     ring <- if (is.finite(e)) sprintf("&geoDistance=%s,%s,%skm", site_lat, site_lon, format(e, scientific = FALSE, trim = TRUE)) else ""
     paste0(
       base_url, "/occurrence/search?", filt, geo, ring,
-      paste0("&taxonKey=", format(batches[[spec$batch[i]]], scientific = FALSE, trim = TRUE), collapse = "")
+      paste0("&taxonKey=", batches[[spec$batch[i]]], collapse = "")
     )
   }, character(1))
   res <- .gbif_get_json_parallel(urls, max_active)

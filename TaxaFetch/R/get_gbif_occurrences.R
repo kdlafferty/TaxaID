@@ -16,7 +16,8 @@
 #' filters to species-rank records. This is a thin wrapper -- neither
 #' underlying function is modified; see Details for why they stay separate.
 #'
-#' @param keys Integer or numeric vector. GBIF taxon usage keys, typically
+#' @param keys Character vector (or numeric, for Backbone keys). GBIF taxon
+#'   usage keys, kept as character and read against the session taxonomy; typically
 #'   from \code{\link{get_keys_from_context}}. Duplicates are removed before
 #'   the key count is compared to \code{key_threshold}.
 #' @param geometry Character. WKT polygon (see \code{\link{make_bbox_wkt}}).
@@ -191,7 +192,7 @@ get_gbif_occurrences <- function(
   on_cap <- match.arg(on_cap)
 
   # --- Input checks -------------------------------------------------------
-  keys <- unique(as.integer(keys))
+  keys <- unique(.gbif_taxon_key(keys, "get_gbif_occurrences"))
   keys <- keys[!is.na(keys)]
   if (length(keys) == 0L) {
     stop("get_gbif_occurrences: no valid 'keys' supplied.", call. = FALSE)
@@ -312,11 +313,11 @@ get_gbif_occurrences <- function(
   } else {
     (if (is.null(limit)) 10000L else limit)
   }
-  capped_keys <- integer(0)
+  capped_keys <- character(0)
   if (!is.null(eff_limit) && is.finite(eff_limit) &&
     "taxonKey" %in% names(raw) && nrow(raw) > 0L) {
     .cnt <- table(raw$taxonKey)
-    capped_keys <- as.integer(names(.cnt)[.cnt >= eff_limit])
+    capped_keys <- names(.cnt)[.cnt >= eff_limit]
   }
   if (length(capped_keys) > 0L) {
     .msg <- sprintf(
@@ -370,7 +371,7 @@ get_gbif_occurrences <- function(
           "get_gbif_occurrences: escalation replaced %d key(s); pool is now %d records.",
           length(capped_keys), nrow(raw)
         ))
-        capped_keys <- integer(0)
+        capped_keys <- character(0)
       }
     } else {
       warning(.msg, call. = FALSE)

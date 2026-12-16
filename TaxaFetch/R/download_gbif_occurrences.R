@@ -11,7 +11,8 @@ utils::globalVariables("taxonKey")
 #' downloads the result, and returns a tibble compatible with
 #' \code{\link{fetch_gbif_occurrences}} output. Requires a free GBIF account.
 #'
-#' @param keys Integer or numeric vector. GBIF Backbone taxon usage keys.
+#' @param keys Character vector (or numeric). GBIF Backbone taxon usage keys,
+#'   carried as character.
 #'   Typically the output of \code{\link{get_keys_from_context}}. Duplicates
 #'   are removed before processing. See \strong{Checklist} below.
 #' @param geometry Character or \code{NULL}. A WKT polygon string defining the
@@ -480,7 +481,7 @@ download_gbif_occurrences <- function(
       call = NULL
     )))
   }
-  keys <- unique(.gbif_backbone_key(keys, "download_gbif_occurrences"))
+  keys <- unique(.gbif_taxon_key(keys, "download_gbif_occurrences", checklist))
   keys <- keys[!is.na(keys)]
   if (length(keys) == 0L) {
     stop("download_gbif_occurrences: 'keys' is empty after removing NAs.")
@@ -1124,7 +1125,7 @@ download_gbif_occurrences <- function(
 
   # --- Apply per-key limit ----------------------------------------------------
   t_limit <- proc.time()["elapsed"]
-  capped_keys <- integer(0)
+  capped_keys <- character(0)
   if (!is.null(limit)) {
     if ("taxonKey" %in% names(raw)) {
       counts <- tapply(seq_len(nrow(raw)), raw$taxonKey, length)
@@ -1152,7 +1153,7 @@ download_gbif_occurrences <- function(
         )
         if (identical(on_cap, "error")) stop(.cap_msg, call. = FALSE)
         warning(.cap_msg, call. = FALSE)
-        capped_keys <- as.integer(names(counts)[counts > limit])
+        capped_keys <- names(counts)[counts > limit]
       }
       raw <- raw |>
         dplyr::group_by(taxonKey) |>
@@ -1328,7 +1329,7 @@ download_gbif_occurrences <- function(
 #' triggers a fresh download.
 #'
 #' @param cache_dir Character or NULL.
-#' @param keys Integer vector (deduped, NA-free).
+#' @param keys Character vector of keys (deduped, NA-free).
 #' @param geometry WKT string.
 #' @param year_range Character year range.
 #' @param checklist GBIF checklist key the keys are read against.
@@ -1378,7 +1379,7 @@ download_gbif_occurrences <- function(
   sig <- sprintf(
     "%dk_s%s_g%d_%s%s%s%s%s",
     length(keys),
-    .cache_hash(sort(keys)),
+    .cache_hash(sort(.gbif_key_text(keys))), # type-independent: 2333923L and "2333923" are the same key set
     if (is.null(geometry)) 0L else nchar(geometry),
     gsub("[^0-9]", "", year_range),
     basis_tag,
@@ -1394,6 +1395,17 @@ download_gbif_occurrences <- function(
 # Checklist-explicit download request, and the empty / wrong-checklist guard
 # ------------------------------------------------------------------------------
 
+#' Keys as text for requests and cache keys: numbers written in full (never "1e+05"), NA kept
+#' @noRd
+.gbif_key_text <- function(keys) {
+  if (is.numeric(keys)) {
+    out <- rep(NA_character_, length(keys))
+    out[!is.na(keys)] <- format(keys[!is.na(keys)], scientific = FALSE, trim = TRUE)
+    return(out)
+  }
+  as.character(keys)
+}
+
 #' GBIF predicate keys that name taxa, and so are read against a checklist
 #' @noRd
 .GBIF_TAXON_PREDICATE_KEYS <- c(
@@ -1408,7 +1420,7 @@ download_gbif_occurrences <- function(
 #' @noRd
 .gbif_download_body <- function(keys, year_parts, geometry, exclude_absent, basis_keep,
                                 format, checklist, creator) {
-  vals <- as.list(format(keys, scientific = FALSE, trim = TRUE))
+  vals <- as.list(.gbif_key_text(keys))
   taxon <- lapply(c("TAXON_KEY", "FAMILY_KEY", "GENUS_KEY", "SPECIES_KEY"), function(k) {
     list(type = "in", key = k, values = vals, checklistKey = checklist)
   })
@@ -1499,7 +1511,7 @@ download_gbif_occurrences <- function(
   groups <- split(ks, ceiling(seq_along(ks) / chunk))
   counts <- vapply(groups, function(k) {
     args <- list(
-      taxonKey = paste(format(k, scientific = FALSE, trim = TRUE), collapse = ";"),
+      taxonKey = paste(.gbif_key_text(k), collapse = ";"),
       checklistKey = checklist, hasCoordinate = TRUE,
       year = paste(year_parts, collapse = ","), limit = 0
     )
@@ -1536,7 +1548,7 @@ download_gbif_occurrences <- function(
   expected <- suppressWarnings(as.numeric(expected))
   expected <- if (length(expected) == 1L) rep(expected, 2L) else expected[1:2]
   lo <- expected[1L]; hi <- expected[2L]
-  first <- paste(utils::head(format(keys, scientific = FALSE, trim = TRUE), 5L), collapse = ", ")
+  first <- paste(utils::head(.gbif_key_text(keys), 5L), collapse = ", ")
   exp_txt <- if (anyNA(expected)) "unknown" else if (lo == hi) format(lo, big.mark = ",") else
     sprintf("between %s and %s", format(lo, big.mark = ","), format(hi, big.mark = ","))
   res <- list(total = total, expected_lower = lo, expected_upper = hi,

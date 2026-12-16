@@ -122,7 +122,7 @@ test_that("stops if a required column is missing", {
 test_that("species clearing min_local_n are never tested", {
   skip_if_not_installed("CoordinateCleaner")
   skip_if_not_installed("rgbif")
-  local_mocked_bindings(occ_data = .mock_occ_data, .package = "rgbif")
+  local_mocked_bindings(occ_search = .mock_occ_data, .package = "rgbif")
 
   out <- check_geographic_outliers(.make_local(), cache_dir = NULL)
   a_rows <- out[out$species == "Species A", ]
@@ -134,7 +134,7 @@ test_that("species clearing min_local_n are never tested", {
 test_that("a locally-isolated record is flagged as an outlier against its global range", {
   skip_if_not_installed("CoordinateCleaner")
   skip_if_not_installed("rgbif")
-  local_mocked_bindings(occ_data = .mock_occ_data, .package = "rgbif")
+  local_mocked_bindings(occ_search = .mock_occ_data, .package = "rgbif")
 
   out <- check_geographic_outliers(.make_local(), cache_dir = NULL)
   b_row <- out[out$gbifID == 11L, ]
@@ -146,7 +146,7 @@ test_that("a locally-isolated record is flagged as an outlier against its global
 test_that("a species with too little global data is reported as untested, not passed", {
   skip_if_not_installed("CoordinateCleaner")
   skip_if_not_installed("rgbif")
-  local_mocked_bindings(occ_data = .mock_occ_data, .package = "rgbif")
+  local_mocked_bindings(occ_search = .mock_occ_data, .package = "rgbif")
 
   out <- check_geographic_outliers(.make_local(), cache_dir = NULL)
   c_rows <- out[out$species == "Species C", ]
@@ -158,7 +158,7 @@ test_that("a species with too little global data is reported as untested, not pa
 test_that("a record within its global cluster is consistent, not flagged", {
   skip_if_not_installed("CoordinateCleaner")
   skip_if_not_installed("rgbif")
-  local_mocked_bindings(occ_data = .mock_occ_data, .package = "rgbif")
+  local_mocked_bindings(occ_search = .mock_occ_data, .package = "rgbif")
 
   out <- check_geographic_outliers(.make_local(), cache_dir = NULL)
   d_row <- out[out$gbifID == 14L, ]
@@ -189,7 +189,7 @@ test_that("cc_outl() is called once per species, not once for the whole batch", 
   # a 10,000+ row fixture to reproduce the raster branch itself.
   skip_if_not_installed("CoordinateCleaner")
   skip_if_not_installed("rgbif")
-  local_mocked_bindings(occ_data = .mock_occ_data, .package = "rgbif")
+  local_mocked_bindings(occ_search = .mock_occ_data, .package = "rgbif")
 
   call_species <- list()
   local_mocked_bindings(
@@ -209,7 +209,7 @@ test_that("cc_outl() is called once per species, not once for the whole batch", 
 test_that("output preserves row count and adds exactly the documented columns", {
   skip_if_not_installed("CoordinateCleaner")
   skip_if_not_installed("rgbif")
-  local_mocked_bindings(occ_data = .mock_occ_data, .package = "rgbif")
+  local_mocked_bindings(occ_search = .mock_occ_data, .package = "rgbif")
 
   local <- .make_local()
   out <- check_geographic_outliers(local, cache_dir = NULL)
@@ -560,29 +560,29 @@ test_that("keys left truncated are reported on the result, and again on a cache 
   local_mocked_bindings(get_gbif_occurrences = function(...) {
     n_calls$n <- n_calls$n + 1L
     g <- .cap_glob()
-    attr(g, "capped_keys") <- 101L # as under on_cap = "warn" with a capped key
+    attr(g, "capped_keys") <- "101" # as under on_cap = "warn" with a capped key
     g
   })
   args <- .cap_args(cd, on_cap = "warn")
   expect_message(out <- do.call(check_geographic_outliers, args), "TRUNCATED")
-  expect_identical(attr(out, "capped_keys"), 101L)
+  expect_identical(attr(out, "capped_keys"), "101")
 
   v <- list.files(cd, pattern = "outlier_verdicts", full.names = TRUE)
   expect_length(v, 1L)
   saved <- readRDS(v)
-  expect_identical(attr(saved, "capped_keys"), 101L)
+  expect_identical(attr(saved, "capped_keys"), "101")
   expect_identical(attr(saved, "backend"), "fetch")
   expect_s3_class(attr(saved, "fetch_date"), "Date")
 
   expect_message(again <- do.call(check_geographic_outliers, args), "TRUNCATED")
   expect_equal(n_calls$n, 1L) # served from cache
-  expect_identical(attr(again, "capped_keys"), 101L)
+  expect_identical(attr(again, "capped_keys"), "101")
 })
 
-test_that("no truncation reports capped_keys as integer(0), not absent", {
+test_that("no truncation reports capped_keys as character(0), not absent", {
   local_mocked_bindings(get_gbif_occurrences = function(...) .cap_glob())
   out <- suppressMessages(do.call(check_geographic_outliers, .cap_args(.cap_dir())))
-  expect_identical(attr(out, "capped_keys"), integer(0))
+  expect_identical(attr(out, "capped_keys"), character(0))
 })
 
 test_that("a verdict cached under on_cap = 'warn' is not served to an 'escalate' call", {

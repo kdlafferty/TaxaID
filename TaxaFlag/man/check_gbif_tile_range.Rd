@@ -17,8 +17,11 @@ check_gbif_tile_range(
 )
 }
 \arguments{
-\item{taxon_key}{Integer. GBIF backbone \code{usageKey} for the taxon. Resolve
-via \code{TaxaFetch::get_keys_from_context()} or \code{rgbif::name_backbone()}.}
+\item{taxon_key}{A single GBIF \code{usageKey} (character, or a number for a
+Backbone key), from the session taxonomy
+(\code{TaxaTools::taxaid_gbif_taxonomy()}). Resolve via
+\code{TaxaFetch::get_keys_from_context()}. The tile requests name that
+taxonomy (\code{checklistKey}).}
 
 \item{query_lat, query_lon}{Numeric scalars. The point to check.
 \code{query_lat} must be within Web Mercator's valid range

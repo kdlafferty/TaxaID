@@ -29,7 +29,7 @@ skip_if_not_installed("png")
 # test) and key behavior purely on which tile (zoom, x, y) is requested.
 
 test_that("point_occupied = TRUE and dist = 0 when the query pixel itself is occupied, no escalation", {
-  mock_fetch <- function(base_url, zoom, x, y, taxon_key, tile_size) {
+  mock_fetch <- function(base_url, zoom, x, y, taxon_key, tile_size, ...) {
     m <- matrix(0, tile_size, tile_size)
     if (zoom == .zoom && x == .loc$xtile && y == .loc$ytile) m[.loc$py + 1L, .loc$px + 1L] <- 1
     m
@@ -52,7 +52,7 @@ test_that("point_occupied = TRUE and dist = 0 when the query pixel itself is occ
 test_that("distance to a nearby-but-not-coincident occupied cell is computed correctly, no escalation", {
   d_row <- 5L
   d_col <- 3L
-  mock_fetch <- function(base_url, zoom, x, y, taxon_key, tile_size) {
+  mock_fetch <- function(base_url, zoom, x, y, taxon_key, tile_size, ...) {
     m <- matrix(0, tile_size, tile_size)
     if (zoom == .zoom && x == .loc$xtile && y == .loc$ytile) {
       m[.loc$py + 1L + d_row, .loc$px + 1L + d_col] <- 1
@@ -74,7 +74,7 @@ test_that("escalates to a coarser zoom when nothing is found at the requested zo
   # Present ONLY at zoom 4, everywhere else empty -- forces escalation
   # through zoom 6 -> 5 -> 4, then stops (does not continue to 3/2/1/0).
   n_calls_by_zoom <- new.env()
-  mock_fetch <- function(base_url, zoom, x, y, taxon_key, tile_size) {
+  mock_fetch <- function(base_url, zoom, x, y, taxon_key, tile_size, ...) {
     key <- as.character(zoom)
     n_calls_by_zoom[[key]] <- if (is.null(n_calls_by_zoom[[key]])) 1L else n_calls_by_zoom[[key]] + 1L
     m <- matrix(0, tile_size, tile_size)
@@ -97,7 +97,7 @@ test_that("escalates to a coarser zoom when nothing is found at the requested zo
 })
 
 test_that("no occurrences at any zoom down to min_zoom -> beyond_buffer, zoom_used NA, resolution still reported at the finest zoom", {
-  mock_fetch <- function(base_url, zoom, x, y, taxon_key, tile_size) matrix(0, tile_size, tile_size)
+  mock_fetch <- function(base_url, zoom, x, y, taxon_key, tile_size, ...) matrix(0, tile_size, tile_size)
   testthat::local_mocked_bindings(.fetch_gbif_tile_alpha = mock_fetch)
 
   out <- check_gbif_tile_range(taxon_key = 1, query_lat = .query_lat, query_lon = .query_lon, zoom = 2L, min_zoom = 0L)
@@ -113,7 +113,7 @@ test_that("no occurrences at any zoom down to min_zoom -> beyond_buffer, zoom_us
 })
 
 test_that("escalate = FALSE restores single-zoom behaviour: no widening, zoom_used == zoom_requested even when not found", {
-  mock_fetch <- function(base_url, zoom, x, y, taxon_key, tile_size) matrix(0, tile_size, tile_size)
+  mock_fetch <- function(base_url, zoom, x, y, taxon_key, tile_size, ...) matrix(0, tile_size, tile_size)
   testthat::local_mocked_bindings(.fetch_gbif_tile_alpha = mock_fetch)
 
   out <- check_gbif_tile_range(
@@ -139,7 +139,7 @@ test_that("HTTP 204 (GBIF's empty-tile response) is treated as zero occurrences,
 })
 
 test_that("a patch large enough to hit the growth cap is reported as capped, size is a lower bound", {
-  mock_fetch <- function(base_url, zoom, x, y, taxon_key, tile_size) {
+  mock_fetch <- function(base_url, zoom, x, y, taxon_key, tile_size, ...) {
     matrix(1, tile_size, tile_size) # every cell in every tile occupied
   }
   testthat::local_mocked_bindings(.fetch_gbif_tile_alpha = mock_fetch)
@@ -153,7 +153,7 @@ test_that("a patch large enough to hit the growth cap is reported as capped, siz
 })
 
 test_that("buffer_px is rounded up to whole tiles and n_tiles_fetched reflects it (single zoom)", {
-  mock_fetch <- function(base_url, zoom, x, y, taxon_key, tile_size) matrix(0, tile_size, tile_size)
+  mock_fetch <- function(base_url, zoom, x, y, taxon_key, tile_size, ...) matrix(0, tile_size, tile_size)
   testthat::local_mocked_bindings(.fetch_gbif_tile_alpha = mock_fetch)
 
   out_default <- check_gbif_tile_range(

@@ -17,7 +17,7 @@ test_that("census_genus_species rejects empty keys", {
 test_that("census_genus_species rejects non-coercible keys", {
   expect_error(
     census_genus_species(c(Fundulus = "abc")),
-    "must be numeric"
+    class = "taxaid_gbif_key_not_backbone" # S6b: refused as not a Backbone key (was "must be numeric")
   )
 })
 
@@ -37,7 +37,7 @@ test_that("census_genus_species accepts character keys from name_backbone", {
   # Character "123" should be accepted and coerced
   result <- census_genus_species(c(TestGenus = "123"), verbose = FALSE)
   expect_equal(nrow(result), 1L)
-  expect_equal(result$gbif_key, 123L)
+  expect_equal(result$gbif_key, "123")
 })
 
 test_that("census_genus_species rejects non-character match_species", {
@@ -101,7 +101,7 @@ test_that("census returns correct structure for single genus", {
   expect_s3_class(result, "data.frame")
   expect_equal(nrow(result), 1L)
   expect_equal(result$group, "Clevelandia")
-  expect_equal(result$gbif_key, 2394389L)
+  expect_equal(result$gbif_key, "2394389")
   # Default status_filter = "ACCEPTED", so hybrid excluded
 
   expect_equal(result$total_described, 2L)

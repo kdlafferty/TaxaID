@@ -1,6 +1,8 @@
 # TaxaTools 1.0.0
 
 * First public release.
+* `census_genus_species()` keeps GBIF keys as character (it no longer coerces
+  them to numbers) and refuses a key that is not a GBIF Backbone key.
 * `taxaid_gbif_taxonomy()` is the one source of the GBIF checklist keys TaxaID
   uses (the Backbone by default; option `TaxaID.gbif_taxonomy`). TaxaFetch
   and TaxaExpect read the key from it instead of keeping their own copies.

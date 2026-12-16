@@ -70,7 +70,7 @@ test_that("under the default a capped key does not reach the download API, with 
   # tripwire that threw would be swallowed and the test would pass anyway.
   expect_identical(n_download, 0L)
   # The truncated prefix is kept and reported rather than silently replaced.
-  expect_equal(attr(out, "capped_keys"), 1L)
+  expect_equal(attr(out, "capped_keys"), "1")
   expect_equal(sum(out$taxonKey == 1L), 10L)
 })
 
@@ -99,7 +99,7 @@ test_that("on_cap = 'escalate' does reach the download API with the same credent
     "escalation replaced"
   )
   expect_identical(n_download, 1L)
-  expect_equal(seen_keys, 1L) # only the capped key
+  expect_equal(seen_keys, "1") # only the capped key (keys are character, S6b)
   expect_equal(sum(out$taxonKey == 1L), 25L)
   expect_length(attr(out, "capped_keys"), 0L)
 })

@@ -18,7 +18,8 @@ fetch_gbif_occurrences(
 )
 }
 \arguments{
-\item{keys}{Integer or numeric vector. GBIF taxon usage keys. Typically the
+\item{keys}{Character vector (or numeric, for Backbone keys). GBIF taxon usage keys as character (a number is accepted for a GBIF Backbone key and returned as character),
+read against \code{TaxaTools::taxaid_gbif_taxonomy()}, which every request names. Typically the
 output of \code{\link{get_keys_from_context}} or
 \code{rgbif::name_backbone()}. Duplicates are removed before processing.}
 

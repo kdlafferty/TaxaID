@@ -13,7 +13,8 @@ census_genus_species(
 )
 }
 \arguments{
-\item{genus_keys}{Named integer vector: names are taxon names (e.g., genus
+\item{genus_keys}{Named character (or numeric) vector of GBIF Backbone keys, kept as
+character: names are taxon names (e.g., genus
 names), values are GBIF usageKeys. Obtain from GBIF occurrence data
 (\code{genusKey} column) or from \code{rgbif::name_backbone()}.}
 

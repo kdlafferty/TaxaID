@@ -434,12 +434,12 @@ check_geographic_outliers <- function(
 
     if (nrow(global_occ) == 0L) {
       local_occurrences$outlier_status[is_rare_row] <- "insufficient_global_data"
-      attr(local_occurrences, "capped_keys") <- integer(0)
+      attr(local_occurrences, "capped_keys") <- character(0)
       return(local_occurrences)
     }
     # Empty after a successful escalation; under "warn", the keys whose cloud
     # is still a truncated prefix.
-    capped_keys <- as.integer(attr(global_occ, "capped_keys") %||% integer(0))
+    capped_keys <- as.character(attr(global_occ, "capped_keys") %||% character(0))
 
     global_counts <- global_occ |>
       dplyr::distinct(species, decimalLongitude, decimalLatitude) |>
@@ -526,7 +526,7 @@ check_geographic_outliers <- function(
   local_occurrences$global_n_unique[is_rare_row] <- matched_n_unique
   local_occurrences$outlier_status[is_rare_row] <- status
 
-  capped_keys <- as.integer(attr(cached_verdicts, "capped_keys") %||% integer(0))
+  capped_keys <- as.character(attr(cached_verdicts, "capped_keys") %||% character(0))
   if (length(capped_keys) > 0L) {
     message(sprintf(
       paste0(

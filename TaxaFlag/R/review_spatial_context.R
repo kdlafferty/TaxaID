@@ -948,7 +948,8 @@ review_spatial_context <- function(input_df,
 #' at all and are left unbinned; their own diffuse glow rendering is
 #' already visually larger than classic.point's raw single-pixel dots.
 #' @noRd
-.gbif_tile_url <- function(taxon_key, style, bin_size, year_range) {
+.gbif_tile_url <- function(taxon_key, style, bin_size, year_range,
+                           taxonomy = TaxaTools::taxaid_gbif_taxonomy()) {
   year_q <- if (!is.null(year_range)) sprintf("&year=%s", year_range) else ""
   bin_q <- ""
   if (!is.null(bin_size) && !grepl("Heat\\.point$", style)) {
@@ -956,8 +957,8 @@ review_spatial_context <- function(input_df,
     bin_q <- sprintf("&bin=square&squareSize=%d", bin_size)
   }
   sprintf(
-    "https://api.gbif.org/v2/map/occurrence/density/{z}/{x}/{y}@1x.png?taxonKey=%d&style=%s%s%s",
-    taxon_key, style, year_q, bin_q
+    "https://api.gbif.org/v2/map/occurrence/density/{z}/{x}/{y}@1x.png?taxonKey=%s&checklistKey=%s&style=%s%s%s",
+    taxon_key, taxonomy, style, year_q, bin_q
   )
 }
 
@@ -1061,5 +1062,6 @@ review_spatial_context <- function(input_df,
     )
   )
   key <- httr2::resp_body_json(resp)$usageKey
-  if (is.null(key)) NA_integer_ else as.integer(key)
+  # /v1/species/match answers with GBIF Backbone keys (S6b step 3 moves this to the session taxonomy)
+  if (is.null(key)) NA_character_ else format(key, scientific = FALSE, trim = TRUE)
 }

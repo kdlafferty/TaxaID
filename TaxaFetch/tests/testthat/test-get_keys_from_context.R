@@ -134,14 +134,14 @@ test_that("original columns are preserved in output", {
   expect_true(all(names(.hierarchy_full) %in% names(out)))
 })
 
-test_that("usageKey is integer type", {
+test_that("usageKey is character type (S6b: keys are character end to end)", {
   skip_if_not_installed("rgbif")
   local_mocked_bindings(
     name_backbone = .mock_backbone_exact,
     .package = "rgbif"
   )
   out <- get_keys_from_context(.hierarchy_full)
-  expect_type(out$usageKey, "integer")
+  expect_type(out$usageKey, "character")
 })
 
 test_that("matchType is character type", {
@@ -349,7 +349,7 @@ test_that(".recover_higherrank() uses the unfiltered majority vote with no kingd
     .higherrank_result(), "Testgenus", "genus", .valid_ranks_coarse_to_fine
   )
   expect_equal(out$matchType, "LOOKUP_RECOVERED")
-  expect_equal(out$usageKey, 100L) # majority nubKey, 3/5 hits
+  expect_equal(out$usageKey, "100") # majority nubKey, 3/5 hits
 })
 
 test_that(".recover_higherrank() narrows to the supplied kingdom before voting", {
@@ -362,7 +362,7 @@ test_that(".recover_higherrank() narrows to the supplied kingdom before voting",
     context = list(kingdom = "Chromista")
   )
   expect_equal(out$matchType, "LOOKUP_RECOVERED")
-  expect_equal(out$usageKey, 200L) # only Chromista hit, differs from the
+  expect_equal(out$usageKey, "200") # only Chromista hit, differs from the
   # unfiltered majority vote above
 })
 
@@ -375,7 +375,7 @@ test_that(".recover_higherrank() falls back to unfiltered voting when the kingdo
     .higherrank_result(), "Testgenus", "genus", .valid_ranks_coarse_to_fine,
     context = list(kingdom = "Plantae") # no Plantae rows in the mock hits
   )
-  expect_equal(out$usageKey, 100L) # unfiltered majority, since narrowing emptied the set
+  expect_equal(out$usageKey, "100") # unfiltered majority, since narrowing emptied the set
 })
 
 # =============================================================================

@@ -42,7 +42,8 @@ download_gbif_occurrences(
 )
 }
 \arguments{
-\item{keys}{Integer or numeric vector. GBIF Backbone taxon usage keys.
+\item{keys}{Character vector (or numeric). GBIF Backbone taxon usage keys,
+carried as character.
 Typically the output of \code{\link{get_keys_from_context}}. Duplicates
 are removed before processing. See \strong{Checklist} below.}
 

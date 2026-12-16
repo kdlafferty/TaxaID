@@ -29,7 +29,8 @@ get_gbif_occurrences(
 )
 }
 \arguments{
-\item{keys}{Integer or numeric vector. GBIF taxon usage keys, typically
+\item{keys}{Character vector (or numeric, for Backbone keys). GBIF taxon
+usage keys, kept as character and read against the session taxonomy; typically
 from \code{\link{get_keys_from_context}}. Duplicates are removed before
 the key count is compared to \code{key_threshold}.}
 

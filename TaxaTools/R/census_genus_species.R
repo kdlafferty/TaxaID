@@ -6,7 +6,8 @@ utils::globalVariables(c("taxonomicStatus", "rank", "canonicalName"))
 #' each queried taxon. Optionally compares against a reference species list
 #' (e.g., from a match object) to classify genera by completeness.
 #'
-#' @param genus_keys Named integer vector: names are taxon names (e.g., genus
+#' @param genus_keys Named character (or numeric) vector of GBIF Backbone keys, kept as
+#'   character: names are taxon names (e.g., genus
 #'   names), values are GBIF usageKeys. Obtain from GBIF occurrence data
 #'   (`genusKey` column) or from `rgbif::name_backbone()`.
 #' @param match_species Character vector of species already in the reference
@@ -87,14 +88,13 @@ census_genus_species <- function(genus_keys,
       call. = FALSE
     )
   }
-  # Coerce character keys (from rgbif::name_backbone) to numeric
-  if (is.character(genus_keys)) {
-    nms <- names(genus_keys)
-    genus_keys <- suppressWarnings(as.numeric(genus_keys))
-    names(genus_keys) <- nms
-  }
-  if (!is.numeric(genus_keys) || any(is.na(genus_keys))) {
-    stop("`genus_keys` values must be numeric (GBIF usageKeys).", call. = FALSE)
+  # Keys as character GBIF Backbone keys (S6b): name_usage(data = "children") is Backbone-only until the
+  # ChecklistBank wrapper replaces it, so the keys are checked against the Backbone, never cast to a number.
+  nms <- names(genus_keys)
+  genus_keys <- .gbif_taxon_key(genus_keys, "census_genus_species", .GBIF_BACKBONE_CHECKLIST)
+  names(genus_keys) <- nms
+  if (any(is.na(genus_keys))) {
+    stop("`genus_keys` values must be GBIF Backbone usageKeys (no NA).", call. = FALSE)
   }
   if (!is.null(match_species) && !is.character(match_species)) {
     stop("`match_species` must be a character vector or NULL.", call. = FALSE)
@@ -132,7 +132,7 @@ census_genus_species <- function(genus_keys,
 
     if (verbose) {
       message(sprintf(
-        "Querying GBIF backbone: %s (key %d) [%d/%d]",
+        "Querying GBIF backbone: %s (key %s) [%d/%d]",
         g_name, g_key, i, length(genus_keys)
       ))
     }
@@ -175,7 +175,7 @@ census_genus_species <- function(genus_keys,
 
     results[[i]] <- data.frame(
       group = g_name,
-      gbif_key = as.integer(g_key),
+      gbif_key = as.character(g_key),
       total_described = length(species_names),
       in_reference = as.integer(in_ref),
       n_missing = as.integer(n_miss),
@@ -247,7 +247,7 @@ census_genus_species <- function(genus_keys,
 #' Recursively enumerates child genera via GBIF backbone, then calls
 #' `census_genus_species()` on each genus.
 #'
-#' @param keys Named integer vector of GBIF usageKeys.
+#' @param keys Named character vector of GBIF Backbone usageKeys.
 #' @param match_species Character vector of reference species or NULL.
 #' @param rank Character rank of the input keys.
 #' @param status_filter Character vector of taxonomicStatus values.
@@ -256,7 +256,7 @@ census_genus_species <- function(genus_keys,
 #' @noRd
 .census_higher_rank <- function(keys, match_species, rank,
                                 status_filter, verbose) {
-  all_genus_keys <- integer(0)
+  all_genus_keys <- character(0)
   all_genus_names <- character(0)
 
   for (i in seq_along(keys)) {
@@ -265,7 +265,7 @@ census_genus_species <- function(genus_keys,
 
     if (verbose) {
       message(sprintf(
-        "Enumerating genera in %s %s (key %d)...",
+        "Enumerating genera in %s %s (key %s)...",
         rank, parent_name, parent_key
       ))
     }
@@ -282,7 +282,7 @@ census_genus_species <- function(genus_keys,
           ))
         }
         data.frame(
-          name = character(0), key = integer(0),
+          name = character(0), key = character(0),
           stringsAsFactors = FALSE
         )
       }
@@ -299,7 +299,7 @@ census_genus_species <- function(genus_keys,
 
   if (length(all_genus_keys) == 0L) {
     out <- data.frame(
-      group = character(0), gbif_key = integer(0),
+      group = character(0), gbif_key = character(0),
       total_described = integer(0), in_reference = integer(0),
       n_missing = integer(0), stringsAsFactors = FALSE
     )
@@ -335,7 +335,7 @@ census_genus_species <- function(genus_keys,
 
   if (is.null(resp$data) || nrow(resp$data) == 0L) {
     return(data.frame(
-      name = character(0), key = integer(0),
+      name = character(0), key = character(0),
       stringsAsFactors = FALSE
     ))
   }
@@ -354,7 +354,7 @@ census_genus_species <- function(genus_keys,
 
   if (nrow(children) == 0L) {
     return(data.frame(
-      name = character(0), key = integer(0),
+      name = character(0), key = character(0),
       stringsAsFactors = FALSE
     ))
   }
@@ -367,7 +367,7 @@ census_genus_species <- function(genus_keys,
 
   data.frame(
     name = children[[name_col]],
-    key = as.integer(children$key),
+    key = as.character(children$key),
     stringsAsFactors = FALSE
   )
 }

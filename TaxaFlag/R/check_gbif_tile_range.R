@@ -56,8 +56,11 @@
 #' or the originally requested `zoom` if nothing was found at any level) --
 #' compare against `zoom_used`, not `zoom`, when judging precision.
 #'
-#' @param taxon_key Integer. GBIF backbone `usageKey` for the taxon. Resolve
-#'   via `TaxaFetch::get_keys_from_context()` or `rgbif::name_backbone()`.
+#' @param taxon_key A single GBIF `usageKey` (character, or a number for a
+#'   Backbone key), from the session taxonomy
+#'   (`TaxaTools::taxaid_gbif_taxonomy()`). Resolve via
+#'   `TaxaFetch::get_keys_from_context()`. The tile requests name that
+#'   taxonomy (`checklistKey`).
 #' @param query_lat,query_lon Numeric scalars. The point to check.
 #'   `query_lat` must be within Web Mercator's valid range
 #'   (approximately -85.05 to 85.05 -- the projection is undefined at the
@@ -208,9 +211,11 @@ check_gbif_tile_range <- function(taxon_key,
                                   min_zoom = 0L,
                                   base_url = "https://api.gbif.org/v2/map/occurrence/density",
                                   cache_dir = NULL) {
-  if (!is.numeric(taxon_key) || length(taxon_key) != 1L || is.na(taxon_key)) {
-    stop("check_gbif_tile_range: taxon_key must be a single non-NA numeric GBIF usageKey.")
-  }
+  # The key is read against the session taxonomy (S6b): the tile URL names it as checklistKey, because
+  # GBIF's maps read a key against the Backbone unless told otherwise (a COL key alone returns an empty
+  # tile, HTTP 204, measured 12-16), and an empty tile here reads as "no records nearby".
+  taxonomy <- TaxaTools::taxaid_gbif_taxonomy()
+  taxon_key <- .flag_gbif_key(taxon_key, taxonomy)
   if (!is.numeric(query_lat) || length(query_lat) != 1L || is.na(query_lat) ||
     query_lat < -85.05 || query_lat > 85.05) {
     stop("check_gbif_tile_range: query_lat must be a single numeric value within Web Mercator's valid range (-85.05 to 85.05).")
@@ -244,7 +249,7 @@ check_gbif_tile_range <- function(taxon_key,
   cache_key <- NULL
   cache_path <- NULL
   if (!is.null(cache_dir)) {
-    cache_key <- .tile_cache_key(taxon_key, query_lat, query_lon, buffer_px, zoom, escalate, min_zoom, base_url)
+    cache_key <- .tile_cache_key(taxon_key, query_lat, query_lon, buffer_px, zoom, escalate, min_zoom, base_url, taxonomy)
     if (!dir.exists(cache_dir)) dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE)
     cache_path <- file.path(cache_dir, paste0(.review_cache_hash(cache_key), "_tile_range.rds"))
     hit <- .tile_cache_read(cache_path, cache_key)
@@ -274,7 +279,7 @@ check_gbif_tile_range <- function(taxon_key,
   any_fetch_failed <- FALSE
 
   for (z in zoom_seq) {
-    attempt <- .check_gbif_tile_range_at_zoom(taxon_key, query_lat, query_lon, z, buffer_px, base_url, tile_size)
+    attempt <- .check_gbif_tile_range_at_zoom(taxon_key, query_lat, query_lon, z, buffer_px, base_url, tile_size, taxonomy)
     n_tiles_fetched_total <- n_tiles_fetched_total + attempt$n_tiles_fetched
     any_fetch_failed <- any_fetch_failed || isTRUE(attempt$fetch_failed)
     if (is.null(first_attempt)) first_attempt <- attempt
@@ -347,7 +352,8 @@ check_gbif_tile_range <- function(taxon_key,
 #' this at successively coarser zoom levels (see that function's "Zoom
 #' escalation" section) without duplicating the tile-stitching logic.
 #' @noRd
-.check_gbif_tile_range_at_zoom <- function(taxon_key, query_lat, query_lon, zoom, buffer_px, base_url, tile_size) {
+.check_gbif_tile_range_at_zoom <- function(taxon_key, query_lat, query_lon, zoom, buffer_px, base_url, tile_size,
+                                           taxonomy = TaxaTools::taxaid_gbif_taxonomy()) {
   loc <- .lonlat_to_tile_pixel(query_lat, query_lon, zoom, tile_size)
 
   n_tiles <- 2L^zoom
@@ -362,7 +368,7 @@ check_gbif_tile_range <- function(taxon_key,
   for (yi in seq_along(y_range)) {
     for (xi in seq_along(x_range)) {
       xw <- ((x_range[xi] %% n_tiles) + n_tiles) %% n_tiles # wrap the antimeridian
-      alpha <- .fetch_gbif_tile_alpha(base_url, zoom, xw, y_range[yi], taxon_key, tile_size)
+      alpha <- .fetch_gbif_tile_alpha(base_url, zoom, xw, y_range[yi], taxon_key, tile_size, taxonomy)
       fetch_failed <- fetch_failed || isTRUE(attr(alpha, "fetch_failed"))
       n_tiles_fetched <- n_tiles_fetched + 1L
       row_off <- (yi - 1L) * tile_size
@@ -439,8 +445,9 @@ check_gbif_tile_range <- function(taxon_key,
 #' GBIF returns HTTP 204 (no body) for a tile with zero occurrences --
 #' confirmed empirically, not an error case, handled as an all-zero matrix.
 #' @noRd
-.fetch_gbif_tile_alpha <- function(base_url, zoom, x, y, taxon_key, tile_size) {
-  url <- sprintf("%s/%d/%d/%d@1x.png?taxonKey=%d", base_url, zoom, x, y, taxon_key)
+.fetch_gbif_tile_alpha <- function(base_url, zoom, x, y, taxon_key, tile_size,
+                                   taxonomy = TaxaTools::taxaid_gbif_taxonomy()) {
+  url <- .gbif_tile_alpha_url(base_url, zoom, x, y, taxon_key, taxonomy)
   resp <- httr2::req_perform(
     httr2::req_error(httr2::request(url), is_error = function(resp) FALSE)
   )
@@ -540,9 +547,11 @@ check_gbif_tile_range <- function(taxon_key,
 #' there is nothing time-scoped to key on (unlike TaxaFetch::
 #' get_gbif_occurrences(), Stage 2's own year-aware cache).
 #' @noRd
-.tile_cache_key <- function(taxon_key, query_lat, query_lon, buffer_px, zoom, escalate, min_zoom, base_url) {
+.tile_cache_key <- function(taxon_key, query_lat, query_lon, buffer_px, zoom, escalate, min_zoom, base_url,
+                            taxonomy = TaxaTools::taxaid_gbif_taxonomy()) {
   paste(
-    "v1",
+    "v2", # v2 (S6b): the taxonomy is part of the key; a v1 entry is a miss
+    taxonomy,
     taxon_key,
     sprintf("%.4f", round(query_lat, 4)),
     sprintf("%.4f", round(query_lon, 4)),
@@ -582,4 +591,33 @@ check_gbif_tile_range <- function(taxon_key,
     error = function(e) invisible(NULL)
   )
   invisible(NULL)
+}
+
+
+#' URL of one GBIF density tile, naming the taxonomy the key is read against
+#' @noRd
+.gbif_tile_alpha_url <- function(base_url, zoom, x, y, taxon_key, taxonomy = TaxaTools::taxaid_gbif_taxonomy()) {
+  sprintf("%s/%d/%d/%d@1x.png?taxonKey=%s&checklistKey=%s", base_url, zoom, x, y, taxon_key, taxonomy)
+}
+
+#' One GBIF taxon key as character, checked against a taxonomy: Backbone keys are integer-shaped (a
+#' number is accepted), Catalogue of Life keys alphanumeric (a number is refused). Never a silent NA.
+#' @noRd
+.flag_gbif_key <- function(taxon_key, taxonomy = TaxaTools::taxaid_gbif_taxonomy()) {
+  bb <- identical(taxonomy, TaxaTools::taxaid_gbif_taxonomy("backbone"))
+  if (length(taxon_key) != 1L || is.na(taxon_key) || !(is.numeric(taxon_key) || is.character(taxon_key))) {
+    stop("check_gbif_tile_range: taxon_key must be a single non-NA GBIF usageKey.", call. = FALSE)
+  }
+  if (is.numeric(taxon_key) && !bb) {
+    stop(sprintf(paste0("check_gbif_tile_range: a numeric taxon_key (%s) is a GBIF Backbone key, but the session ",
+                        "taxonomy is %s. Re-resolve the name under that taxonomy."),
+                 format(taxon_key, scientific = FALSE), taxonomy), call. = FALSE)
+  }
+  k <- if (is.numeric(taxon_key)) format(taxon_key, scientific = FALSE, trim = TRUE) else trimws(taxon_key)
+  # Under COL, 6+ all-digit = a Backbone key as text (COL's all-digit ids are at most 5 long; S6b V9).
+  if (!grepl(if (bb) "^[0-9]+$" else "^[0-9A-Z]+$", k) || (!bb && grepl("^[0-9]{6,}$", k))) {
+    stop(sprintf("check_gbif_tile_range: taxon_key \"%s\" does not have the shape of a %s key.", k,
+                 if (bb) "GBIF Backbone" else "Catalogue of Life"), call. = FALSE)
+  }
+  k
 }

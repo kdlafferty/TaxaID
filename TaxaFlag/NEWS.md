@@ -1,6 +1,11 @@
 # TaxaFlag 1.0.0
 
 * First public release.
+* `check_gbif_tile_range()` and the `review_spatial_context()` map name the
+  session GBIF taxonomy (`checklistKey`) in every tile request: GBIF's maps read
+  a key against the Backbone otherwise, and a Catalogue of Life key alone
+  returns an empty tile. `taxon_key` may be character; the tile cache key
+  includes the taxonomy.
 * Flags anomalous detections in assignment results: laboratory and field
   contamination, by comparing read proportions against control samples.
 * Detects index hopping between samples, failed libraries, and control

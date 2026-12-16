@@ -637,7 +637,7 @@ test_that("GBIF common names are looked up on a Backbone key, so rgbif 3.9.0 sti
       list(matchType = "EXACT", usageKey = k, speciesKey = k)
     },
     name_usage = function(key, data, ...) {
-      if (!identical(key, 2389310L)) return(list(data = data.frame()))
+      if (!identical(key, "2389310")) return(list(data = data.frame())) # keys are character (S6b)
       list(data = data.frame(language = c("eng", "eng"), vernacularName = c("Rainbow seaperch", "Rainbow surfperch")))
     },
     .package = "rgbif"

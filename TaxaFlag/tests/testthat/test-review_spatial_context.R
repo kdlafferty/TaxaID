@@ -480,7 +480,7 @@ test_that(".resolve_gbif_taxon_key parses a real-shaped GBIF match response", {
   testthat::local_mocked_bindings(
     req_perform = function(req) fake_resp, .package = "httr2"
   )
-  expect_equal(TaxaFlag:::.resolve_gbif_taxon_key("Neogobius melanostomus"), 2379089L)
+  expect_equal(TaxaFlag:::.resolve_gbif_taxon_key("Neogobius melanostomus"), "2379089") # character key (S6b)
 })
 
 test_that(".resolve_gbif_taxon_key returns NA when GBIF has no usageKey match", {

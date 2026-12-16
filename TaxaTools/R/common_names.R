@@ -297,7 +297,7 @@ common_to_scientific <- function(common_names,
   if (is.null(key) || is.na(key)) {
     return(NULL)
   }
-  key <- .gbif_backbone_key(key, "scientific_to_common")
+  key <- .gbif_taxon_key(key, "scientific_to_common", .GBIF_BACKBONE_CHECKLIST)
   vn <- tryCatch(
     .gbif_quiet_backbone_notice(rgbif::name_usage(key = key, data = "vernacularNames")),
     error = function(e) NULL
