@@ -123,6 +123,8 @@ census_genus_species <- function(genus_keys,
   }
 
   # --- Genus-level census ---
+  col <- !identical(taxaid_gbif_taxonomy(), .GBIF_BACKBONE_CHECKLIST)
+  if (col) for (k in unname(genus_keys)) .col_state$census_paths[[k]] <- NULL # no stale path from an earlier call
   all_species_flat <- character(0)
   results <- vector("list", length(genus_keys))
 
@@ -190,6 +192,12 @@ census_genus_species <- function(genus_keys,
   rownames(out) <- NULL
 
   attr(out, "all_species") <- unique(all_species_flat)
+  if (col) {
+    # Catalogue of Life: which path produced each genus's species ("search", "search (family-level)", or "descent: <why>")
+    attr(out, "col_census_path") <- stats::setNames(vapply(unname(genus_keys), function(k) {
+      p <- .col_state$census_paths[[k]]; if (is.null(p)) NA_character_ else p
+    }, character(1)), names(genus_keys))
+  }
   out
 }
 
@@ -203,7 +211,16 @@ census_genus_species <- function(genus_keys,
   if (identical(taxonomy, .GBIF_BACKBONE_CHECKLIST)) {
     return(.gbif_quiet_backbone_notice(rgbif::name_usage(key = key, data = "children", limit = 1000)))
   }
-  # COL: descend through intermediate nodes (subfamily/tribe/unranked; subgenus/section) to the target rank
+  # COL species: a prefetched family-level search (see .census_higher_rank), else one search below this key,
+  # with the tree descent as the fallback; the path used is messaged and recorded
+  if (identical(target_rank, "species")) {
+    pre <- .col_state$species_by_genus[[key]]
+    sp <- if (!is.null(pre)) pre else .col_species_under(key)
+    path <- attr(sp, "col_census_path") %||% "search (family-level, prefetched)"
+    .col_state$census_paths[[key]] <- path
+    return(list(data = as.data.frame(sp, stringsAsFactors = FALSE), col_census_path = path))
+  }
+  # COL genera: descend through intermediate nodes (subfamily/tribe/unranked) to the target rank
   d <- .col_descend(key, target_rank)
   n <- attr(d, "col_nodes_crossed")
   if (n > 0L) message(sprintf("  Catalogue of Life: crossed %d intermediate node(s) below %s to reach %s rank.", n, key, tolower(target_rank)))
@@ -273,6 +290,11 @@ census_genus_species <- function(genus_keys,
   all_genus_keys <- character(0)
   all_genus_names <- character(0)
 
+  col <- !identical(taxaid_gbif_taxonomy(), .GBIF_BACKBONE_CHECKLIST)
+  if (col) {
+    .col_state$species_by_genus <- list(); .col_state$census_paths <- list()
+    on.exit({ .col_state$species_by_genus <- NULL }, add = TRUE)
+  }
   for (i in seq_along(keys)) {
     parent_name <- names(keys)[i]
     parent_key <- unname(keys[i])
@@ -286,7 +308,25 @@ census_genus_species <- function(genus_keys,
 
     genera <- tryCatch(
       {
-        .fetch_children_genera(parent_key)
+        if (col) {
+          # COL (S6b 3b): ONE species search for the whole parent, grouped by genus; genera with no species are not
+          # listed (they would count 0). If the search fails or is incomplete, the descent enumerates the genera.
+          sp <- .col_species_under(parent_key)
+          if (identical(attr(sp, "col_census_path"), "search")) {
+            if (verbose) message(sprintf("  Catalogue of Life: %d species below %s by one search.", nrow(sp), parent_name))
+            g <- sp[!is.na(sp$genus_key), , drop = FALSE]
+            for (gk in unique(g$genus_key)) {
+              x <- g[g$genus_key == gk, , drop = FALSE]; attr(x, "col_census_path") <- "search (family-level)"
+              .col_state$species_by_genus[[gk]] <- x
+            }
+            u <- !duplicated(g$genus_key)
+            data.frame(name = g$genus[u], key = g$genus_key[u], stringsAsFactors = FALSE)
+          } else {
+            .fetch_children_genera(parent_key)
+          }
+        } else {
+          .fetch_children_genera(parent_key)
+        }
       },
       error = function(e) {
         if (verbose) {

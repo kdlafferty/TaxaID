@@ -188,6 +188,65 @@
   out
 }
 
+#' Every species-rank usage below one COL taxon, by ONE paged search (S6b step 3b; V14: Gobiidae 4,889 usages in 5
+#' requests vs 90 by tree descent). The search returns every status (V15: Gobiidae 2,142 accepted, 227 provisionally
+#' accepted, 2,472 synonym, 48 ambiguous synonym), so statuses go through .col_status_map and synonyms/misapplied names
+#' are DROPPED here: a synonym is never counted as a species. The genus comes from each usage's classification.
+#' Stops (class `taxaid_col_search_incomplete`) when the total is missing or the rows read differ from the total, so
+#' a caller can fall back to the descent instead of truncating silently.
+#' @noRd
+.col_species_search <- function(id, dataset_key = .col_release()$key, page = 1000L, max_pages = 200L) {
+  out <- list(); offset <- 0L; total <- NA_integer_; pages <- 0L
+  repeat {
+    b <- .col_get_json(sprintf("%s/dataset/%s/nameusage/search", .CLB_BASE, dataset_key),
+                       list(TAXON_ID = id, rank = "species", limit = page, offset = offset))
+    res <- b$result %||% list(); pages <- pages + 1L
+    total <- suppressWarnings(as.integer(b$total %||% NA))
+    out <- c(out, res); offset <- offset + length(res)
+    if (!length(res) || isTRUE(b$last) || isTRUE(offset >= total) || pages >= max_pages) break
+  }
+  if (is.na(total) || length(out) != total) {
+    stop(structure(class = c("taxaid_col_search_incomplete", "error", "condition"), list(
+      message = sprintf("ChecklistBank species search below %s read %d of %s usage(s) in %d page(s).", id, length(out),
+                        if (is.na(total)) "an unknown number of" else format(total), pages),
+      call = NULL
+    )))
+  }
+  genus_of <- function(x, what) {
+    g <- Filter(function(z) identical(tolower(z$rank %||% ""), "genus"), x$classification %||% list())
+    if (length(g)) as.character(g[[1]][[what]] %||% NA) else NA_character_
+  }
+  rows <- data.frame(
+    key = vapply(out, function(x) as.character(x$usage$id %||% x$id %||% NA), character(1)),
+    canonicalName = vapply(out, function(x) as.character(x$usage$name$scientificName %||% NA), character(1)),
+    rank = toupper(vapply(out, function(x) as.character(x$usage$name$rank %||% NA), character(1))),
+    taxonomicStatus = .col_status_map(vapply(out, function(x) as.character(x$usage$status %||% NA), character(1))),
+    genus_key = vapply(out, genus_of, character(1), what = "id"),
+    genus = vapply(out, genus_of, character(1), what = "name"),
+    stringsAsFactors = FALSE
+  )
+  rows <- rows[rows$rank == "SPECIES" & !rows$taxonomicStatus %in% c("SYNONYM", "MISAPPLIED"), , drop = FALSE]
+  attr(rows, "n_read") <- length(out)
+  rows
+}
+
+#' Species below one COL taxon: the paged search first, the tree descent as the fallback (on a search error or an
+#' incomplete read). The result carries attr "col_census_path" ("search", or "descent: <reason>").
+#' @noRd
+.col_species_under <- function(id, dataset_key = .col_release()$key) {
+  r <- tryCatch(.col_species_search(id, dataset_key = dataset_key), error = function(e) e)
+  if (!inherits(r, "error")) {
+    attr(r, "col_census_path") <- "search"
+    return(r)
+  }
+  why <- gsub("\\s+", " ", conditionMessage(r))
+  message(sprintf("  Catalogue of Life: species search below %s failed (%s); using the tree descent.", id, substr(why, 1L, 160L)))
+  d <- .col_descend(id, "species", dataset_key = dataset_key)
+  d <- d[!d$taxonomicStatus %in% c("SYNONYM", "MISAPPLIED"), , drop = FALSE]
+  attr(d, "col_census_path") <- paste("descent:", substr(why, 1L, 160L))
+  d
+}
+
 #' Vernacular names of one COL taxon (replaces rgbif::name_usage(data = "vernacularNames")). One row per name:
 #' vernacularName, language (ISO 639-3, e.g. "eng", as GBIF uses).
 #' @noRd

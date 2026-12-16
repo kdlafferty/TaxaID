@@ -146,14 +146,15 @@ test_that("descent genus -> species crosses a subgenus (real Leptocottus genus f
 test_that("census under COL reads children from ChecklistBank (rgbif name_usage is never called)", {
   op <- options(TaxaID.gbif_taxonomy = COL); on.exit(options(op), add = TRUE, after = FALSE)
   local_mocked_bindings(name_usage = function(...) stop("rgbif name_usage must not be used under COL"), .package = "rgbif")
-  local_mocked_bindings(.col_children = function(id, ...) {
+  local_mocked_bindings(.col_species_search = function(id, ...) {
     expect_identical(id, "8GDBT")
-    .col_result(data.frame(key = c("S1", "S2"), canonicalName = c("Leptocottus armatus", "Leptocottus scaber"),
-                           rank = "SPECIES", taxonomicStatus = c("ACCEPTED", "SYNONYM")), 2L)
+    data.frame(key = c("S1", "S3"), canonicalName = c("Leptocottus armatus", "Leptocottus dubius"), rank = "SPECIES",
+               taxonomicStatus = c("ACCEPTED", "DOUBTFUL"), genus_key = "8GDBT", genus = "Leptocottus")
   })
   out <- census_genus_species(c(Leptocottus = "8GDBT"), verbose = FALSE)
   expect_identical(out$gbif_key, "8GDBT")
-  expect_equal(out$total_described, 1) # the synonym is filtered as under the Backbone
+  expect_equal(out$total_described, 1) # DOUBTFUL (provisionally accepted) is not ACCEPTED, as under the Backbone
+  expect_identical(unname(attr(out, "col_census_path")), "search")
 })
 
 test_that("census under the Backbone is unchanged: rgbif name_usage, never ChecklistBank", {
@@ -179,4 +180,65 @@ test_that("common names under COL: name match asks COL, vernaculars come from Ch
   out <- .gbif_common_names("Leptocottus armatus")
   expect_identical(seen$ck, COL)
   expect_identical(out$primary, "Pacific staghorn sculpin")
+})
+
+
+# ---- S6b step 3b: species census by ONE search (descent as fallback); real V15 fixtures ------------------------------
+.cott25 <- function(total = NULL) { b <- .fx("v15_search_cottidae_species_p0_l25.json"); if (!is.null(total)) b$total <- total; b }
+
+test_that("species search on the REAL Cottidae page: complete read, genus from classification, DOUBTFUL kept as status", {
+  local_mocked_bindings(.col_get_json = function(url, query = list(), ...) {
+    expect_identical(query$TAXON_ID, "KV2G7"); expect_identical(query$rank, "species"); .cott25(total = 25L) # real rows; total edited to this page
+  })
+  r <- .col_species_search("KV2G7", dataset_key = "316165")
+  expect_identical(nrow(r), 25L)                                  # 20 accepted + 5 provisionally accepted, no synonyms on this page
+  expect_identical(sort(unique(r$taxonomicStatus)), c("ACCEPTED", "DOUBTFUL"))
+  expect_false(anyNA(r$genus_key)); expect_false(anyNA(r$genus))
+})
+
+test_that("PLANTED synonyms (real status=synonym page) are never counted as species", {
+  local_mocked_bindings(.col_get_json = function(url, ...) { b <- .fx("v15_search_gobiidae_species_status_synonym_l5.json"); b$total <- length(b$result); b })
+  r <- .col_species_search("KV98Z", dataset_key = "316165")
+  expect_identical(nrow(r), 0L)
+  expect_identical(attr(r, "n_read"), 5L)
+})
+
+test_that("PLANTED fake large total: an incomplete read stops (classed), and .col_species_under falls back to the descent", {
+  local_mocked_bindings(.col_get_json = function(url, ...) .cott25(total = 999999L))
+  expect_error(.col_species_search("KV2G7", dataset_key = "316165"), class = "taxaid_col_search_incomplete")
+  local_mocked_bindings(.col_descend = function(id, target_rank, ...) {
+    expect_identical(target_rank, "species")
+    data.frame(key = c("D1", "D2"), canonicalName = c("A b", "A c"), rank = "SPECIES", taxonomicStatus = c("ACCEPTED", "SYNONYM"))
+  })
+  expect_message(r <- .col_species_under("KV2G7", dataset_key = "316165"), "using the tree descent")
+  expect_match(attr(r, "col_census_path"), "^descent: ")
+  expect_identical(r$key, "D1") # the descent's synonym is dropped too
+})
+
+test_that("a missing total never errors with NA logic: it is an incomplete read (guarded with isTRUE)", {
+  local_mocked_bindings(.col_get_json = function(url, ...) { b <- .cott25(); b$total <- NULL; b$last <- NULL; b })
+  expect_error(.col_species_search("KV2G7", dataset_key = "316165", max_pages = 2L), class = "taxaid_col_search_incomplete")
+})
+
+test_that("a search ERROR falls back to the descent, with the reason recorded", {
+  local_mocked_bindings(.col_get_json = function(url, ...) stop(structure(class = c("taxaid_col_api_error", "error", "condition"),
+                                                                        list(message = "HTTP 503", call = NULL))))
+  local_mocked_bindings(.col_descend = function(...) data.frame(key = "D1", canonicalName = "A b", rank = "SPECIES", taxonomicStatus = "ACCEPTED"))
+  r <- suppressMessages(.col_species_under("KV2G7", dataset_key = "316165"))
+  expect_match(attr(r, "col_census_path"), "HTTP 503")
+})
+
+test_that("family census under COL: ONE search for the family, grouped by genus; no per-genus requests; path recorded", {
+  op <- options(TaxaID.gbif_taxonomy = COL); on.exit(options(op), add = TRUE, after = FALSE)
+  n_search <- 0L
+  local_mocked_bindings(
+    .col_species_search = function(id, ...) { n_search <<- n_search + 1L; expect_identical(id, "KV2G7")
+      data.frame(key = c("S1", "S2", "S3"), canonicalName = c("Leptocottus armatus", "Artedius lateralis", "Artedius fenestralis"),
+                 rank = "SPECIES", taxonomicStatus = "ACCEPTED", genus_key = c("G1", "G2", "G2"), genus = c("Leptocottus", "Artedius", "Artedius")) },
+    .col_descend = function(...) stop("the descent must not run when the search is complete"))
+  out <- census_genus_species(c(Cottidae = "KV2G7"), rank = "family", verbose = FALSE)
+  expect_identical(n_search, 1L)
+  expect_setequal(out$group, c("Leptocottus", "Artedius"))
+  expect_equal(out$total_described[out$group == "Artedius"], 2)
+  expect_true(all(attr(out, "col_census_path") == "search (family-level)"))
 })

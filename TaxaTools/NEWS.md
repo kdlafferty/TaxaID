@@ -8,6 +8,12 @@
   record); rgbif's name functions answer only for the GBIF Backbone. New
   exports `taxaid_col_search()` and `taxaid_col_release()`. Under the Backbone
   (the default) nothing changes.
+* Under the Catalogue of Life, `census_genus_species()` reads all species below a
+  taxon with one paged ChecklistBank search (synonyms are never counted;
+  "provisionally accepted" is reported as DOUBTFUL), and falls back to walking
+  the taxonomic tree, through intermediate ranks, when the search fails or
+  returns fewer rows than it reports. `attr(, "col_census_path")` records which
+  path produced each genus.
 * `census_genus_species()` keeps GBIF keys as character (it no longer coerces
   them to numbers) and refuses a key that is not a GBIF Backbone key.
 * `taxaid_gbif_taxonomy()` is the one source of the GBIF checklist keys TaxaID
