@@ -17,6 +17,10 @@
   a placeholder hypothesis only at the finest rank where its lineage has a
   referenced taxon for the marker (`withhold = "finest"`, the default);
   `withhold = "genus"` applies that test at genus only.
+* `add_unreferenced_prior_mass()` is optional and off by default in 1.0: no
+  TaxaID template, wizard snippet or other package function calls it. A
+  workflow that wants the placeholder hypothesis calls it explicitly on
+  `join_priors()` output, before `compute_posterior()`.
 * `join_priors(taxonomy_cache_dir = )` passes a name cache to the taxonomy
   fallback's lookups, so a rerun with a filled cache makes no name requests.
 * Provides empirical Bayes prior refinement and a score-based consensus for

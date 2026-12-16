@@ -185,10 +185,13 @@ describes, and each argument is written as
     lineage first with `TaxaTools::fill_higher_ranks()`, or from the
     registry with `TaxaTools::parent_at()`.
 
--   `add_unreferenced_prior_mass()` gives each placeholder row (an
-    unreferenced local relative of a candidate) the prior of the local
-    species that actually lack references, instead of the generic
-    dark-diversity floor. With
+-   `add_unreferenced_prior_mass()` (optional; off by default in TaxaID
+    1.0, and called by no template or wizard step) gives each placeholder
+    row (an unreferenced local relative of a candidate) the prior of the
+    local species that actually lack references, instead of the generic
+    dark-diversity floor. Because that prior is summed over all such
+    species, a placeholder can outweigh a single expected species and
+    coarsen its calls; see the function's "Optional step" section. With
     `add_unreferenced_prior_mass(named_rows = TRUE)`, each such species
     gets its own row and can be reported by name; the default (`FALSE`)
     keeps them pooled in the placeholder.

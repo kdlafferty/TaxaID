@@ -97,6 +97,18 @@
 #' hypothesis and carry their own occurrence-based prior mass. This function
 #' adds that mass.
 #'
+#' @section Optional step (off by default in TaxaID 1.0):
+#' No TaxaID template, wizard snippet or other package function calls this
+#' function; a workflow uses it only by calling it explicitly. It is optional
+#' because the added mass is a SUM over every unreferenced local species in a
+#' scope. Where many such species are recorded, a ring row's prior can exceed
+#' that of a single well-expected referenced species, and a read whose best
+#' match is that species can then be called only at the ring's coarser rank.
+#' In one test region this coarsened most calls of four species that local
+#' experts expected. Before relying on it, compare each ring call's
+#' likelihood with that of the best-matching named species (the match-side
+#' check), and report calls with and without this step.
+#'
 #' @section What is added:
 #' For each generic unreferenced row whose `taxon_name` is a taxon above
 #' species (its scope, e.g. genus *Littorina* or family Littorinidae), the
