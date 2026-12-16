@@ -127,20 +127,13 @@
 #' wrapper only translates the requested \code{issues} column name back to
 #' \code{issue} when building \code{select_cols} for the download path,
 #' since \code{select_cols} is matched against the SIMPLE_CSV's native
-#' column names at import time, before that rename happens. One asymmetry
-#' remains and is not fixable here:
-#' \itemize{
-#'   \item \code{familyKey}/\code{genusKey} are \code{NA} on the download
-#'     path. GBIF's SIMPLE_CSV format does not include these fields at all
-#'     (they are DWCA-only), so there is nothing to rename or select --
-#'     they are genuinely absent upstream. \code{fetch_gbif_occurrences}
-#'     output has them populated.
-#'   \item Similarly, \code{samplingProtocol}/\code{occurrenceRemarks}/
-#'     \code{preparations} (used by
-#'     \code{filter_gbif_quality(exclude_edna = TRUE)}) are not present in
-#'     GBIF's SIMPLE_CSV export either, and so are \code{NA} on the
-#'     download path; they are included when present on the fetch path.
-#' }
+#' column names at import time, before that rename happens. The download
+#' path uses \code{download_gbif_occurrences()}'s default format, DWCA, which
+#' carries \code{familyKey}/\code{genusKey}, \code{samplingProtocol},
+#' \code{occurrenceRemarks}, \code{preparations}, \code{eventID} and
+#' \code{organismQuantity}/\code{organismQuantityType}; a SIMPLE_CSV
+#' download lacks all of them. On either path a column a record does not report is
+#' \code{NA}.
 #'
 #' @return A tibble. When \code{columns != "all"}, the column set and order
 #'   are identical regardless of which backend produced the data (missing
@@ -422,19 +415,21 @@ get_gbif_occurrences <- function(
     # Taxonomy text
     "kingdom", "phylum", "class", "order", "family", "genus", "species",
     "infraspecificEpithet", "taxonRank", "scientificName",
-    # Backbone keys (familyKey/genusKey are NA on the download path -- GBIF's
-    # SIMPLE_CSV export does not include them; see @details)
+    # Backbone keys (in the default DWCA download; NA in a SIMPLE_CSV one)
     "taxonKey", "speciesKey", "familyKey", "genusKey",
     # Spatial
     "decimalLatitude", "decimalLongitude", "coordinateUncertaintyInMeters",
     "countryCode", "stateProvince",
     # Temporal
-    "year", "month", "day",
+    "year", "month", "day", "eventDate",
+    # Survey events and effort (checklist screen inputs; on the download path
+    # in DWCA only, except individualCount, eventDate and collectionCode)
+    "eventID", "individualCount", "organismQuantity", "organismQuantityType",
+    "collectionCode",
     # Quality / filter_gbif_quality() inputs
     "basisOfRecord", "issues", "occurrenceStatus",
-    # eDNA detection (filter_gbif_quality(exclude_edna=) inputs -- absent
-    # from GBIF's SIMPLE_CSV export entirely, so NA on the download path;
-    # present when available on the fetch path)
+    # eDNA detection (filter_gbif_quality(exclude_edna=) inputs -- in the
+    # default DWCA download and on the fetch path; absent from SIMPLE_CSV)
     "samplingProtocol", "occurrenceRemarks", "preparations"
   )
 }

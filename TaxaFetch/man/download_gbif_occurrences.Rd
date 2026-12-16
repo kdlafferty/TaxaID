@@ -25,20 +25,26 @@ download_gbif_occurrences(
   basis_keep = NULL,
   select_cols = c("kingdom", "phylum", "class", "order", "family", "genus", "species",
     "infraspecificEpithet", "taxonRank", "scientificName", "taxonKey", "speciesKey",
-    "decimalLatitude", "decimalLongitude", "coordinateUncertaintyInMeters",
-    "countryCode", "stateProvince", "year", "month", "day", "basisOfRecord", "issue",
-    "occurrenceStatus", "samplingProtocol", "occurrenceRemarks", "preparations",
+    "familyKey", "genusKey", "decimalLatitude", "decimalLongitude",
+    "coordinateUncertaintyInMeters", "countryCode", "stateProvince", "year", "month",
+    "day", "eventDate", "eventID", "individualCount", "organismQuantity",
+    "organismQuantityType", "collectionCode", "basisOfRecord", "issue",
+    "occurrenceStatus", "samplingProtocol", "occurrenceRemarks", "preparations", 
+    
     "gbifID", "datasetKey", "license"),
   gbif_user = Sys.getenv("GBIF_USER"),
   gbif_pwd = Sys.getenv("GBIF_PWD"),
   gbif_email = Sys.getenv("GBIF_EMAIL"),
-  beep = FALSE
+  beep = FALSE,
+  format = c("DWCA", "SIMPLE_CSV"),
+  count_ratio = c(0.9, 1.1),
+  allow_empty = FALSE
 )
 }
 \arguments{
-\item{keys}{Integer or numeric vector. GBIF taxon usage keys. Typically the
-output of \code{\link{get_keys_from_context}} or
-\code{rgbif::name_backbone()}. Duplicates are removed before processing.}
+\item{keys}{Integer or numeric vector. GBIF Backbone taxon usage keys.
+Typically the output of \code{\link{get_keys_from_context}}. Duplicates
+are removed before processing. See \strong{Checklist} below.}
 
 \item{geometry}{Character or \code{NULL}. A WKT polygon string defining the
 geographic search area. Use \code{\link{make_bbox_wkt}} to generate from a
@@ -205,6 +211,32 @@ the \code{GBIF_EMAIL} environment variable.}
 \item{beep}{Logical. If \code{TRUE} and the \code{beepr} package is
 available, plays a sound on completion. Falls back to a system bell
 character if \code{beepr} is absent. Default \code{FALSE}.}
+
+\item{format}{\code{"DWCA"} (default) or \code{"SIMPLE_CSV"}. The GBIF
+download format. DWCA (Darwin Core Archive) carries the survey-event and
+effort columns -- \code{samplingProtocol}, \code{eventID},
+\code{organismQuantity}, \code{organismQuantityType} -- and the
+\code{familyKey}/\code{genusKey} columns, none of which SIMPLE_CSV has.
+Only the interpreted table (\code{occurrence.txt}) is extracted and read.
+Measured on one 626,707-record query (34 keys, December 2026): GBIF
+prepared the DWCA in 27.7 min (SIMPLE_CSV 12.2 min), the zip was 109 MB
+(31.5 MB), and reading the selected columns took 3.8 s (1.7 s). Part of
+the cache key.}
+
+\item{count_ratio}{Numeric \code{c(lower, upper)}, default
+\code{c(0.9, 1.1)}. Before any bytes are fetched, GBIF's record count for
+the prepared download is compared with an occurrence-search count of the
+same query; outside \code{lower * count} to \code{upper * count} the call
+stops (class \code{taxaid_gbif_count_mismatch}). Keys are counted 100 per
+search; when they need several searches and the key set nests (a family
+and one of its species), the searches give only bounds on the count, and
+the test uses the largest single count (low side) and their sum (high
+side). See \strong{Checklist}.}
+
+\item{allow_empty}{Logical, default \code{FALSE}. A prepared download with
+0 records stops the call (class \code{taxaid_gbif_empty_download}),
+because keys read against the wrong checklist give exactly that. Set
+\code{TRUE} only for a query that truly has no records.}
 }
 \value{
 A tibble of occurrence records. Column structure matches
@@ -248,7 +280,8 @@ at the start of every R session.
 
 \strong{Caching:} The zip file returned by GBIF is saved to
 \code{cache_dir} using a filename that encodes the call signature (key
-count, key checksum, geometry length, year range, and \code{basis_keep}).
+count, key checksum, geometry length, year range, \code{basis_keep}, the
+checklist and \code{format}).
 Changing any of these parameters automatically triggers a fresh download.
 The cached zip is permanent and survives R sessions -- delete it manually
 or set \code{overwrite = TRUE} to refresh. A small companion metadata file
@@ -317,6 +350,27 @@ waiting to type. Every decision here is therefore REPORTED, with the command to
 act on it, unless \code{allow_prompts = TRUE} is passed deliberately.
 }
 
+\section{Checklist}{
+
+A GBIF taxon key means something only together with the checklist
+(taxonomy) it came from. TaxaID 1.0's keys are GBIF Backbone keys, and GBIF
+reads a download's keys against the checklist named in the request: since
+rgbif 3.9.0 that defaults to the Catalogue of Life, against which Backbone
+keys match other taxa or none, and GBIF returns the download without an
+error. So the request is built here with the checklist
+(\code{TaxaTools::taxaid_gbif_taxonomy()}) set at the request root AND on
+every taxon predicate, on any rgbif version; the built request is checked
+before it is sent (class \code{taxaid_gbif_request_checklist_mismatch});
+and the prepared download's record count is compared with an
+occurrence-search count of the same query (\code{count_ratio},
+\code{allow_empty}). When either count cannot be read, a warning (class
+\code{taxaid_gbif_count_unchecked}) says the check did not run. The
+checklist and \code{format} are part of the cache key. A checklist other
+than the Backbone (option \code{TaxaID.gbif_taxonomy}) is refused (class
+\code{taxaid_gbif_taxonomy_unsupported}) until keys carry their
+checklist. No e-mail address is written into the request body.
+}
+
 \section{Attributes}{
 
 Beyond \code{download_key}, the returned tibble always carries:
@@ -325,7 +379,10 @@ Beyond \code{download_key}, the returned tibble always carries:
 parameterization for downstream reporting: \code{source} (always
 \code{"GBIF (async download)"}), \code{n_keys}, \code{n_records},
 \code{doi} (the download's DOI URL, or \code{NA} if lookup failed),
-\code{geometry}, and \code{year_range}.
+\code{geometry}, \code{year_range}, \code{checklist}, \code{format},
+and \code{count_check} (\code{total}, \code{expected_lower},
+\code{expected_upper}, \code{ratio_lower}, \code{ratio_upper},
+\code{status}; \code{NULL} when the zip came from the cache).
 \item \code{served_from_cache_after_failure} -- logical, \code{TRUE}
 when every submission/fetch/poll attempt failed and a verified cached
 zip for this exact query was imported instead (see the

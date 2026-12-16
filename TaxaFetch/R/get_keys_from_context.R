@@ -233,7 +233,7 @@ get_keys_from_context <- function(hierarchy_df, return_keys = FALSE, cache_dir =
   api_args$name <- target_name
   api_args$rank <- toupper(target_rank)
   api_args$verbose <- FALSE
-  api_args$checklistKey <- .GBIF_BACKBONE_CHECKLIST # Backbone keys, whatever rgbif's default checklist
+  api_args$checklistKey <- .gbif_backbone_checklist() # Backbone keys, whatever rgbif's default checklist
   .gbif_require_checklist_rgbif("get_keys_from_context")
 
   # Cache: keyed on the whole request plus return_keys; a hit skips the call

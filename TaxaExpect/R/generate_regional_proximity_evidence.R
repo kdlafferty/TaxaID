@@ -509,7 +509,7 @@ generate_regional_proximity_evidence <- function(
 .resolve_gbif_taxon_key <- function(taxon_name) {
   .gbif_require_checklist_rgbif("generate_regional_proximity_evidence")
   res <- tryCatch(
-    rgbif::name_backbone(name = taxon_name, rank = "species", checklistKey = .GBIF_BACKBONE_CHECKLIST),
+    rgbif::name_backbone(name = taxon_name, rank = "species", checklistKey = .gbif_backbone_checklist()),
     error = function(e) NULL
   )
   if (is.null(res) || !"usageKey" %in% names(res) || length(res$usageKey) == 0L) {
@@ -595,7 +595,7 @@ generate_regional_proximity_evidence <- function(
       rgbif::name_backbone_checklist(
         name_data   = data.frame(name = taxon_names, stringsAsFactors = FALSE),
         rank        = "species",
-        checklistKey = .GBIF_BACKBONE_CHECKLIST,
+        checklistKey = .gbif_backbone_checklist(),
         bucket_size = att$bucket_size,
         sleep       = att$sleep
       ),

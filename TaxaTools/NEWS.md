@@ -1,6 +1,9 @@
 # TaxaTools 1.0.0
 
 * First public release.
+* `taxaid_gbif_taxonomy()` is the one source of the GBIF checklist keys TaxaID
+  uses (the Backbone by default; option `TaxaID.gbif_taxonomy`). TaxaFetch
+  and TaxaExpect read the key from it instead of keeping their own copies.
 * Cleans, verifies and standardizes taxonomic names, including spell-checking
   and correcting species names, and building standardized labels at any rank.
 * Translates names between taxonomic backbones (GBIF, NCBI, WoRMS) and

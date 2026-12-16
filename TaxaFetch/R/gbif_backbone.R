@@ -4,9 +4,10 @@
 # checklist explicitly, and a key that is not an integer stops with an error rather than
 # becoming NA.
 
-#' The GBIF Backbone Taxonomy's checklist key, passed as `checklistKey` to rgbif name matching
+#' The GBIF Backbone Taxonomy's checklist key, passed as `checklistKey` to rgbif name matching.
+#' Read at run time from TaxaTools, the one copy of the key (not copied here).
 #' @noRd
-.GBIF_BACKBONE_CHECKLIST <- "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c"
+.gbif_backbone_checklist <- function() TaxaTools::taxaid_gbif_taxonomy("backbone")
 
 #' GBIF taxon keys as integers; any non-NA value that is not an integer is an error
 #' (class `taxaid_gbif_key_not_backbone`), never a silent NA
@@ -24,7 +25,7 @@
         "%s: %d GBIF taxon key(s) are not GBIF Backbone keys (%s). TaxaID's GBIF keys are Backbone ",
         "integers; rgbif 3.9.0 and later return Catalogue of Life keys unless checklistKey names the ",
         "GBIF Backbone (\"%s\")."
-      ), what, sum(bad), paste0("\"", utils::head(shown, 5L), "\"", collapse = ", "), .GBIF_BACKBONE_CHECKLIST),
+      ), what, sum(bad), paste0("\"", utils::head(shown, 5L), "\"", collapse = ", "), .gbif_backbone_checklist()),
       call = NULL
     )))
   }

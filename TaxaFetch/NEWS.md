@@ -1,6 +1,21 @@
 # TaxaFetch 1.0.0
 
 * First public release.
+* `download_gbif_occurrences()` names its GBIF checklist (the Backbone, from
+  `TaxaTools::taxaid_gbif_taxonomy()`) at the request root and on every taxon
+  predicate, building the request itself so this holds on any rgbif version.
+  rgbif 3.9.0 otherwise reads the keys against the Catalogue of Life, and GBIF
+  returns an empty download without an error. The request is checked before it
+  is sent, and a prepared download whose record count is 0 or differs from an
+  occurrence-search count of the same query by more than `count_ratio`
+  (default `c(0.9, 1.1)`) stops before any bytes are fetched (`allow_empty`
+  for a query that truly has no records). The checklist and the format are
+  part of the cache key, so existing cached downloads are not reused.
+* `download_gbif_occurrences()` downloads DWCA by default (`format`), reads
+  only its interpreted table, and returns `samplingProtocol`, `eventID`,
+  `eventDate`, `individualCount`, `organismQuantity`, `organismQuantityType`,
+  `collectionCode`, `familyKey` and `genusKey`. `format = "SIMPLE_CSV"` gives
+  the smaller, faster download without the event and effort columns.
 * Acquires and combines taxonomic occurrence data from GBIF and DataONE for a
   spatial area and taxonomic group the caller specifies.
 * Aligns column naming to DarwinCore conventions and applies record-quality
