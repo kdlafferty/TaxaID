@@ -1,6 +1,21 @@
 # TaxaTools 1.0.0
 
 * First public release.
+* The session taxonomy now defaults to the Catalogue of Life Extended Release
+  (`taxaid_gbif_taxonomy()`; set `options(TaxaID.gbif_taxonomy =
+  taxaid_gbif_taxonomy("backbone"))` to reproduce GBIF Backbone keys). The
+  name-source defaults follow it: `verify_taxon_names()`,
+  `fill_higher_ranks()` and `escalate_taxonomic_rank()`
+  (`fallback_backbone_id`), `assign_sampling_group()` and
+  `common_to_scientific()` (`backbone_id`) and `build_taxon_registry()`
+  (`key_backbone_id`) use 1 (COL) under COL and 11 (GBIF) under the Backbone.
+  `scientific_to_common(backbone_id = 11)` still selects GBIF's vernacular
+  names, which read the session checklist.
+* `default_sampling_scheme()`: the COL classes Myxozoa and Branchiura (fish
+  lice) are `"parasites"`; 17 unicellular Ochrophyta classes (Chrysophyceae,
+  Dictyochophyceae, Raphidophyceae, ...) are `"phytoplankton"`, and
+  Xanthophyceae and Schizocladiophyceae are `"macroalgae"`. These Ochrophyta
+  classes previously had no group under either taxonomy.
 * New export `taxaid_col_classification()`: a Catalogue of Life id's own name
   and rank and its kingdom..genus, read from ChecklistBank in the release GBIF
   serves.
@@ -138,7 +153,7 @@
   stamp; a table that carries another source's ids there (OBIS AphiaIDs, say)
   must rename that column before stamping.
 * The registry tree holds the ranks on the key authority's own classification
-  paths: under the GBIF Backbone (the default) its seven major ranks (kingdom to
+  paths: under the GBIF Backbone its seven major ranks (kingdom to
   species); under an authority whose paths carry intermediate ranks (WoRMS, for
   example) those too. A rank the authority's path does not carry gives `NA`
   from `parent_at()`; such ranks come only from the caller's own lineage

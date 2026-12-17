@@ -35,6 +35,9 @@ skip_if_not_installed("png")
   }
 }
 
+.op_bb <- options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c") # S6b 6.5: this file's fixtures are GBIF Backbone keys/ids; restored on the
+# LAST line (test-zzz_taxonomy_option_unset.R fails if it leaks). Unset, the session taxonomy is the Catalogue of Life.
+
 test_that("(a) a second identical call is served entirely from cache: zero fetch calls, same verdict", {
   cache_dir <- .new_cache_dir()
   on.exit(unlink(cache_dir, recursive = TRUE), add = TRUE)
@@ -253,3 +256,5 @@ test_that("(g) a verdict built on a tile GBIF did not return is reported but nev
                         zoom = .zoom, escalate = FALSE, cache_dir = cache_dir)
   expect_gt(get("n", ctr), n1)                                 # asked GBIF again
 })
+
+options(.op_bb) # S6b 6.5: restore (see the top of this file)

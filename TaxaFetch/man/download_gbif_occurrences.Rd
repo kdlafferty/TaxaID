@@ -366,10 +366,11 @@ and the prepared download's record count is compared with an
 occurrence-search count of the same query (\code{count_ratio},
 \code{allow_empty}). When either count cannot be read, a warning (class
 \code{taxaid_gbif_count_unchecked}) says the check did not run. The
-checklist and \code{format} are part of the cache key. A checklist other
-than the Backbone (option \code{TaxaID.gbif_taxonomy}) is refused (class
-\code{taxaid_gbif_taxonomy_unsupported}) until keys carry their
-checklist. No e-mail address is written into the request body.
+checklist and \code{format} are part of the cache key. The checklist is the
+session's (\code{TaxaTools::taxaid_gbif_taxonomy()}, the Catalogue of Life
+by default); keys of the other taxonomy stop before any request
+(class \code{taxaid_gbif_key_wrong_taxonomy}). No e-mail address is written
+into the request body.
 }
 
 \section{Attributes}{

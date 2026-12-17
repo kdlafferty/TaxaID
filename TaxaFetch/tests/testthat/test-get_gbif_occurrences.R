@@ -20,6 +20,9 @@ skip_if_not_installed("zip")
 # Input validation (no network)
 # =============================================================================
 
+.op_bb <- options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c") # S6b 6.5: this file's fixtures are GBIF Backbone keys/ids; restored on the
+# LAST line (test-zzz_taxonomy_option_unset.R fails if it leaks). Unset, the session taxonomy is the Catalogue of Life.
+
 test_that("stops if no valid keys supplied", {
   expect_error(
     get_gbif_occurrences(keys = NA_integer_, geometry = "POLYGON((0 0,0 1,1 1,1 0,0 0))"),
@@ -151,3 +154,5 @@ test_that("rank_filter drops non-species records on the download path", {
 
   expect_equal(nrow(out), 0L)
 })
+
+options(.op_bb) # S6b 6.5: restore (see the top of this file)

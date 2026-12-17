@@ -24,10 +24,14 @@
 #'   Life Extended Release) for that checklist's key.
 #' @return A character checklist key (a GBIF dataset UUID).
 #' @details The session checklist is `getOption("TaxaID.gbif_taxonomy")`,
-#'   which must be one of the two keys above. Unset, it is the GBIF Backbone,
-#'   because TaxaID 1.0's taxon keys are Backbone keys: name matching asks GBIF
-#'   for Backbone keys explicitly, and an occurrence download must be read
-#'   against the checklist its keys came from.
+#'   which must be one of the two keys above. Unset, it is the Catalogue of
+#'   Life Extended Release (COL), the taxonomy GBIF now serves. Keys are read
+#'   against this checklist everywhere (name matching, occurrence downloads,
+#'   registries); for work that must reproduce GBIF Backbone keys, set
+#'   `options(TaxaID.gbif_taxonomy = taxaid_gbif_taxonomy("backbone"))`.
+#'   The name-source defaults of TaxaTools functions (`backbone_id`,
+#'   `fallback_backbone_id`, `key_backbone_id`) follow it: 1 (COL) under COL,
+#'   11 (GBIF Backbone) under the Backbone.
 #' @examples
 #' taxaid_gbif_taxonomy()
 #' taxaid_gbif_taxonomy("col")
@@ -40,7 +44,7 @@ taxaid_gbif_taxonomy <- function(which = NULL) {
     }
     return(unname(known[[which]]))
   }
-  opt <- getOption("TaxaID.gbif_taxonomy", .GBIF_BACKBONE_CHECKLIST)
+  opt <- getOption("TaxaID.gbif_taxonomy", .GBIF_COL_XR_CHECKLIST)
   if (!is.character(opt) || length(opt) != 1L || !opt %in% known) {
     stop(structure(class = c("taxaid_gbif_unknown_taxonomy", "error", "condition"), list(
       message = sprintf(paste0(
@@ -52,6 +56,13 @@ taxaid_gbif_taxonomy <- function(which = NULL) {
   }
   opt
 }
+
+#' The name source (Global Names data source id) that follows the session taxonomy: 1 (Catalogue of Life) under COL,
+#' 11 (GBIF Backbone) under the Backbone. The ONE place the default name source of TaxaTools functions is decided
+#' (S6b 6.8 C); scientific_to_common()'s backbone_id is NOT one of them (11 there selects GBIF's vernacular names, which
+#' already read the session checklist).
+#' @noRd
+.session_data_source <- function() if (identical(taxaid_gbif_taxonomy(), .GBIF_COL_XR_CHECKLIST)) 1L else 11L
 
 #' The GBIF Backbone key as a function, so .gbif_taxon_key() is the SAME text in TaxaTools, TaxaFetch and
 #' TaxaExpect (a test compares the three copies)

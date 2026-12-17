@@ -1,5 +1,8 @@
 # --- Input validation ---
 
+.op_bb <- options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c") # S6b 6.5: this file's fixtures are GBIF Backbone keys/ids; restored on the
+# LAST line (test-zzz_taxonomy_option_unset.R fails if it leaks). Unset, the session taxonomy is the Catalogue of Life.
+
 test_that("census_genus_species rejects unnamed keys", {
   expect_error(
     census_genus_species(c(123L, 456L)),
@@ -352,3 +355,5 @@ test_that("family-level rank recurses through genera", {
   all_sp <- attr(result, "all_species")
   expect_equal(length(all_sp), 3L)
 })
+
+options(.op_bb) # S6b 6.5: restore (see the top of this file)

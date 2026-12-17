@@ -31,9 +31,9 @@ TAXON_KEYS4 <- c("TAXON_KEY", "FAMILY_KEY", "GENUS_KEY", "SPECIES_KEY")
 }
 
 # ---- the shared checklist (TaxaTools) ---------------------------------------
-test_that("the checklist comes from TaxaTools, defaults to the Backbone, and refuses unknown keys", {
+test_that("the checklist comes from TaxaTools, defaults to the Catalogue of Life (6.5), and refuses unknown keys", {
   op1 <- options(TaxaID.gbif_taxonomy = NULL); on.exit(options(op1), add = TRUE, after = FALSE)
-  expect_identical(TaxaTools::taxaid_gbif_taxonomy(), BB)
+  expect_identical(TaxaTools::taxaid_gbif_taxonomy(), COL)
   expect_identical(TaxaTools::taxaid_gbif_taxonomy("col"), COL)
   expect_identical(TaxaFetch:::.gbif_backbone_checklist(), BB)
   op2 <- options(TaxaID.gbif_taxonomy = "not-a-checklist"); on.exit(options(op2), add = TRUE, after = FALSE)
@@ -131,7 +131,7 @@ test_that("ARRIVAL: occ_download receives the checked body (no pred_* helpers, n
     },
     .package = "rgbif"
   )
-  op3 <- options(TaxaID.gbif_taxonomy = NULL); on.exit(options(op3), add = TRUE, after = FALSE)
+  op3 <- options(TaxaID.gbif_taxonomy = BB); on.exit(options(op3), add = TRUE, after = FALSE)  # 6.5: unset now means COL
   expect_error(suppressMessages(download_gbif_occurrences(
     keys = c(100L, 2033L), geometry = WKT, year_range = "1990,2026", cache_dir = NULL,
     gbif_user = "u", gbif_pwd = "p", gbif_email = "e@example.org"
@@ -149,13 +149,34 @@ test_that("ARRIVAL: occ_download receives the checked body (no pred_* helpers, n
   expect_identical(seen$email, "e@example.org") # rgbif requires it as an argument; not in the body
 })
 
-test_that("a checklist other than the Backbone is refused before any request", {
+test_that("6.5: under COL (the default) numeric Backbone keys stop before any request", {
   local_mocked_bindings(occ_download = function(...) stop("A REQUEST WAS SUBMITTED"), .package = "rgbif")
-  op4 <- options(TaxaID.gbif_taxonomy = COL); on.exit(options(op4), add = TRUE, after = FALSE)
+  op4 <- options(TaxaID.gbif_taxonomy = NULL); on.exit(options(op4), add = TRUE, after = FALSE)
   expect_error(suppressMessages(download_gbif_occurrences(
     keys = 100L, geometry = WKT, year_range = "1990,2026", cache_dir = NULL,
     gbif_user = "u", gbif_pwd = "p", gbif_email = "e@example.org"
-  )), class = "taxaid_gbif_taxonomy_unsupported")
+  )), class = "taxaid_gbif_key_wrong_taxonomy")
+})
+
+test_that("6.5 ARRIVAL: under COL (the default, no refusal) COL keys reach occ_download with COL at the root and on all 4 taxon predicates", {
+  seen <- new.env()
+  local_mocked_bindings(
+    occ_download = function(..., body = NULL, format = NULL, user = NULL, pwd = NULL, email = NULL) {
+      seen$body <- body; stop("STOP_AFTER_SUBMIT")
+    },
+    .package = "rgbif"
+  )
+  op5 <- options(TaxaID.gbif_taxonomy = NULL); on.exit(options(op5), add = TRUE, after = FALSE)
+  expect_error(suppressMessages(download_gbif_occurrences(
+    keys = c("3TMSV", "4QHKG"), geometry = WKT, year_range = "1990,2026", cache_dir = NULL,
+    gbif_user = "u", gbif_pwd = "p", gbif_email = "e@example.org"
+  )), "STOP_AFTER_SUBMIT")
+  rb <- jsonlite::fromJSON(seen$body, simplifyVector = FALSE)
+  expect_identical(rb$checklistKey, COL)
+  tx <- TaxaFetch:::.gbif_walk_predicates(rb$predicate)
+  tx <- tx[!is.na(tx$key) & tx$key %in% TAXON_KEYS4, ]
+  expect_equal(nrow(tx), 4L)
+  expect_true(all(tx$checklistKey == COL))
 })
 
 # ---- the count guard ----------------------------------------------------------
@@ -266,7 +287,7 @@ test_that("END TO END, PLANTED EMPTY with the search count FAILING: 0 records st
     occ_download_get = function(...) { got <<- TRUE; stop("FETCHED") },
     .package = "rgbif"
   )
-  op7 <- options(TaxaID.gbif_taxonomy = NULL); on.exit(options(op7), add = TRUE, after = FALSE)
+  op7 <- options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c"); on.exit(options(op7), add = TRUE, after = FALSE)
   expect_error(suppressMessages(download_gbif_occurrences(
     keys = c(100L, 2033L), geometry = WKT, year_range = "1990,2026", cache_dir = NULL,
     gbif_user = "u", gbif_pwd = "p", gbif_email = "e@example.org"
@@ -284,7 +305,7 @@ test_that("END TO END, PLANTED EMPTY: a prepared 0-record download is never fetc
     occ_download_get = function(...) { got <<- TRUE; stop("FETCHED") },
     .package = "rgbif"
   )
-  op5 <- options(TaxaID.gbif_taxonomy = NULL); on.exit(options(op5), add = TRUE, after = FALSE)
+  op5 <- options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c"); on.exit(options(op5), add = TRUE, after = FALSE)
   expect_error(suppressMessages(download_gbif_occurrences(
     keys = c(100L, 2033L), geometry = WKT, year_range = "1990,2026", cache_dir = NULL,
     gbif_user = "u", gbif_pwd = "p", gbif_email = "e@example.org"
@@ -301,7 +322,7 @@ test_that("the cache key carries the checklist and the format", {
   expect_false(identical(p(checklist = BB, format = "DWCA"), p(checklist = BB, format = "SIMPLE_CSV")))
   expect_match(p(checklist = BB, format = "DWCA"), "_cl[0-9a-f]{8}_dwca_meta\\.rds$")
   op6 <- options(TaxaID.gbif_taxonomy = NULL); on.exit(options(op6), add = TRUE, after = FALSE)
-  expect_identical(p(), p(checklist = BB, format = "DWCA")) # defaults = download_gbif_occurrences() defaults
+  expect_identical(p(), p(checklist = COL, format = "DWCA")) # defaults = download_gbif_occurrences() defaults (COL since 6.5)
 })
 
 # ---- DWCA import ----------------------------------------------------------------

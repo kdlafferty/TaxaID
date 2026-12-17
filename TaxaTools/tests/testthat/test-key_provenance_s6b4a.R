@@ -8,8 +8,11 @@ R11 <- list(key = "317037", alias = "COL26.11 XR", version = "2026-11-26", doi =
   local_mocked_bindings(taxaid_col_release = function() rel, .env = env)
 }
 
+.op_bb <- options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c") # S6b 6.5: this file's fixtures are GBIF Backbone keys/ids; restored on the
+# LAST line (test-zzz_taxonomy_option_unset.R fails if it leaks). Unset, the session taxonomy is the Catalogue of Life.
+
 test_that("the record names the taxonomy, and under COL the release GBIF serves (no network under the Backbone)", {
-  .under(NULL)
+  .under(BB)
   local_mocked_bindings(taxaid_col_release = function() stop("no release lookup under the Backbone"))
   expect_identical(taxaid_key_provenance(), list(key_taxonomy = BB))
   .under(COL)
@@ -22,7 +25,7 @@ test_that("PLANTED: a record with NO key_taxonomy field is read as Backbone, so 
     expect_error(taxaid_check_key_provenance(rec, "old file", "keys"), class = "taxaid_gbif_key_wrong_taxonomy")
     expect_false(taxaid_check_key_provenance(rec, "old file", "cache"))
   }
-  .under(NULL)
+  .under(BB)
   for (rec in list(NULL, list())) {
     expect_true(taxaid_check_key_provenance(rec, "old file", "keys"))
     expect_true(taxaid_check_key_provenance(rec, "old file", "cache"))
@@ -30,7 +33,7 @@ test_that("PLANTED: a record with NO key_taxonomy field is read as Backbone, so 
 })
 
 test_that("another taxonomy: keys stop naming both; caches miss", {
-  .under(NULL)
+  .under(BB)
   e <- expect_error(taxaid_check_key_provenance(list(key_taxonomy = COL, col_release = R8), "k.rds", "keys"),
                     class = "taxaid_gbif_key_wrong_taxonomy")
   expect_match(conditionMessage(e), "Catalogue of Life XR.*GBIF Backbone")
@@ -54,7 +57,7 @@ test_that("under COL another recorded release: cache miss; keys warn (classed, n
 
 test_that("save/read round trip under each taxonomy writes list(keys, provenance)", {
   f <- withr::local_tempfile(fileext = ".rds")
-  .under(NULL)
+  .under(BB)
   taxaid_save_keys(c(2333923L, 4269L), f)
   expect_identical(readRDS(f), list(keys = c("2333923", "4269"), provenance = list(key_taxonomy = BB)))
   expect_identical(taxaid_read_keys(f), c("2333923", "4269"))
@@ -72,16 +75,16 @@ test_that("PLANTED: an old bare-vector valid_keys.rds holding 4-digit Backbone f
   expect_error(taxaid_read_keys(f), class = "taxaid_gbif_key_wrong_taxonomy")              # ...provenance stops it
   saveRDS(c(4269L, 9586L), f) # integer bare vector too
   expect_error(taxaid_read_keys(f), class = "taxaid_gbif_key_wrong_taxonomy")
-  .under(NULL)
+  .under(BB)
   expect_identical(taxaid_read_keys(f), c("4269", "9586")) # still works under the Backbone
 })
 
 test_that("keys saved under the Backbone stop under COL, and COL keys stop under the Backbone", {
   f <- withr::local_tempfile(fileext = ".rds")
-  .under(NULL); taxaid_save_keys("4269", f)
+  .under(BB); taxaid_save_keys("4269", f)
   .under(COL); expect_error(taxaid_read_keys(f), class = "taxaid_gbif_key_wrong_taxonomy")
   taxaid_save_keys("4269", f) # a 4-digit COL id, recorded as COL
-  .under(NULL); expect_error(taxaid_read_keys(f), class = "taxaid_gbif_key_wrong_taxonomy")
+  .under(BB); expect_error(taxaid_read_keys(f), class = "taxaid_gbif_key_wrong_taxonomy")
 })
 
 test_that("an unknown taxonomy is refused", {
@@ -90,7 +93,7 @@ test_that("an unknown taxonomy is refused", {
 })
 
 test_that("census_genus_species() output carries key_provenance (Backbone, mocked children)", {
-  .under(NULL)
+  .under(BB)
   local_mocked_bindings(.taxon_children = function(key, target_rank, taxonomy = NULL)
     list(data = data.frame(key = "1", canonicalName = "Sebastes miniatus", scientificName = "Sebastes miniatus",
                            rank = "SPECIES", taxonomicStatus = "ACCEPTED", stringsAsFactors = FALSE)))
@@ -137,3 +140,5 @@ test_that("OFFLINE release lookup: keys and snapshots are used with taxaid_col_r
   local_mocked_bindings(taxaid_col_release = function() stop("bug"))
   expect_error(taxaid_check_key_provenance(rec, "download cache", "snapshot"), "bug")
 })
+
+options(.op_bb) # S6b 6.5: restore (see the top of this file)

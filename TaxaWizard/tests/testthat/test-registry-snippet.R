@@ -41,6 +41,9 @@
   }
 }
 
+.op_bb <- options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c") # S6b 6.5: this file's fixtures are GBIF Backbone keys/ids; restored on the
+# LAST line (test-zzz_taxonomy_option_unset.R fails if it leaks). Unset, the session taxonomy is the Catalogue of Life.
+
 test_that("the canonical path builds the registry AFTER the priors", {
   root <- .rs_inst(); skip_if(!nzchar(root), "TaxaWizard snippets not found")
   cp <- .rs_gen_env(root)$CANONICAL_PATH
@@ -213,3 +216,5 @@ test_that("lik_prior_to_post_multisite joins the kernel priors under the fit's o
   ej <- jr[jr$taxon_name == "Embiotoca jacksoni", ]
   expect_equal(ej$prior_mean[match(c("E1", "E2"), ej$observation_id)], c(0.2, 0.05))
 })
+
+options(.op_bb) # S6b 6.5: restore (see the top of this file)

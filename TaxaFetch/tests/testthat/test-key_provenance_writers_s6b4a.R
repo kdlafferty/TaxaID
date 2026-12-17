@@ -35,7 +35,7 @@ test_that("name-match cache (snapshot): another COL release is USED with a warni
   .strip(f, "provenance") # PLANTED: no record = Backbone, so under COL a miss
   suppressMessages(get_keys_from_context(.tx(), cache_dir = d)); expect_identical(n$calls, 2L)
   # under the Backbone a row with no record (every cache written before 4a) is still a hit
-  options(TaxaID.gbif_taxonomy = NULL)
+  options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c")
   suppressMessages(get_keys_from_context(.tx(), cache_dir = d)); expect_identical(n$calls, 3L)
   fb <- setdiff(list.files(d, pattern = "_gbif_keys\\.rds$", full.names = TRUE), f)
   expect_identical(readRDS(fb)$provenance, list(key_taxonomy = BB))
@@ -81,14 +81,14 @@ test_that("counts cache: carries key_provenance; a cache with none is served und
     .cache_hash = function(x) { seen$q <- x; "H" },
     .gbif_get_json_parallel = function(...) stop("FETCHED"))
   run <- function(key) fetch_gbif_occurrence_counts(key, 34, -120, breaks_km = c(10, 20), cache_dir = d, resolve_names = FALSE)
-  for (tax in list(NULL, COL)) {
+  for (tax in list(BB, COL)) { # 6.5: NULL now means COL, so the Backbone arm names BB
     op <- options(TaxaID.gbif_taxonomy = tax)
-    key <- if (is.null(tax)) "2333923" else "4269"
+    key <- if (identical(tax, BB)) "2333923" else "4269"
     unlink(file.path(d, "gbif_counts_H.rds"))
     expect_error(suppressMessages(run(key)), "FETCHED") # captures the query
     hit <- structure(data.frame(speciesKey = key, n = 1L), query = seen$q, fetched_at = Sys.time()) # PLANTED: no record
     saveRDS(hit, file.path(d, "gbif_counts_H.rds"))
-    if (is.null(tax)) {
+    if (identical(tax, BB)) {
       expect_identical(suppressMessages(run(key))$speciesKey, key)
     } else {
       expect_error(suppressMessages(run(key)), "FETCHED") # read as Backbone -> miss under COL

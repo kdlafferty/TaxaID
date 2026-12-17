@@ -8,6 +8,9 @@ WKT <- "POLYGON((0 0,1 0,1 1,0 1,0 0))"
 k <- function(x, what = "t", tax = BB) TaxaFetch:::.gbif_taxon_key(x, what, tax)
 
 # ---- the key checker ------------------------------------------------------------------------------------------
+.op_bb <- options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c") # S6b 6.5: this file's fixtures are GBIF Backbone keys/ids; restored on the
+# LAST line (test-zzz_taxonomy_option_unset.R fails if it leaks). Unset, the session taxonomy is the Catalogue of Life.
+
 test_that("Backbone: integers, numerics and digit strings become character; NA and '' stay NA", {
   expect_identical(k(c(1L, NA)), c("1", NA))
   expect_identical(k(c(2333923, NA)), c("2333923", NA))
@@ -175,3 +178,5 @@ test_that("capped_keys is character(0) when nothing is capped (type pin)", {
   out <- suppressMessages(get_gbif_occurrences(keys = 1L, geometry = WKT, cache_dir = NULL, rank_filter = NULL, columns = "all"))
   expect_identical(attr(out, "capped_keys"), character(0))
 })
+
+options(.op_bb) # S6b 6.5: restore (see the top of this file)

@@ -15,7 +15,7 @@ COL <- "7ddf754f-d193-4cc9-b351-99906754a03b"
 }
 
 test_that("PLANTED v1 (Backbone): a synonym resolves to its accepted key (fb2d3040 returned 2412589); accepted unchanged", {
-  op <- options(TaxaID.gbif_taxonomy = NULL); on.exit(options(op), add = TRUE, after = FALSE)
+  op <- options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c"); on.exit(options(op), add = TRUE, after = FALSE)
   e <- new.env()
   .mock_json(.v1_syn, e)
   expect_identical(TaxaFlag:::.resolve_gbif_taxon_key("Sardinops caerulea"), "2412583")
@@ -35,7 +35,7 @@ test_that("PLANTED v2 (COL): a synonym resolves to its accepted id (fb2d3040 ret
 })
 
 test_that("no match (no usage key) is NA", {
-  op <- options(TaxaID.gbif_taxonomy = NULL); on.exit(options(op), add = TRUE, after = FALSE)
+  op <- options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c"); on.exit(options(op), add = TRUE, after = FALSE)
   e <- new.env()
   .mock_json(list(matchType = "NONE"), e)
   expect_identical(TaxaFlag:::.resolve_gbif_taxon_key("Nonesuch"), NA_character_)

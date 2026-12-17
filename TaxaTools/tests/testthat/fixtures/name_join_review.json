@@ -706,5 +706,11 @@
     "code": "genus_i <- match(\"genus\", rank_system)",
     "verdict": "fp",
     "reason": "not a cross-table name join: position of the rank \"genus\" in the rank system"
+  },
+  {
+    "file": "TaxaFetch/R/dataone_relational.R",
+    "code": "if (sum(lc %in% .REL_RANKS) >= 2L || any(m %in% \"scientificName\") || any(grepl(\"taxonomic_?id|aphia|tsn$\", lc))) return(\"code\")",
+    "verdict": "fp",
+    "reason": "S7 table-role check: asks whether a table's COLUMN MAPPING contains the Darwin Core term scientificName (is this a code/taxonomy table?); no taxon names are matched or joined"
   }
 ]

@@ -66,6 +66,9 @@ library(testthat)
 # Input validation -- no API needed
 # =============================================================================
 
+.op_bb <- options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c") # S6b 6.5: this file's fixtures are GBIF Backbone keys/ids; restored on the
+# LAST line (test-zzz_taxonomy_option_unset.R fails if it leaks). Unset, the session taxonomy is the Catalogue of Life.
+
 test_that("stops if hierarchy_df is not a dataframe", {
   expect_error(
     get_keys_from_context("not a df"),
@@ -392,3 +395,5 @@ test_that("live API: returns EXACT match for a well-known species", {
   expect_equal(out$matchType, "EXACT")
   expect_false(is.na(out$usageKey))
 })
+
+options(.op_bb) # S6b 6.5: restore (see the top of this file)

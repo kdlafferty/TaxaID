@@ -34,6 +34,9 @@ skip_if_not_installed("rgbif")
   )
 }
 
+.op_bb <- options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c") # S6b 6.5: this file's fixtures are GBIF Backbone keys/ids; restored on the
+# LAST line (test-zzz_taxonomy_option_unset.R fails if it leaks). Unset, the session taxonomy is the Catalogue of Life.
+
 test_that("both on_cap defaults are 'warn'", {
   caller <- eval(formals(check_geographic_outliers)$on_cap)
   fetcher <- eval(formals(get_gbif_occurrences)$on_cap)
@@ -103,3 +106,5 @@ test_that("on_cap = 'escalate' does reach the download API with the same credent
   expect_equal(sum(out$taxonKey == 1L), 25L)
   expect_length(attr(out, "capped_keys"), 0L)
 })
+
+options(.op_bb) # S6b 6.5: restore (see the top of this file)

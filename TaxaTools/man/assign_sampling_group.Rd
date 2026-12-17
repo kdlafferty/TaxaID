@@ -10,7 +10,7 @@ assign_sampling_group(
   rank_cols = c("kingdom", "phylum", "class", "order"),
   kingdom_guard = TRUE,
   harmonise = FALSE,
-  backbone_id = 11L,
+  backbone_id = .session_data_source(),
   cache_dir = NULL,
   verbose = TRUE,
   decisions = NULL
@@ -111,9 +111,11 @@ section, which is what stops a homonym at another rank from overwriting
 the row's whole lineage.}
 
 \item{backbone_id}{Integer backbone ID passed to
-\code{\link{verify_taxon_names}} when \code{harmonise = TRUE}. Default
-\code{11L} (GBIF), matching \code{default_sampling_scheme()}'s own
-vocabulary. Ignored when \code{harmonise = FALSE}.}
+\code{\link{verify_taxon_names}} when \code{harmonise = TRUE}. Default:
+the session taxonomy's name source (1, Catalogue of Life, by default; 11,
+GBIF, under the Backbone; see \code{\link{taxaid_gbif_taxonomy}}), which
+\code{default_sampling_scheme()}'s vocabulary covers. Ignored when
+\code{harmonise = FALSE}.}
 
 \item{cache_dir}{Optional directory for a persistent, content-keyed cache
 of the harmonisation lookup (one \code{.rds} file, keyed on the sorted

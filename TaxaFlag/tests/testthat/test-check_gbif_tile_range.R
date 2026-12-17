@@ -28,6 +28,9 @@ skip_if_not_installed("png")
 # All mocks below ignore taxon_key/base_url (irrelevant to the logic under
 # test) and key behavior purely on which tile (zoom, x, y) is requested.
 
+.op_bb <- options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c") # S6b 6.5: this file's fixtures are GBIF Backbone keys/ids; restored on the
+# LAST line (test-zzz_taxonomy_option_unset.R fails if it leaks). Unset, the session taxonomy is the Catalogue of Life.
+
 test_that("point_occupied = TRUE and dist = 0 when the query pixel itself is occupied, no escalation", {
   mock_fetch <- function(base_url, zoom, x, y, taxon_key, tile_size, ...) {
     m <- matrix(0, tile_size, tile_size)
@@ -201,3 +204,5 @@ test_that("input validation catches malformed arguments before any network call"
   expect_error(check_gbif_tile_range(1, 41, -87, zoom = 4L, min_zoom = 5L), "\\[0, zoom\\]")
   expect_error(check_gbif_tile_range(1, 41, -87, min_zoom = -1), "\\[0, zoom\\]")
 })
+
+options(.op_bb) # S6b 6.5: restore (see the top of this file)

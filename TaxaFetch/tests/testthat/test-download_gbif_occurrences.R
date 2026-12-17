@@ -98,6 +98,9 @@ local_mocked_bindings(
   .gbif_prepared_total = function(...) 1
 )
 
+.op_bb <- options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c") # S6b 6.5: this file's fixtures are GBIF Backbone keys/ids; restored on the
+# LAST line (test-zzz_taxonomy_option_unset.R fails if it leaks). Unset, the session taxonomy is the Catalogue of Life.
+
 test_that("FIRST test: the file-level count mocks are active", {
   expect_equal(TaxaFetch:::.gbif_expected_count(), c(1, 1))
   expect_equal(TaxaFetch:::.gbif_prepared_total("any"), 1)
@@ -1191,3 +1194,5 @@ test_that("LAST test: the file-level count mocks are still active at the end of 
   expect_equal(TaxaFetch:::.gbif_expected_count(), c(1, 1))
   expect_equal(TaxaFetch:::.gbif_prepared_total("any"), 1)
 })
+
+options(.op_bb) # S6b 6.5: restore (see the top of this file)

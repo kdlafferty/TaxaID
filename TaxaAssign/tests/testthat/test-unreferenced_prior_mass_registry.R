@@ -12,6 +12,9 @@
 .rg_tax_text <- function(names, family) data.frame(taxon_name = names, genus = sub(" .*$", "", names), family = family, stringsAsFactors = FALSE)
 .aupm <- function(...) suppressMessages(add_unreferenced_prior_mass(...))
 
+.op_bb <- options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c") # S6b 6.5: this file's fixtures are GBIF Backbone keys/ids; restored on the
+# LAST line (test-zzz_taxonomy_option_unset.R fails if it leaks). Unset, the session taxonomy is the Catalogue of Life.
+
 test_that("registry follows withhold (then rank_system) and defaults to NULL", {
   f <- formals(add_unreferenced_prior_mass)
   expect_identical(utils::tail(names(f), 2L), c("registry", "rank_system"))
@@ -170,3 +173,5 @@ test_that("ring_member_clades_withheld is always attached, empty without a regis
   expect_true(grepl("`unreferenced_infraorder`", txt, fixed = TRUE))
   expect_true(grepl("no lineage columns", txt, fixed = TRUE))
 })
+
+options(.op_bb) # S6b 6.5: restore (see the top of this file)

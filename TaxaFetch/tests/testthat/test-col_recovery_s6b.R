@@ -16,7 +16,7 @@ test_that("ARRIVAL: name_backbone receives the session taxonomy (COL), and a COL
 })
 
 test_that("under the Backbone the request still names the Backbone (unchanged default)", {
-  op <- options(TaxaID.gbif_taxonomy = NULL); on.exit(options(op), add = TRUE, after = FALSE)
+  op <- options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c"); on.exit(options(op), add = TRUE, after = FALSE)
   seen <- new.env()
   local_mocked_bindings(name_backbone = function(...) { seen$ck <- list(...)$checklistKey
     data.frame(usageKey = 4269L, matchType = "EXACT", rank = "FAMILY", stringsAsFactors = FALSE) }, .package = "rgbif")
@@ -51,7 +51,7 @@ test_that("the name-match cache separates taxonomies (the request, incl. checkli
     ck <- list(...)$checklistKey
     data.frame(usageKey = if (identical(ck, BB)) 4269L else "KV2G7", matchType = "EXACT", rank = "FAMILY", stringsAsFactors = FALSE)
   }, .package = "rgbif")
-  op <- options(TaxaID.gbif_taxonomy = NULL); on.exit(options(op), add = TRUE, after = FALSE)
+  op <- options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c"); on.exit(options(op), add = TRUE, after = FALSE)
   a <- suppressMessages(get_keys_from_context(.tx(), cache_dir = d))
   options(TaxaID.gbif_taxonomy = COL)
   b <- suppressMessages(get_keys_from_context(.tx(), cache_dir = d))

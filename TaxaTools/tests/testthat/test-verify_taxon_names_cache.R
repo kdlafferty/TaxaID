@@ -18,6 +18,9 @@
   list(fn = fn, calls = calls)
 }
 
+.op_bb <- options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c") # S6b 6.5: this file's fixtures are GBIF Backbone keys/ids; restored on the
+# LAST line (test-zzz_taxonomy_option_unset.R fails if it leaks). Unset, the session taxonomy is the Catalogue of Life.
+
 test_that("answered names are cached and served; failures are asked again", {
   dir <- withr::local_tempdir()
   f <- .fake_verify(c(Aa = "Aa", Bb = NA, Cc = "FAIL"))
@@ -123,3 +126,5 @@ test_that("a rank enters the cache key only on the NCBI path: GlobalNames entrie
   expect_identical(length(f$calls$names), n + 1L)             # NCBI: a rank is a different question
   expect_message(verify_taxon_names("Aa", backbone_id = 4L, cache_dir = dir, input_rank = "genus"), "served from cache")
 })
+
+options(.op_bb) # S6b 6.5: restore (see the top of this file)

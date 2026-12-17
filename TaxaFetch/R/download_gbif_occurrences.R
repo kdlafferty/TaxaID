@@ -209,10 +209,11 @@ utils::globalVariables("taxonKey")
 #' occurrence-search count of the same query (\code{count_ratio},
 #' \code{allow_empty}). When either count cannot be read, a warning (class
 #' \code{taxaid_gbif_count_unchecked}) says the check did not run. The
-#' checklist and \code{format} are part of the cache key. A checklist other
-#' than the Backbone (option \code{TaxaID.gbif_taxonomy}) is refused (class
-#' \code{taxaid_gbif_taxonomy_unsupported}) until keys carry their
-#' checklist. No e-mail address is written into the request body.
+#' checklist and \code{format} are part of the cache key. The checklist is the
+#' session's (\code{TaxaTools::taxaid_gbif_taxonomy()}, the Catalogue of Life
+#' by default); keys of the other taxonomy stop before any request
+#' (class \code{taxaid_gbif_key_wrong_taxonomy}). No e-mail address is written
+#' into the request body.
 #'
 #' @return A tibble of occurrence records. Column structure matches
 #'   \code{\link{fetch_gbif_occurrences}} for downstream compatibility with
@@ -470,20 +471,10 @@ download_gbif_occurrences <- function(
   }
 
   # --- Input checks -----------------------------------------------------------
-  # The checklist the keys are read against (TaxaTools, the one source). TaxaID
-  # 1.0's keys are Backbone integers, so a download under any other checklist
-  # would match other taxa or none: refused here until keys carry their checklist.
+  # The checklist the keys are read against (TaxaTools, the one source). Keys
+  # are checked against it (.gbif_taxon_key: numeric Backbone keys stop under
+  # COL), and it is written at the request root and on every taxon predicate.
   checklist <- TaxaTools::taxaid_gbif_taxonomy()
-  if (!identical(checklist, .gbif_backbone_checklist())) {
-    stop(structure(class = c("taxaid_gbif_taxonomy_unsupported", "error", "condition"), list(
-      message = sprintf(paste0(
-        "download_gbif_occurrences: option TaxaID.gbif_taxonomy is %s, but TaxaID 1.0's taxon keys are GBIF ",
-        "Backbone keys (%s). Downloading Backbone keys against another checklist returns other taxa or none, ",
-        "with no error from GBIF. Unset the option (or set it to the Backbone) for this call."
-      ), checklist, .gbif_backbone_checklist()),
-      call = NULL
-    )))
-  }
   keys <- unique(.gbif_taxon_key(keys, "download_gbif_occurrences", checklist))
   keys <- keys[!is.na(keys)]
   if (length(keys) == 0L) {

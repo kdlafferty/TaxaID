@@ -59,7 +59,7 @@ test_that("exclude_absent = FALSE keeps every row, absences included", {
 }
 
 test_that("ARRIVAL: exclude_absent = TRUE (the default) sends occurrenceStatus = 'PRESENT' on every request", {
-  op <- options(TaxaID.gbif_taxonomy = NULL); on.exit(options(op), add = TRUE, after = FALSE)
+  op <- options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c"); on.exit(options(op), add = TRUE, after = FALSE)
   seen <- new.env(); seen$a <- list()
   local_mocked_bindings(occ_search = .capture_occ_search(seen), .package = "rgbif")
   expect_warning(
@@ -73,7 +73,7 @@ test_that("ARRIVAL: exclude_absent = TRUE (the default) sends occurrenceStatus =
 })
 
 test_that("ARRIVAL: exclude_absent = FALSE sends no status filter (occurrenceStatus is NULL)", {
-  op <- options(TaxaID.gbif_taxonomy = NULL); on.exit(options(op), add = TRUE, after = FALSE)
+  op <- options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c"); on.exit(options(op), add = TRUE, after = FALSE)
   seen <- new.env(); seen$a <- list()
   local_mocked_bindings(occ_search = .capture_occ_search(seen), .package = "rgbif")
   expect_warning(
@@ -92,6 +92,7 @@ test_that("exclude_absent is the LAST formal of fetch_gbif_occurrences, default 
 })
 
 test_that("ARRIVAL: get_gbif_occurrences forwards exclude_absent to the fetch path", {
+  op_bb <- options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c"); on.exit(options(op_bb), add = TRUE, after = FALSE) # 6.5: integer fixture keys
   seen <- new.env()
   local_mocked_bindings(fetch_gbif_occurrences = function(...) {
     seen$ea <- list(...)$exclude_absent

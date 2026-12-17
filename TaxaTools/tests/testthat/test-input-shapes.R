@@ -99,6 +99,9 @@
 
 # ---- 1: regression for the HEAD fix -----------------------------------------
 
+.op_bb <- options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c") # S6b 6.5: this file's fixtures are GBIF Backbone keys/ids; restored on the
+# LAST line (test-zzz_taxonomy_option_unset.R fails if it leaks). Unset, the session taxonomy is the Catalogue of Life.
+
 test_that("GN path, input_rank given, lineage NULL, same-rank matches: no error", {
   .is_gn_setup(.is_gn_items)
   out <- NULL
@@ -314,3 +317,5 @@ test_that("verify_taxon_names: logical all-NA input_rank is accepted as NULL", {
                                                      input_rank = c(NA, NA))))
   expect_equal(v1, base)
 })
+
+options(.op_bb) # S6b 6.5: restore (see the top of this file)

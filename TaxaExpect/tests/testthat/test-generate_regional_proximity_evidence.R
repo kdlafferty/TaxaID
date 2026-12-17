@@ -85,6 +85,9 @@ library(dplyr)
 # Input validation
 # =============================================================================
 
+.op_bb <- options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c") # S6b 6.5: this file's fixtures are GBIF Backbone keys/ids; restored on the
+# LAST line (test-zzz_taxonomy_option_unset.R fails if it leaks). Unset, the session taxonomy is the Catalogue of Life.
+
 test_that("stops on empty zero_bbox_taxa", {
   expect_error(
     generate_regional_proximity_evidence(character(0), lat = 41, lng = -87),
@@ -860,3 +863,5 @@ test_that("the single-name resolver also asks for the Backbone checklist", {
   )
   expect_identical(TaxaExpect:::.resolve_gbif_taxon_key("Cyprinella monacha"), "2367386")
 })
+
+options(.op_bb) # S6b 6.5: restore (see the top of this file)

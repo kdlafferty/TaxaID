@@ -402,9 +402,10 @@ utils::globalVariables(c("taxon_id", "verbatim_name", "source_table", "name_clea
 #'   the homonym gate) optional.
 #' @param run_id Character scalar identifying the run; part of every stamp.
 #' @param key_backbone_id Integer: the key authority's Global Names Verifier
-#'   data source (11 = GBIF Backbone, 1 = Catalogue of Life, 9 = WoRMS). Default
-#'   \code{11L}. The registry tree holds the ranks on the key authority's own
-#'   classification paths: under the GBIF Backbone (the default) its seven major
+#'   data source (11 = GBIF Backbone, 1 = Catalogue of Life, 9 = WoRMS). Default:
+#'   the session taxonomy's (1, Catalogue of Life, by default; 11 under the
+#'   Backbone; see \code{\link{taxaid_gbif_taxonomy}}). The registry tree holds
+#'   the ranks on the key authority's own classification paths: under the GBIF Backbone its seven major
 #'   ranks (kingdom to species); under an authority whose paths carry
 #'   intermediate ranks (WoRMS, for example) those too. A rank the authority's
 #'   path does not carry gives \code{NA} from \code{parent_at()}; such ranks
@@ -474,7 +475,7 @@ utils::globalVariables(c("taxon_id", "verbatim_name", "source_table", "name_clea
 #' @seealso \code{\link{freeze_taxon_registry}}, \code{\link{attach_taxon_ids}},
 #'   \code{\link{join_by_taxon}}, \code{\link{check_taxon_registry}}
 #' @export
-build_taxon_registry <- function(names, run_id, key_backbone_id = 11L, pool_keys = NULL,
+build_taxon_registry <- function(names, run_id, key_backbone_id = .session_data_source(), pool_keys = NULL,
                                  lookup = NULL, cache_dir = NULL, tiebreak = NULL) {
   if (!is.data.frame(names) || !all(c("verbatim_name", "source_table") %in% names(names))) {
     stop("`names` must be a data frame with columns verbatim_name and source_table.")
@@ -1371,7 +1372,7 @@ registry_ids_for_names <- function(names, registry, resolve = c("names", "names_
 #' @param registry A \code{taxon_registry}.
 #' @return Character vector of taxon identifiers (\code{NA} where the walk does
 #'   not reach that rank). A taxon AT \code{rank} returns itself. The registry tree holds the ranks on the key authority's own
-#'   classification paths: under the GBIF Backbone (the default) its seven major
+#'   classification paths: under the GBIF Backbone its seven major
 #'   ranks (kingdom to species); under an authority whose paths carry
 #'   intermediate ranks (WoRMS, for example) those too. A rank the authority's
 #'   path does not carry gives \code{NA} from \code{parent_at()}; such ranks

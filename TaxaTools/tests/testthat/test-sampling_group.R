@@ -9,6 +9,9 @@ library(testthat)
 # Real drift-incident regression: one row per historical bug
 # =============================================================================
 
+.op_bb <- options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c") # S6b 6.5: this file's fixtures are GBIF Backbone keys/ids; restored on the
+# LAST line (test-zzz_taxonomy_option_unset.R fails if it leaks). Unset, the session taxonomy is the Catalogue of Life.
+
 test_that("class-less Chordata (ray-finned fish) lands in fishes, not the catch-all", {
   tax <- data.frame(kingdom = "Animalia", phylum = "Chordata", class = NA_character_,
                      order = "Perciformes", stringsAsFactors = FALSE)
@@ -912,3 +915,5 @@ test_that("without a family column Velella comes out as a benthic invertebrate",
   out2 <- assign_sampling_group(velella, verbose = FALSE)
   expect_equal(out2$sampling_group[[1L]], "zooplankton")
 })
+
+options(.op_bb) # S6b 6.5: restore (see the top of this file)
