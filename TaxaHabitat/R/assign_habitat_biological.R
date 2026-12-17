@@ -54,6 +54,34 @@
 #'   the species' actual primary habitat(s). Has no effect when using the
 #'   two-stage IUCN pipeline with the commit-at-confident-level prompt, which
 #'   already discourages sub-0.1 weights by instruction.
+#' @param habitat_tree Optional \code{\link{habitat_tree}}. \code{habitats_df} then
+#'   holds ABSOLUTE node ratings, one column per node id plus \code{Other_weight}
+#'   (as \code{build_habitat_lookup(habitat_tree =)} returns them), and each point
+#'   gets the DEEPEST node its assemblage resolves, with one \code{threshold} at
+#'   every level. Level 1: the realm shares of the species present (each species
+#'   counted once, or by its record count), the argmax taken over the realms the
+#'   point's zone admits; inadmissible realms keep their share in the denominator
+#'   (no renormalisation), so a minority never labels a point, and below
+#'   \code{threshold} the point is \code{"Uncertain"} (level 0). Deeper: a child whose
+#'   \code{point_rule} names the point's zone is taken by geography
+#'   (\code{"zone:marine_deep"} matches \code{marine_deep} and
+#'   \code{marine_abyssal}); otherwise the conditional shares among the admissible
+#'   children (child sum / parent sum) resolve the child reaching \code{threshold},
+#'   else the point stops at the parent. Admissible: a node's (or its nearest
+#'   ancestor's) \code{admissible_zones}, else its realm's rule (marine: not inland;
+#'   freshwater and terrestrial: inland or coastal); every node when the zone is
+#'   unknown. Adds \code{habitat_path}, \code{habitat_level},
+#'   \code{habitat_source} (\code{"geography"}, \code{"consensus"} or
+#'   \code{"single_species"}), \code{habitat_conflict} (TRUE when an inadmissible
+#'   node, or a sibling of a geography label, held \code{threshold} or more) and
+#'   \code{n_species_at_point}; \code{main_habitat_prop} and
+#'   \code{main_habitat_breadth} are at the resolved level; the
+#'   \code{habitat_proportions} attribute holds every node and \code{Other} as shares
+#'   of the point's total. Default \code{NULL}: the flat rule, unchanged.
+#' @param zones Optional \code{\link{habitat_point_zones}} output for these points,
+#'   joined on \code{decimalLongitude} / \code{decimalLatitude} (which
+#'   \code{occurrence_data} must then carry). \code{NULL} (default): no geography,
+#'   the assemblage alone decides. Only with \code{habitat_tree}.
 #'
 #' @return The input \code{occurrence_data} with four additional columns:
 #' \describe{
@@ -168,7 +196,9 @@ assign_habitat_biological <- function(occurrence_data,
                                       taxon_col = "taxon_name",
                                       weight_by_abundance = FALSE,
                                       threshold = 0.3,
-                                      min_species_weight = 0.0) {
+                                      min_species_weight = 0.0,
+                                      habitat_tree = NULL,
+                                      zones = NULL) {
   # ---------------------------------------------------------------------------
   # Input checks
   # ---------------------------------------------------------------------------
@@ -212,6 +242,16 @@ assign_habitat_biological <- function(occurrence_data,
       "assign_habitat_biological: 'min_species_weight' must be numeric in [0, 1). ",
       "Got: ", min_species_weight
     )
+  }
+
+  # A tree takes its own path (the deepest-resolved-level rule, SPEC_habitat_tree_v1.1 section 3); the flat path below is
+  # unchanged (test-assign_habitat_biological_tree.R flat pin).
+  if (!is.null(zones) && is.null(habitat_tree)) {
+    stop("assign_habitat_biological: 'zones' is used only with a 'habitat_tree'.")
+  }
+  if (!is.null(habitat_tree)) {
+    return(.assign_habitat_tree(occurrence_data, habitats_df, point_id_col, taxon_col, weight_by_abundance, threshold,
+                                min_species_weight, habitat_tree, zones))
   }
 
   # ---------------------------------------------------------------------------
@@ -744,5 +784,156 @@ consensus_habitat <- function(habitats_df,
     stringsAsFactors   = FALSE
   )
   attr(result, "habitat_proportions") <- props
+  result
+}
+
+
+# ==============================================================================
+# Point labelling with a habitat tree (SPEC_habitat_tree_v1.1 step 6, section 3) -- internal
+# ==============================================================================
+
+#' Is `node` admissible in physical zone `zone`? (NA zone: every node.)
+#' @noRd
+.tree_node_admissible <- function(tr, node, zone) {
+  if (is.na(zone)) return(TRUE)
+  i <- match(node, tr$node_id)
+  while (!is.na(i)) {
+    az <- tr$admissible_zones[i]
+    if (!is.na(az)) return(zone %in% trimws(strsplit(az, "|", fixed = TRUE)[[1]]))
+    i <- match(tr$parent_id[i], tr$node_id)
+  }
+  realm <- tr$realm[match(node, tr$node_id)]
+  if (realm == "marine") zone != "inland" else zone %in% c("inland", "coastal")
+}
+
+#' Does a node's point_rule name this zone? ("zone:marine_deep" covers marine_abyssal: deeper than the neritic depth.)
+#' @noRd
+.tree_rule_matches <- function(rule, zone) {
+  if (is.na(rule) || is.na(zone) || !startsWith(rule, "zone:")) return(FALSE)
+  z <- sub("^zone:", "", rule)
+  zone == z || (z == "marine_deep" && zone == "marine_abyssal")
+}
+
+#' @noRd
+.assign_habitat_tree <- function(occurrence_data, habitats_df, point_id_col, taxon_col, weight_by_abundance, threshold,
+                                 min_species_weight, habitat_tree, zones) {
+  caller <- "assign_habitat_biological"
+  tr <- as_habitat_tree(habitat_tree)
+  nodes <- tr$node_id
+  miss <- setdiff(nodes, names(habitats_df))
+  if (length(miss)) stop(sprintf("%s: 'habitats_df' lacks node column(s) of habitat_tree: %s. Pass a build_habitat_lookup(habitat_tree =) table.",
+                                 caller, paste(utils::head(miss, 10), collapse = ", ")), call. = FALSE)
+  other_col <- if ("Other_weight" %in% names(habitats_df)) "Other_weight" else if ("Other" %in% names(habitats_df)) "Other" else NA_character_
+  has_best_guess <- "habitat_best_guess" %in% names(habitats_df)
+  W <- data.frame(.taxon = as.character(habitats_df[[taxon_col]]), stringsAsFactors = FALSE)
+  for (k in nodes) W[[k]] <- suppressWarnings(as.numeric(habitats_df[[k]]))
+  W$Other <- if (is.na(other_col)) 0 else suppressWarnings(as.numeric(habitats_df[[other_col]]))
+  W$.guess <- if (has_best_guess) as.character(habitats_df$habitat_best_guess) else ""
+  wcols <- c(nodes, "Other")
+  for (k in wcols) { v <- W[[k]]; v[is.na(v)] <- 0; if (min_species_weight > 0) v[v > 0 & v < min_species_weight] <- 0; W[[k]] <- v }
+  W <- W[!duplicated(W$.taxon), , drop = FALSE]
+
+  data_taxa <- unique(occurrence_data[[taxon_col]])
+  n_cov <- sum(data_taxa %in% W$.taxon)
+  message(sprintf("%s: %d of %d species (%.0f%%) found in lookup table.", caller, n_cov, length(data_taxa),
+                  100 * n_cov / max(1L, length(data_taxa))))
+
+  # point zones
+  pts_orig <- unique(occurrence_data[[point_id_col]])
+  pts <- as.character(pts_orig)
+  zone_of <- stats::setNames(rep(NA_character_, length(pts)), pts)
+  if (!is.null(zones)) {
+    need <- c("decimalLongitude", "decimalLatitude")
+    if (!all(need %in% names(occurrence_data))) stop(sprintf("%s: with 'zones', 'occurrence_data' needs %s.", caller, paste(need, collapse = " and ")), call. = FALSE)
+    if (!all(c(need, "physical_zone") %in% names(zones))) stop(sprintf("%s: 'zones' must be habitat_point_zones() output (decimalLongitude, decimalLatitude, physical_zone).", caller), call. = FALSE)
+    first <- occurrence_data[!duplicated(occurrence_data[[point_id_col]]), c(point_id_col, need), drop = FALSE]
+    zk <- paste(zones$decimalLongitude, zones$decimalLatitude)
+    zm <- match(paste(first$decimalLongitude, first$decimalLatitude), zk)
+    zone_of[as.character(first[[point_id_col]])] <- as.character(zones$physical_zone[zm])
+    if (any(is.na(zm))) message(sprintf("%s: %d point(s) not in 'zones' (or with missing coordinates): no geography for them.", caller, sum(is.na(zm))))
+  }
+
+  # per point x taxon contributions
+  occ <- data.frame(.pt = as.character(occurrence_data[[point_id_col]]), .taxon = as.character(occurrence_data[[taxon_col]]), stringsAsFactors = FALSE)
+  occ <- occ[occ$.taxon %in% W$.taxon, , drop = FALSE]
+  if (weight_by_abundance) {
+    occ$.n <- 1
+    occ <- stats::aggregate(.n ~ .pt + .taxon, data = occ, FUN = sum)
+  } else {
+    occ <- occ[!duplicated(occ[, c(".pt", ".taxon")]), , drop = FALSE]; occ$.n <- rep(1, nrow(occ))
+  }
+  wi <- match(occ$.taxon, W$.taxon)
+  lvl1 <- nodes[tr$level == 1L]
+  rows <- lapply(pts, function(pt) {
+    j <- which(occ$.pt == pt)
+    blank <- list(main_habitat = NA_character_, habitat_path = NA_character_, habitat_level = NA_integer_, habitat_source = NA_character_,
+                  habitat_conflict = NA, n_species_at_point = 0L, main_habitat_prop = NA_real_, main_habitat_breadth = NA_real_,
+                  habitat_best_guess = NA_character_, props = stats::setNames(rep(NA_real_, length(wcols)), wcols))
+    if (!length(j)) return(blank)
+    S <- colSums(as.matrix(W[wi[j], wcols, drop = FALSE]) * occ$.n[j])
+    total <- sum(S[c(lvl1, "Other")])
+    nsp <- length(unique(occ$.taxon[j]))
+    gs <- W$.guess[wi[j]][W$Other[wi[j]] > 0]
+    gs <- unique(trimws(gs[!is.na(gs) & nzchar(trimws(gs))]))
+    out <- list(main_habitat = .HABITAT_UNCERTAIN, habitat_path = NA_character_, habitat_level = 0L,
+                habitat_source = if (nsp == 1L) "single_species" else "consensus", habitat_conflict = FALSE,
+                n_species_at_point = as.integer(nsp), main_habitat_prop = NA_real_, main_habitat_breadth = NA_real_,
+                habitat_best_guess = if (length(gs)) paste(gs, collapse = "; ") else "",
+                props = if (total > 0) S / total else stats::setNames(rep(NA_real_, length(wcols)), wcols))
+    if (total <= 0) return(out)
+    z <- zone_of[[pt]]
+    breadth <- function(v) { v <- v[v > 0]; if (!length(v)) NA_real_ else 1 / sum((v / sum(v))^2) }
+    p1 <- S[lvl1] / total
+    adm <- vapply(lvl1, function(n) .tree_node_admissible(tr, n, z), NA)
+    if (any(!adm & p1 >= threshold)) out$habitat_conflict <- TRUE
+    out$main_habitat_breadth <- breadth(S[lvl1])
+    if (!any(adm)) return(out)
+    best <- lvl1[adm][which.max(p1[adm])]
+    out$main_habitat_prop <- unname(p1[[best]])
+    if (p1[[best]] < threshold) return(out)
+    cur <- best; path <- best; lev <- 1L; geo <- FALSE
+    repeat {
+      kids <- nodes[tr$parent_id %in% cur]
+      if (!length(kids) || S[[cur]] <= 0) break
+      cond <- S[kids] / S[[cur]]
+      g <- kids[vapply(kids, function(k) .tree_rule_matches(tr$point_rule[match(k, nodes)], z) && .tree_node_admissible(tr, k, z), NA)]
+      if (length(g)) {
+        g <- g[1L]
+        if (any(cond[setdiff(kids, g)] >= threshold)) out$habitat_conflict <- TRUE
+        cur <- g; geo <- TRUE
+      } else {
+        akid <- kids[vapply(kids, function(k) .tree_node_admissible(tr, k, z), NA)]
+        if (any(cond[setdiff(kids, akid)] >= threshold)) out$habitat_conflict <- TRUE
+        if (!length(akid)) break
+        b <- akid[which.max(cond[akid])]
+        if (cond[[b]] < threshold) break
+        cur <- b
+      }
+      path <- c(path, cur); lev <- lev + 1L
+      out$main_habitat_prop <- unname(cond[[cur]]); out$main_habitat_breadth <- breadth(S[kids])
+    }
+    out$main_habitat <- cur; out$habitat_path <- paste(path, collapse = " > "); out$habitat_level <- lev
+    if (geo && nsp > 1L) out$habitat_source <- "geography"
+    out
+  })
+  site <- data.frame(.pt = pts_orig, stringsAsFactors = FALSE)
+  for (k in c("main_habitat", "habitat_path", "habitat_level", "habitat_source", "habitat_conflict", "n_species_at_point",
+              "main_habitat_prop", "main_habitat_breadth", "habitat_best_guess")) {
+    site[[k]] <- unlist(lapply(rows, `[[`, k), use.names = FALSE)
+  }
+  names(site)[1] <- point_id_col
+  drop <- c("main_habitat", "habitat_best_guess", "main_habitat_prop", "main_habitat_breadth", "habitat_path", "habitat_level",
+            "habitat_source", "habitat_conflict", "n_species_at_point")
+  for (k in drop) occurrence_data[[k]] <- NULL
+  result <- merge(occurrence_data, site, by = point_id_col, all.x = TRUE)
+  pm <- do.call(rbind, lapply(rows, `[[`, "props"))
+  hp <- cbind(stats::setNames(data.frame(pts_orig, stringsAsFactors = FALSE), point_id_col), as.data.frame(pm, stringsAsFactors = FALSE))
+  hp <- hp[vapply(rows, function(r) r$n_species_at_point > 0L, NA), , drop = FALSE]
+  rownames(hp) <- NULL
+  attr(result, "habitat_proportions") <- hp
+  n_unc <- sum(site$main_habitat %in% .HABITAT_UNCERTAIN)
+  message(sprintf("%s (tree): %d of %d site(s) assigned a habitat node (threshold = %.2f); %d '%s'; %d with a habitat_conflict.",
+                  caller, sum(!is.na(site$main_habitat)) - n_unc, nrow(site), threshold, n_unc, .HABITAT_UNCERTAIN,
+                  sum(site$habitat_conflict %in% TRUE)))
   result
 }
