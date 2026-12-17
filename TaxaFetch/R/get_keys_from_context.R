@@ -187,7 +187,7 @@ get_keys_from_context <- function(hierarchy_df, return_keys = FALSE, cache_dir =
     if (n_recovered > 0L) sprintf(", %d LOOKUP_RECOVERED", n_recovered) else ""
   ))
 
-  results$accepted_rank <- .gkfc_accepted_ranks(results, TaxaTools::taxaid_gbif_taxonomy())
+  results$accepted_rank <- .gkfc_accepted_ranks(results, TaxaTools::taxaid_gbif_taxonomy(), cache_dir)
   out <- dplyr::bind_cols(hierarchy_df, results)
   # accepted_rank just before verbatim_usageKey, which stays the LAST column (S6b 4b)
   out[c(setdiff(names(out), c("accepted_rank", "verbatim_usageKey")), "accepted_rank", "verbatim_usageKey")]
@@ -196,14 +196,15 @@ get_keys_from_context <- function(hierarchy_df, return_keys = FALSE, cache_dir =
 # accepted_rank (col-pool-families, 12-17): the rank of the usage usageKey points to. gbif_rank is the MATCHED usage's rank; for a
 # synonym usageKey is the accepted key, whose rank can differ (Oxudercidae, FAMILY, synonym of the SUBFAMILY Oxudercinae: a FAMILY
 # filter on gbif_rank let a subfamily key through in Mugu COL-A). An accepted match reuses gbif_rank (no request); a synonym is
-# looked up once (.gkfc_accepted_rank); a failed lookup is NA with a classed warning, never the matched rank.
-.gkfc_accepted_ranks <- function(results, taxonomy) {
+# looked up once (.gkfc_accepted_rank); a failed lookup is NA with a classed warning, never the matched rank. With cache_dir
+# (v1b) an answered lookup is cached (key: taxonomy + accepted key; the rows' TTL), so a frozen rerun asks GBIF nothing.
+.gkfc_accepted_ranks <- function(results, taxonomy, cache_dir = NULL) {
   rk <- toupper(as.character(results$gbif_rank))
   uk <- as.character(results$usageKey); vk <- as.character(results$verbatim_usageKey)
   rk[is.na(uk)] <- NA_character_
   syn <- which(!is.na(uk) & !is.na(vk) & uk != vk)
   if (!length(syn)) return(rk)
-  looked <- vapply(unique(uk[syn]), function(k) .gkfc_accepted_rank(k, taxonomy), character(1))
+  looked <- vapply(unique(uk[syn]), function(k) .gkfc_accepted_rank_cached(k, taxonomy, cache_dir), character(1))
   rk[syn] <- unname(looked[uk[syn]])
   miss <- syn[is.na(rk[syn])]
   if (length(miss)) {
@@ -529,4 +530,18 @@ get_keys_from_context <- function(hierarchy_df, return_keys = FALSE, cache_dir =
     if (!cc %in% names(results)) results[[cc]] <- if (cc == "gbif_synonym") NA else NA_character_
   }
   results[, c(setdiff(names(results), .GKFC_KEY_COLUMNS), .GKFC_KEY_COLUMNS), drop = FALSE]
+}
+
+.gkfc_accepted_rank_cached <- function(key, taxonomy, cache_dir) {
+  if (is.null(cache_dir)) return(.gkfc_accepted_rank(key, taxonomy))
+  cpath <- file.path(cache_dir, paste0(.cache_hash(list("gkfc_accepted_rank_v1", taxonomy, key)), "_gbif_accepted_rank.rds"))
+  if (file.exists(cpath)) {
+    hit <- tryCatch(readRDS(cpath), error = function(e) NULL)
+    age <- if (!is.null(hit) && inherits(hit$written_at, "POSIXct")) as.numeric(difftime(Sys.time(), hit$written_at, units = "days")) else NA_real_
+    if (!is.null(hit) && identical(hit$key, key) && identical(hit$taxonomy, taxonomy) && !is.na(age) && age <= .GKFC_CACHE_TTL_DAYS &&
+        is.character(hit$rank) && length(hit$rank) == 1L && !is.na(hit$rank)) return(hit$rank)
+  }
+  r <- .gkfc_accepted_rank(key, taxonomy)
+  if (!is.na(r)) saveRDS(list(key = key, taxonomy = taxonomy, rank = r, written_at = Sys.time()), cpath)   # NA is never cached
+  r
 }

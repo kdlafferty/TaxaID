@@ -59,3 +59,29 @@ test_that("Backbone: an accepted match's accepted_rank is its gbif_rank and no l
   expect_identical(out$usageKey, "8597"); expect_identical(out$gbif_rank, "FAMILY"); expect_identical(out$accepted_rank, "FAMILY")
   expect_identical(setdiff(names(out), "accepted_rank"), c(names(.fam("x")), "usageKey", "matchType", "gbif_rank", "verbatim_usageKey"))
 })
+
+
+test_that("v1b: with cache_dir a looked-up accepted rank is cached -- a rerun makes NO lookup; an NA answer is never cached", {
+  op <- options(TaxaID.gbif_taxonomy = COL); on.exit(options(op), add = TRUE, after = FALSE)
+  cd <- tempfile("gkfc_ar_"); on.exit(unlink(cd, recursive = TRUE), add = TRUE)
+  local_mocked_bindings(name_backbone = function(name, ...) .rec[[name]], .package = "rgbif")
+  # a COL cache write records the COL release (key provenance, S6b 4a): stub it offline, as the S6b provenance tests do
+  local_mocked_bindings(taxaid_col_release = function() list(key = "316165", alias = "COL26.8 XR", version = "2026-08-26",
+                                                             doi = "10.48580/dgyy9"), .package = "TaxaTools")
+  n <- 0L
+  local_mocked_bindings(.gkfc_accepted_rank = function(key, taxonomy, ...) { n <<- n + 1L; "SUBFAMILY" })
+  a <- suppressMessages(get_keys_from_context(.fam("Oxudercidae"), cache_dir = cd))
+  expect_identical(a$accepted_rank, "SUBFAMILY"); expect_identical(n, 1L)
+  local_mocked_bindings(.gkfc_accepted_rank = function(...) stop("cache hit expected: no lookup"))
+  b <- suppressMessages(get_keys_from_context(.fam("Oxudercidae"), cache_dir = cd))
+  expect_identical(b$accepted_rank, "SUBFAMILY")
+  # PLANTED: a lookup that answers NA is not cached -- the next run asks again
+  cd2 <- tempfile("gkfc_ar2_"); on.exit(unlink(cd2, recursive = TRUE), add = TRUE)
+  m <- 0L
+  local_mocked_bindings(.gkfc_accepted_rank = function(key, taxonomy, ...) { m <<- m + 1L; NA_character_ })
+  expect_warning(c1 <- suppressMessages(get_keys_from_context(.fam("Oxudercidae"), cache_dir = cd2)), class = "taxaid_gkfc_accepted_rank_unknown")
+  expect_warning(c2 <- suppressMessages(get_keys_from_context(.fam("Oxudercidae"), cache_dir = cd2)), class = "taxaid_gkfc_accepted_rank_unknown")
+  expect_identical(m, 2L)                                                   # NA was not cached: asked both times
+  expect_identical(c2$accepted_rank, NA_character_)
+  expect_length(list.files(cd2, pattern = "_gbif_accepted_rank[.]rds$"), 0L)
+})
