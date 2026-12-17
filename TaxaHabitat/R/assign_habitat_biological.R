@@ -71,8 +71,9 @@
 #'   ancestor's) \code{admissible_zones}, else its realm's rule (marine: not inland;
 #'   freshwater and terrestrial: inland or coastal); every node when the zone is
 #'   unknown. Adds \code{habitat_path}, \code{habitat_level},
-#'   \code{habitat_source} (\code{"geography"}, \code{"consensus"} or
-#'   \code{"single_species"}), \code{habitat_conflict} (TRUE when an inadmissible
+#'   \code{habitat_source} (\code{"geography"}, \code{"consensus"},
+#'   \code{"single_species"}, or \code{"single_species+geography"} when a
+#'   one-species point also took a level from geography), \code{habitat_conflict} (TRUE when an inadmissible
 #'   node, or a sibling of a geography label, held \code{threshold} or more) and
 #'   \code{n_species_at_point}; \code{main_habitat_prop} and
 #'   \code{main_habitat_breadth} are at the resolved level; the
@@ -913,7 +914,7 @@ consensus_habitat <- function(habitats_df,
       out$main_habitat_prop <- unname(cond[[cur]]); out$main_habitat_breadth <- breadth(S[kids])
     }
     out$main_habitat <- cur; out$habitat_path <- paste(path, collapse = " > "); out$habitat_level <- lev
-    if (geo && nsp > 1L) out$habitat_source <- "geography"
+    if (geo) out$habitat_source <- if (nsp == 1L) "single_species+geography" else "geography"
     out
   })
   site <- data.frame(.pt = pts_orig, stringsAsFactors = FALSE)

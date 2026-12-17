@@ -89,8 +89,9 @@ else the point stops at the parent. Admissible: a node's (or its nearest
 ancestor's) \code{admissible_zones}, else its realm's rule (marine: not inland;
 freshwater and terrestrial: inland or coastal); every node when the zone is
 unknown. Adds \code{habitat_path}, \code{habitat_level},
-\code{habitat_source} (\code{"geography"}, \code{"consensus"} or
-\code{"single_species"}), \code{habitat_conflict} (TRUE when an inadmissible
+\code{habitat_source} (\code{"geography"}, \code{"consensus"},
+\code{"single_species"}, or \code{"single_species+geography"} when a
+one-species point also took a level from geography), \code{habitat_conflict} (TRUE when an inadmissible
 node, or a sibling of a geography label, held \code{threshold} or more) and
 \code{n_species_at_point}; \code{main_habitat_prop} and
 \code{main_habitat_breadth} are at the resolved level; the
