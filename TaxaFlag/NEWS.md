@@ -7,7 +7,9 @@
   session GBIF taxonomy (`checklistKey`) in every tile request: GBIF's maps read
   a key against the Backbone otherwise, and a Catalogue of Life key alone
   returns an empty tile. `taxon_key` may be character; the tile cache key
-  includes the taxonomy.
+  includes the taxonomy, and each cached verdict records its provenance
+  (`TaxaTools::taxaid_key_provenance()`); under the Catalogue of Life a
+  verdict from an earlier release is reused with a warning.
 * Flags anomalous detections in assignment results: laboratory and field
   contamination, by comparing read proportions against control samples.
 * Detects index hopping between samples, failed libraries, and control

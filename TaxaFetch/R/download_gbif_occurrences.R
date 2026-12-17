@@ -229,9 +229,12 @@ utils::globalVariables("taxonKey")
 #'     \code{"GBIF (async download)"}), \code{n_keys}, \code{n_records},
 #'     \code{doi} (the download's DOI URL, or \code{NA} if lookup failed),
 #'     \code{geometry}, \code{year_range}, \code{checklist}, \code{format},
-#'     and \code{count_check} (\code{total}, \code{expected_lower},
+#'     \code{count_check} (\code{total}, \code{expected_lower},
 #'     \code{expected_upper}, \code{ratio_lower}, \code{ratio_upper},
-#'     \code{status}; \code{NULL} when the zip came from the cache).
+#'     \code{status}; \code{NULL} when the zip came from the cache), and
+#'     \code{col_release} (under the Catalogue of Life, the release GBIF
+#'     serves, from \code{TaxaTools::taxaid_col_release()}; \code{NULL} under
+#'     the GBIF Backbone).
 #'   \item \code{served_from_cache_after_failure} -- logical, \code{TRUE}
 #'     when every submission/fetch/poll attempt failed and a verified cached
 #'     zip for this exact query was imported instead (see the
@@ -564,6 +567,14 @@ download_gbif_occurrences <- function(
     }
   }
 
+  # provenance (S6b 4a): the meta path names the checklist, not the COL release. A record from another taxonomy (or
+  # with none, read as Backbone) is a miss; from another COL release the download is REUSED with a once-per-session
+  # warning, so a rerun after GBIF's monthly COL update reuses its cached download
+  if (!is.null(meta) && !TaxaTools::taxaid_check_key_provenance(meta$key_provenance, "download_gbif_occurrences cache", "snapshot", checklist)) {
+    message("download_gbif_occurrences: the cached download was made under another taxonomy -- requesting a fresh download.")
+    meta <- NULL
+  }
+
   if (!is.null(meta_path) && file.exists(meta_path) && !is.null(meta)) {
     cached_zip_exists <- file.exists(meta$zip_path)
 
@@ -876,7 +887,7 @@ download_gbif_occurrences <- function(
         .served_from_cache_fallback <- TRUE
       } else {
         .gbif_record_pending_key(meta_path, dl_key, dest_dir_for = cache_dir,
-                                   geometry = geometry)
+                                   geometry = geometry, key_provenance = TaxaTools::taxaid_key_provenance(checklist))
         stop(sprintf(
           paste0(
             "download_gbif_occurrences: GBIF accepted download key %s but its status could not be ",
@@ -916,6 +927,7 @@ download_gbif_occurrences <- function(
     .prior_zip <- if (!is.null(meta_path) && file.exists(meta_path)) {
       .m <- tryCatch(readRDS(meta_path), error = function(e) NULL)
       if (!is.null(.m) && file.exists(.m$zip_path) &&
+        TaxaTools::taxaid_check_key_provenance(.m$key_provenance, "download_gbif_occurrences cache", "snapshot", checklist) &&
         isTRUE(.gbif_zip_intact(.m$zip_path)$ok)) {
         .m$zip_path
       } else {
@@ -1010,7 +1022,7 @@ download_gbif_occurrences <- function(
           .served_from_cache_fallback <- TRUE
         } else {
           .gbif_record_pending_key(meta_path, dl_key, dest_dir_for = cache_dir,
-                                   geometry = geometry)
+                                   geometry = geometry, key_provenance = TaxaTools::taxaid_key_provenance(checklist))
           stop(sprintf(
             paste0(
               "download_gbif_occurrences: the GBIF zip for key %s could not be downloaded ",
@@ -1048,7 +1060,8 @@ download_gbif_occurrences <- function(
           # Recorded so the nchar()-only key cannot serve another polygon's
           # download; verified on read above.
           geometry = geometry,
-          checklist = checklist, format = format
+          checklist = checklist, format = format,
+          key_provenance = TaxaTools::taxaid_key_provenance(checklist)
         ),
         meta_path
       )
@@ -1206,7 +1219,8 @@ download_gbif_occurrences <- function(
     year_range = year_range,
     checklist  = checklist,
     format     = format,
-    count_check = .count_check
+    count_check = .count_check,
+    col_release = TaxaTools::taxaid_key_provenance(checklist)$col_release # NULL under the Backbone
   )
 
   # --- Cache summary / offer to clear ------------------------------------------
@@ -2025,7 +2039,7 @@ download_gbif_occurrences <- function(
 #' download overwrites this record with the normal one.
 #' @noRd
 .gbif_record_pending_key <- function(meta_path, dl_key, dest_dir_for,
-                                     geometry = NULL) {
+                                     geometry = NULL, key_provenance = NULL) {
   if (is.null(meta_path) || is.null(dl_key)) {
     return(invisible(NULL))
   }
@@ -2034,7 +2048,8 @@ download_gbif_occurrences <- function(
   tryCatch(
     saveRDS(
       list(dl_key = dl_key, zip_path = file.path(dest, paste0(dl_key, ".zip")),
-           timestamp = Sys.time(), pending = TRUE, geometry = geometry),
+           timestamp = Sys.time(), pending = TRUE, geometry = geometry,
+           key_provenance = key_provenance),
       meta_path
     ),
     error = function(e) invisible(NULL)

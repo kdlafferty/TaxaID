@@ -1,6 +1,19 @@
 # TaxaFetch 1.0.0
 
 * First public release.
+* Caches holding GBIF keys record their provenance (`TaxaTools::taxaid_key_provenance()`):
+  the `get_keys_from_context()` name-match cache, the `fetch_gbif_occurrences()`
+  checkpoint, the `fetch_gbif_occurrence_counts()` cache and the
+  `download_gbif_occurrences()` cache record, and the
+  `check_geographic_outliers()` verdict cache. One written under another
+  taxonomy is a miss, and one with no record (written before this release) is
+  read as GBIF Backbone. Under the Catalogue of Life, a name match, download or
+  verdict saved under an earlier release is reused with a warning (so a rerun
+  reuses its download); a checkpoint or count cache from an earlier release is
+  a miss. The
+  `download_gbif_occurrences()` `report_params` attribute gains `col_release`.
+  The fetch workflow saves and reads `valid_keys` with
+  `TaxaTools::taxaid_save_keys()` / `taxaid_read_keys()`.
 * `get_keys_from_context()` matches names against the session taxonomy
   (`TaxaTools::taxaid_gbif_taxonomy()`); under the Catalogue of Life its
   rank-recovery step searches ChecklistBank (`TaxaTools::taxaid_col_search()`)

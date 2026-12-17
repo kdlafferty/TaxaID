@@ -253,6 +253,11 @@ check_gbif_tile_range <- function(taxon_key,
     if (!dir.exists(cache_dir)) dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE)
     cache_path <- file.path(cache_dir, paste0(.review_cache_hash(cache_key), "_tile_range.rds"))
     hit <- .tile_cache_read(cache_path, cache_key)
+    # provenance (S6b 4a): the key names the taxonomy; a COL verdict with no record (read as Backbone) is a miss, one
+    # from another COL release is reused with a once-per-session warning. Backbone verdicts from before 4a stay hits.
+    if (!is.null(hit) && !TaxaTools::taxaid_check_key_provenance(hit$provenance, "check_gbif_tile_range cache", "snapshot", taxonomy)) {
+      hit <- NULL
+    }
     if (!is.null(hit)) {
       out <- hit$row
       attr(out, "tile_fetch_failed") <- FALSE # a cached verdict was never built on a failed tile
@@ -340,7 +345,8 @@ check_gbif_tile_range <- function(taxon_key,
   # verdict is reported for this call with attr "tile_fetch_failed" but is
   # never cached, so the next call asks GBIF again.
   if (!is.null(cache_dir) && !any_fetch_failed) {
-    .tile_cache_write(cache_path, cache_key, out, fetched_at = Sys.time())
+    .tile_cache_write(cache_path, cache_key, out, fetched_at = Sys.time(),
+                      provenance = TaxaTools::taxaid_key_provenance(taxonomy))
   }
   attr(out, "tile_fetch_failed") <- any_fetch_failed
   attr(out, "cache_age_days") <- NA_real_
@@ -586,8 +592,8 @@ check_gbif_tile_range <- function(taxon_key,
 
 #' Write one tile-range verdict to the cache, alongside its full key + fetch time
 #' @noRd
-.tile_cache_write <- function(path, key, row, fetched_at) {
-  tryCatch(saveRDS(list(key = key, row = row, fetched_at = fetched_at), path),
+.tile_cache_write <- function(path, key, row, fetched_at, provenance = NULL) {
+  tryCatch(saveRDS(list(key = key, row = row, fetched_at = fetched_at, provenance = provenance), path),
     error = function(e) invisible(NULL)
   )
   invisible(NULL)

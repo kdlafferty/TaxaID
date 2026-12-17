@@ -381,9 +381,12 @@ parameterization for downstream reporting: \code{source} (always
 \code{"GBIF (async download)"}), \code{n_keys}, \code{n_records},
 \code{doi} (the download's DOI URL, or \code{NA} if lookup failed),
 \code{geometry}, \code{year_range}, \code{checklist}, \code{format},
-and \code{count_check} (\code{total}, \code{expected_lower},
+\code{count_check} (\code{total}, \code{expected_lower},
 \code{expected_upper}, \code{ratio_lower}, \code{ratio_upper},
-\code{status}; \code{NULL} when the zip came from the cache).
+\code{status}; \code{NULL} when the zip came from the cache), and
+\code{col_release} (under the Catalogue of Life, the release GBIF
+serves, from \code{TaxaTools::taxaid_col_release()}; \code{NULL} under
+the GBIF Backbone).
 \item \code{served_from_cache_after_failure} -- logical, \code{TRUE}
 when every submission/fetch/poll attempt failed and a verified cached
 zip for this exact query was imported instead (see the

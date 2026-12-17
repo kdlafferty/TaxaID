@@ -182,8 +182,14 @@ fetch_gbif_occurrences <- function(keys,
   prior_records <- NULL
   checkpoint_path <- .gbif_checkpoint_path(cache_dir, keys, geometry, year_range, limit)
 
-  if (!is.null(checkpoint_path) && file.exists(checkpoint_path)) {
-    ckpt <- readRDS(checkpoint_path)
+  ckpt <- if (!is.null(checkpoint_path) && file.exists(checkpoint_path)) readRDS(checkpoint_path)
+  # provenance (S6b 4a): the checkpoint path does not name the taxonomy, so a checkpoint written under another
+  # taxonomy or COL release (or before records existed, read as Backbone) is ignored and the fetch starts fresh
+  if (!is.null(ckpt) && !TaxaTools::taxaid_check_key_provenance(ckpt$provenance, "fetch_gbif_occurrences checkpoint", "cache", taxonomy)) {
+    message("  fetch_gbif_occurrences: ignoring a checkpoint written under another taxonomy or Catalogue of Life release; starting fresh.")
+    ckpt <- NULL
+  }
+  if (!is.null(ckpt)) {
     n_done <- length(orig_keys) - length(ckpt$remaining_keys)
     message(sprintf(
       paste0(
@@ -247,7 +253,8 @@ fetch_gbif_occurrences <- function(keys,
           )),
           remaining_keys = remaining,
           keys_total = orig_keys,
-          timestamp = Sys.time()
+          timestamp = Sys.time(),
+          provenance = TaxaTools::taxaid_key_provenance(taxonomy)
         ), checkpoint_path)
         stop(sprintf(
           paste0(
@@ -283,7 +290,8 @@ fetch_gbif_occurrences <- function(keys,
         )),
         remaining_keys = remaining,
         keys_total = orig_keys,
-        timestamp = Sys.time()
+        timestamp = Sys.time(),
+        provenance = TaxaTools::taxaid_key_provenance(taxonomy)
       ), checkpoint_path)
     }
 

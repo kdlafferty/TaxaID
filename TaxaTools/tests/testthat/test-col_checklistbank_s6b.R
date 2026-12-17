@@ -145,6 +145,9 @@ test_that("descent genus -> species crosses a subgenus (real Leptocottus genus f
 
 test_that("census under COL reads children from ChecklistBank (rgbif name_usage is never called)", {
   op <- options(TaxaID.gbif_taxonomy = COL); on.exit(options(op), add = TRUE, after = FALSE)
+  # S6b 4a: the output records its key provenance, which resolves the COL release (offline: the fake API; reset after)
+  local_mocked_bindings(.col_get_json = .fake_api())
+  rm(list = ls(.col_state), envir = .col_state); on.exit(rm(list = ls(.col_state), envir = .col_state), add = TRUE)
   local_mocked_bindings(name_usage = function(...) stop("rgbif name_usage must not be used under COL"), .package = "rgbif")
   local_mocked_bindings(.col_species_search = function(id, ...) {
     expect_identical(id, "8GDBT")
@@ -155,6 +158,8 @@ test_that("census under COL reads children from ChecklistBank (rgbif name_usage 
   expect_identical(out$gbif_key, "8GDBT")
   expect_equal(out$total_described, 1) # DOUBTFUL (provisionally accepted) is not ACCEPTED, as under the Backbone
   expect_identical(unname(attr(out, "col_census_path")), "search")
+  expect_identical(attr(out, "key_provenance")$key_taxonomy, COL)
+  expect_identical(attr(out, "key_provenance")$col_release$key, "316165")
 })
 
 test_that("census under the Backbone is unchanged: rgbif name_usage, never ChecklistBank", {
@@ -230,6 +235,9 @@ test_that("a search ERROR falls back to the descent, with the reason recorded", 
 
 test_that("family census under COL: ONE search for the family, grouped by genus; no per-genus requests; path recorded", {
   op <- options(TaxaID.gbif_taxonomy = COL); on.exit(options(op), add = TRUE, after = FALSE)
+  # S6b 4a: the output records its key provenance, which resolves the COL release (offline: the fake API; reset after)
+  local_mocked_bindings(.col_get_json = .fake_api())
+  rm(list = ls(.col_state), envir = .col_state); on.exit(rm(list = ls(.col_state), envir = .col_state), add = TRUE)
   n_search <- 0L
   local_mocked_bindings(
     .col_species_search = function(id, ...) { n_search <<- n_search + 1L; expect_identical(id, "KV2G7")
@@ -241,4 +249,5 @@ test_that("family census under COL: ONE search for the family, grouped by genus;
   expect_setequal(out$group, c("Leptocottus", "Artedius"))
   expect_equal(out$total_described[out$group == "Artedius"], 2)
   expect_true(all(attr(out, "col_census_path") == "search (family-level)"))
+  expect_identical(attr(out, "key_provenance")$col_release$key, "316165")
 })

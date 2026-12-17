@@ -246,7 +246,10 @@ get_keys_from_context <- function(hierarchy_df, return_keys = FALSE, cache_dir =
       hit <- tryCatch(readRDS(cpath), error = function(e) NULL)
       # a row older than .GKFC_CACHE_TTL_DAYS, or with no written_at, is asked again: a backbone revision must reach it
       age <- if (!is.null(hit) && inherits(hit$written_at, "POSIXct")) as.numeric(difftime(Sys.time(), hit$written_at, units = "days")) else NA_real_
-      if (!is.null(hit) && identical(hit$key, ckey) && is.data.frame(hit$row) && !is.na(age) && age <= .GKFC_CACHE_TTL_DAYS) {
+      # provenance (S6b 4a): a row from another taxonomy is a miss (no record = Backbone); from another COL release it is
+      # used with a once-per-session warning (a snapshot: a rerun must reproduce its keys and so its downloads)
+      if (!is.null(hit) && identical(hit$key, ckey) && is.data.frame(hit$row) && !is.na(age) && age <= .GKFC_CACHE_TTL_DAYS &&
+          TaxaTools::taxaid_check_key_provenance(hit$provenance, "get_keys_from_context cache", "snapshot", api_args$checklistKey)) {
         .gkfc_state$cache_hits <- .gkfc_state$cache_hits + 1L   # counted for lookup_gbif_taxa(); output unchanged
         # A row cached before keys were character (S6b) holds integer keys: convert on read, so an
         # integer key never reaches a join with a character one.
@@ -284,7 +287,8 @@ get_keys_from_context <- function(hierarchy_df, return_keys = FALSE, cache_dir =
       attr(result, "recovery_failed") <- NULL
       if (return_keys) result <- cbind(result, .gkfc_key_columns(record, result, api_args$checklistKey))
       if (!is.null(ckey) && !identical(result$matchType, "ERROR") && !recovery_failed) {
-        saveRDS(list(key = ckey, row = result, written_at = Sys.time()), cpath)
+        saveRDS(list(key = ckey, row = result, written_at = Sys.time(),
+                     provenance = TaxaTools::taxaid_key_provenance(api_args$checklistKey)), cpath)
       }
 
       result

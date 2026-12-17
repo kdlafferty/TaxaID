@@ -44,6 +44,9 @@ utils::globalVariables(c("taxonomicStatus", "rank", "canonicalName"))
 #'
 #' The complete species list across all queried taxa is available as
 #' `attr(result, "all_species")` (a flat character vector).
+#' `attr(result, "key_provenance")` records the taxonomy (and, under the
+#' Catalogue of Life, the release) the keys and species lists came from; see
+#' [taxaid_key_provenance()].
 #'
 #' @details
 #' For `rank = "genus"`, the function makes one GBIF API call per genus
@@ -192,6 +195,8 @@ census_genus_species <- function(genus_keys,
   rownames(out) <- NULL
 
   attr(out, "all_species") <- unique(all_species_flat)
+  # provenance (S6b 4a): the taxonomy (and COL release) the gbif_key column and the species lists came from
+  attr(out, "key_provenance") <- taxaid_key_provenance()
   if (col) {
     # Catalogue of Life: which path produced each genus's species ("search", "search (family-level)", or "descent: <why>")
     attr(out, "col_census_path") <- stats::setNames(vapply(unname(genus_keys), function(k) {

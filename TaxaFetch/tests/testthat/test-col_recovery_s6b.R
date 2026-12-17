@@ -45,6 +45,8 @@ test_that("COL HIGHERRANK recovery: ChecklistBank vote (synonyms vote for the ac
 
 test_that("the name-match cache separates taxonomies (the request, incl. checklistKey, is the cache key)", {
   d <- tempfile("gkfc_"); dir.create(d); on.exit(unlink(d, recursive = TRUE), add = TRUE)
+  local_mocked_bindings(taxaid_col_release = function() list(key = "316165", alias = "COL26.8 XR", version = "2026-08-26",
+                                                             doi = "10.48580/dgyy9"), .package = "TaxaTools") # offline (S6b 4a writes it)
   local_mocked_bindings(name_backbone = function(...) {
     ck <- list(...)$checklistKey
     data.frame(usageKey = if (identical(ck, BB)) 4269L else "KV2G7", matchType = "EXACT", rank = "FAMILY", stringsAsFactors = FALSE)

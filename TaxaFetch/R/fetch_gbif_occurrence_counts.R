@@ -138,7 +138,10 @@ fetch_gbif_occurrence_counts <- function(keys,
     cache_path <- file.path(cache_dir, paste0("gbif_counts_", .cache_hash(query), ".rds"))
     if (file.exists(cache_path)) {
       hit <- tryCatch(readRDS(cache_path), error = function(e) NULL)
-      if (!is.null(hit) && identical(attr(hit, "query"), query)) {
+      # provenance (S6b 4a): `query` holds the key TEXT only, which is the same under both taxonomies; a cache
+      # from another taxonomy or COL release (or with no record, read as Backbone) is a miss
+      if (!is.null(hit) && identical(attr(hit, "query"), query) &&
+          TaxaTools::taxaid_check_key_provenance(attr(hit, "key_provenance"), "fetch_gbif_occurrence_counts cache", "cache", taxonomy)) {
         message(sprintf(
           "fetch_gbif_occurrence_counts: cached band counts from %s (clear %s to refetch).",
           format(attr(hit, "fetched_at")), basename(cache_path)
@@ -227,6 +230,7 @@ fetch_gbif_occurrence_counts <- function(keys,
   attr(out, "total_records") <- sum(out$n)
   attr(out, "timing") <- as.numeric(difftime(Sys.time(), t0, units = "secs"))
   attr(out, "fetched_at") <- Sys.time()
+  attr(out, "key_provenance") <- TaxaTools::taxaid_key_provenance(taxonomy)
   if (!is.null(cache_path)) saveRDS(out, cache_path)
   message(sprintf(
     "fetch_gbif_occurrence_counts: %d species, %s species-level records, %d bands, %d requests (%d name lookups) in %.1f s.",

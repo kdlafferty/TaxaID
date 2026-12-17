@@ -1,6 +1,24 @@
 # TaxaTools 1.0.0
 
 * First public release.
+* GBIF taxon keys carry their provenance across files. New exports
+  `taxaid_key_provenance()`, `taxaid_check_key_provenance()`,
+  `taxaid_save_keys()` and `taxaid_read_keys()`: every TaxaID writer of keys
+  records the taxonomy (and, under the Catalogue of Life, the release GBIF
+  serves), and every reader checks it. Keys from another taxonomy stop (class
+  `taxaid_gbif_key_wrong_taxonomy`); keys from another Catalogue of Life
+  release warn (class `taxaid_gbif_key_release_changed`). Stored GBIF answers
+  a rerun must reuse (name matches, downloads, verdicts, map tiles) are
+  "snapshots": another taxonomy is a miss, but another Catalogue of Life
+  release warns once per session and the stored copy is used, so a rerun after
+  GBIF's monthly COL update reuses its downloads. Other caches miss on either.
+  When the release cannot be looked up (offline), keys and snapshots are used
+  with a warning (class `taxaid_col_release_unverified`). A file with no record (written before this release, e.g. by
+  `saveRDS(valid_keys)`) is read as GBIF Backbone keys, so under the Catalogue
+  of Life it stops: a four-digit Backbone family key looks like a Catalogue of
+  Life id, and only the record tells them apart. Keys typed by hand are checked
+  for shape only; under the Catalogue of Life they are the user's own
+  assertion. `census_genus_species()` output carries `attr(, "key_provenance")`.
 * Under the Catalogue of Life taxonomy (`options(TaxaID.gbif_taxonomy =
   taxaid_gbif_taxonomy("col"))`), child taxa (`census_genus_species()`) and
   common names (`scientific_to_common()`) are read from ChecklistBank, from the

@@ -56,6 +56,9 @@ species names per genus.}
 
 The complete species list across all queried taxa is available as
 \code{attr(result, "all_species")} (a flat character vector).
+\code{attr(result, "key_provenance")} records the taxonomy (and, under the
+Catalogue of Life, the release) the keys and species lists came from; see
+\code{\link[=taxaid_key_provenance]{taxaid_key_provenance()}}.
 }
 \description{
 Queries the GBIF backbone taxonomy to enumerate all described species within
