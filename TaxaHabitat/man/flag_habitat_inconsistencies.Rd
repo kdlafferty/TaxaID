@@ -16,7 +16,8 @@ flag_habitat_inconsistencies(
   resolution = 4L,
   verbose = TRUE,
   habitat_scheme = NULL,
-  zones = NULL
+  zones = NULL,
+  habitat_tree = NULL
 )
 }
 \arguments{
@@ -73,6 +74,18 @@ GEBCO call (compute it once and reuse it). Compute zones on the SAME
 occurrence data: GEBCO and Natural Earth are fetched for the bounding box of
 the points given, so zones computed on a different point set can differ
 slightly (resolution, bbox edges). \code{NULL} (default) computes it.}
+
+\item{habitat_tree}{Optional \code{\link{habitat_tree}} (or a flat scheme, converted
+with \code{\link{as_habitat_tree}}). \code{main_habitat} values are then node ids,
+and each point's realm is the tree's (no name matching); a value not in the tree is
+skipped and named. Two checks are added, both conservative. The DEPTH check is
+flag-only: a \code{marine.deep*} node at a coastal or shelf point, or a
+\code{*.intertidal*} / \code{estuarine*} node at a deep point (\code{marine_deep} or
+\code{marine_abyssal}, i.e. deeper than \code{depth_neritic_m}), is
+\code{"questionable"}, never \code{"unlikely"}. A \code{marine.shallow.water}
+(coastal pelagic) node at a deep point is deliberately NOT flagged: pelagic fishes
+range offshore. FRESHWATER IN WATER is report-only: a freshwater-realm point in an
+ocean zone stays \code{"likely"} and is counted in the verification message.}
 }
 \value{
 The input \code{occurrence_data} dataframe with six additional columns:

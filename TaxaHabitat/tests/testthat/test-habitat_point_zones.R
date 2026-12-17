@@ -61,7 +61,8 @@ test_that("zones = (precomputed) makes NO geography call and gives the same outp
   .zfix_mock_dead()
   b <- flag_habitat_inconsistencies(.zfix_points(), verbose = FALSE, zones = z)
   expect_identical(b, a)
-  expect_identical(names(formals(flag_habitat_inconsistencies))[length(formals(flag_habitat_inconsistencies))], "zones")   # new arg LAST
+  # step 2 added `zones` LAST; step 3 then added `habitat_tree` after it (order pinned in test-flag_habitat_inconsistencies_tree.R)
+  expect_identical(utils::tail(names(formals(flag_habitat_inconsistencies)), 2L), c("zones", "habitat_tree"))
 })
 
 test_that("PIN: the refactored flagger's output equals the pre-refactor flagger's (a9881d36) on a fixture hitting EVERY flag path", {

@@ -91,6 +91,17 @@
 #'   occurrence data: GEBCO and Natural Earth are fetched for the bounding box of
 #'   the points given, so zones computed on a different point set can differ
 #'   slightly (resolution, bbox edges). \code{NULL} (default) computes it.
+#' @param habitat_tree Optional \code{\link{habitat_tree}} (or a flat scheme, converted
+#'   with \code{\link{as_habitat_tree}}). \code{main_habitat} values are then node ids,
+#'   and each point's realm is the tree's (no name matching); a value not in the tree is
+#'   skipped and named. Two checks are added, both conservative. The DEPTH check is
+#'   flag-only: a \code{marine.deep*} node at a coastal or shelf point, or a
+#'   \code{*.intertidal*} / \code{estuarine*} node at a deep point (\code{marine_deep} or
+#'   \code{marine_abyssal}, i.e. deeper than \code{depth_neritic_m}), is
+#'   \code{"questionable"}, never \code{"unlikely"}. A \code{marine.shallow.water}
+#'   (coastal pelagic) node at a deep point is deliberately NOT flagged: pelagic fishes
+#'   range offshore. FRESHWATER IN WATER is report-only: a freshwater-realm point in an
+#'   ocean zone stays \code{"likely"} and is counted in the verification message.
 #'
 #' @return The input \code{occurrence_data} dataframe with six additional columns:
 #' \describe{
@@ -156,7 +167,8 @@ flag_habitat_inconsistencies <- function(
   resolution = 4L,
   verbose = TRUE,
   habitat_scheme = NULL,
-  zones = NULL
+  zones = NULL,
+  habitat_tree = NULL
 ) {
   # --------------------------------------------------------------------------
   # 0. Validate inputs
@@ -343,7 +355,15 @@ flag_habitat_inconsistencies <- function(
     "unknown"
   }
 
-  pts_unique$habitat_realm <- vapply(pts_unique$habitat, .realm, character(1L))
+  if (is.null(habitat_tree)) {
+    pts_unique$habitat_realm <- vapply(pts_unique$habitat, .realm, character(1L))
+  } else {
+    # step 3: with a tree, main_habitat is a node id and its realm is the tree's (no name matching); a node not in the tree is
+    # "unknown" (skipped, named in its reason and in the verification message)
+    habitat_tree <- as_habitat_tree(habitat_tree)
+    .tr <- habitat_tree$realm[match(as.character(pts_unique$habitat), habitat_tree$node_id)]
+    pts_unique$habitat_realm <- ifelse(is.na(.tr), "unknown", .tr)
+  }
 
   # --------------------------------------------------------------------------
   # 7b. Report what will NOT be spatially verified.
@@ -389,6 +409,16 @@ flag_habitat_inconsistencies <- function(
     }
   }
 
+  # step 3 (tree path): freshwater in water is REPORT-ONLY -- counted and listed here, flag left "likely"
+  if (!is.null(habitat_tree)) {
+    .fw_sea <- pts_unique$habitat_realm == "freshwater" & pts_unique$physical_zone %in% c("marine_shallow", "marine_deep", "marine_abyssal")
+    if (any(.fw_sea) && isTRUE(verbose)) {
+      .tf <- sort(table(pts_unique$habitat[.fw_sea]), decreasing = TRUE)
+      message(sprintf("  %d freshwater point(s) lie in ocean zones (reported, not flagged): %s", sum(.fw_sea),
+                      paste(sprintf("%s %d", names(.tf), as.integer(.tf)), collapse = ", ")))
+    }
+  }
+
   # --------------------------------------------------------------------------
   # 8. Flag each point
   # --------------------------------------------------------------------------
@@ -402,7 +432,7 @@ flag_habitat_inconsistencies <- function(
       if (realm == "unknown") {
         return(list(
           flag   = "likely",
-          reason = sprintf("habitat '%s' not found in habitat scheme -- skipped", hab)
+          reason = sprintf("habitat '%s' not found in habitat %s -- skipped", hab, if (is.null(habitat_tree)) "scheme" else "tree")
         ))
       }
 
@@ -416,6 +446,17 @@ flag_habitat_inconsistencies <- function(
               hab, dist_km, elev
             )
           ))
+        }
+        # step 3 (tree path): DEPTH check, flag-only -- never "unlikely" (GEBCO cannot resolve nearshore depth; see habitat_point_zones)
+        if (!is.null(habitat_tree)) {
+          if (startsWith(hab, "marine.deep") && zone %in% c("coastal", "marine_shallow")) {
+            return(list(flag = "questionable", reason = sprintf(
+              "depth: deep-water habitat '%s' at a %s point (%.2f km from coast) -- verify", hab, gsub("_", " ", zone), dist_km)))
+          }
+          if ((grepl("\\.intertidal(\\.|$)", hab) || startsWith(hab, "estuarine")) && zone %in% c("marine_deep", "marine_abyssal")) {
+            return(list(flag = "questionable", reason = sprintf(
+              "depth: shoreline/estuarine habitat '%s' at a %s point (depth %.0f m) -- verify", hab, gsub("_", " ", zone), abs(elev))))
+          }
         }
         if (zone == "coastal") {
           if (marine_questionable_km > 0 && dist_km <= marine_questionable_km) {
@@ -495,7 +536,7 @@ flag_habitat_inconsistencies <- function(
   }
 
   pts_join <- pts_unique[, c(
-    "lon", "lat",
+    "lon", "lat", "habitat",
     "elevation_m", "dist_to_coast_km",
     "spatial_flag", "spatial_flag_reason",
     "physical_zone", "in_coastal_buffer"   # step 2: returned (they were computed and dropped)
@@ -503,14 +544,19 @@ flag_habitat_inconsistencies <- function(
 
   occurrence_data$._lon_ <- occurrence_data[[lon_col]]
   occurrence_data$._lat_ <- occurrence_data[[lat_col]]
+  occurrence_data$._hab_ <- as.character(occurrence_data[[habitat_col]])
+  pts_join$habitat <- as.character(pts_join$habitat)
 
+  # step 3 FIX: flags are computed per (lon, lat, habitat), so they are joined back on all three. Joining on (lon, lat) alone gave a
+  # location carrying two habitats one row per habitat-flag pair (rows multiplied, flags crossed; found by the step-2 pin, 13 -> 29).
   occurrence_data <- dplyr::left_join(
     occurrence_data, pts_join,
-    by = c("._lon_" = "lon", "._lat_" = "lat")
+    by = c("._lon_" = "lon", "._lat_" = "lat", "._hab_" = "habitat")
   )
 
   occurrence_data$._lon_ <- NULL
   occurrence_data$._lat_ <- NULL
+  occurrence_data$._hab_ <- NULL
 
   # Rows excluded from flagging (NA habitat or NA coordinates) receive a
   # explicit flag rather than NA, so downstream functions see only valid values.
