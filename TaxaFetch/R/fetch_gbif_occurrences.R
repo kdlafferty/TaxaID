@@ -465,6 +465,13 @@ fetch_gbif_occurrences <- function(keys,
   }
 
   .fetch_one_key <- function(key) {
+    # S6b search-path fix: under a non-Backbone session the search JSON's top-level keys and names are the BACKBONE's (the
+    # session checklist's are only in classifications[<checklist>], which rgbif drops), so the JSON is read here instead and
+    # keys + names come from the session checklist. The Backbone path below (rgbif) is unchanged.
+    if (!identical(taxonomy, .gbif_backbone_checklist())) {
+      return(.gbif_search_checklist(key, geometry = geometry, year_range = year_range, limit = limit,
+                                    exclude_absent = exclude_absent, taxonomy = taxonomy))
+    }
     # occ_search, not occ_data: occ_data has no checklistKey in rgbif 3.8.5 or 3.9.0 (read 12-16), and
     # GBIF reads a key against the Backbone unless told otherwise, so a Catalogue of Life key would
     # silently match nothing. occ_search returns the same records and the same $data columns except
@@ -593,4 +600,88 @@ fetch_gbif_occurrences <- function(keys,
     if (any(drop)) res$data <- res$data[, !drop, drop = FALSE]
   }
   res
+}
+
+
+# ---- S6b: occurrence search under a non-Backbone checklist ---------------------------------------------------------------
+.GBIF_OCC_SEARCH <- "https://api.gbif.org/v1/occurrence/search"
+
+#' One GET of GBIF's occurrence search (the single network point of the checklist search path; mocked in tests). A non-200
+#' answer is an error whose message carries the HTTP status, so .fetch_chunk's 429/503 retry logic applies unchanged.
+#' @noRd
+.gbif_search_get <- function(url, timeout = 60) {
+  resp <- httr2::request(url) |> httr2::req_timeout(timeout) |> httr2::req_error(is_error = function(r) FALSE) |>
+    httr2::req_user_agent("TaxaID (https://github.com/DOI-USGS/TaxaID)") |> httr2::req_perform()
+  st <- httr2::resp_status(resp)
+  if (st != 200L) stop(sprintf("GBIF occurrence search returned HTTP %d (%s)", st, substr(url, 1L, 120L)), call. = FALSE)
+  httr2::resp_body_json(resp, simplifyVector = FALSE)   # httr2 is imported; jsonlite is only suggested
+}
+
+# top-level search fields that carry the BACKBONE's taxonomy: replaced from the session checklist's classification
+.GBIF_SEARCH_BB_FIELDS <- c("taxonKey", "acceptedTaxonKey", "kingdomKey", "phylumKey", "classKey", "orderKey", "familyKey", "genusKey",
+                            "subgenusKey", "speciesKey", "kingdom", "phylum", "class", "order", "family", "genus", "subgenus", "species",
+                            "scientificName", "acceptedScientificName", "taxonRank", "taxonomicStatus", "genericName", "specificEpithet",
+                            "infraspecificEpithet", "scientificNameAuthorship", "iucnRedListCategory")
+.GBIF_SEARCH_RANKS <- c(kingdom = "KINGDOM", phylum = "PHYLUM", class = "CLASS", order = "ORDER", family = "FAMILY", genus = "GENUS",
+                        species = "SPECIES")
+
+#' One search record as a one-row data frame: its scalar fields (minus the Backbone taxonomy fields, person and raw-DNA fields,
+#' and verbatim URI-named fields), issues joined with ";" (full GBIF codes, as in a DWCA download), and the taxonomy (keys AND
+#' names) from classifications[[taxonomy]]: usage -> taxonKey/scientificName/taxonRank, acceptedUsage -> acceptedTaxonKey,
+#' each Linnaean rank of the classification -> <rank> and <rank>Key. A record without that block keeps NA taxonomy.
+#' @noRd
+.gbif_search_row <- function(r, taxonomy) {
+  drop <- c(.GBIF_SEARCH_BB_FIELDS, "classifications", "issues")
+  keep <- names(r)[vapply(r, function(v) !is.null(v) && !is.list(v) && length(v) == 1L, logical(1))]
+  keep <- keep[!keep %in% drop & !grepl("[:/]", keep) &
+               !grepl("^(recordedBy|identifiedBy|rightsHolder|creator)|nucleotideSequence|dnaSequenceID|[Ee]mail", keep)]
+  row <- lapply(r[keep], function(v) v)
+  if (!"gbifID" %in% names(row) && !is.null(r$key)) row$gbifID <- as.character(r$key)
+  row$issues <- if (length(r$issues)) paste(unlist(r$issues), collapse = ";") else NA_character_
+  cls <- r$classifications[[taxonomy]]
+  u <- cls$usage; a <- cls$acceptedUsage %||% u
+  row$taxonKey <- u$key %||% NA_character_; row$acceptedTaxonKey <- a$key %||% NA_character_
+  row$scientificName <- u$name %||% NA_character_; row$acceptedScientificName <- a$name %||% NA_character_
+  row$taxonRank <- u$rank %||% NA_character_; row$taxonomicStatus <- cls$taxonomicStatus %||% NA_character_
+  row$genericName <- u$genericName %||% NA_character_; row$specificEpithet <- u$specificEpithet %||% NA_character_
+  row$infraspecificEpithet <- u$infraspecificEpithet %||% NA_character_; row$scientificNameAuthorship <- u$authorship %||% NA_character_
+  ranks <- vapply(cls$classification %||% list(), function(e) as.character(e$rank %||% NA), character(1))
+  for (rk in names(.GBIF_SEARCH_RANKS)) {
+    i <- match(.GBIF_SEARCH_RANKS[[rk]], ranks)
+    row[[rk]] <- if (is.na(i)) NA_character_ else as.character(cls$classification[[i]]$name)
+    row[[paste0(rk, "Key")]] <- if (is.na(i)) NA_character_ else as.character(cls$classification[[i]]$key)
+  }
+  row$gbifID <- as.character(row$gbifID)
+  as.data.frame(row, stringsAsFactors = FALSE, check.names = FALSE)
+}
+
+#' Occurrence search for ONE key under a non-Backbone checklist, read from GBIF's JSON (pages of page_size by offset until
+#' endOfRecords, `limit` reached, or GBIF's 100,000-record offset ceiling, which is reported). Returns list(data, meta) in the
+#' shape of rgbif::occ_search's, with the session checklist's keys and names at the top level.
+#' @noRd
+.gbif_search_checklist <- function(key, geometry, year_range, limit, exclude_absent, taxonomy, page_size = 300L) {
+  n_want <- if (is.null(limit) || !is.finite(limit)) Inf else as.numeric(limit)
+  q0 <- c(taxonKey = key, checklistKey = taxonomy, hasCoordinate = "true",
+          occurrenceStatus = if (isTRUE(exclude_absent)) "PRESENT" else NULL,
+          year = if (!is.null(year_range)) year_range else NULL,
+          geometry = if (!is.null(geometry)) geometry else NULL)
+  rows <- list(); offset <- 0; count <- NA_integer_
+  repeat {
+    page <- min(page_size, n_want - offset)
+    if (page <= 0) break
+    if (offset >= 100000) {
+      warning(sprintf("fetch_gbif_occurrences: key %s: GBIF's search stops at 100,000 records (offset limit); %s more exist. Use the download backend.",
+                      key, format(count - offset, big.mark = ",")), call. = FALSE)
+      break
+    }
+    q <- c(q0, limit = as.character(page), offset = format(offset, scientific = FALSE))
+    url <- paste0(.GBIF_OCC_SEARCH, "?", paste(names(q), vapply(q, utils::URLencode, character(1), reserved = TRUE), sep = "=", collapse = "&"))
+    js <- .gbif_search_get(url)
+    count <- as.integer(js$count %||% NA)
+    res <- js$results %||% list()
+    if (length(res)) rows[[length(rows) + 1L]] <- dplyr::bind_rows(lapply(res, .gbif_search_row, taxonomy = taxonomy))
+    offset <- offset + length(res)
+    if (isTRUE(js$endOfRecords) || !length(res)) break
+  }
+  list(data = if (length(rows)) dplyr::bind_rows(rows) else NULL, meta = list(count = count))
 }

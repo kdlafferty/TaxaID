@@ -44,14 +44,23 @@ test_that("name-match cache (snapshot): another COL release is USED with a warni
   expect_identical(out$usageKey, "4269")
 })
 
+# S6b search-path fix: under COL the per-key fetch reads GBIF's search JSON (.gbif_search_get), not rgbif::occ_search; this
+# fake answers one record per requested key, filed under that key in the COL classification
+.fake_col_search <- function(seen = NULL) function(url, ...) {
+  q <- utils::URLdecode(url); key <- sub(".*[?&]taxonKey=([^&]+).*", "\\1", q); ck <- sub(".*[?&]checklistKey=([^&]+).*", "\\1", q)
+  if (!is.null(seen)) { seen$key <- key; seen$ck <- ck; seen$keys <- c(seen$keys, key) }
+  rec <- list(key = 1, gbifID = "1", decimalLatitude = 0.5, decimalLongitude = 0.5, taxonKey = 2333923L,
+              classifications = stats::setNames(list(list(usage = list(key = key, name = "X y", rank = "SPECIES"),
+                                                           classification = list(list(key = key, name = "X y", rank = "SPECIES")))), ck))
+  list(count = 1L, endOfRecords = TRUE, results = list(rec))
+}
+
 test_that("fetch checkpoint: written with provenance; a checkpoint from another taxonomy (or none, under COL) is ignored", {
   d <- tempfile("ckpt_"); dir.create(d); on.exit(unlink(d, recursive = TRUE), add = TRUE)
   local_mocked_bindings(taxaid_col_release = function() R8, .package = "TaxaTools")
   seen <- new.env(); seen$keys <- character(0)
-  local_mocked_bindings(occ_search = function(...) {
-    a <- list(...); seen$keys <- c(seen$keys, a$taxonKey)
-    list(data = data.frame(taxonKey = a$taxonKey, decimalLatitude = 0.5, decimalLongitude = 0.5))
-  }, .package = "rgbif")
+  local_mocked_bindings(.gbif_search_get = .fake_col_search(seen))   # search-path fix: COL reads the search JSON
+  local_mocked_bindings(occ_search = function(...) stop("rgbif occ_search must not be used under COL"), .package = "rgbif")
   op <- options(TaxaID.gbif_taxonomy = COL); on.exit(options(op), add = TRUE, after = FALSE)
   keys <- c("4269", "KV2G7")
   path <- TaxaFetch:::.gbif_checkpoint_path(d, keys, WKT, TaxaFetch:::.gbif_default_year_range(), 10000L)

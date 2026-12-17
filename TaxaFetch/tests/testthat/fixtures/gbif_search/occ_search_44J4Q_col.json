@@ -1,0 +1,1620 @@
+{
+ "count": 31609,
+ "endOfRecords": false,
+ "facets": [],
+ "limit": 5,
+ "offset": 0,
+ "results": [
+  {
+   "acceptedScientificName": "Mugil curema Valenciennes, 1836",
+   "acceptedTaxonKey": 2400641,
+   "basisOfRecord": "HUMAN_OBSERVATION",
+   "catalogNumber": "335751190",
+   "classifications": {
+    "7ddf754f-d193-4cc9-b351-99906754a03b": {
+     "acceptedUsage": {
+      "authorship": "Valenciennes, 1836",
+      "code": "ZOOLOGICAL",
+      "formattedName": "<i>Mugil</i> <i>curema</i> Valenciennes, 1836",
+      "genericName": "Mugil",
+      "key": "44J4Q",
+      "name": "Mugil curema Valenciennes, 1836",
+      "rank": "SPECIES",
+      "specificEpithet": "curema"
+     },
+     "classification": [
+      {
+       "key": "CS5HF",
+       "name": "Eukaryota",
+       "rank": "DOMAIN"
+      },
+      {
+       "key": "N",
+       "name": "Animalia",
+       "rank": "KINGDOM"
+      },
+      {
+       "key": "CH2",
+       "name": "Chordata",
+       "rank": "PHYLUM"
+      },
+      {
+       "key": "8V4V3",
+       "name": "Vertebrata",
+       "rank": "SUBPHYLUM"
+      },
+      {
+       "key": "8V4V5",
+       "name": "Gnathostomata",
+       "rank": "INFRAPHYLUM"
+      },
+      {
+       "key": "8VVWB",
+       "name": "Osteichthyes",
+       "rank": "PARVPHYLUM"
+      },
+      {
+       "key": "8VR36",
+       "name": "Actinopterygii",
+       "rank": "GIGACLASS"
+      },
+      {
+       "key": "KTWM8",
+       "name": "Actinopteri",
+       "rank": "SUPERCLASS"
+      },
+      {
+       "key": "8V4VD",
+       "name": "Teleostei",
+       "rank": "CLASS"
+      },
+      {
+       "key": "3LB",
+       "name": "Mugiliformes",
+       "rank": "ORDER"
+      },
+      {
+       "key": "KVH3R",
+       "name": "Mugilidae",
+       "rank": "FAMILY"
+      },
+      {
+       "key": "KVKFM",
+       "name": "Mugil",
+       "rank": "GENUS"
+      },
+      {
+       "key": "44J4Q",
+       "name": "Mugil curema",
+       "rank": "SPECIES"
+      }
+     ],
+     "environments": [],
+     "issues": [
+      "TAXON_ID_NOT_FOUND"
+     ],
+     "iucnRedListCategoryCode": "LC",
+     "taxonomicStatus": "ACCEPTED",
+     "usage": {
+      "authorship": "Valenciennes, 1836",
+      "code": "ZOOLOGICAL",
+      "formattedName": "<i>Mugil</i> <i>curema</i> Valenciennes, 1836",
+      "genericName": "Mugil",
+      "key": "44J4Q",
+      "name": "Mugil curema Valenciennes, 1836",
+      "rank": "SPECIES",
+      "specificEpithet": "curema"
+     }
+    },
+    "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c": {
+     "acceptedUsage": {
+      "authorship": "Valenciennes, 1836",
+      "code": "ZOOLOGICAL",
+      "formattedName": "<i>Mugil</i> <i>curema</i> Valenciennes, 1836",
+      "genericName": "Mugil",
+      "key": "2400641",
+      "name": "Mugil curema Valenciennes, 1836",
+      "rank": "SPECIES",
+      "specificEpithet": "curema"
+     },
+     "classification": [
+      {
+       "key": "1",
+       "name": "Animalia",
+       "rank": "KINGDOM"
+      },
+      {
+       "key": "44",
+       "name": "Chordata",
+       "rank": "PHYLUM"
+      },
+      {
+       "key": "1067",
+       "name": "Mugiliformes",
+       "rank": "ORDER"
+      },
+      {
+       "key": "8473",
+       "name": "Mugilidae",
+       "rank": "FAMILY"
+      },
+      {
+       "key": "7822511",
+       "name": "Mugil",
+       "rank": "GENUS"
+      },
+      {
+       "key": "2400641",
+       "name": "Mugil curema",
+       "rank": "SPECIES"
+      }
+     ],
+     "environments": [],
+     "issues": [
+      "TAXON_ID_NOT_FOUND"
+     ],
+     "iucnRedListCategoryCode": "LC",
+     "taxonomicStatus": "ACCEPTED",
+     "usage": {
+      "authorship": "Valenciennes, 1836",
+      "code": "ZOOLOGICAL",
+      "formattedName": "<i>Mugil</i> <i>curema</i> Valenciennes, 1836",
+      "genericName": "Mugil",
+      "key": "2400641",
+      "name": "Mugil curema Valenciennes, 1836",
+      "rank": "SPECIES",
+      "specificEpithet": "curema"
+     }
+    }
+   },
+   "collectionCode": "Observations",
+   "continent": "SOUTH_AMERICA",
+   "coordinateUncertaintyInMeters": 977.0,
+   "country": "Ecuador",
+   "countryCode": "EC",
+   "crawlId": 619,
+   "datasetCategory": [
+    "CitizenScience"
+   ],
+   "datasetKey": "50c9509d-22c7-4a22-a47d-8c48425ef4a7",
+   "datasetName": "iNaturalist research-grade observations",
+   "dateIdentified": "2026-01-22T20:56:05",
+   "day": 17,
+   "decimalLatitude": -1.032623,
+   "decimalLongitude": -91.148717,
+   "endDayOfYear": 17,
+   "eventDate": "2026-01-17T13:31",
+   "eventTime": "13:31:00-06:00",
+   "extensions": {
+    "http://rs.gbif.org/terms/1.0/Multimedia": [
+     {
+      "http://purl.org/dc/terms/created": "2026-01-17T19:31:00Z",
+      "http://purl.org/dc/terms/creator": "patrickobrien3",
+      "http://purl.org/dc/terms/format": "image/jpeg",
+      "http://purl.org/dc/terms/identifier": "https://inaturalist-open-data.s3.amazonaws.com/photos/610000436/original.jpg",
+      "http://purl.org/dc/terms/license": "https://creativecommons.org/licenses/by-nc/4.0/",
+      "http://purl.org/dc/terms/publisher": "iNaturalist",
+      "http://purl.org/dc/terms/references": "https://www.inaturalist.org/photos/610000436",
+      "http://purl.org/dc/terms/rightsHolder": "patrickobrien3",
+      "http://purl.org/dc/terms/type": "StillImage",
+      "http://rs.tdwg.org/dwc/terms/catalogNumber": "610000436"
+     }
+    ]
+   },
+   "facts": [],
+   "family": "Mugilidae",
+   "familyKey": 8473,
+   "gadm": {
+    "level0": {
+     "gid": "ECU",
+     "name": "Ecuador"
+    },
+    "level1": {
+     "gid": "ECU.9_1",
+     "name": "Galápagos"
+    },
+    "level2": {
+     "gid": "ECU.9.1_1",
+     "name": "Isabela"
+    },
+    "level3": {
+     "gid": "ECU.9.1.2_1",
+     "name": "Tomas De Berlanga (Santo Tomas)"
+    }
+   },
+   "gbifID": "6130096156",
+   "gbifRegion": "LATIN_AMERICA",
+   "genericName": "Mugil",
+   "genus": "Mugil",
+   "genusKey": 7822511,
+   "geodeticDatum": "WGS84",
+   "hostingOrganizationKey": "28eb1a3f-1c15-4a95-931a-4af90ecb574d",
+   "http://unknown.org/captive_cultivated": "wild",
+   "http://unknown.org/nick": "patrickobrien3",
+   "identificationID": "753359590",
+   "identifier": "335751190",
+   "identifiers": [
+    {
+     "identifier": "335751190"
+    }
+   ],
+   "installationKey": "997448a8-f762-11e1-a439-00145eb45e9a",
+   "institutionCode": "iNaturalist",
+   "isInCluster": false,
+   "isSequenced": false,
+   "issues": [
+    "COORDINATE_ROUNDED",
+    "CONTINENT_DERIVED_FROM_COORDINATES",
+    "TAXON_ID_NOT_FOUND"
+   ],
+   "iucnRedListCategory": "LC",
+   "key": 6130096156,
+   "kingdom": "Animalia",
+   "kingdomKey": 1,
+   "lastCrawled": "2026-12-10T17:08:57.569+00:00",
+   "lastInterpreted": "2026-12-11T06:38:38.705+00:00",
+   "lastParsed": "2026-12-11T06:38:38.705+00:00",
+   "license": "http://creativecommons.org/licenses/by-nc/4.0/legalcode",
+   "media": [
+    {
+     "created": "2026-01-17T19:31:00.000+00:00",
+     "format": "image/jpeg",
+     "identifier": "https://inaturalist-open-data.s3.amazonaws.com/photos/610000436/original.jpg",
+     "license": "http://creativecommons.org/licenses/by-nc/4.0/",
+     "publisher": "iNaturalist",
+     "references": "https://www.inaturalist.org/photos/610000436",
+     "type": "StillImage"
+    }
+   ],
+   "modified": "2026-01-28T22:39:06.000+00:00",
+   "month": 1,
+   "occurrenceID": "https://www.inaturalist.org/observations/335751190",
+   "occurrenceRemarks": "Exploration of Snorkeling at the Tuneles and accompanying areas that were arranged by the tour. Full footage coming soon on earliest observation of this batch as the same with my other uploads from today,",
+   "occurrenceStatus": "DETECTED",
+   "order": "Mugiliformes",
+   "orderKey": 1067,
+   "phylum": "Chordata",
+   "phylumKey": 44,
+   "protocol": "DWC_ARCHIVE",
+   "publishedByGbifRegion": "NORTH_AMERICA",
+   "publishingCountry": "US",
+   "publishingOrgKey": "28eb1a3f-1c15-4a95-931a-4af90ecb574d",
+   "references": "https://www.inaturalist.org/observations/335751190",
+   "relations": [],
+   "scientificName": "Mugil curema Valenciennes, 1836",
+   "scientificNameAuthorship": "Valenciennes, 1836",
+   "species": "Mugil curema",
+   "speciesKey": 2400641,
+   "specificEpithet": "curema",
+   "startDayOfYear": 17,
+   "stateProvince": "Galápagos",
+   "taxonID": "179537",
+   "taxonKey": 2400641,
+   "taxonRank": "SPECIES",
+   "taxonomicStatus": "ACCEPTED",
+   "verbatimEventDate": "2026/01/17 1:31 PM",
+   "verbatimLocality": "Isabela, Ecuador",
+   "year": 2026
+  },
+  {
+   "acceptedScientificName": "Mugil curema Valenciennes, 1836",
+   "acceptedTaxonKey": 2400641,
+   "basisOfRecord": "HUMAN_OBSERVATION",
+   "catalogNumber": "335827701",
+   "classifications": {
+    "7ddf754f-d193-4cc9-b351-99906754a03b": {
+     "acceptedUsage": {
+      "authorship": "Valenciennes, 1836",
+      "code": "ZOOLOGICAL",
+      "formattedName": "<i>Mugil</i> <i>curema</i> Valenciennes, 1836",
+      "genericName": "Mugil",
+      "key": "44J4Q",
+      "name": "Mugil curema Valenciennes, 1836",
+      "rank": "SPECIES",
+      "specificEpithet": "curema"
+     },
+     "classification": [
+      {
+       "key": "CS5HF",
+       "name": "Eukaryota",
+       "rank": "DOMAIN"
+      },
+      {
+       "key": "N",
+       "name": "Animalia",
+       "rank": "KINGDOM"
+      },
+      {
+       "key": "CH2",
+       "name": "Chordata",
+       "rank": "PHYLUM"
+      },
+      {
+       "key": "8V4V3",
+       "name": "Vertebrata",
+       "rank": "SUBPHYLUM"
+      },
+      {
+       "key": "8V4V5",
+       "name": "Gnathostomata",
+       "rank": "INFRAPHYLUM"
+      },
+      {
+       "key": "8VVWB",
+       "name": "Osteichthyes",
+       "rank": "PARVPHYLUM"
+      },
+      {
+       "key": "8VR36",
+       "name": "Actinopterygii",
+       "rank": "GIGACLASS"
+      },
+      {
+       "key": "KTWM8",
+       "name": "Actinopteri",
+       "rank": "SUPERCLASS"
+      },
+      {
+       "key": "8V4VD",
+       "name": "Teleostei",
+       "rank": "CLASS"
+      },
+      {
+       "key": "3LB",
+       "name": "Mugiliformes",
+       "rank": "ORDER"
+      },
+      {
+       "key": "KVH3R",
+       "name": "Mugilidae",
+       "rank": "FAMILY"
+      },
+      {
+       "key": "KVKFM",
+       "name": "Mugil",
+       "rank": "GENUS"
+      },
+      {
+       "key": "44J4Q",
+       "name": "Mugil curema",
+       "rank": "SPECIES"
+      }
+     ],
+     "environments": [],
+     "issues": [
+      "TAXON_ID_NOT_FOUND"
+     ],
+     "iucnRedListCategoryCode": "LC",
+     "taxonomicStatus": "ACCEPTED",
+     "usage": {
+      "authorship": "Valenciennes, 1836",
+      "code": "ZOOLOGICAL",
+      "formattedName": "<i>Mugil</i> <i>curema</i> Valenciennes, 1836",
+      "genericName": "Mugil",
+      "key": "44J4Q",
+      "name": "Mugil curema Valenciennes, 1836",
+      "rank": "SPECIES",
+      "specificEpithet": "curema"
+     }
+    },
+    "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c": {
+     "acceptedUsage": {
+      "authorship": "Valenciennes, 1836",
+      "code": "ZOOLOGICAL",
+      "formattedName": "<i>Mugil</i> <i>curema</i> Valenciennes, 1836",
+      "genericName": "Mugil",
+      "key": "2400641",
+      "name": "Mugil curema Valenciennes, 1836",
+      "rank": "SPECIES",
+      "specificEpithet": "curema"
+     },
+     "classification": [
+      {
+       "key": "1",
+       "name": "Animalia",
+       "rank": "KINGDOM"
+      },
+      {
+       "key": "44",
+       "name": "Chordata",
+       "rank": "PHYLUM"
+      },
+      {
+       "key": "1067",
+       "name": "Mugiliformes",
+       "rank": "ORDER"
+      },
+      {
+       "key": "8473",
+       "name": "Mugilidae",
+       "rank": "FAMILY"
+      },
+      {
+       "key": "7822511",
+       "name": "Mugil",
+       "rank": "GENUS"
+      },
+      {
+       "key": "2400641",
+       "name": "Mugil curema",
+       "rank": "SPECIES"
+      }
+     ],
+     "environments": [],
+     "issues": [
+      "TAXON_ID_NOT_FOUND"
+     ],
+     "iucnRedListCategoryCode": "LC",
+     "taxonomicStatus": "ACCEPTED",
+     "usage": {
+      "authorship": "Valenciennes, 1836",
+      "code": "ZOOLOGICAL",
+      "formattedName": "<i>Mugil</i> <i>curema</i> Valenciennes, 1836",
+      "genericName": "Mugil",
+      "key": "2400641",
+      "name": "Mugil curema Valenciennes, 1836",
+      "rank": "SPECIES",
+      "specificEpithet": "curema"
+     }
+    }
+   },
+   "collectionCode": "Observations",
+   "continent": "NORTH_AMERICA",
+   "coordinateUncertaintyInMeters": 67.0,
+   "country": "United States of America",
+   "countryCode": "US",
+   "crawlId": 619,
+   "datasetCategory": [
+    "CitizenScience"
+   ],
+   "datasetKey": "50c9509d-22c7-4a22-a47d-8c48425ef4a7",
+   "datasetName": "iNaturalist research-grade observations",
+   "dateIdentified": "2026-01-23T14:35:36",
+   "day": 22,
+   "decimalLatitude": 27.709404,
+   "decimalLongitude": -82.688841,
+   "endDayOfYear": 22,
+   "eventDate": "2026-01-22T14:10:38",
+   "eventTime": "14:10:38-05:00",
+   "extensions": {
+    "http://rs.gbif.org/terms/1.0/Multimedia": [
+     {
+      "http://purl.org/dc/terms/created": "2026-01-22T14:10:38-08:00",
+      "http://purl.org/dc/terms/creator": "bellaprice",
+      "http://purl.org/dc/terms/format": "image/jpeg",
+      "http://purl.org/dc/terms/identifier": "https://inaturalist-open-data.s3.amazonaws.com/photos/610159772/original.jpg",
+      "http://purl.org/dc/terms/license": "https://creativecommons.org/licenses/by-nc/4.0/",
+      "http://purl.org/dc/terms/publisher": "iNaturalist",
+      "http://purl.org/dc/terms/references": "https://www.inaturalist.org/photos/610159772",
+      "http://purl.org/dc/terms/rightsHolder": "bellaprice",
+      "http://purl.org/dc/terms/type": "StillImage",
+      "http://rs.tdwg.org/dwc/terms/catalogNumber": "610159772"
+     },
+     {
+      "http://purl.org/dc/terms/created": "2026-01-22T14:10:34-08:00",
+      "http://purl.org/dc/terms/creator": "bellaprice",
+      "http://purl.org/dc/terms/format": "image/jpeg",
+      "http://purl.org/dc/terms/identifier": "https://inaturalist-open-data.s3.amazonaws.com/photos/610159770/original.jpg",
+      "http://purl.org/dc/terms/license": "https://creativecommons.org/licenses/by-nc/4.0/",
+      "http://purl.org/dc/terms/publisher": "iNaturalist",
+      "http://purl.org/dc/terms/references": "https://www.inaturalist.org/photos/610159770",
+      "http://purl.org/dc/terms/rightsHolder": "bellaprice",
+      "http://purl.org/dc/terms/type": "StillImage",
+      "http://rs.tdwg.org/dwc/terms/catalogNumber": "610159770"
+     },
+     {
+      "http://purl.org/dc/terms/created": "2026-01-22T14:10:24-08:00",
+      "http://purl.org/dc/terms/creator": "bellaprice",
+      "http://purl.org/dc/terms/format": "image/jpeg",
+      "http://purl.org/dc/terms/identifier": "https://inaturalist-open-data.s3.amazonaws.com/photos/610159773/original.jpg",
+      "http://purl.org/dc/terms/license": "https://creativecommons.org/licenses/by-nc/4.0/",
+      "http://purl.org/dc/terms/publisher": "iNaturalist",
+      "http://purl.org/dc/terms/references": "https://www.inaturalist.org/photos/610159773",
+      "http://purl.org/dc/terms/rightsHolder": "bellaprice",
+      "http://purl.org/dc/terms/type": "StillImage",
+      "http://rs.tdwg.org/dwc/terms/catalogNumber": "610159773"
+     }
+    ]
+   },
+   "facts": [],
+   "family": "Mugilidae",
+   "familyKey": 8473,
+   "gadm": {
+    "level0": {
+     "gid": "USA",
+     "name": "United States"
+    },
+    "level1": {
+     "gid": "USA.10_1",
+     "name": "Florida"
+    },
+    "level2": {
+     "gid": "USA.10.52_1",
+     "name": "Pinellas"
+    }
+   },
+   "gbifID": "6130120186",
+   "gbifRegion": "NORTH_AMERICA",
+   "genericName": "Mugil",
+   "genus": "Mugil",
+   "genusKey": 7822511,
+   "geodeticDatum": "WGS84",
+   "hostingOrganizationKey": "28eb1a3f-1c15-4a95-931a-4af90ecb574d",
+   "http://unknown.org/captive_cultivated": "wild",
+   "http://unknown.org/nick": "bellaprice",
+   "identificationID": "753594516",
+   "identifier": "335827701",
+   "identifiers": [
+    {
+     "identifier": "335827701"
+    }
+   ],
+   "installationKey": "997448a8-f762-11e1-a439-00145eb45e9a",
+   "institutionCode": "iNaturalist",
+   "isInCluster": false,
+   "isSequenced": false,
+   "issues": [
+    "COORDINATE_ROUNDED",
+    "CONTINENT_DERIVED_FROM_COORDINATES",
+    "TAXON_ID_NOT_FOUND"
+   ],
+   "iucnRedListCategory": "LC",
+   "key": 6130120186,
+   "kingdom": "Animalia",
+   "kingdomKey": 1,
+   "lastCrawled": "2026-12-10T17:08:57.569+00:00",
+   "lastInterpreted": "2026-12-11T06:32:59.302+00:00",
+   "lastParsed": "2026-12-11T06:32:59.302+00:00",
+   "license": "http://creativecommons.org/licenses/by-nc/4.0/legalcode",
+   "media": [
+    {
+     "created": "2026-01-22T22:10:38.000+00:00",
+     "format": "image/jpeg",
+     "identifier": "https://inaturalist-open-data.s3.amazonaws.com/photos/610159772/original.jpg",
+     "license": "http://creativecommons.org/licenses/by-nc/4.0/",
+     "publisher": "iNaturalist",
+     "references": "https://www.inaturalist.org/photos/610159772",
+     "type": "StillImage"
+    },
+    {
+     "created": "2026-01-22T22:10:34.000+00:00",
+     "format": "image/jpeg",
+     "identifier": "https://inaturalist-open-data.s3.amazonaws.com/photos/610159770/original.jpg",
+     "license": "http://creativecommons.org/licenses/by-nc/4.0/",
+     "publisher": "iNaturalist",
+     "references": "https://www.inaturalist.org/photos/610159770",
+     "type": "StillImage"
+    },
+    {
+     "created": "2026-01-22T22:10:24.000+00:00",
+     "format": "image/jpeg",
+     "identifier": "https://inaturalist-open-data.s3.amazonaws.com/photos/610159773/original.jpg",
+     "license": "http://creativecommons.org/licenses/by-nc/4.0/",
+     "publisher": "iNaturalist",
+     "references": "https://www.inaturalist.org/photos/610159773",
+     "type": "StillImage"
+    }
+   ],
+   "modified": "2026-01-23T18:07:20.000+00:00",
+   "month": 1,
+   "occurrenceID": "https://www.inaturalist.org/observations/335827701",
+   "occurrenceStatus": "DETECTED",
+   "order": "Mugiliformes",
+   "orderKey": 1067,
+   "phylum": "Chordata",
+   "phylumKey": 44,
+   "protocol": "DWC_ARCHIVE",
+   "publishedByGbifRegion": "NORTH_AMERICA",
+   "publishingCountry": "US",
+   "publishingOrgKey": "28eb1a3f-1c15-4a95-931a-4af90ecb574d",
+   "references": "https://www.inaturalist.org/observations/335827701",
+   "relations": [],
+   "scientificName": "Mugil curema Valenciennes, 1836",
+   "scientificNameAuthorship": "Valenciennes, 1836",
+   "species": "Mugil curema",
+   "speciesKey": 2400641,
+   "specificEpithet": "curema",
+   "startDayOfYear": 22,
+   "stateProvince": "Florida",
+   "taxonID": "179537",
+   "taxonKey": 2400641,
+   "taxonRank": "SPECIES",
+   "taxonomicStatus": "ACCEPTED",
+   "verbatimEventDate": "2026-01-22 14:10:38",
+   "verbatimLocality": "Pinellas County, US-FL, US",
+   "year": 2026
+  },
+  {
+   "acceptedScientificName": "Mugil curema Valenciennes, 1836",
+   "acceptedTaxonKey": 2400641,
+   "basisOfRecord": "HUMAN_OBSERVATION",
+   "catalogNumber": "336102425",
+   "classifications": {
+    "7ddf754f-d193-4cc9-b351-99906754a03b": {
+     "acceptedUsage": {
+      "authorship": "Valenciennes, 1836",
+      "code": "ZOOLOGICAL",
+      "formattedName": "<i>Mugil</i> <i>curema</i> Valenciennes, 1836",
+      "genericName": "Mugil",
+      "key": "44J4Q",
+      "name": "Mugil curema Valenciennes, 1836",
+      "rank": "SPECIES",
+      "specificEpithet": "curema"
+     },
+     "classification": [
+      {
+       "key": "CS5HF",
+       "name": "Eukaryota",
+       "rank": "DOMAIN"
+      },
+      {
+       "key": "N",
+       "name": "Animalia",
+       "rank": "KINGDOM"
+      },
+      {
+       "key": "CH2",
+       "name": "Chordata",
+       "rank": "PHYLUM"
+      },
+      {
+       "key": "8V4V3",
+       "name": "Vertebrata",
+       "rank": "SUBPHYLUM"
+      },
+      {
+       "key": "8V4V5",
+       "name": "Gnathostomata",
+       "rank": "INFRAPHYLUM"
+      },
+      {
+       "key": "8VVWB",
+       "name": "Osteichthyes",
+       "rank": "PARVPHYLUM"
+      },
+      {
+       "key": "8VR36",
+       "name": "Actinopterygii",
+       "rank": "GIGACLASS"
+      },
+      {
+       "key": "KTWM8",
+       "name": "Actinopteri",
+       "rank": "SUPERCLASS"
+      },
+      {
+       "key": "8V4VD",
+       "name": "Teleostei",
+       "rank": "CLASS"
+      },
+      {
+       "key": "3LB",
+       "name": "Mugiliformes",
+       "rank": "ORDER"
+      },
+      {
+       "key": "KVH3R",
+       "name": "Mugilidae",
+       "rank": "FAMILY"
+      },
+      {
+       "key": "KVKFM",
+       "name": "Mugil",
+       "rank": "GENUS"
+      },
+      {
+       "key": "44J4Q",
+       "name": "Mugil curema",
+       "rank": "SPECIES"
+      }
+     ],
+     "environments": [],
+     "issues": [
+      "TAXON_ID_NOT_FOUND"
+     ],
+     "iucnRedListCategoryCode": "LC",
+     "taxonomicStatus": "ACCEPTED",
+     "usage": {
+      "authorship": "Valenciennes, 1836",
+      "code": "ZOOLOGICAL",
+      "formattedName": "<i>Mugil</i> <i>curema</i> Valenciennes, 1836",
+      "genericName": "Mugil",
+      "key": "44J4Q",
+      "name": "Mugil curema Valenciennes, 1836",
+      "rank": "SPECIES",
+      "specificEpithet": "curema"
+     }
+    },
+    "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c": {
+     "acceptedUsage": {
+      "authorship": "Valenciennes, 1836",
+      "code": "ZOOLOGICAL",
+      "formattedName": "<i>Mugil</i> <i>curema</i> Valenciennes, 1836",
+      "genericName": "Mugil",
+      "key": "2400641",
+      "name": "Mugil curema Valenciennes, 1836",
+      "rank": "SPECIES",
+      "specificEpithet": "curema"
+     },
+     "classification": [
+      {
+       "key": "1",
+       "name": "Animalia",
+       "rank": "KINGDOM"
+      },
+      {
+       "key": "44",
+       "name": "Chordata",
+       "rank": "PHYLUM"
+      },
+      {
+       "key": "1067",
+       "name": "Mugiliformes",
+       "rank": "ORDER"
+      },
+      {
+       "key": "8473",
+       "name": "Mugilidae",
+       "rank": "FAMILY"
+      },
+      {
+       "key": "7822511",
+       "name": "Mugil",
+       "rank": "GENUS"
+      },
+      {
+       "key": "2400641",
+       "name": "Mugil curema",
+       "rank": "SPECIES"
+      }
+     ],
+     "environments": [],
+     "issues": [
+      "TAXON_ID_NOT_FOUND"
+     ],
+     "iucnRedListCategoryCode": "LC",
+     "taxonomicStatus": "ACCEPTED",
+     "usage": {
+      "authorship": "Valenciennes, 1836",
+      "code": "ZOOLOGICAL",
+      "formattedName": "<i>Mugil</i> <i>curema</i> Valenciennes, 1836",
+      "genericName": "Mugil",
+      "key": "2400641",
+      "name": "Mugil curema Valenciennes, 1836",
+      "rank": "SPECIES",
+      "specificEpithet": "curema"
+     }
+    }
+   },
+   "collectionCode": "Observations",
+   "continent": "NORTH_AMERICA",
+   "coordinateUncertaintyInMeters": 786.0,
+   "country": "United States of America",
+   "countryCode": "US",
+   "crawlId": 619,
+   "datasetCategory": [
+    "CitizenScience"
+   ],
+   "datasetKey": "50c9509d-22c7-4a22-a47d-8c48425ef4a7",
+   "datasetName": "iNaturalist research-grade observations",
+   "dateIdentified": "2026-01-27T20:03:57",
+   "day": 24,
+   "decimalLatitude": 28.946701,
+   "decimalLongitude": -81.338922,
+   "endDayOfYear": 24,
+   "eventDate": "2026-01-24T12:45",
+   "eventTime": "12:45:00-05:00",
+   "extensions": {
+    "http://rs.gbif.org/terms/1.0/Multimedia": [
+     {
+      "http://purl.org/dc/terms/created": "2026-01-24T12:45:42-08:00",
+      "http://purl.org/dc/terms/creator": "Anthea DeAngelo Sabol",
+      "http://purl.org/dc/terms/format": "image/jpeg",
+      "http://purl.org/dc/terms/identifier": "https://inaturalist-open-data.s3.amazonaws.com/photos/610696526/original.jpg",
+      "http://purl.org/dc/terms/license": "https://creativecommons.org/licenses/by-nc/4.0/",
+      "http://purl.org/dc/terms/publisher": "iNaturalist",
+      "http://purl.org/dc/terms/references": "https://www.inaturalist.org/photos/610696526",
+      "http://purl.org/dc/terms/rightsHolder": "Anthea DeAngelo Sabol",
+      "http://purl.org/dc/terms/type": "StillImage",
+      "http://rs.tdwg.org/dwc/terms/catalogNumber": "610696526"
+     },
+     {
+      "http://purl.org/dc/terms/created": "2026-01-24T12:45:44-08:00",
+      "http://purl.org/dc/terms/creator": "Anthea DeAngelo Sabol",
+      "http://purl.org/dc/terms/format": "image/jpeg",
+      "http://purl.org/dc/terms/identifier": "https://inaturalist-open-data.s3.amazonaws.com/photos/610696539/original.jpg",
+      "http://purl.org/dc/terms/license": "https://creativecommons.org/licenses/by-nc/4.0/",
+      "http://purl.org/dc/terms/publisher": "iNaturalist",
+      "http://purl.org/dc/terms/references": "https://www.inaturalist.org/photos/610696539",
+      "http://purl.org/dc/terms/rightsHolder": "Anthea DeAngelo Sabol",
+      "http://purl.org/dc/terms/type": "StillImage",
+      "http://rs.tdwg.org/dwc/terms/catalogNumber": "610696539"
+     }
+    ]
+   },
+   "facts": [],
+   "family": "Mugilidae",
+   "familyKey": 8473,
+   "gadm": {
+    "level0": {
+     "gid": "USA",
+     "name": "United States"
+    },
+    "level1": {
+     "gid": "USA.10_1",
+     "name": "Florida"
+    },
+    "level2": {
+     "gid": "USA.10.64_1",
+     "name": "Volusia"
+    }
+   },
+   "gbifID": "6130482068",
+   "gbifRegion": "NORTH_AMERICA",
+   "genericName": "Mugil",
+   "genus": "Mugil",
+   "genusKey": 7822511,
+   "geodeticDatum": "WGS84",
+   "hostingOrganizationKey": "28eb1a3f-1c15-4a95-931a-4af90ecb574d",
+   "http://unknown.org/captive_cultivated": "wild",
+   "http://unknown.org/nick": "paws1985",
+   "identificationID": "755244607",
+   "identifier": "336102425",
+   "identifiers": [
+    {
+     "identifier": "336102425"
+    }
+   ],
+   "installationKey": "997448a8-f762-11e1-a439-00145eb45e9a",
+   "institutionCode": "iNaturalist",
+   "isInCluster": false,
+   "isSequenced": false,
+   "issues": [
+    "COORDINATE_ROUNDED",
+    "CONTINENT_DERIVED_FROM_COORDINATES",
+    "TAXON_ID_NOT_FOUND"
+   ],
+   "iucnRedListCategory": "LC",
+   "key": 6130482068,
+   "kingdom": "Animalia",
+   "kingdomKey": 1,
+   "lastCrawled": "2026-12-10T17:08:57.569+00:00",
+   "lastInterpreted": "2026-12-11T05:43:14.037+00:00",
+   "lastParsed": "2026-12-11T05:43:14.037+00:00",
+   "license": "http://creativecommons.org/licenses/by-nc/4.0/legalcode",
+   "media": [
+    {
+     "created": "2026-01-24T20:45:42.000+00:00",
+     "format": "image/jpeg",
+     "identifier": "https://inaturalist-open-data.s3.amazonaws.com/photos/610696526/original.jpg",
+     "license": "http://creativecommons.org/licenses/by-nc/4.0/",
+     "publisher": "iNaturalist",
+     "references": "https://www.inaturalist.org/photos/610696526",
+     "type": "StillImage"
+    },
+    {
+     "created": "2026-01-24T20:45:44.000+00:00",
+     "format": "image/jpeg",
+     "identifier": "https://inaturalist-open-data.s3.amazonaws.com/photos/610696539/original.jpg",
+     "license": "http://creativecommons.org/licenses/by-nc/4.0/",
+     "publisher": "iNaturalist",
+     "references": "https://www.inaturalist.org/photos/610696539",
+     "type": "StillImage"
+    }
+   ],
+   "modified": "2026-01-27T23:29:05.000+00:00",
+   "month": 1,
+   "occurrenceID": "https://www.inaturalist.org/observations/336102425",
+   "occurrenceStatus": "DETECTED",
+   "order": "Mugiliformes",
+   "orderKey": 1067,
+   "phylum": "Chordata",
+   "phylumKey": 44,
+   "protocol": "DWC_ARCHIVE",
+   "publishedByGbifRegion": "NORTH_AMERICA",
+   "publishingCountry": "US",
+   "publishingOrgKey": "28eb1a3f-1c15-4a95-931a-4af90ecb574d",
+   "references": "https://www.inaturalist.org/observations/336102425",
+   "relations": [],
+   "scientificName": "Mugil curema Valenciennes, 1836",
+   "scientificNameAuthorship": "Valenciennes, 1836",
+   "species": "Mugil curema",
+   "speciesKey": 2400641,
+   "specificEpithet": "curema",
+   "startDayOfYear": 24,
+   "stateProvince": "Florida",
+   "taxonID": "179537",
+   "taxonKey": 2400641,
+   "taxonRank": "SPECIES",
+   "taxonomicStatus": "ACCEPTED",
+   "verbatimEventDate": "2026/01/24 12:45 PM",
+   "verbatimLocality": "Blue Spring State Park, Florida, USA",
+   "year": 2026
+  },
+  {
+   "acceptedScientificName": "Mugil curema Valenciennes, 1836",
+   "acceptedTaxonKey": 2400641,
+   "basisOfRecord": "HUMAN_OBSERVATION",
+   "catalogNumber": "335519082",
+   "classifications": {
+    "7ddf754f-d193-4cc9-b351-99906754a03b": {
+     "acceptedUsage": {
+      "authorship": "Valenciennes, 1836",
+      "code": "ZOOLOGICAL",
+      "formattedName": "<i>Mugil</i> <i>curema</i> Valenciennes, 1836",
+      "genericName": "Mugil",
+      "key": "44J4Q",
+      "name": "Mugil curema Valenciennes, 1836",
+      "rank": "SPECIES",
+      "specificEpithet": "curema"
+     },
+     "classification": [
+      {
+       "key": "CS5HF",
+       "name": "Eukaryota",
+       "rank": "DOMAIN"
+      },
+      {
+       "key": "N",
+       "name": "Animalia",
+       "rank": "KINGDOM"
+      },
+      {
+       "key": "CH2",
+       "name": "Chordata",
+       "rank": "PHYLUM"
+      },
+      {
+       "key": "8V4V3",
+       "name": "Vertebrata",
+       "rank": "SUBPHYLUM"
+      },
+      {
+       "key": "8V4V5",
+       "name": "Gnathostomata",
+       "rank": "INFRAPHYLUM"
+      },
+      {
+       "key": "8VVWB",
+       "name": "Osteichthyes",
+       "rank": "PARVPHYLUM"
+      },
+      {
+       "key": "8VR36",
+       "name": "Actinopterygii",
+       "rank": "GIGACLASS"
+      },
+      {
+       "key": "KTWM8",
+       "name": "Actinopteri",
+       "rank": "SUPERCLASS"
+      },
+      {
+       "key": "8V4VD",
+       "name": "Teleostei",
+       "rank": "CLASS"
+      },
+      {
+       "key": "3LB",
+       "name": "Mugiliformes",
+       "rank": "ORDER"
+      },
+      {
+       "key": "KVH3R",
+       "name": "Mugilidae",
+       "rank": "FAMILY"
+      },
+      {
+       "key": "KVKFM",
+       "name": "Mugil",
+       "rank": "GENUS"
+      },
+      {
+       "key": "44J4Q",
+       "name": "Mugil curema",
+       "rank": "SPECIES"
+      }
+     ],
+     "environments": [],
+     "issues": [
+      "TAXON_ID_NOT_FOUND"
+     ],
+     "iucnRedListCategoryCode": "LC",
+     "taxonomicStatus": "ACCEPTED",
+     "usage": {
+      "authorship": "Valenciennes, 1836",
+      "code": "ZOOLOGICAL",
+      "formattedName": "<i>Mugil</i> <i>curema</i> Valenciennes, 1836",
+      "genericName": "Mugil",
+      "key": "44J4Q",
+      "name": "Mugil curema Valenciennes, 1836",
+      "rank": "SPECIES",
+      "specificEpithet": "curema"
+     }
+    },
+    "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c": {
+     "acceptedUsage": {
+      "authorship": "Valenciennes, 1836",
+      "code": "ZOOLOGICAL",
+      "formattedName": "<i>Mugil</i> <i>curema</i> Valenciennes, 1836",
+      "genericName": "Mugil",
+      "key": "2400641",
+      "name": "Mugil curema Valenciennes, 1836",
+      "rank": "SPECIES",
+      "specificEpithet": "curema"
+     },
+     "classification": [
+      {
+       "key": "1",
+       "name": "Animalia",
+       "rank": "KINGDOM"
+      },
+      {
+       "key": "44",
+       "name": "Chordata",
+       "rank": "PHYLUM"
+      },
+      {
+       "key": "1067",
+       "name": "Mugiliformes",
+       "rank": "ORDER"
+      },
+      {
+       "key": "8473",
+       "name": "Mugilidae",
+       "rank": "FAMILY"
+      },
+      {
+       "key": "7822511",
+       "name": "Mugil",
+       "rank": "GENUS"
+      },
+      {
+       "key": "2400641",
+       "name": "Mugil curema",
+       "rank": "SPECIES"
+      }
+     ],
+     "environments": [],
+     "issues": [
+      "TAXON_ID_NOT_FOUND"
+     ],
+     "iucnRedListCategoryCode": "LC",
+     "taxonomicStatus": "ACCEPTED",
+     "usage": {
+      "authorship": "Valenciennes, 1836",
+      "code": "ZOOLOGICAL",
+      "formattedName": "<i>Mugil</i> <i>curema</i> Valenciennes, 1836",
+      "genericName": "Mugil",
+      "key": "2400641",
+      "name": "Mugil curema Valenciennes, 1836",
+      "rank": "SPECIES",
+      "specificEpithet": "curema"
+     }
+    }
+   },
+   "collectionCode": "Observations",
+   "continent": "NORTH_AMERICA",
+   "coordinateUncertaintyInMeters": 3.0,
+   "country": "United States of America",
+   "countryCode": "US",
+   "crawlId": 619,
+   "datasetCategory": [
+    "CitizenScience"
+   ],
+   "datasetKey": "50c9509d-22c7-4a22-a47d-8c48425ef4a7",
+   "datasetName": "iNaturalist research-grade observations",
+   "dateIdentified": "2026-01-20T20:50:02",
+   "day": 20,
+   "decimalLatitude": 27.710207,
+   "decimalLongitude": -82.69004,
+   "endDayOfYear": 20,
+   "eventDate": "2026-01-20T14:46:50",
+   "eventTime": "14:46:50-05:00",
+   "extensions": {
+    "http://rs.gbif.org/terms/1.0/Multimedia": [
+     {
+      "http://purl.org/dc/terms/created": "2026-01-20T14:46:50-08:00",
+      "http://purl.org/dc/terms/creator": "masonz15",
+      "http://purl.org/dc/terms/format": "image/jpeg",
+      "http://purl.org/dc/terms/identifier": "https://inaturalist-open-data.s3.amazonaws.com/photos/609533943/original.jpg",
+      "http://purl.org/dc/terms/license": "https://creativecommons.org/licenses/by-nc/4.0/",
+      "http://purl.org/dc/terms/publisher": "iNaturalist",
+      "http://purl.org/dc/terms/references": "https://www.inaturalist.org/photos/609533943",
+      "http://purl.org/dc/terms/rightsHolder": "masonz15",
+      "http://purl.org/dc/terms/type": "StillImage",
+      "http://rs.tdwg.org/dwc/terms/catalogNumber": "609533943"
+     }
+    ]
+   },
+   "facts": [],
+   "family": "Mugilidae",
+   "familyKey": 8473,
+   "gadm": {
+    "level0": {
+     "gid": "USA",
+     "name": "United States"
+    },
+    "level1": {
+     "gid": "USA.10_1",
+     "name": "Florida"
+    },
+    "level2": {
+     "gid": "USA.10.52_1",
+     "name": "Pinellas"
+    }
+   },
+   "gbifID": "6130740058",
+   "gbifRegion": "NORTH_AMERICA",
+   "genericName": "Mugil",
+   "genus": "Mugil",
+   "genusKey": 7822511,
+   "geodeticDatum": "WGS84",
+   "hostingOrganizationKey": "28eb1a3f-1c15-4a95-931a-4af90ecb574d",
+   "http://unknown.org/captive_cultivated": "wild",
+   "http://unknown.org/nick": "masonz15",
+   "identificationID": "752641252",
+   "identifier": "335519082",
+   "identifiers": [
+    {
+     "identifier": "335519082"
+    }
+   ],
+   "installationKey": "997448a8-f762-11e1-a439-00145eb45e9a",
+   "institutionCode": "iNaturalist",
+   "isInCluster": false,
+   "isSequenced": false,
+   "issues": [
+    "COORDINATE_ROUNDED",
+    "CONTINENT_DERIVED_FROM_COORDINATES",
+    "TAXON_ID_NOT_FOUND"
+   ],
+   "iucnRedListCategory": "LC",
+   "key": 6130740058,
+   "kingdom": "Animalia",
+   "kingdomKey": 1,
+   "lastCrawled": "2026-12-10T17:08:57.569+00:00",
+   "lastInterpreted": "2026-12-11T07:00:34.117+00:00",
+   "lastParsed": "2026-12-11T07:00:34.117+00:00",
+   "license": "http://creativecommons.org/licenses/by-nc/4.0/legalcode",
+   "media": [
+    {
+     "created": "2026-01-20T22:46:50.000+00:00",
+     "format": "image/jpeg",
+     "identifier": "https://inaturalist-open-data.s3.amazonaws.com/photos/609533943/original.jpg",
+     "license": "http://creativecommons.org/licenses/by-nc/4.0/",
+     "publisher": "iNaturalist",
+     "references": "https://www.inaturalist.org/photos/609533943",
+     "type": "StillImage"
+    }
+   ],
+   "modified": "2026-01-21T15:28:22.000+00:00",
+   "month": 1,
+   "occurrenceID": "https://www.inaturalist.org/observations/335519082",
+   "occurrenceStatus": "DETECTED",
+   "order": "Mugiliformes",
+   "orderKey": 1067,
+   "phylum": "Chordata",
+   "phylumKey": 44,
+   "protocol": "DWC_ARCHIVE",
+   "publishedByGbifRegion": "NORTH_AMERICA",
+   "publishingCountry": "US",
+   "publishingOrgKey": "28eb1a3f-1c15-4a95-931a-4af90ecb574d",
+   "references": "https://www.inaturalist.org/observations/335519082",
+   "relations": [],
+   "scientificName": "Mugil curema Valenciennes, 1836",
+   "scientificNameAuthorship": "Valenciennes, 1836",
+   "species": "Mugil curema",
+   "speciesKey": 2400641,
+   "specificEpithet": "curema",
+   "startDayOfYear": 20,
+   "stateProvince": "Florida",
+   "taxonID": "179537",
+   "taxonKey": 2400641,
+   "taxonRank": "SPECIES",
+   "taxonomicStatus": "ACCEPTED",
+   "verbatimEventDate": "2026-01-20 14:46:50",
+   "verbatimLocality": "Saint Petersburg, FL, US",
+   "year": 2026
+  },
+  {
+   "acceptedScientificName": "Mugil curema Valenciennes, 1836",
+   "acceptedTaxonKey": 2400641,
+   "basisOfRecord": "HUMAN_OBSERVATION",
+   "catalogNumber": "334476463",
+   "classifications": {
+    "7ddf754f-d193-4cc9-b351-99906754a03b": {
+     "acceptedUsage": {
+      "authorship": "Valenciennes, 1836",
+      "code": "ZOOLOGICAL",
+      "formattedName": "<i>Mugil</i> <i>curema</i> Valenciennes, 1836",
+      "genericName": "Mugil",
+      "key": "44J4Q",
+      "name": "Mugil curema Valenciennes, 1836",
+      "rank": "SPECIES",
+      "specificEpithet": "curema"
+     },
+     "classification": [
+      {
+       "key": "CS5HF",
+       "name": "Eukaryota",
+       "rank": "DOMAIN"
+      },
+      {
+       "key": "N",
+       "name": "Animalia",
+       "rank": "KINGDOM"
+      },
+      {
+       "key": "CH2",
+       "name": "Chordata",
+       "rank": "PHYLUM"
+      },
+      {
+       "key": "8V4V3",
+       "name": "Vertebrata",
+       "rank": "SUBPHYLUM"
+      },
+      {
+       "key": "8V4V5",
+       "name": "Gnathostomata",
+       "rank": "INFRAPHYLUM"
+      },
+      {
+       "key": "8VVWB",
+       "name": "Osteichthyes",
+       "rank": "PARVPHYLUM"
+      },
+      {
+       "key": "8VR36",
+       "name": "Actinopterygii",
+       "rank": "GIGACLASS"
+      },
+      {
+       "key": "KTWM8",
+       "name": "Actinopteri",
+       "rank": "SUPERCLASS"
+      },
+      {
+       "key": "8V4VD",
+       "name": "Teleostei",
+       "rank": "CLASS"
+      },
+      {
+       "key": "3LB",
+       "name": "Mugiliformes",
+       "rank": "ORDER"
+      },
+      {
+       "key": "KVH3R",
+       "name": "Mugilidae",
+       "rank": "FAMILY"
+      },
+      {
+       "key": "KVKFM",
+       "name": "Mugil",
+       "rank": "GENUS"
+      },
+      {
+       "key": "44J4Q",
+       "name": "Mugil curema",
+       "rank": "SPECIES"
+      }
+     ],
+     "environments": [],
+     "issues": [
+      "TAXON_ID_NOT_FOUND"
+     ],
+     "iucnRedListCategoryCode": "LC",
+     "taxonomicStatus": "ACCEPTED",
+     "usage": {
+      "authorship": "Valenciennes, 1836",
+      "code": "ZOOLOGICAL",
+      "formattedName": "<i>Mugil</i> <i>curema</i> Valenciennes, 1836",
+      "genericName": "Mugil",
+      "key": "44J4Q",
+      "name": "Mugil curema Valenciennes, 1836",
+      "rank": "SPECIES",
+      "specificEpithet": "curema"
+     }
+    },
+    "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c": {
+     "acceptedUsage": {
+      "authorship": "Valenciennes, 1836",
+      "code": "ZOOLOGICAL",
+      "formattedName": "<i>Mugil</i> <i>curema</i> Valenciennes, 1836",
+      "genericName": "Mugil",
+      "key": "2400641",
+      "name": "Mugil curema Valenciennes, 1836",
+      "rank": "SPECIES",
+      "specificEpithet": "curema"
+     },
+     "classification": [
+      {
+       "key": "1",
+       "name": "Animalia",
+       "rank": "KINGDOM"
+      },
+      {
+       "key": "44",
+       "name": "Chordata",
+       "rank": "PHYLUM"
+      },
+      {
+       "key": "1067",
+       "name": "Mugiliformes",
+       "rank": "ORDER"
+      },
+      {
+       "key": "8473",
+       "name": "Mugilidae",
+       "rank": "FAMILY"
+      },
+      {
+       "key": "7822511",
+       "name": "Mugil",
+       "rank": "GENUS"
+      },
+      {
+       "key": "2400641",
+       "name": "Mugil curema",
+       "rank": "SPECIES"
+      }
+     ],
+     "environments": [],
+     "issues": [
+      "TAXON_ID_NOT_FOUND"
+     ],
+     "iucnRedListCategoryCode": "LC",
+     "taxonomicStatus": "ACCEPTED",
+     "usage": {
+      "authorship": "Valenciennes, 1836",
+      "code": "ZOOLOGICAL",
+      "formattedName": "<i>Mugil</i> <i>curema</i> Valenciennes, 1836",
+      "genericName": "Mugil",
+      "key": "2400641",
+      "name": "Mugil curema Valenciennes, 1836",
+      "rank": "SPECIES",
+      "specificEpithet": "curema"
+     }
+    }
+   },
+   "collectionCode": "Observations",
+   "continent": "SOUTH_AMERICA",
+   "coordinateUncertaintyInMeters": 2.0,
+   "country": "Aruba",
+   "countryCode": "AW",
+   "crawlId": 619,
+   "datasetCategory": [
+    "CitizenScience"
+   ],
+   "datasetKey": "50c9509d-22c7-4a22-a47d-8c48425ef4a7",
+   "datasetName": "iNaturalist research-grade observations",
+   "dateIdentified": "2026-01-12T10:24:32",
+   "day": 7,
+   "decimalLatitude": 12.514795,
+   "decimalLongitude": -70.036955,
+   "endDayOfYear": 7,
+   "eventDate": "2026-01-07T08:35",
+   "eventTime": "08:35:00-04:00",
+   "extensions": {
+    "http://rs.gbif.org/terms/1.0/Multimedia": [
+     {
+      "http://purl.org/dc/terms/created": "2026-01-07T12:35:00Z",
+      "http://purl.org/dc/terms/creator": "naturalistfishing",
+      "http://purl.org/dc/terms/format": "image/jpeg",
+      "http://purl.org/dc/terms/identifier": "https://inaturalist-open-data.s3.amazonaws.com/photos/607341977/original.jpg",
+      "http://purl.org/dc/terms/license": "https://creativecommons.org/licenses/by-nc/4.0/",
+      "http://purl.org/dc/terms/publisher": "iNaturalist",
+      "http://purl.org/dc/terms/references": "https://www.inaturalist.org/photos/607341977",
+      "http://purl.org/dc/terms/rightsHolder": "naturalistfishing",
+      "http://purl.org/dc/terms/type": "StillImage",
+      "http://rs.tdwg.org/dwc/terms/catalogNumber": "607341977"
+     },
+     {
+      "http://purl.org/dc/terms/created": "2026-01-07T12:35:00Z",
+      "http://purl.org/dc/terms/creator": "naturalistfishing",
+      "http://purl.org/dc/terms/format": "image/jpeg",
+      "http://purl.org/dc/terms/identifier": "https://inaturalist-open-data.s3.amazonaws.com/photos/607341985/original.jpg",
+      "http://purl.org/dc/terms/license": "https://creativecommons.org/licenses/by-nc/4.0/",
+      "http://purl.org/dc/terms/publisher": "iNaturalist",
+      "http://purl.org/dc/terms/references": "https://www.inaturalist.org/photos/607341985",
+      "http://purl.org/dc/terms/rightsHolder": "naturalistfishing",
+      "http://purl.org/dc/terms/type": "StillImage",
+      "http://rs.tdwg.org/dwc/terms/catalogNumber": "607341985"
+     },
+     {
+      "http://purl.org/dc/terms/created": "2026-01-07T12:35:00Z",
+      "http://purl.org/dc/terms/creator": "naturalistfishing",
+      "http://purl.org/dc/terms/format": "image/jpeg",
+      "http://purl.org/dc/terms/identifier": "https://inaturalist-open-data.s3.amazonaws.com/photos/607341965/original.jpg",
+      "http://purl.org/dc/terms/license": "https://creativecommons.org/licenses/by-nc/4.0/",
+      "http://purl.org/dc/terms/publisher": "iNaturalist",
+      "http://purl.org/dc/terms/references": "https://www.inaturalist.org/photos/607341965",
+      "http://purl.org/dc/terms/rightsHolder": "naturalistfishing",
+      "http://purl.org/dc/terms/type": "StillImage",
+      "http://rs.tdwg.org/dwc/terms/catalogNumber": "607341965"
+     },
+     {
+      "http://purl.org/dc/terms/created": "2026-01-07T12:35:00Z",
+      "http://purl.org/dc/terms/creator": "naturalistfishing",
+      "http://purl.org/dc/terms/format": "image/jpeg",
+      "http://purl.org/dc/terms/identifier": "https://inaturalist-open-data.s3.amazonaws.com/photos/607341969/original.jpg",
+      "http://purl.org/dc/terms/license": "https://creativecommons.org/licenses/by-nc/4.0/",
+      "http://purl.org/dc/terms/publisher": "iNaturalist",
+      "http://purl.org/dc/terms/references": "https://www.inaturalist.org/photos/607341969",
+      "http://purl.org/dc/terms/rightsHolder": "naturalistfishing",
+      "http://purl.org/dc/terms/type": "StillImage",
+      "http://rs.tdwg.org/dwc/terms/catalogNumber": "607341969"
+     },
+     {
+      "http://purl.org/dc/terms/created": "2026-01-07T12:35:00Z",
+      "http://purl.org/dc/terms/creator": "naturalistfishing",
+      "http://purl.org/dc/terms/format": "image/jpeg",
+      "http://purl.org/dc/terms/identifier": "https://inaturalist-open-data.s3.amazonaws.com/photos/607341905/original.jpg",
+      "http://purl.org/dc/terms/license": "https://creativecommons.org/licenses/by-nc/4.0/",
+      "http://purl.org/dc/terms/publisher": "iNaturalist",
+      "http://purl.org/dc/terms/references": "https://www.inaturalist.org/photos/607341905",
+      "http://purl.org/dc/terms/rightsHolder": "naturalistfishing",
+      "http://purl.org/dc/terms/type": "StillImage",
+      "http://rs.tdwg.org/dwc/terms/catalogNumber": "607341905"
+     },
+     {
+      "http://purl.org/dc/terms/created": "2026-01-07T12:35:00Z",
+      "http://purl.org/dc/terms/creator": "naturalistfishing",
+      "http://purl.org/dc/terms/format": "image/jpeg",
+      "http://purl.org/dc/terms/identifier": "https://inaturalist-open-data.s3.amazonaws.com/photos/607341868/original.jpg",
+      "http://purl.org/dc/terms/license": "https://creativecommons.org/licenses/by-nc/4.0/",
+      "http://purl.org/dc/terms/publisher": "iNaturalist",
+      "http://purl.org/dc/terms/references": "https://www.inaturalist.org/photos/607341868",
+      "http://purl.org/dc/terms/rightsHolder": "naturalistfishing",
+      "http://purl.org/dc/terms/type": "StillImage",
+      "http://rs.tdwg.org/dwc/terms/catalogNumber": "607341868"
+     },
+     {
+      "http://purl.org/dc/terms/created": "2026-01-07T12:35:00Z",
+      "http://purl.org/dc/terms/creator": "naturalistfishing",
+      "http://purl.org/dc/terms/format": "image/jpeg",
+      "http://purl.org/dc/terms/identifier": "https://inaturalist-open-data.s3.amazonaws.com/photos/607341873/original.jpg",
+      "http://purl.org/dc/terms/license": "https://creativecommons.org/licenses/by-nc/4.0/",
+      "http://purl.org/dc/terms/publisher": "iNaturalist",
+      "http://purl.org/dc/terms/references": "https://www.inaturalist.org/photos/607341873",
+      "http://purl.org/dc/terms/rightsHolder": "naturalistfishing",
+      "http://purl.org/dc/terms/type": "StillImage",
+      "http://rs.tdwg.org/dwc/terms/catalogNumber": "607341873"
+     }
+    ]
+   },
+   "facts": [],
+   "family": "Mugilidae",
+   "familyKey": 8473,
+   "gadm": {},
+   "gbifID": "6131150510",
+   "gbifRegion": "LATIN_AMERICA",
+   "genericName": "Mugil",
+   "genus": "Mugil",
+   "genusKey": 7822511,
+   "geodeticDatum": "WGS84",
+   "hostingOrganizationKey": "28eb1a3f-1c15-4a95-931a-4af90ecb574d",
+   "http://unknown.org/captive_cultivated": "wild",
+   "http://unknown.org/nick": "naturalistfishing",
+   "identificationID": "749468578",
+   "identifier": "334476463",
+   "identifiers": [
+    {
+     "identifier": "334476463"
+    }
+   ],
+   "installationKey": "997448a8-f762-11e1-a439-00145eb45e9a",
+   "institutionCode": "iNaturalist",
+   "isInCluster": false,
+   "isSequenced": false,
+   "issues": [
+    "COORDINATE_ROUNDED",
+    "CONTINENT_DERIVED_FROM_COORDINATES",
+    "TAXON_ID_NOT_FOUND"
+   ],
+   "iucnRedListCategory": "LC",
+   "key": 6131150510,
+   "kingdom": "Animalia",
+   "kingdomKey": 1,
+   "lastCrawled": "2026-12-10T17:08:57.569+00:00",
+   "lastInterpreted": "2026-12-11T07:00:42.006+00:00",
+   "lastParsed": "2026-12-11T07:00:42.006+00:00",
+   "license": "http://creativecommons.org/licenses/by-nc/4.0/legalcode",
+   "media": [
+    {
+     "created": "2026-01-07T12:35:00.000+00:00",
+     "format": "image/jpeg",
+     "identifier": "https://inaturalist-open-data.s3.amazonaws.com/photos/607341977/original.jpg",
+     "license": "http://creativecommons.org/licenses/by-nc/4.0/",
+     "publisher": "iNaturalist",
+     "references": "https://www.inaturalist.org/photos/607341977",
+     "type": "StillImage"
+    },
+    {
+     "created": "2026-01-07T12:35:00.000+00:00",
+     "format": "image/jpeg",
+     "identifier": "https://inaturalist-open-data.s3.amazonaws.com/photos/607341985/original.jpg",
+     "license": "http://creativecommons.org/licenses/by-nc/4.0/",
+     "publisher": "iNaturalist",
+     "references": "https://www.inaturalist.org/photos/607341985",
+     "type": "StillImage"
+    },
+    {
+     "created": "2026-01-07T12:35:00.000+00:00",
+     "format": "image/jpeg",
+     "identifier": "https://inaturalist-open-data.s3.amazonaws.com/photos/607341965/original.jpg",
+     "license": "http://creativecommons.org/licenses/by-nc/4.0/",
+     "publisher": "iNaturalist",
+     "references": "https://www.inaturalist.org/photos/607341965",
+     "type": "StillImage"
+    },
+    {
+     "created": "2026-01-07T12:35:00.000+00:00",
+     "format": "image/jpeg",
+     "identifier": "https://inaturalist-open-data.s3.amazonaws.com/photos/607341969/original.jpg",
+     "license": "http://creativecommons.org/licenses/by-nc/4.0/",
+     "publisher": "iNaturalist",
+     "references": "https://www.inaturalist.org/photos/607341969",
+     "type": "StillImage"
+    },
+    {
+     "created": "2026-01-07T12:35:00.000+00:00",
+     "format": "image/jpeg",
+     "identifier": "https://inaturalist-open-data.s3.amazonaws.com/photos/607341905/original.jpg",
+     "license": "http://creativecommons.org/licenses/by-nc/4.0/",
+     "publisher": "iNaturalist",
+     "references": "https://www.inaturalist.org/photos/607341905",
+     "type": "StillImage"
+    },
+    {
+     "created": "2026-01-07T12:35:00.000+00:00",
+     "format": "image/jpeg",
+     "identifier": "https://inaturalist-open-data.s3.amazonaws.com/photos/607341868/original.jpg",
+     "license": "http://creativecommons.org/licenses/by-nc/4.0/",
+     "publisher": "iNaturalist",
+     "references": "https://www.inaturalist.org/photos/607341868",
+     "type": "StillImage"
+    },
+    {
+     "created": "2026-01-07T12:35:00.000+00:00",
+     "format": "image/jpeg",
+     "identifier": "https://inaturalist-open-data.s3.amazonaws.com/photos/607341873/original.jpg",
+     "license": "http://creativecommons.org/licenses/by-nc/4.0/",
+     "publisher": "iNaturalist",
+     "references": "https://www.inaturalist.org/photos/607341873",
+     "type": "StillImage"
+    }
+   ],
+   "modified": "2026-01-12T14:58:05.000+00:00",
+   "month": 1,
+   "occurrenceID": "https://www.inaturalist.org/observations/334476463",
+   "occurrenceRemarks": "Swimming around in a school on both sides of the bridge.",
+   "occurrenceStatus": "DETECTED",
+   "order": "Mugiliformes",
+   "orderKey": 1067,
+   "phylum": "Chordata",
+   "phylumKey": 44,
+   "protocol": "DWC_ARCHIVE",
+   "publishedByGbifRegion": "NORTH_AMERICA",
+   "publishingCountry": "US",
+   "publishingOrgKey": "28eb1a3f-1c15-4a95-931a-4af90ecb574d",
+   "references": "https://www.inaturalist.org/observations/334476463",
+   "relations": [],
+   "scientificName": "Mugil curema Valenciennes, 1836",
+   "scientificNameAuthorship": "Valenciennes, 1836",
+   "species": "Mugil curema",
+   "speciesKey": 2400641,
+   "specificEpithet": "curema",
+   "startDayOfYear": 7,
+   "taxonID": "179537",
+   "taxonKey": 2400641,
+   "taxonRank": "SPECIES",
+   "taxonomicStatus": "ACCEPTED",
+   "verbatimEventDate": "2026/01/07 8:35 AM",
+   "verbatimLocality": "Oranjestad-West, Aruba",
+   "year": 2026
+  }
+ ]
+}

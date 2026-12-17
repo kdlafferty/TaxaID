@@ -438,6 +438,12 @@ check_geographic_outliers <- function(
     )
 
     if (nrow(global_occ) == 0L) {
+      # S6b: an all-empty global fetch means the test could not run for ANY rare species (under COL it was the search
+      # path dropping every record, 12-16): say so, classed, and cache no verdict (this branch returns before the write)
+      warning(structure(class = c("taxaid_outlier_global_empty", "warning", "condition"), list(
+        message = sprintf(paste0("check_geographic_outliers: the global fetch returned no records for any of the %d rare species; ",
+                                 "their verdicts are \"insufficient_global_data\" and are NOT cached. Check the keys' taxonomy."),
+                          length(rare_keys)), call = NULL)))
       local_occurrences$outlier_status[is_rare_row] <- "insufficient_global_data"
       attr(local_occurrences, "capped_keys") <- character(0)
       return(local_occurrences)

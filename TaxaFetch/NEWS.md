@@ -1,6 +1,15 @@
 # TaxaFetch 1.0.0
 
 * First public release.
+* Under the Catalogue of Life (or any non-Backbone session taxonomy), the per-key occurrence fetch
+  (`fetch_gbif_occurrences()`, and `get_gbif_occurrences()` for key sets below `key_threshold`) reads GBIF's
+  occurrence-search JSON itself and takes keys AND names from the session checklist's classification. GBIF's search
+  results carry Backbone integers and Backbone names at the top level (the checklist's are only in a nested block that
+  rgbif drops), so this path previously returned Backbone-keyed records and its hierarchy check discarded all of them:
+  `check_geographic_outliers()`' global fetch and the regional-proximity evidence came back empty under COL. Backbone
+  sessions are unchanged (rgbif).
+* `check_geographic_outliers()`: a global fetch that returns no records for any rare species now warns (class
+  `taxaid_outlier_global_empty`); those verdicts were already not cached.
 * `download_gbif_occurrences()` no longer refuses the Catalogue of Life: the
   download is read against the session taxonomy (the Catalogue of Life by
   default, `TaxaTools::taxaid_gbif_taxonomy()`), which is written at the
