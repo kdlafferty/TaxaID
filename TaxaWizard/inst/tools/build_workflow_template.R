@@ -92,7 +92,12 @@ CONFIG <- list(
   fetch_scope       = list("FETCH_SCOPE",       '"hits"',            "Reference fetch: \"hits\" (families the matches hit) or \"pool\" (plus every prior species' family)"),
   fetch_scope_priors = list("FETCH_SCOPE_PRIORS", "NULL",            "Prior table saved from an earlier run, for FETCH_SCOPE = \"pool\"; NULL = hits only"),
   fetch_scope_taxonomy = list("FETCH_SCOPE_TAXONOMY", "NULL",        "Lineage table (taxon_name, family) placing each prior species"),
-  fetch_scope_in_stratum = list("FETCH_SCOPE_IN_STRATUM", "FALSE",   "Pool: keep only kernel_estimated prior rows")
+  fetch_scope_in_stratum = list("FETCH_SCOPE_IN_STRATUM", "FALSE",   "Pool: keep only kernel_estimated prior rows"),
+  site_weight_parts = list("SITE_WEIGHT_PARTS", "NULL",              "Habitat-lookup columns making up the site's habitat; NULL = unweighted prior"),
+  habitat_overrides = list("HABITAT_OVERRIDES", "NULL",              "Analyst habitat overrides (data frame, frozen before the run), or NULL"),
+  site_checklist    = list("SITE_CHECKLIST",    "NULL",              "Taxa known at the site (name-matched, with a rank column), or NULL"),
+  site_checklist_columns = list("SITE_CHECKLIST_COLUMNS", "NULL",    "The checklist's source-code columns"),
+  site_checklist_code_key = list("SITE_CHECKLIST_CODE_KEY", 'c("<integer>" = "published reference")', "What each checklist source code means; codes not listed stop the run")
 )
 
 # Dataflow placeholders: resolved from the graph's own edge wiring, never typed.

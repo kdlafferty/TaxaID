@@ -81,6 +81,11 @@ FETCH_SCOPE                <- "hits"                                 # Reference
 FETCH_SCOPE_PRIORS         <- NULL                                   # Prior table saved from an earlier run, for FETCH_SCOPE = "pool"; NULL = hits only
 FETCH_SCOPE_TAXONOMY       <- NULL                                   # Lineage table (taxon_name, family) placing each prior species
 FETCH_SCOPE_IN_STRATUM     <- FALSE                                  # Pool: keep only kernel_estimated prior rows
+SITE_WEIGHT_PARTS          <- NULL                                   # Habitat-lookup columns making up the site's habitat; NULL = unweighted prior
+HABITAT_OVERRIDES          <- NULL                                   # Analyst habitat overrides (data frame, frozen before the run), or NULL
+SITE_CHECKLIST             <- NULL                                   # Taxa known at the site (name-matched, with a rank column), or NULL
+SITE_CHECKLIST_COLUMNS     <- NULL                                   # The checklist's source-code columns
+SITE_CHECKLIST_CODE_KEY    <- c("<integer>" = "published reference") # What each checklist source code means; codes not listed stop the run
 
 # sampling_group_col identifies the DETECTION PROCESS a record came from, not
 # a taxonomic group. Priors and kernel bandwidth are both estimated within it,
@@ -671,6 +676,68 @@ std_occurrences <- std_occurrences
 
 std_occurrences <- std_occurrences
 
+# Step 0 (optional): the site's own habitat and its species checklist enter
+# the prior. Both are off by default (NULL), and the prior is then exactly the
+# unweighted kernel fit.
+#   SITE_WEIGHT_PARTS: the habitat-lookup columns that make up the site's
+#     habitat. Each record is weighted by its taxon's affinity for those parts,
+#     max(p_site, f) (TaxaHabitat::habitat_site_weights()). Analyst overrides,
+#     HABITAT_OVERRIDES (NULL, or a data frame decided and frozen before the
+#     run), are applied to a copy of the lookup first
+#     (TaxaHabitat::apply_habitat_overrides()). The weight enters both the
+#     calibration (predictor only) and the estimator.
+#   SITE_CHECKLIST: NULL, or a data frame of taxa known at the site, already
+#     matched to the occurrence names (taxon_name) with a `rank` column
+#     ("species" or "genus"). SITE_CHECKLIST_COLUMNS names its source-code
+#     columns and SITE_CHECKLIST_CODE_KEY what each code means. Each entry
+#     becomes k records AT the site, k = its distinct sources
+#     (TaxaExpect::checklist_site_records()); they REPLACE any one-row
+#     "literature" stand-in for the checklist, so do not add those as well.
+#     They enter the estimator only; the bandwidth is calibrated on the
+#     occurrence records.
+.cal_weight_col <- NULL
+if (!is.null(SITE_WEIGHT_PARTS)) {
+  .site_lookup <- TaxaHabitat::apply_habitat_overrides(habitat_lookup, HABITAT_OVERRIDES)
+  std_occurrences$site_weight <- as.numeric(TaxaHabitat::habitat_site_weights(
+    std_occurrences, .site_lookup, SITE_WEIGHT_PARTS, SITE_HABITAT
+  ))
+  .cal_weight_col <- "site_weight"
+}
+std_occurrences_fit <- std_occurrences
+.fit_weight_col <- .cal_weight_col
+if (!is.null(SITE_CHECKLIST)) {
+  if (!"genus" %in% names(std_occurrences)) {
+    stop("site_checklist needs a genus column in the occurrence data to split genus entries over the local species.")
+  }
+  .site_recs <- TaxaExpect::checklist_site_records(
+    SITE_CHECKLIST,
+    columns      = SITE_CHECKLIST_COLUMNS,
+    code_key     = SITE_CHECKLIST_CODE_KEY,
+    site_lat     = SITE_LAT,
+    site_lon     = SITE_LON,
+    site_stratum = SITE_HABITAT,
+    pool         = unique(std_occurrences[!is.na(std_occurrences$genus), c("taxon_name", "genus")])
+  )
+  print(attr(.site_recs, "report"))
+  # A site record joins its taxon's own detection process; a taxon with no
+  # occurrence record has none to join, and its site records are left out.
+  .grp_of <- tapply(as.character(std_occurrences[[SAMPLING_GROUP_COL]]), std_occurrences$taxon_name,
+                    function(v) names(which.max(table(v))))
+  .site_recs[[SAMPLING_GROUP_COL]] <- unname(.grp_of[.site_recs$taxon_name])
+  if (anyNA(.site_recs[[SAMPLING_GROUP_COL]])) {
+    message("Checklist site records left out (taxon has no occurrence record, so no sampling group): ",
+            paste(unique(.site_recs$taxon_name[is.na(.site_recs[[SAMPLING_GROUP_COL]])]), collapse = ", "))
+    .site_recs <- .site_recs[!is.na(.site_recs[[SAMPLING_GROUP_COL]]), , drop = FALSE]
+  }
+  if (is.null(.fit_weight_col)) {
+    std_occurrences_fit$site_weight <- 1
+    .fit_weight_col <- "site_weight"
+  }
+  std_occurrences_fit <- dplyr::bind_rows(std_occurrences_fit, .site_recs[, intersect(
+    names(.site_recs), c("taxon_name", "decimalLatitude", "decimalLongitude", "main_habitat", "site_weight", SAMPLING_GROUP_COL)
+  ), drop = FALSE])
+}
+
 # Step 1: calibrate the kernel bandwidth with the SAME sampling_group_col the
 # estimator uses below.
 #
@@ -693,7 +760,8 @@ kernel_cal <- TaxaExpect::calibrate_kernel_bandwidth(
   std_occurrences,
   site_habitat       = SITE_HABITAT,
   lambda_grid        = c(1, 2, 5, 10, 25, 50, 100),
-  sampling_group_col = SAMPLING_GROUP_COL
+  sampling_group_col = SAMPLING_GROUP_COL,
+  site_weight_col    = .cal_weight_col
 )
 message(sprintf(
   "Calibrated kernel bandwidth: lambda = %g km (LOBO loss %.3f)",
@@ -747,13 +815,14 @@ if (!is.null(kernel_cal$by_group)) {
 # by design (no single budget exists across detection processes) -- $budget
 # is the authoritative per-group table.
 kernel_priors_fit <- TaxaExpect::estimate_kernel_priors(
-  std_occurrences,
+  std_occurrences_fit,
   site_lat           = SITE_LAT,
   site_lon           = SITE_LON,
   site_habitat       = SITE_HABITAT,
   lambda_km          = kernel_cal$best$lambda_km,
   site_id            = sprintf("Site_%.2f_%.2f", SITE_LAT, SITE_LON),
-  sampling_group_col = SAMPLING_GROUP_COL
+  sampling_group_col = SAMPLING_GROUP_COL,
+  site_weight_col    = .fit_weight_col
 )
 print(kernel_priors_fit)
 message("Per-group budget:")

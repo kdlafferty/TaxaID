@@ -300,6 +300,17 @@ plot_theta_surface <- function(kernel_fit,
   # that fit. That is a silent failure of the site-identity invariant, so it is
   # refused rather than approximated. The 18S workflow shows the supported
   # shape: fit each group on its own record subset, then map that fit.
+  # A site-weighted fit multiplies each record by a per-record weight this
+  # function does not apply, so the surface would be the unweighted field.
+  # Refused for the same reason as sampling_group_col below.
+  if (!is.null(p$site_weight_col)) {
+    stop(
+      "plot_theta_surface: 'kernel_fit' was built with site_weight_col = '",
+      p$site_weight_col, "', which this function does not apply -- the surface ",
+      "would show the UNWEIGHTED field. Map an unweighted fit, or the fit's own ",
+      "$priors table."
+    )
+  }
   if (!is.null(p$sampling_group_col)) {
     stop(
       "plot_theta_surface: 'kernel_fit' was built with sampling_group_col = '",

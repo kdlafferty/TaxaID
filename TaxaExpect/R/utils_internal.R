@@ -164,3 +164,22 @@
        n_zero_weight = sum(zero_w),
        n_taxa_zero_weight = length(unique(taxa[zero_w])))
 }
+
+#' Validate a site_weight_col argument
+#'
+#' `NULL`, or the name of one numeric column of `occurrence_data` whose values
+#' lie in `[0, 1]` with no `NA` (estimate_kernel_priors(),
+#' calibrate_kernel_bandwidth()).
+#' @noRd
+.chk_site_weight_col <- function(occurrence_data, site_weight_col) {
+  if (is.null(site_weight_col)) return(invisible(NULL))
+  if (!is.character(site_weight_col) || length(site_weight_col) != 1L ||
+    is.na(site_weight_col) || !site_weight_col %in% names(occurrence_data)) {
+    stop("site_weight_col must be NULL or the name of a column in occurrence_data.")
+  }
+  sw <- occurrence_data[[site_weight_col]]
+  if (!is.numeric(sw) || anyNA(sw) || any(sw < 0) || any(sw > 1)) {
+    stop(sprintf("site_weight_col '%s' must be numeric, in [0, 1] and non-NA.", site_weight_col))
+  }
+  invisible(NULL)
+}

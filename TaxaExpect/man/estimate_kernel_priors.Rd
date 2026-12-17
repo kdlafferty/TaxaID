@@ -25,7 +25,8 @@ estimate_kernel_priors(
   support_weight = exp(-3),
   habitat_levels = NULL,
   habitat_weights = NULL,
-  registry = NULL
+  registry = NULL,
+  site_weight_col = NULL
 )
 }
 \arguments{
@@ -175,6 +176,18 @@ names, the row under the registry's accepted name is used, else the first.
 The fit stores that weight under every name its records carry for the
 taxon, so \code{\link[=plot_theta_surface]{plot_theta_surface()}}, which matches records by name, weights
 them as the fit did.}
+
+\item{site_weight_col}{\code{NULL} (default) or the name of a numeric column of
+per-record site weights in \verb{[0, 1]}, no \code{NA} (for example from
+\code{TaxaHabitat::habitat_site_weights()}: a taxon's affinity for the site's
+own habitat parts). A record's contribution to \code{W}, \code{n_eff}, \code{theta} and
+the regional composition is multiplied by its weight. The singleton and
+doubleton tallies (\code{f1}, \code{f2}) still count WHOLE detections: the weight
+is applied after they are counted, so \code{missing_mass} and
+\code{theta_present} are weighted (they are built from the weighted
+composition, in the units of \code{theta}) while \code{f1} and \code{f2} are not.
+\code{NULL} reproduces the unweighted fit exactly. The column name is
+recorded in \verb{$params$site_weight_col}.}
 }
 \value{
 An object of class \code{"taxaexpect_kernel_priors"}: a list with
