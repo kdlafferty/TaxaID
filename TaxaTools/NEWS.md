@@ -1,6 +1,15 @@
 # TaxaTools 1.0.0
 
 * First public release.
+* `build_taxon_registry()` records where its names were matched
+  (`meta$name_source`) and which GBIF taxonomy, and Catalogue of Life release,
+  its ids are keys of (`meta$key_provenance`). The functions that read a
+  registry refuse one built under another taxonomy than the session's (class
+  `taxaid_gbif_key_wrong_taxonomy`), with a message to rebuild it. A registry
+  built before this release is read by its key authority (the default, 11, is
+  the GBIF Backbone), so under the Catalogue of Life it must be rebuilt.
+  `build_taxon_registry()` itself stops, before any request, when
+  `key_backbone_id` (11 or 1) names another taxonomy than the session's.
 * New export `taxaid_gbif_accepted_key()`: the GBIF key to use for a matched
   name, the accepted key for a synonym (`SYNONYM`, any `*_SYNONYM`,
   `MISAPPLIED`, or a missing status with a different accepted key) and the

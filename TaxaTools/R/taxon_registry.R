@@ -69,6 +69,52 @@ utils::globalVariables(c("taxon_id", "verbatim_name", "source_table", "name_clea
   if (is.na(p)) paste0("ds", as.integer(backbone_id)) else unname(p)
 }
 
+#' The GBIF checklist a registry's ids belong to, from its key authority (S6b 4d): 11 = GBIF Backbone,
+#' 1 = Catalogue of Life; NA for an authority that is not a GBIF checklist (NCBI, WoRMS)
+#' @noRd
+.registry_key_taxonomy <- function(backbone_id) {
+  id <- suppressWarnings(as.integer(backbone_id))
+  if (identical(id, 11L)) .GBIF_BACKBONE_CHECKLIST else if (identical(id, 1L)) .GBIF_COL_XR_CHECKLIST else NA_character_
+}
+
+#' The key provenance a new registry records (S6b 4d). Under the Catalogue of Life it names the release GBIF serves;
+#' when that cannot be looked up (offline build from cached lookups) it is recorded without a release, with a warning.
+#' @noRd
+.registry_key_provenance <- function(backbone_id) {
+  tax <- .registry_key_taxonomy(backbone_id)
+  if (is.na(tax)) return(list(key_taxonomy = NA_character_)) # not a GBIF checklist: nothing to compare
+  tryCatch(taxaid_key_provenance(tax),
+    taxaid_col_api_error = function(e) .registry_release_unverified(tax, e),
+    taxaid_col_release_unresolved = function(e) .registry_release_unverified(tax, e))
+}
+
+#' @noRd
+.registry_release_unverified <- function(tax, e) {
+  warning(structure(class = c("taxaid_col_release_unverified", "warning", "condition"), list(
+    message = paste0("build_taxon_registry: the Catalogue of Life release GBIF serves could not be looked up (",
+                     conditionMessage(e), "); the registry records no release."), call = NULL)))
+  list(key_taxonomy = tax)
+}
+
+#' A registry's ids are GBIF keys of one taxonomy: refuse it in a session reading another (S6b 4d). A registry built
+#' before records existed is read by its key authority (11 = Backbone, i.e. every registry TaxaID built by default);
+#' one from another authority (NCBI, WoRMS) holds no GBIF keys and is not compared.
+#' @noRd
+.registry_check_provenance <- function(registry, what) {
+  tax <- .registry_key_taxonomy(registry$meta$key_backbone_id)
+  if (is.na(tax)) return(invisible(TRUE))
+  rec <- registry$meta$key_provenance
+  if (is.null(rec) || !is.list(rec)) rec <- list(key_taxonomy = tax) # built before 4d: its authority says which taxonomy
+  tryCatch(taxaid_check_key_provenance(rec, what, "keys"), taxaid_gbif_key_wrong_taxonomy = function(e) {
+    stop(structure(class = c("taxaid_gbif_key_wrong_taxonomy", "error", "condition"), list(
+      message = paste0(conditionMessage(e), " Rebuild the registry with build_taxon_registry() under this session's taxonomy",
+                       if (identical(taxaid_gbif_taxonomy(), .GBIF_COL_XR_CHECKLIST)) " (key_backbone_id = 1, the Catalogue of Life)."
+                       else " (key_backbone_id = 11, the GBIF Backbone)."),
+      call = NULL)))
+  })
+  invisible(TRUE)
+}
+
 #' @noRd
 .split_pipe <- function(x) if (is.na(x) || !nzchar(x)) character(0L) else trimws(strsplit(x, "|", fixed = TRUE)[[1L]])
 
@@ -412,6 +458,17 @@ utils::globalVariables(c("taxon_id", "verbatim_name", "source_table", "name_clea
 #'   one genus node its genus word names, or under none when that word names
 #'   two or more genus nodes or none; \code{meta$pool_key_placed} lists each,
 #'   with its \code{genus_key} when \code{pool_keys} gives one.
+#'   \code{meta$name_source} records where the names were matched (the Global
+#'   Names Verifier data source and its record dates), and
+#'   \code{meta$key_provenance} which GBIF taxonomy the ids are keys of
+#'   (\code{\link{taxaid_key_provenance}}; under the Catalogue of Life, the
+#'   release GBIF serves). \code{attach_taxon_ids()}, \code{registry_ids_for_names()},
+#'   \code{parent_at()} and \code{check_taxon_registry()} refuse a registry
+#'   whose ids belong to another taxonomy than the session's (class
+#'   \code{taxaid_gbif_key_wrong_taxonomy}); a registry built before this was
+#'   recorded is read by its key authority (11, the default, is the GBIF
+#'   Backbone). A \code{key_backbone_id} of 11 or 1 whose taxonomy is not the
+#'   session's (\code{\link{taxaid_gbif_taxonomy}}) stops before any request.
 #' @seealso \code{\link{freeze_taxon_registry}}, \code{\link{attach_taxon_ids}},
 #'   \code{\link{join_by_taxon}}, \code{\link{check_taxon_registry}}
 #' @export
@@ -427,6 +484,20 @@ build_taxon_registry <- function(names, run_id, key_backbone_id = 11L, pool_keys
   if (!is.null(pool_keys) && !identical(key_backbone_id, 11L)) {
     stop(sprintf(paste0("`pool_keys` holds GBIF Backbone keys, and `key_backbone_id` is %d: they would become ids in ",
                         "another authority's key space. Use pool_keys only with key_backbone_id = 11."), key_backbone_id))
+  }
+  # S6b 4d: ids of a GBIF checklist (11 Backbone, 1 COL) must be the session's taxonomy, checked before any request
+  # (after the pool_keys check, so pool_keys under a non-Backbone authority keeps its own message):
+  # such a registry would be refused at its first read. WoRMS/NCBI ids are not GBIF keys and are not checked.
+  .reg_tax <- .registry_key_taxonomy(key_backbone_id)
+  if (!is.na(.reg_tax) && !identical(.reg_tax, taxaid_gbif_taxonomy())) {
+    other <- if (identical(.reg_tax, .GBIF_BACKBONE_CHECKLIST)) 1L else 11L
+    stop(structure(class = c("taxaid_gbif_key_wrong_taxonomy", "error", "condition"), list(
+      message = sprintf(paste0(
+        "build_taxon_registry: key_backbone_id = %d gives ids of %s, but this session reads GBIF keys against %s. ",
+        "Use key_backbone_id = %d, or set options(TaxaID.gbif_taxonomy = TaxaTools::taxaid_gbif_taxonomy(\"%s\"))."
+      ), key_backbone_id, .key_provenance_label(.reg_tax), .key_provenance_label(taxaid_gbif_taxonomy()), other,
+      if (identical(.reg_tax, .GBIF_BACKBONE_CHECKLIST)) "backbone" else "col"),
+      call = NULL)))
   }
   prefix <- .registry_prefix(key_backbone_id)
   if (is.null(lookup)) lookup <- .registry_default_lookup(key_backbone_id, cache_dir)
@@ -974,6 +1045,11 @@ build_taxon_registry <- function(names, run_id, key_backbone_id = 11L, pool_keys
   structure(list(
     taxa = taxa, names = nm,
     meta = list(run_id = run_id, key_backbone_id = key_backbone_id, authority = prefix,
+                # S6b 4d: where the names were matched (Global Names Verifier data source; its record dates are `snapshot`)
+                # and which GBIF taxonomy (and COL release) the ids are keys of
+                name_source = list(service = "gnverifier", data_source_id = key_backbone_id,
+                                   snapshot = if (length(snaps)) paste(snaps, collapse = ",") else NA_character_),
+                key_provenance = .registry_key_provenance(key_backbone_id),
                 snapshot = if (length(snaps)) paste(snaps, collapse = ",") else NA_character_,
                 frozen = FALSE, digest = NA_character_, built_at = Sys.time(),
                 taxa_conflicts = conflicts, pool_key_ambiguous = pool_key_ambiguous, pool_key_tiebreaks = pool_key_tiebreaks,
@@ -1056,6 +1132,7 @@ freeze_taxon_registry <- function(registry) {
 #' @export
 attach_taxon_ids <- function(x, registry, name_col, source_table, context_col = NULL) {
   if (!inherits(registry, "taxon_registry")) stop("`registry` must be a taxon_registry.")
+  .registry_check_provenance(registry, "attach_taxon_ids: taxon registry")
   if (!isTRUE(registry$meta$frozen)) stop("Freeze the registry (freeze_taxon_registry()) before attaching ids: a registry that can still grow gives tables stamped from different contents.")
   if (!.registry_digest_ok(registry)) stop("The registry was edited after freeze_taxon_registry(): its content no longer matches its digest, so tables stamped from it would carry the old digest. Rebuild and freeze it again.")
   if (!is.data.frame(x) || !name_col %in% names(x)) stop("`name_col` must name a column of `x`.")
@@ -1231,6 +1308,7 @@ registry_ids_for_names <- function(names, registry, resolve = c("names", "names_
   bad <- function(msg) stop(structure(class = c("taxon_registry_invalid", "error", "condition"),
                                       list(message = paste0(pre, msg), call = NULL)))
   if (!inherits(registry, "taxon_registry")) bad("`registry` must be a taxon_registry (TaxaTools::build_taxon_registry()).")
+  .registry_check_provenance(registry, "registry_ids_for_names: taxon registry")
   if (!isTRUE(registry$meta$frozen)) bad("`registry` must be frozen (TaxaTools::freeze_taxon_registry()).")
   if (!.registry_digest_ok(registry)) {
     bad("`registry` was edited after freeze_taxon_registry(): its content does not match its digest. Rebuild and freeze it again.")
@@ -1295,6 +1373,7 @@ registry_ids_for_names <- function(names, registry, resolve = c("names", "names_
 #' @export
 parent_at <- function(ids, rank, registry) {
   if (!inherits(registry, "taxon_registry")) stop("`registry` must be a taxon_registry.")
+  .registry_check_provenance(registry, "parent_at: taxon registry")
   t <- registry$taxa; rank <- tolower(rank)
   par <- stats::setNames(t$parent_id, t$taxon_id); rk <- stats::setNames(t$rank, t$taxon_id)
   vapply(ids, function(id) {
@@ -1355,6 +1434,7 @@ check_taxon_registry <- function(registry, tables = list(), mode = c("report", "
   mode <- match.arg(mode)
   if (!is.logical(export) || length(export) != 1L || is.na(export)) stop("`export` must be TRUE or FALSE.")
   if (!inherits(registry, "taxon_registry")) stop("`registry` must be a taxon_registry.")
+  .registry_check_provenance(registry, "check_taxon_registry: taxon registry")
   out <- list()
   add <- function(sev, kind, table, id, names, detail, n) {
     out[[length(out) + 1L]] <<- data.frame(severity = sev, kind = kind, table = table, taxon_id = id, names = names,

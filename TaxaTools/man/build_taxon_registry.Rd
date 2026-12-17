@@ -86,6 +86,17 @@ accepted id. A pool key no lookup described is a species placed under the
 one genus node its genus word names, or under none when that word names
 two or more genus nodes or none; \code{meta$pool_key_placed} lists each,
 with its \code{genus_key} when \code{pool_keys} gives one.
+\code{meta$name_source} records where the names were matched (the Global
+Names Verifier data source and its record dates), and
+\code{meta$key_provenance} which GBIF taxonomy the ids are keys of
+(\code{\link{taxaid_key_provenance}}; under the Catalogue of Life, the
+release GBIF serves). \code{attach_taxon_ids()}, \code{registry_ids_for_names()},
+\code{parent_at()} and \code{check_taxon_registry()} refuse a registry
+whose ids belong to another taxonomy than the session's (class
+\code{taxaid_gbif_key_wrong_taxonomy}); a registry built before this was
+recorded is read by its key authority (11, the default, is the GBIF
+Backbone). A \code{key_backbone_id} of 11 or 1 whose taxonomy is not the
+session's (\code{\link{taxaid_gbif_taxonomy}}) stops before any request.
 }
 \description{
 Resolves every verbatim name the run will use, from every table, ONCE, to a
