@@ -9,11 +9,13 @@ habitat_tree(x)
 \arguments{
 \item{x}{Data frame with columns \code{node_id}, \code{parent_id} (\code{NA} at
 level 1), \code{label}, \code{definition}, \code{realm} and optionally
-\code{point_rule}. \code{level} is derived (and checked if given).}
+\code{point_rule} and \code{admissible_zones}. \code{level} is derived (and
+checked if given).}
 }
 \value{
 \code{x} as a \code{habitat_tree} (a data frame) with the columns
-\code{node_id, parent_id, level, label, definition, realm, point_rule} first.
+\code{node_id, parent_id, level, label, definition, realm, point_rule,
+  admissible_zones} first.
 }
 \description{
 A habitat tree has one row per node. \code{node_id} must be CSV-safe and
@@ -23,7 +25,13 @@ so a point's deepest node names its whole path. \code{realm} (\code{"marine"},
 \code{"freshwater"} or \code{"terrestrial"}) is constant down a branch;
 estuarine nodes carry \code{"marine"}. \code{point_rule} is a geography rule for
 a point (only \code{"zone:marine_deep"} in the default tree), at most one per
-set of siblings.
+set of siblings. \code{admissible_zones} (optional) restricts where a node may
+label a point: \code{NA} (default) follows the realm's rule, otherwise a pipe list
+of the physical zones of \code{\link{habitat_point_zones}} (\code{inland},
+\code{coastal}, \code{marine_shallow}, \code{marine_deep}, \code{marine_abyssal});
+it is inherited by the node's descendants and a descendant may only narrow it. In
+the default tree \code{estuarine} is \code{"coastal"} (an estuary lies in the
+coastal band).
 }
 \seealso{
 \code{\link{default_habitat_tree}}, \code{\link{as_habitat_tree}},

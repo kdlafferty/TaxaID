@@ -1,6 +1,8 @@
 # Habitat tree (SPEC_habitat_tree_v1.1, 2026-12-17, step 1): the habitat scheme as a tree of nodes, rated level by level.
 
-.TREE_COLS <- c("node_id", "parent_id", "level", "label", "definition", "realm", "point_rule")
+.TREE_COLS <- c("node_id", "parent_id", "level", "label", "definition", "realm", "point_rule", "admissible_zones")
+# the physical zones habitat_point_zones() returns; admissible_zones names a subset of them
+.TREE_ZONES <- c("inland", "coastal", "marine_shallow", "marine_deep", "marine_abyssal")
 .TREE_REALMS <- c("marine", "freshwater", "terrestrial")
 
 #' Build and validate a habitat tree
@@ -12,13 +14,21 @@
 #' \code{"freshwater"} or \code{"terrestrial"}) is constant down a branch;
 #' estuarine nodes carry \code{"marine"}. \code{point_rule} is a geography rule for
 #' a point (only \code{"zone:marine_deep"} in the default tree), at most one per
-#' set of siblings.
+#' set of siblings. \code{admissible_zones} (optional) restricts where a node may
+#' label a point: \code{NA} (default) follows the realm's rule, otherwise a pipe list
+#' of the physical zones of \code{\link{habitat_point_zones}} (\code{inland},
+#' \code{coastal}, \code{marine_shallow}, \code{marine_deep}, \code{marine_abyssal});
+#' it is inherited by the node's descendants and a descendant may only narrow it. In
+#' the default tree \code{estuarine} is \code{"coastal"} (an estuary lies in the
+#' coastal band).
 #'
 #' @param x Data frame with columns \code{node_id}, \code{parent_id} (\code{NA} at
 #'   level 1), \code{label}, \code{definition}, \code{realm} and optionally
-#'   \code{point_rule}. \code{level} is derived (and checked if given).
+#'   \code{point_rule} and \code{admissible_zones}. \code{level} is derived (and
+#'   checked if given).
 #' @return \code{x} as a \code{habitat_tree} (a data frame) with the columns
-#'   \code{node_id, parent_id, level, label, definition, realm, point_rule} first.
+#'   \code{node_id, parent_id, level, label, definition, realm, point_rule,
+#'   admissible_zones} first.
 #' @seealso \code{\link{default_habitat_tree}}, \code{\link{as_habitat_tree}},
 #'   \code{\link{tree_tips}}, \code{\link{habitat_matches}}
 #' @export
@@ -29,8 +39,9 @@ habitat_tree <- function(x) {
   if (length(miss)) stop("habitat_tree: missing column(s): ", paste(miss, collapse = ", "), ".", call. = FALSE)
   if (!nrow(x)) stop("habitat_tree: the tree has no node (zero rows).", call. = FALSE)
   x <- as.data.frame(x, stringsAsFactors = FALSE)
-  for (cc in c(need, "point_rule")) if (cc %in% names(x)) x[[cc]] <- as.character(x[[cc]])
+  for (cc in c(need, "point_rule", "admissible_zones")) if (cc %in% names(x)) x[[cc]] <- as.character(x[[cc]])
   if (!"point_rule" %in% names(x)) x$point_rule <- NA_character_
+  if (!"admissible_zones" %in% names(x)) x$admissible_zones <- NA_character_
   id <- x$node_id; par <- x$parent_id
   bad <- is.na(id) | !nzchar(id) | grepl("[,\"\r\n]", id) | id != trimws(id)
   if (any(bad)) stop("habitat_tree: node_id must be non-empty and CSV-safe (no comma, quote or newline; no outer spaces): ",
@@ -69,6 +80,21 @@ habitat_tree <- function(x) {
   pr <- tapply(!is.na(x$point_rule), grp, sum)
   if (any(pr > 1L)) stop("habitat_tree: at most one point_rule per set of siblings; several under: ",
                          paste(names(pr)[pr > 1L], collapse = ", "), ".", call. = FALSE)
+  # admissible_zones: NA = the realm's default rule; else a pipe list of known zones, within the nearest set ancestor's list
+  az <- x$admissible_zones
+  azl <- lapply(az, function(a) if (is.na(a)) NULL else trimws(strsplit(a, "|", fixed = TRUE)[[1]]))
+  zbad <- vapply(seq_along(az), function(i) !is.na(az[i]) && (!length(azl[[i]]) || any(!nzchar(azl[[i]])) ||
+                                                            any(!azl[[i]] %in% .TREE_ZONES)), NA)
+  if (any(zbad)) stop("habitat_tree: admissible_zones must be NA or a pipe list of ", paste(.TREE_ZONES, collapse = ", "), ": ",
+                      paste(sprintf("%s ('%s')", id[zbad], az[zbad]), collapse = ", "), ".", call. = FALSE)
+  wide <- vapply(seq_along(az), function(i) {
+    if (is.na(az[i])) return(NA_character_)
+    p <- par[i]
+    while (!is.na(p)) { j <- match(p, id); if (!is.na(az[j])) return(if (all(azl[[i]] %in% azl[[j]])) NA_character_ else id[j]); p <- par[j] }
+    NA_character_ }, "")
+  if (any(!is.na(wide))) stop("habitat_tree: admissible_zones must lie within the nearest ancestor's that sets them: ",
+                              paste(sprintf("%s ('%s' not within %s's '%s')", id[!is.na(wide)], az[!is.na(wide)], wide[!is.na(wide)],
+                                            az[match(wide[!is.na(wide)], id)]), collapse = ", "), ".", call. = FALSE)
   x$level <- lev
   x <- x[, c(.TREE_COLS, setdiff(names(x), .TREE_COLS)), drop = FALSE]
   rownames(x) <- NULL
@@ -203,5 +229,7 @@ as_habitat_tree <- function(scheme) {
     n("freshwater.lentic", "freshwater", "Standing freshwater", "Lakes, ponds, reservoirs", "freshwater"),
     n("terrestrial", NA, "Terrestrial", "Land", "terrestrial"))
   rows <- c(rows, lapply(names(iucn), function(s) n(paste0("terrestrial.", s), "terrestrial", iucn[[s]], paste("IUCN L1:", iucn[[s]]), "terrestrial")))
-  habitat_tree(do.call(rbind, rows))
+  x <- do.call(rbind, rows)
+  x$admissible_zones <- ifelse(x$node_id == "estuarine", "coastal", NA_character_)   # an estuary lies in the coastal band
+  habitat_tree(x)
 }
