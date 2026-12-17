@@ -1,7 +1,9 @@
 # assign_habitat_biological() with a habitat tree (SPEC_habitat_tree_v1.1 step 6, §3, §1.4, §7 plants). New args LAST:
 # `habitat_tree = NULL, zones = NULL`. habitats_df holds ABSOLUTE node ratings (build_habitat_lookup(habitat_tree =)). Per point, one
 # `threshold` at every level: level 1 = realm proportions over the species present, argmax restricted to the realms GEOGRAPHY admits
-# (inland -> not marine-realm; ocean outside the coastal band -> marine-realm only; coastal band or no zone -> all); below threshold ->
+# (inland -> not marine-realm; ocean outside the coastal band -> marine-realm only; a node's admissible_zones narrows this, e.g.
+# estuarine = coastal; coastal band or no zone -> all). NO renormalisation: inadmissible realms keep their share in the denominator;
+# habitat_conflict TRUE when an inadmissible realm held >= threshold. Below threshold ->
 # "Uncertain", habitat_level 0. Deeper: a child whose point_rule names the point's zone ("zone:marine_deep" matches marine_deep and
 # marine_abyssal: deeper than 200 m) is taken by geography (habitat_source "geography"; habitat_conflict TRUE when the assemblage puts
 # >= threshold of the parent on another child); otherwise the conditional proportions among the children (child sum / parent sum over
@@ -92,6 +94,7 @@ test_that("(6) inland point with an all-marine assemblage -> Uncertain, habitat_
   z <- .zone6(data.frame(lon = -118, lat = 35, zone = "inland", km = 40, elev = 300))
   p <- .pt6(.run6(.occ6("I1", sp, -118, 35), hab, z), "I1")
   expect_identical(p$main_habitat, "Uncertain"); expect_identical(p$habitat_level, 0L)
+  expect_true(p$habitat_conflict)                                  # marine (1.0, inadmissible inland) held >= threshold
   # the same assemblage in the open ocean outside the band: marine admitted; with no zones at all: assemblage only
   z2 <- .zone6(data.frame(lon = -118, lat = 35, zone = "marine_shallow", km = 20, elev = -50))
   expect_identical(.pt6(.run6(.occ6("I1", sp, -118, 35), hab, z2), "I1")$main_habitat, "marine.shallow.hard")
@@ -124,4 +127,19 @@ test_that("new formals LAST; without a tree the output is identical() to the pre
     got <- suppressMessages(suppressWarnings(do.call(assign_habitat_biological, c(list(pin$occ, pin$hab), a))))
     expect_identical(got, pin$out[[nm]], info = nm)
   }
+})
+
+test_that("(7) ESTUARINE at an OCEAN point (admissible_zones = coastal): NO renormalisation -> Uncertain + habitat_conflict, never estuarine", {
+  sp <- paste("Bay", 1:4)
+  hab <- do.call(rbind, lapply(sp, .sp6, estuarine.shallow.soft = 0.7, marine.shallow.soft = 0.3))
+  z <- .zone6(data.frame(lon = -120.5, lat = 34.0, zone = "marine_shallow", km = 15, elev = -40))
+  p <- .pt6(.run6(.occ6("E1", sp, -120.5, 34.0), hab, z), "E1")
+  expect_false(startsWith(p$main_habitat, "estuarine"))
+  # the inadmissible realm keeps its share in the denominator: marine 0.3 < 0.5 -> Uncertain (a 10% minority must never label a
+  # 90%-other point); the reviewer sees the conflict
+  expect_identical(p$main_habitat, "Uncertain"); expect_identical(p$habitat_level, 0L)
+  expect_true(p$habitat_conflict)                                  # an inadmissible realm held >= threshold (0.7)
+  # inside the coastal band estuarine is admissible and wins
+  z$physical_zone <- "coastal"
+  expect_identical(.pt6(.run6(.occ6("E1", sp, -120.5, 34.0), hab, z), "E1")$main_habitat, "estuarine.shallow.soft")
 })

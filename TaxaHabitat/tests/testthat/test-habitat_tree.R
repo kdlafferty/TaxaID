@@ -107,3 +107,20 @@ test_that("as_habitat_tree(): exclusive parts -> a two-level tree WITH a classed
   e <- expect_error(as_habitat_tree(mugu), class = "taxaid_habitat_tree_shared_parts")
   expect_match(conditionMessage(e), "Stream"); expect_match(conditionMessage(e), "default_habitat_tree")
 })
+
+test_that("admissible_zones (step-1 follow-up): optional pipe list of physical zones, NA = the realm's default; validated; default tree estuarine = coastal", {
+  t <- habitat_tree(.ok())
+  expect_identical(names(t)[8], "admissible_zones"); expect_true(all(is.na(t$admissible_zones)))   # absent -> NA column
+  d <- .ok(); d$admissible_zones <- NA_character_; d$admissible_zones[d$node_id == "marine.shallow"] <- "coastal|marine_shallow"
+  expect_identical(habitat_tree(d)$admissible_zones[d$node_id == "marine.shallow"], "coastal|marine_shallow")
+  d$admissible_zones[d$node_id == "marine.deep"] <- "coastal|reef"
+  expect_error(habitat_tree(d), "admissible_zones.*marine.deep.*reef")                                 # unknown zone named
+  d <- .ok(); d$admissible_zones <- NA_character_; d$admissible_zones[d$node_id == "marine.shallow"] <- ""
+  expect_error(habitat_tree(d), "admissible_zones.*marine.shallow")                                    # empty string
+  d <- .ok(); d$admissible_zones <- NA_character_
+  d$admissible_zones[d$node_id == "marine"] <- "coastal"; d$admissible_zones[d$node_id == "marine.deep"] <- "marine_deep"
+  expect_error(habitat_tree(d), "admissible_zones.*marine.deep.*within")                               # wider than an ancestor
+  dt <- default_habitat_tree
+  expect_identical(dt$node_id[!is.na(dt$admissible_zones)], "estuarine")
+  expect_identical(dt$admissible_zones[dt$node_id == "estuarine"], "coastal")
+})
