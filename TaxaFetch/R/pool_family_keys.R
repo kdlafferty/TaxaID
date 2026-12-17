@@ -171,14 +171,7 @@ check_pool_family_coverage <- function(pool_keys, requested_keys, geometry = NUL
   cov <- ifelse(is.na(gk), "unresolved", ifelse(!is.na(fk) & fk %in% req, "family_requested", ifelse(gk %in% req, "genus_requested", NA_character_)))
   n <- rep(NA_integer_, nrow(pk))
   for (i in which(is.na(cov))) {
-    url <- .gbif_query_url("https://api.gbif.org/v1/occurrence/search",
-                           list(taxonKey = gk[i], checklistKey = taxonomy, occurrenceStatus = "PRESENT", hasCoordinate = "true",
-                                geometry = geometry, limit = "0"))
-    cnt <- .gbif_search_get(url)$count
-    if (is.null(cnt) || length(cnt) != 1L || is.na(suppressWarnings(as.integer(cnt)))) {
-      stop(sprintf("check_pool_family_coverage: GBIF returned no record count for genus %s (key %s).", pk$genus[i], gk[i]), call. = FALSE)
-    }
-    n[i] <- as.integer(cnt)
+    n[i] <- .pool_count(gk[i], pk$genus[i], taxonomy, geometry, NULL, "check_pool_family_coverage")
     cov[i] <- if (n[i] > 0L) "gap" else "none_in_geometry"
   }
   pk$coverage <- cov; pk$n_in_geometry <- n
@@ -200,6 +193,93 @@ check_pool_family_coverage <- function(pool_keys, requested_keys, geometry = NUL
                         nrow(g), taxonomy, paste(sprintf("%s -> %s %s (%s record(s))", g$genus, g$family, g$family_key,
                                                          format(g$n_in_geometry, big.mark = ",", trim = TRUE)), collapse = "; ")),
       call = NULL, gaps = g)))
+  }
+  invisible(pk)
+}
+
+# GBIF's count of present, georeferenced records of one taxon key in the session taxonomy, the geometry and the year range (the
+# download's own filters); limit 0. A missing or non-integer count stops: a guard never passes on a failed request.
+.pool_count <- function(key, genus, taxonomy, geometry, year_range, what) {
+  url <- .gbif_query_url("https://api.gbif.org/v1/occurrence/search",
+                         list(taxonKey = key, checklistKey = taxonomy, occurrenceStatus = "PRESENT", hasCoordinate = "true",
+                              geometry = geometry, year = year_range, limit = "0"))
+  cnt <- .gbif_search_get(url)$count
+  if (is.null(cnt) || length(cnt) != 1L || is.na(suppressWarnings(as.integer(cnt)))) {
+    stop(sprintf("%s: GBIF returned no record count for genus %s (key %s).", what, genus, key), call. = FALSE)
+  }
+  as.integer(cnt)
+}
+
+#' Check that the downloaded occurrence pool holds every genus GBIF has records for
+#'
+#' The end-to-end pool guard, run on the pool AS DOWNLOADED (before any record
+#' filter). \code{\link{check_pool_family_coverage}} checks the request; this checks
+#' the result, so it catches a lost genus whatever the cause (a family the index
+#' files elsewhere, a key that indexes no records, a predicate). Every placed genus
+#' of \code{pool_keys} with no row in \code{raw_occurrences} -- matched on the raw
+#' table's genus key column, \code{genusKey} in a DWCA download, whose keys are the
+#' session taxonomy's -- is asked for its record count in \code{geometry} and
+#' \code{year_range} (GBIF occurrence search, \code{limit = 0}, present records with
+#' coordinates, i.e. the download's own filters). A count of 0 passes; any genus
+#' with records stops the run with a condition of class
+#' \code{taxaid_pool_genus_missing}, which lists every such genus (key, count) and
+#' carries them as \code{$missing}. A genus with no key is reported as
+#' \code{"unresolved"} with a warning of class \code{taxaid_pool_family_unresolved};
+#' a failed count request stops.
+#'
+#' Known limit: only TOTAL loss is caught. A genus present in the pool with far
+#' fewer rows than GBIF's count (partial loss) passes.
+#'
+#' @param pool_keys The output of \code{\link{pool_family_keys}} (columns
+#'   \code{genus}, \code{genus_key}).
+#' @param raw_occurrences The downloaded occurrence table, unfiltered.
+#' @param geometry Optional WKT polygon the pool was downloaded for (NULL: global).
+#' @param year_range Optional \code{"YYYY,YYYY"} the pool was downloaded for.
+#' @param genus_key_col Name of the raw table's genus-key column (default \code{"genusKey"}).
+#' @return Invisibly, \code{pool_keys} with \code{presence} (\code{"in_raw"},
+#'   \code{"none_in_geometry"} or \code{"unresolved"}), \code{n_raw} (integer) and
+#'   \code{n_in_geometry} (integer; NA where no count was needed).
+#' @seealso \code{\link{pool_family_keys}}, \code{\link{check_pool_family_coverage}}
+#' @export
+check_pool_genus_presence <- function(pool_keys, raw_occurrences, geometry = NULL, year_range = NULL, genus_key_col = "genusKey") {
+  if (!is.data.frame(pool_keys) || !all(c("genus", "genus_key") %in% names(pool_keys))) {
+    stop("check_pool_genus_presence: 'pool_keys' must be pool_family_keys() output with columns genus, genus_key.", call. = FALSE)
+  }
+  if (!is.character(genus_key_col) || length(genus_key_col) != 1L) stop("check_pool_genus_presence: 'genus_key_col' must be one column name.", call. = FALSE)
+  if (!is.data.frame(raw_occurrences) || !genus_key_col %in% names(raw_occurrences)) {
+    stop(sprintf("check_pool_genus_presence: 'raw_occurrences' has no genus-key column '%s' (a DWCA download carries genusKey).", genus_key_col), call. = FALSE)
+  }
+  for (a in list(list(geometry, "geometry"), list(year_range, "year_range"))) {
+    if (!is.null(a[[1]]) && (!is.character(a[[1]]) || length(a[[1]]) != 1L || is.na(a[[1]]))) stop(sprintf("check_pool_genus_presence: '%s' must be NULL or one string.", a[[2]]), call. = FALSE)
+  }
+  taxonomy <- TaxaTools::taxaid_gbif_taxonomy()
+  pk <- as.data.frame(pool_keys, stringsAsFactors = FALSE)
+  gk <- as.character(pk$genus_key)
+  rk <- raw_occurrences[[genus_key_col]]
+  rk <- if (is.numeric(rk)) format(rk[!is.na(rk)], scientific = FALSE, trim = TRUE) else trimws(as.character(rk[!is.na(rk)]))
+  tab <- table(rk)
+  n_raw <- ifelse(is.na(gk), NA_integer_, as.integer(tab[gk])); n_raw[!is.na(gk) & is.na(n_raw)] <- 0L
+  pres <- ifelse(is.na(gk), "unresolved", ifelse(n_raw > 0L, "in_raw", NA_character_))
+  n <- rep(NA_integer_, nrow(pk))
+  for (i in which(is.na(pres))) {
+    n[i] <- .pool_count(gk[i], pk$genus[i], taxonomy, geometry, year_range, "check_pool_genus_presence")
+    pres[i] <- if (n[i] > 0L) "missing" else "none_in_geometry"
+  }
+  pk$presence <- pres; pk$n_raw <- n_raw; pk$n_in_geometry <- n
+  if (any(pres == "unresolved")) {
+    warning(structure(class = c("taxaid_pool_family_unresolved", "warning", "condition"), list(
+      message = sprintf("check_pool_genus_presence: %d genus/genera have no GBIF key and could not be checked: %s.",
+                        sum(pres == "unresolved"), paste(pk$genus[pres == "unresolved"], collapse = ", ")),
+      call = NULL)))
+  }
+  if (any(pres == "missing")) {
+    g <- pk[pres == "missing", , drop = FALSE]; rownames(g) <- NULL
+    stop(structure(class = c("taxaid_pool_genus_missing", "error", "condition"), list(
+      message = sprintf(paste0("check_pool_genus_presence: %d genus/genera have NO record in the downloaded pool although GBIF holds records ",
+                               "for them in its geometry and years (%s): %s. The request or the download lost them; fix it before any prior is built."),
+                        nrow(g), taxonomy, paste(sprintf("%s (key %s: %s record(s))", g$genus, g$genus_key,
+                                                         format(g$n_in_geometry, big.mark = ",", trim = TRUE)), collapse = "; ")),
+      call = NULL, missing = g)))
   }
   invisible(pk)
 }

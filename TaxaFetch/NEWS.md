@@ -7,6 +7,9 @@
   under a family the request does not cover. Requesting by family NAMES from the match lineage or Global Names missed every
   record of genera the Catalogue of Life re-places (groupers in Epinephelidae, not Serranidae; Girella and Kyphosus in
   Kyphosidae; 17 genera at Mugu).
+* New `check_pool_genus_presence()`: the end-to-end pool guard, on the pool as downloaded. Every placed match genus with no row in
+  the raw pool is counted in the pool's geometry and years; a count > 0 stops (class `taxaid_pool_genus_missing`). It catches a
+  lost genus whatever the cause. Known limit: partial loss (a genus present with far fewer rows than GBIF's count) passes.
 * `get_keys_from_context()` gains `accepted_rank` (before `verbatim_usageKey`, still last): the rank of the usage `usageKey`
   points to. `gbif_rank` is the matched usage's rank, so a FAMILY filter on it let a synonym family's SUBFAMILY key through
   (Oxudercidae -> Oxudercinae); filter on `accepted_rank`.
