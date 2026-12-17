@@ -85,8 +85,14 @@
 #' @param habitat_scheme Optional. A \code{habitat_prompt} object or habitat
 #'   scheme dataframe used to resolve habitat names for depth/distance checks.
 #'   If \code{NULL}, checks rely on the \code{habitat_col} values directly.
+#' @param zones Optional. The output of \code{\link{habitat_point_zones}} for the
+#'   same points: the geography is then taken from it, with no Natural Earth or
+#'   GEBCO call (compute it once and reuse it). Compute zones on the SAME
+#'   occurrence data: GEBCO and Natural Earth are fetched for the bounding box of
+#'   the points given, so zones computed on a different point set can differ
+#'   slightly (resolution, bbox edges). \code{NULL} (default) computes it.
 #'
-#' @return The input \code{occurrence_data} dataframe with four additional columns:
+#' @return The input \code{occurrence_data} dataframe with six additional columns:
 #' \describe{
 #'   \item{elevation_m}{Numeric. GEBCO value at the point: negative values
 #'     are ocean depth in metres; positive values are approximate land
@@ -98,6 +104,10 @@
 #'     \code{"unlikely"}.}
 #'   \item{spatial_flag_reason}{Character. Plain-English explanation including
 #'     numeric context (e.g. distance inland, depth).}
+#'   \item{physical_zone}{Character. \code{"coastal"}, \code{"inland"},
+#'     \code{"marine_shallow"}, \code{"marine_deep"} or \code{"marine_abyssal"}
+#'     (see \code{\link{habitat_point_zones}}).}
+#'   \item{in_coastal_buffer}{Logical. Within \code{coast_buffer_m} of the coastline.}
 #' }
 #'
 #' @seealso \code{\link{review_spatial_flags}}
@@ -145,7 +155,8 @@ flag_habitat_inconsistencies <- function(
   depth_oceanic_m = 4000,
   resolution = 4L,
   verbose = TRUE,
-  habitat_scheme = NULL
+  habitat_scheme = NULL,
+  zones = NULL
 ) {
   # --------------------------------------------------------------------------
   # 0. Validate inputs
@@ -227,236 +238,33 @@ flag_habitat_inconsistencies <- function(
     ))
   }
 
-  # Bounding box with margin
-  margin <- 0.5
-  xmin <- min(pts_unique$lon) - margin
-  xmax <- max(pts_unique$lon) + margin
-  ymin <- min(pts_unique$lat) - margin
-  ymax <- max(pts_unique$lat) + margin
-
-  bbox_poly <- sf::st_as_sfc(
-    sf::st_bbox(c(xmin = xmin, xmax = xmax, ymin = ymin, ymax = ymax), crs = 4326L)
-  )
-
-  pts_sf <- sf::st_as_sf(pts_unique, coords = c("lon", "lat"), crs = 4326L)
-
-  # Disable S2 spherical geometry for planar buffering operations
-  old_s2 <- sf::sf_use_s2()
-  suppressMessages(sf::sf_use_s2(FALSE))
-  on.exit(suppressMessages(sf::sf_use_s2(old_s2)), add = TRUE)
-
   # --------------------------------------------------------------------------
-  # 2. Land/ocean via vector land polygons
-  #    Point-in-polygon is exact -- correctly classifies bays, estuaries, etc.
+  # 2-6. Per-point geography (land, coastal buffer, distance, GEBCO, physical
+  #      zone): habitat_point_zones()'s engine, computed once per unique
+  #      coordinate -- or taken from `zones` (precomputed), with no geography
+  #      call at all (SPEC_habitat_tree_v1.1 step 2).
   # --------------------------------------------------------------------------
-
-  if (verbose) message("  Classifying land/ocean via vector polygons...")
-
-  world_land <- rnaturalearth::ne_countries(scale = "large", returnclass = "sf")
-  world_land <- sf::st_make_valid(world_land)
-
-  # suppressWarnings: sf emits "assumes planar coordinates" notices for every
-  # spatial operation after sf_use_s2(FALSE).  These are expected -- planar
-  # mode is intentional here to allow simple buffering.
-  land_crop <- suppressWarnings(tryCatch(
-    sf::st_intersection(sf::st_geometry(world_land), bbox_poly),
-    error = function(e) sf::st_geometry(world_land)
-  ))
-  land_union <- sf::st_make_valid(suppressWarnings(sf::st_union(land_crop)))
-
-  in_land <- lengths(suppressWarnings(sf::st_within(pts_sf, sf::st_as_sf(data.frame(geometry = land_union))))) > 0L
-  pts_unique$on_land <- in_land
-
-  # --------------------------------------------------------------------------
-  # 3. Coastal buffer around Natural Earth coastline
-  # --------------------------------------------------------------------------
-
-  if (verbose) message("  Building coastal buffer...")
-
-  # ne_coastline() alone OMITS smaller islands. In the California Channel
-  # Islands it contains Santa Cruz, Santa Rosa, San Miguel, San Nicolas,
-  # Catalina and San Clemente but NOT Anacapa or Santa Barbara Island. Union in
-  # the 10m minor-islands coastline so island records are scored against their
-  # own shoreline.
-  #
-  # MEASURED END TO END (distance from an island point to the
-  # coastline geometry, s2 on):
-  #
-  #                    mainland only   with minor islands
-  #   Anacapa              11.78 km          0.77 km
-  #   Santa Barbara I.     40.26 km          0.52 km
-  #
-  # Against the 1 km default `coast_buffer_m`, mainland coastline alone puts
-  # both islands well outside the coastal zone, so without the minor-islands
-  # layer intertidal island records would be scored as though they sat in
-  # open ocean.
-  #
-  # WHAT THIS DOES NOT FIX. Pacific-side Baja islands are already in the MAIN
-  # coastline and were never broken (Isla Guadalupe 1.42 km, Islas San Benito
-  # 0.30, Isla Natividad 0.26, Los Coronados 1.53, Isla Cedros 3.70). The known
-  # residual is ISLA TODOS SANTOS off Ensenada at 7.94 km from BOTH layers --
-  # absent from each, and outside a 1 km buffer. Records there are still
-  # mis-scored.
-  coast_sf <- rnaturalearth::ne_coastline(scale = "large", returnclass = "sf")
-  # Provenance: the vendored layer is Natural Earth's 1:10m minor islands
-  # coastline, and the ne_download() call below REPRODUCES it -- that call is
-  # also the fallback, so the file can be regenerated and compared from the
-  # code that reads it. Stated as what the call fetches, not as this file's
-  # own history, which the repository does not record. Natural Earth data are
-  # public domain.
-  # VENDORED FIRST, download second: a patch that depends on a network call
-  # at analysis time is a patch that can silently fail to apply, leaving the
-  # tryCatch fallback below -- mainland coastline, plus a warning easy to
-  # lose in a long log -- as what actually runs. The layer is 0.24 MB, so
-  # shipping it costs nothing next to being wrong by 40 km.
-  minor_sf <- tryCatch({
-    .v <- system.file("extdata", "ne_10m_minor_islands_coastline.rds",
-                      package = "TaxaHabitat")
-    if (nzchar(.v) && file.exists(.v)) readRDS(.v) else stop("not vendored")
-  }, error = function(e) {
-    tryCatch(
-      rnaturalearth::ne_download(
-        scale = 10, type = "minor_islands_coastline",
-        category = "physical", returnclass = "sf"
-      ),
-      error = function(e2) NULL
-    )
-  })
-  if (is.null(minor_sf)) {
-    warning(
-      "flag_habitat_inconsistencies(): could not obtain the Natural Earth ",
-      "minor-islands coastline; small islands (e.g. Anacapa, Santa Barbara ",
-      "Island) will be scored against the mainland and their ",
-      "dist_to_coast_km will be far too large.",
-      call. = FALSE
-    )
-    coast_all <- sf::st_geometry(sf::st_make_valid(coast_sf))
+  .zu <- unique(pts_unique[, c("lon", "lat")])
+  if (is.null(zones)) {
+    .z <- .habitat_zones_compute(.zu, coast_buffer_m, depth_neritic_m, depth_oceanic_m, resolution, verbose)
   } else {
-    coast_all <- c(
-      sf::st_geometry(sf::st_make_valid(coast_sf)),
-      sf::st_geometry(sf::st_make_valid(minor_sf))
-    )
-  }
-  coast_crop <- suppressWarnings(tryCatch(
-    sf::st_crop(coast_all, bbox_poly),
-    error = function(e) coast_all
-  ))
-
-  # Buffer in metres using a LOCAL equal-distance projection. EPSG:3857 (Web
-  # Mercator) inflates distance by 1/cos(lat) -- 21% at 34 degrees N, 35% at
-  # 42 degrees N, 47% at 47 degrees N -- which would make both the buffer and
-  # dist_to_coast_km systematically too large, worsening with latitude
-  # (3857/geodesic ratio 1.212 vs 1/cos(34.25) = 1.210; UTM matches geodesic
-  # to 0.1%).
-  utm_crs <- .utm_crs_for(pts_sf)
-  coast_utm_buf <- sf::st_transform(coast_crop, crs = utm_crs)
-  coast_buffer_geom <- sf::st_make_valid(
-    sf::st_union(sf::st_buffer(coast_utm_buf, dist = coast_buffer_m))
-  )
-  coast_buffer_geom <- sf::st_transform(coast_buffer_geom, crs = 4326L)
-
-  in_coast <- lengths(
-    suppressWarnings(sf::st_within(pts_sf, sf::st_as_sf(data.frame(geometry = coast_buffer_geom))))
-  ) > 0L
-  pts_unique$in_coastal_buffer <- in_coast
-
-  # --------------------------------------------------------------------------
-  # 4. Distance to coastline (km)
-  # --------------------------------------------------------------------------
-
-  if (verbose) message("  Computing distance to coastline...")
-
-  # Distance in the same local projection as the buffer above -- NOT EPSG:3857.
-  pts_utm <- sf::st_transform(pts_sf, crs = utm_crs)
-  coast_utm <- sf::st_transform(coast_crop, crs = utm_crs)
-
-  dist_m <- sf::st_distance(pts_utm, coast_utm)
-  pts_unique$dist_to_coast_km <- round(
-    as.numeric(apply(dist_m, 1L, min)) / 1000,
-    2L
-  )
-
-  # --------------------------------------------------------------------------
-  # 5. GEBCO bathymetry: depth for marine zone subdivision + elevation_m column
-  # --------------------------------------------------------------------------
-
-  if (verbose) {
-    message(sprintf(
-      "  Downloading GEBCO bathymetry (resolution = %d arc-min)...", resolution
-    ))
-  }
-
-  bathy_raw <- tryCatch(
-    marmap::getNOAA.bathy(
-      lon1 = xmin, lon2 = xmax,
-      lat1 = ymin, lat2 = ymax,
-      resolution = resolution,
-      keep = FALSE
-    ),
-    error = function(e) {
-      warning(sprintf(
-        paste0(
-          "flag_habitat_inconsistencies: NOAA bathymetry download failed ",
-          "(%s). Ocean points will be classified as 'marine_shallow' ",
-          "rather than subdivided by depth. ",
-          "Re-run when the service is available for full depth classification."
-        ),
-        conditionMessage(e)
-      ), call. = FALSE)
-      NULL
+    .zneed <- c(lon_col, lat_col, "in_land", "in_coastal_buffer", "dist_to_coast_km", "elevation_m", "physical_zone")
+    if (!is.data.frame(zones) || !all(.zneed %in% names(zones))) {
+      stop("flag_habitat_inconsistencies: `zones` must be habitat_point_zones() output (columns ",
+           paste(.zneed, collapse = ", "), ").", call. = FALSE)
     }
-  )
-
-  if (!is.null(bathy_raw)) {
-    r_elev <- terra::rast(marmap::as.raster(bathy_raw))
-    names(r_elev) <- "elevation_m"
-    elev_vals <- terra::extract(r_elev, terra::vect(pts_sf))
-    pts_unique$elevation_m <- elev_vals$elevation_m
-    if (verbose) message("  Bathymetry download complete.")
-  } else {
-    # Fallback: set elevation_m to NA for all points.
-    # Physical zone classification handles NA depth by defaulting to
-    # marine_shallow for confirmed ocean points (see section 6).
-    pts_unique$elevation_m <- NA_real_
-    if (verbose) {
-      message(
-        "  Bathymetry unavailable -- ocean points classified as 'marine_shallow'."
-      )
+    .z <- data.frame(lon = zones[[lon_col]], lat = zones[[lat_col]], on_land = zones$in_land,
+                     in_coastal_buffer = zones$in_coastal_buffer, dist_to_coast_km = zones$dist_to_coast_km,
+                     elevation_m = zones$elevation_m, physical_zone = zones$physical_zone, stringsAsFactors = FALSE)
+    .zmiss <- !paste(.zu$lon, .zu$lat) %in% paste(.z$lon, .z$lat)
+    if (any(.zmiss)) {
+      stop(sprintf("flag_habitat_inconsistencies: `zones` lacks %d of the %d point(s) to flag; compute it with habitat_point_zones() on the same occurrence data.",
+                   sum(.zmiss), nrow(.zu)), call. = FALSE)
     }
   }
+  .zm <- match(paste(pts_unique$lon, pts_unique$lat), paste(.z$lon, .z$lat))
+  for (.cc in c("on_land", "in_coastal_buffer", "dist_to_coast_km", "elevation_m", "physical_zone")) pts_unique[[.cc]] <- .z[[.cc]][.zm]
 
-  # --------------------------------------------------------------------------
-  # 6. Classify physical zone
-  #    Land polygon is authoritative for land/ocean.
-  #    Coastal buffer overrides (applies to both sides of shoreline).
-  #    GEBCO depth used only for marine zone subdivision.
-  # --------------------------------------------------------------------------
-
-  pts_unique$physical_zone <- mapply(
-    function(on_land, in_coast, elev) {
-      if (in_coast) {
-        return("coastal")
-      }
-      if (on_land) {
-        return("inland")
-      }
-      # Ocean: subdivide by depth
-      if (is.na(elev)) {
-        return("marine_shallow")
-      }
-      depth <- abs(elev)
-      if (depth <= depth_neritic_m) {
-        "marine_shallow"
-      } else if (depth <= depth_oceanic_m) {
-        "marine_deep"
-      } else {
-        "marine_abyssal"
-      }
-    },
-    pts_unique$on_land,
-    pts_unique$in_coastal_buffer,
-    pts_unique$elevation_m
-  )
 
   # --------------------------------------------------------------------------
   # 7. Classify habitat realm
@@ -689,7 +497,8 @@ flag_habitat_inconsistencies <- function(
   pts_join <- pts_unique[, c(
     "lon", "lat",
     "elevation_m", "dist_to_coast_km",
-    "spatial_flag", "spatial_flag_reason"
+    "spatial_flag", "spatial_flag_reason",
+    "physical_zone", "in_coastal_buffer"   # step 2: returned (they were computed and dropped)
   )]
 
   occurrence_data$._lon_ <- occurrence_data[[lon_col]]

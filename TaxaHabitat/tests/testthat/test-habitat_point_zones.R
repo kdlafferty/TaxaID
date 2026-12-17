@@ -16,7 +16,11 @@ test_that("one row per unique point: in_land, in_coastal_buffer, dist_to_coast_k
   expect_identical(z$physical_zone, c("inland", "coastal", "coastal", "marine_shallow", "marine_deep", "marine_abyssal"))
   expect_true(z$dist_to_coast_km[4] > 19 && z$dist_to_coast_km[4] < 23)    # ~20.8 km at lat 20.5
   expect_true(z$dist_to_coast_km[1] > 45)                                    # the island's centre
-  expect_identical(sign(z$elevation_m), c(1, 1, -1, -1, -1, -1))
+  expect_identical(sign(z$elevation_m[c(1, 2, 4, 5, 6)]), c(1, 1, -1, -1, -1))
+  # PINNED FACT (read 12-17 with read_p3_zone.R: P3 elevation +100): P3 is OFFSHORE (in_land FALSE, 0.53 km) yet its GEBCO
+  # value is the shore cell's land +100. Gridded bathymetry cannot resolve depth inside the coastal band, which is why the tree's
+  # point rule (SPEC v1.1 Q1) never reads GEBCO for nearshore depth: within the band the assemblage decides.
+  expect_false(z$in_land[3]); expect_true(z$elevation_m[3] > 0)
 })
 
 test_that("the thresholds pass through: a 100 m buffer and a 1000 m neritic depth move P3 and P5", {
