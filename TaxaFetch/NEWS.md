@@ -30,6 +30,15 @@
   the same; occ_search adds some columns (e.g. `gadm`, `recordedByIDs`, `X.eDNA.`)
   and omits `datasetCategory` and `dnaSequenceID`. Its `nucleotideSequence.*`
   columns (raw DNA) are dropped.
+* GBIF now labels `occurrenceStatus` `DETECTED` / `NOT_DETECTED` (older records
+  say `PRESENT` / `ABSENT`). `filter_gbif_quality(exclude_absent = TRUE)` drops
+  both `ABSENT` and `NOT_DETECTED` (case-insensitive, whitespace trimmed) and
+  keeps `PRESENT`, `DETECTED` and `NA`; before, `NOT_DETECTED` absences were
+  kept as presences. `fetch_gbif_occurrences()` gains `exclude_absent`
+  (last argument, default `TRUE`), which sends `occurrenceStatus = "PRESENT"`
+  to `rgbif::occ_search()` (GBIF matches both `PRESENT` and `DETECTED`), as
+  `download_gbif_occurrences()` already did; `get_gbif_occurrences()` now
+  forwards its `exclude_absent` to the fetch path too.
 * `fetch_gbif_occurrence_counts()` and `plan_gbif_fetch()` name the session
   taxonomy (`checklistKey`) in every occurrence-search request.
 * `download_gbif_occurrences()` names its GBIF checklist (the Backbone, from

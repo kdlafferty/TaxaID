@@ -59,6 +59,14 @@
 #' @param beep Logical. If \code{TRUE} and the \code{beepr} package is
 #'   available, plays a sound on completion. Falls back to a system bell
 #'   character if \code{beepr} is absent. Default \code{FALSE}.
+#' @param exclude_absent Logical. When \code{TRUE} (default), every request
+#'   sends \code{occurrenceStatus = "PRESENT"}, so GBIF returns no absence
+#'   records; GBIF's server matches \code{PRESENT} against both its older
+#'   \code{PRESENT} and newer \code{DETECTED} labels, and excludes
+#'   \code{ABSENT} and \code{NOT_DETECTED}. When \code{FALSE}, the request
+#'   passes \code{occurrenceStatus = NULL} (no status filter), so absences are
+#'   returned; \code{\link{filter_gbif_quality}} can still drop them. Same
+#'   meaning as in \code{\link{download_gbif_occurrences}}.
 #'
 #' @return A tibble of occurrence records with GBIF's standard columns.
 #'   Only records where the query key appears somewhere in the returned
@@ -151,7 +159,8 @@ fetch_gbif_occurrences <- function(keys,
                                    pause_between_keys = 0.5,
                                    max_retries = 4L,
                                    cache_dir = tools::R_user_dir("TaxaFetch", "cache"),
-                                   beep = FALSE) {
+                                   beep = FALSE,
+                                   exclude_absent = TRUE) {
   # --- Dependency check -------------------------------------------------------
   if (!requireNamespace("rgbif", quietly = TRUE)) {
     stop(
@@ -180,7 +189,7 @@ fetch_gbif_occurrences <- function(keys,
 
   # --- Checkpoint: load if available ------------------------------------------
   prior_records <- NULL
-  checkpoint_path <- .gbif_checkpoint_path(cache_dir, keys, geometry, year_range, limit)
+  checkpoint_path <- .gbif_checkpoint_path(cache_dir, keys, geometry, year_range, limit, exclude_absent)
 
   ckpt <- if (!is.null(checkpoint_path) && file.exists(checkpoint_path)) readRDS(checkpoint_path)
   # provenance (S6b 4a): the checkpoint path does not name the taxonomy, so a checkpoint written under another
@@ -228,7 +237,8 @@ fetch_gbif_occurrences <- function(keys,
       total              = total,
       pause_between_keys = pause_between_keys,
       max_retries        = max_retries,
-      taxonomy           = taxonomy
+      taxonomy           = taxonomy,
+      exclude_absent     = exclude_absent
     )
     if (chunk_result$aborted) {
       # A chunk that aborted partway through has an unknown number of its
@@ -367,7 +377,7 @@ fetch_gbif_occurrences <- function(keys,
 #' @return A file path string, or \code{NULL} if \code{cache_dir} is NULL.
 #' @noRd
 
-.gbif_checkpoint_path <- function(cache_dir, keys, geometry, year_range, limit) {
+.gbif_checkpoint_path <- function(cache_dir, keys, geometry, year_range, limit, exclude_absent = TRUE) {
   if (is.null(cache_dir)) {
     return(NULL)
   }
@@ -394,12 +404,14 @@ fetch_gbif_occurrences <- function(keys,
   # checkpoint filename, so any on-disk checkpoint from before this change is
   # a miss after it; the checkpoint cache is disposable by design.
   sig <- sprintf(
-    "%dk_s%s_g%d_%s_l%d",
+    "%dk_s%s_g%d_%s_l%d_a%s",
     length(keys),
     .cache_hash(sort(.gbif_key_text(keys))), # type-independent key set
     geometry_len,
     year_tag,
-    as.integer(limit)
+    as.integer(limit),
+    # absences in or out (S6b 4c): a resume with the other setting would mix filtered and unfiltered chunks
+    if (isTRUE(exclude_absent)) "P" else "A"
   )
   file.path(cache_dir, paste0("gbif_fetch_", sig, ".rds"))
 }
@@ -419,6 +431,8 @@ fetch_gbif_occurrences <- function(keys,
 #'   reporting.
 #' @param total Integer. Total number of keys across all chunks.
 #' @param taxonomy GBIF checklist key the keys are read against (passed to occ_search as checklistKey).
+#' @param exclude_absent Logical. TRUE sends occurrenceStatus = "PRESENT" (GBIF matches PRESENT and
+#'   DETECTED); FALSE sends occurrenceStatus = NULL (no status filter).
 #' @return A named list: \code{$records} (data frame or NULL) and
 #'   \code{$aborted} (logical). When \code{aborted} is TRUE, the outer
 #'   function saves a checkpoint and stops.
@@ -428,7 +442,8 @@ fetch_gbif_occurrences <- function(keys,
                          global_pos, total,
                          pause_between_keys = 0.5,
                          max_retries = 4L,
-                         taxonomy = TaxaTools::taxaid_gbif_taxonomy()) {
+                         taxonomy = TaxaTools::taxaid_gbif_taxonomy(),
+                         exclude_absent = TRUE) {
   hierarchy_cols <- c(
     "taxonKey", "speciesKey", "genusKey", "familyKey",
     "orderKey", "classKey", "phylumKey", "kingdomKey",
@@ -461,7 +476,10 @@ fetch_gbif_occurrences <- function(keys,
       year          = year_range,
       limit         = limit,
       hasCoordinate = TRUE,
-      checklistKey  = taxonomy
+      checklistKey  = taxonomy,
+      # Absences are excluded at the server (GBIF matches PRESENT against PRESENT and DETECTED).
+      # NULL is passed explicitly when off, so no status filter is sent whatever rgbif's default is.
+      occurrenceStatus = if (isTRUE(exclude_absent)) "PRESENT" else NULL
     )
     .drop_sequence_columns(res)
   }
