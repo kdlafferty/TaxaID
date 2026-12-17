@@ -56,8 +56,10 @@ utils::globalVariables(c(
 #'   (uncertainty not reported is not the same as uncertainty being large).
 #'   If the column is absent the filter is skipped with a message.
 #' @param exclude_absent Logical. If \code{TRUE} (default), records where
-#'   \code{occurrenceStatus} is \code{"ABSENT"} (case-insensitive) are
-#'   removed. GBIF downloads can include explicit absence records from
+#'   \code{occurrenceStatus} is \code{"ABSENT"} or \code{"NOT_DETECTED"}
+#'   (GBIF's newer label for an absence; case-insensitive, surrounding
+#'   whitespace ignored) are removed. \code{"PRESENT"}, \code{"DETECTED"}
+#'   (the newer label for a presence) and \code{NA} are kept. GBIF downloads can include explicit absence records from
 #'   systematic surveys where a species was searched for but not found; these
 #'   are non-detections and must not be used as presence data for priors or
 #'   occurrence modelling. If the \code{occurrenceStatus} column is absent the
@@ -337,15 +339,16 @@ filter_gbif_quality <- function(
 
   # --- 2. Absent occurrences --------------------------------------------------
   if (exclude_absent && "occurrenceStatus" %in% names(data)) {
+    # GBIF labels absences ABSENT (older records) or NOT_DETECTED (newer); both are non-detections.
     keep <- is.na(data$occurrenceStatus) |
-      toupper(trimws(data$occurrenceStatus)) != "ABSENT"
+      !toupper(trimws(data$occurrenceStatus)) %in% c("ABSENT", "NOT_DETECTED")
     removed_list <- .track_removed(
       removed_list, data[!keep, , drop = FALSE],
       "absent_occurrence"
     )
     if (any(!keep)) {
       message(sprintf(
-        "  Removed %d absent-occurrence records (occurrenceStatus = ABSENT).",
+        "  Removed %d absent-occurrence records (occurrenceStatus = ABSENT or NOT_DETECTED).",
         sum(!keep)
       ))
     }

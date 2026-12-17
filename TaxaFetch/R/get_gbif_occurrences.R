@@ -64,7 +64,11 @@
 #'   fires. Default \code{tools::R_user_dir("TaxaFetch", "cache")}.
 #' @param overwrite Logical. Forwarded to \code{download_gbif_occurrences}
 #'   only (no zip cache to overwrite on the fetch path). Default \code{FALSE}.
-#' @param exclude_absent,basis_keep,status_ping,gbif_user,gbif_pwd,gbif_email
+#' @param exclude_absent Logical. Forwarded to whichever backend fires
+#'   (\code{\link{download_gbif_occurrences}} or
+#'   \code{\link{fetch_gbif_occurrences}}); both then request
+#'   \code{occurrenceStatus = PRESENT} from GBIF. Default \code{TRUE}.
+#' @param basis_keep,status_ping,gbif_user,gbif_pwd,gbif_email
 #'   Forwarded to \code{\link{download_gbif_occurrences}} when that path
 #'   fires; see its own documentation. Ignored on the fetch path.
 #' @param on_cap Character. What to do when any taxon key returns exactly the
@@ -287,7 +291,8 @@ get_gbif_occurrences <- function(
       pause_between_keys = pause_between_keys,
       max_retries        = max_retries,
       cache_dir          = cache_dir,
-      beep               = beep
+      beep               = beep,
+      exclude_absent     = exclude_absent
     )
   }
 

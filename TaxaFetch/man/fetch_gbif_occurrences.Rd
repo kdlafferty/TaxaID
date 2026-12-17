@@ -14,7 +14,8 @@ fetch_gbif_occurrences(
   pause_between_keys = 0.5,
   max_retries = 4L,
   cache_dir = tools::R_user_dir("TaxaFetch", "cache"),
-  beep = FALSE
+  beep = FALSE,
+  exclude_absent = TRUE
 )
 }
 \arguments{
@@ -64,6 +65,15 @@ re-running with the same arguments resumes from where it stopped. Set to
 \item{beep}{Logical. If \code{TRUE} and the \code{beepr} package is
 available, plays a sound on completion. Falls back to a system bell
 character if \code{beepr} is absent. Default \code{FALSE}.}
+
+\item{exclude_absent}{Logical. When \code{TRUE} (default), every request
+sends \code{occurrenceStatus = "PRESENT"}, so GBIF returns no absence
+records; GBIF's server matches \code{PRESENT} against both its older
+\code{PRESENT} and newer \code{DETECTED} labels, and excludes
+\code{ABSENT} and \code{NOT_DETECTED}. When \code{FALSE}, the request
+passes \code{occurrenceStatus = NULL} (no status filter), so absences are
+returned; \code{\link{filter_gbif_quality}} can still drop them. Same
+meaning as in \code{\link{download_gbif_occurrences}}.}
 }
 \value{
 A tibble of occurrence records with GBIF's standard columns.

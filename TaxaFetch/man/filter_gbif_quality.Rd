@@ -48,8 +48,10 @@ output, pass \code{basis_keep = c("HUMAN_OBSERVATION",
 "LIVING_SPECIMEN", "PRESERVED_SPECIMEN")}.}
 
 \item{exclude_absent}{Logical. If \code{TRUE} (default), records where
-\code{occurrenceStatus} is \code{"ABSENT"} (case-insensitive) are
-removed. GBIF downloads can include explicit absence records from
+\code{occurrenceStatus} is \code{"ABSENT"} or \code{"NOT_DETECTED"}
+(GBIF's newer label for an absence; case-insensitive, surrounding
+whitespace ignored) are removed. \code{"PRESENT"}, \code{"DETECTED"}
+(the newer label for a presence) and \code{NA} are kept. GBIF downloads can include explicit absence records from
 systematic surveys where a species was searched for but not found; these
 are non-detections and must not be used as presence data for priors or
 occurrence modelling. If the \code{occurrenceStatus} column is absent the

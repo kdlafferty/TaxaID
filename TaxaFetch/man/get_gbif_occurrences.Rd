@@ -86,7 +86,12 @@ fires. Default \code{tools::R_user_dir("TaxaFetch", "cache")}.}
 \item{overwrite}{Logical. Forwarded to \code{download_gbif_occurrences}
 only (no zip cache to overwrite on the fetch path). Default \code{FALSE}.}
 
-\item{exclude_absent, basis_keep, status_ping, gbif_user, gbif_pwd, gbif_email}{Forwarded to \code{\link{download_gbif_occurrences}} when that path
+\item{exclude_absent}{Logical. Forwarded to whichever backend fires
+(\code{\link{download_gbif_occurrences}} or
+\code{\link{fetch_gbif_occurrences}}); both then request
+\code{occurrenceStatus = PRESENT} from GBIF. Default \code{TRUE}.}
+
+\item{basis_keep, status_ping, gbif_user, gbif_pwd, gbif_email}{Forwarded to \code{\link{download_gbif_occurrences}} when that path
 fires; see its own documentation. Ignored on the fetch path.}
 
 \item{chunk_size, pause_seconds, pause_between_keys, max_retries}{Forwarded
