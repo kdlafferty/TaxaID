@@ -19,7 +19,11 @@
 #'   or any other TaxaFetch source function.
 #' @param collapse_duplicate_occasions Logical. Default \code{TRUE}. Collapse
 #'   rows describing the same species x date x location \emph{detection
-#'   occasion} to one row, keeping the first. Unlike the \code{gbifID} check
+#'   occasion} to one row, keeping the first. When an \code{occurrenceStatus}
+#'   column is present, presence and absence (\code{ABSENT} or
+#'   \code{NOT_DETECTED}) are different occasions: an absent row never replaces
+#'   a present one, and occasions holding both are counted in a message.
+#'   Unlike the \code{gbifID} check
 #'   below (an exact-ID match, unambiguous), this is a content-based match --
 #'   see Details for what it is for and why it defaults on.
 #' @param taxon_col Character. Name of the taxon-identity column used to key
@@ -249,7 +253,18 @@ dedupe_occurrences <- function(occurrence_data,
       !is.na(date_key) & nzchar(date_key) &
       !is.na(lat_key) & !is.na(lon_key)
 
-    occasion_key <- paste(taxon_key, date_key, lat_key, lon_key, sep = "|")
+    # S7 Q4: presence and absence are different occasions -- an ABSENT/NOT_DETECTED row must never replace a present
+    # one (DETECTED, PRESENT or no status count as present, as in filter_gbif_quality()).
+    status_key <- if ("occurrenceStatus" %in% names(out)) {
+      ifelse(toupper(trimws(as.character(out$occurrenceStatus))) %in% c("ABSENT", "NOT_DETECTED"), "absent", "present")
+    } else rep("present", nrow(out))
+    occasion_key <- paste(taxon_key, date_key, lat_key, lon_key, status_key, sep = "|")
+    both <- unique(paste(taxon_key, date_key, lat_key, lon_key, sep = "|")[key_complete & status_key == "absent"])
+    both <- both[both %in% paste(taxon_key, date_key, lat_key, lon_key, sep = "|")[key_complete & status_key == "present"]]
+    if (length(both)) {
+      message(sprintf(paste0("dedupe_occurrences: %d occasion(s) hold both present and absent records; both are kept ",
+                             "(an absence never replaces a presence)."), length(both)))
+    }
     is_dup_occasion <- rep(FALSE, nrow(out))
     is_dup_occasion[key_complete] <- duplicated(occasion_key[key_complete])
 

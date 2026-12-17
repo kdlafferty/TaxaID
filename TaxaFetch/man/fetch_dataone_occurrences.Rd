@@ -11,7 +11,11 @@ fetch_dataone_occurrences(
   timeout = 120L,
   site_lookup = NULL,
   odm_variable = "DENSITY",
-  verbose = TRUE
+  verbose = TRUE,
+  relational = FALSE,
+  join_map = NULL,
+  observation_entities = NULL,
+  cache_dir = NULL
 )
 }
 \arguments{
@@ -50,6 +54,24 @@ date x variable).}
 
 \item{verbose}{Logical. Print per-dataset and per-entity progress messages.
 Default \code{TRUE}.}
+
+\item{relational}{Logical. \code{TRUE} reads a package as related tables: each observation table (one with a
+quantity column) is joined to its location table and its code (taxonomy) table by keys found from the data
+(see \code{\link{describe_dataone_package}}). Taxa come through the code table, per-size rows of one event and
+taxon are summed, a sum of 0 is \code{"absent"}, a missing count is \code{NA} (never present), and rows whose code
+or location cannot be resolved are left out and counted. The result carries attribute \code{"relational_report"}
+(per dataset id, per observation table). Default \code{FALSE}: behaviour as before.}
+
+\item{join_map}{With \code{relational = TRUE} and one dataset id: a list that overrides detection,
+\code{list(observation = "<entity>", location = list(entity =, by = c(obs = "loc")),
+code = list(entity =, by =, partition = list(column =, value =)), event_key = c(...))}. It is checked against the
+real columns and stops on a mismatch. Default \code{NULL} (detect).}
+
+\item{observation_entities}{With \code{relational = TRUE}: the entity names of the observation tables to read.
+Default \code{NULL} (every table detected as an observation table).}
+
+\item{cache_dir}{With \code{relational = TRUE}: a directory where each downloaded table is kept, so it is read once.
+Default \code{NULL} (no cache).}
 }
 \value{
 A tibble with standardized Darwin Core columns, or \code{NULL}

@@ -33,6 +33,8 @@
 # TaxaLikely test fixtures -- small real reference subsets (a few KB) that
 # tests read via test_path(); the tests cannot run without them.
 !TaxaLikely/tests/testthat/fixtures/*.csv
+# TaxaFetch DataONE fixtures -- real trimmed/redacted PISCO slices (~280 KB, fixtures/dataone/README.md); the S7 tests read them via test_path().
+!TaxaFetch/tests/testthat/fixtures/dataone/*.csv
 
 
 # ── Stray plot/output files ──────────────────────

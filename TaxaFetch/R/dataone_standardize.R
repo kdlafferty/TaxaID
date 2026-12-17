@@ -133,6 +133,20 @@ utils::globalVariables(c(
 #'   date x variable).
 #' @param verbose Logical. Print per-dataset and per-entity progress messages.
 #'   Default \code{TRUE}.
+#' @param relational Logical. \code{TRUE} reads a package as related tables: each observation table (one with a
+#'   quantity column) is joined to its location table and its code (taxonomy) table by keys found from the data
+#'   (see \code{\link{describe_dataone_package}}). Taxa come through the code table, per-size rows of one event and
+#'   taxon are summed, a sum of 0 is \code{"absent"}, a missing count is \code{NA} (never present), and rows whose code
+#'   or location cannot be resolved are left out and counted. The result carries attribute \code{"relational_report"}
+#'   (per dataset id, per observation table). Default \code{FALSE}: behaviour as before.
+#' @param join_map With \code{relational = TRUE} and one dataset id: a list that overrides detection,
+#'   \code{list(observation = "<entity>", location = list(entity =, by = c(obs = "loc")),
+#'   code = list(entity =, by =, partition = list(column =, value =)), event_key = c(...))}. It is checked against the
+#'   real columns and stops on a mismatch. Default \code{NULL} (detect).
+#' @param observation_entities With \code{relational = TRUE}: the entity names of the observation tables to read.
+#'   Default \code{NULL} (every table detected as an observation table).
+#' @param cache_dir With \code{relational = TRUE}: a directory where each downloaded table is kept, so it is read once.
+#'   Default \code{NULL} (no cache).
 #'
 #' @return A tibble with standardized Darwin Core columns, or \code{NULL}
 #'   invisibly if no records survive all filters. Column order:
@@ -214,7 +228,11 @@ fetch_dataone_occurrences <- function(dataset_ids,
                                       timeout = 120L,
                                       site_lookup = NULL,
                                       odm_variable = "DENSITY",
-                                      verbose = TRUE) {
+                                      verbose = TRUE,
+                                      relational = FALSE,
+                                      join_map = NULL,
+                                      observation_entities = NULL,
+                                      cache_dir = NULL) {
   # -- Input validation -------------------------------------------------------
   if (!is.character(dataset_ids) || length(dataset_ids) == 0L) {
     stop(
@@ -256,6 +274,23 @@ fetch_dataone_occurrences <- function(dataset_ids,
     }
   }
 
+  if (!is.logical(relational) || length(relational) != 1L || is.na(relational)) {
+    stop("fetch_dataone_occurrences: 'relational' must be TRUE or FALSE.")
+  }
+  if (!relational && !(is.null(join_map) && is.null(observation_entities) && is.null(cache_dir))) {
+    stop("fetch_dataone_occurrences: 'join_map', 'observation_entities' and 'cache_dir' apply only with relational = TRUE.")
+  }
+  if (!is.null(join_map) && (!is.list(join_map) || length(dataset_ids) != 1L)) {
+    stop("fetch_dataone_occurrences: 'join_map' must be a list and needs exactly one dataset id.")
+  }
+  if (!is.null(observation_entities) && !is.character(observation_entities)) {
+    stop("fetch_dataone_occurrences: 'observation_entities' must be a character vector of entity names.")
+  }
+  if (!is.null(cache_dir)) {
+    if (!is.character(cache_dir) || length(cache_dir) != 1L) stop("fetch_dataone_occurrences: 'cache_dir' must be one path.")
+    dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE)
+  }
+
   dwc_map <- if (!is.null(extra_dwc_map)) {
     rbind(extra_dwc_map, .default_dwc_map)
   } else {
@@ -268,10 +303,15 @@ fetch_dataone_occurrences <- function(dataset_ids,
   results <- lapply(dataset_ids, function(id) {
     cli::cli_progress_update(id = pb)
     tryCatch(
-      .process_one_dataset(id, bbox, dwc_map, verbose,
-        timeout = timeout, site_lookup = site_lookup,
-        odm_variable = odm_variable
-      ),
+      if (relational) {
+        .process_one_relational(id, bbox, dwc_map, verbose, timeout = timeout, join_map = join_map,
+                                observation_entities = observation_entities, cache_dir = cache_dir)
+      } else {
+        .process_one_dataset(id, bbox, dwc_map, verbose,
+          timeout = timeout, site_lookup = site_lookup,
+          odm_variable = odm_variable
+        )
+      },
       error = function(e) {
         message(sprintf(
           "fetch_dataone_occurrences: ERROR on %s -- %s",
@@ -283,6 +323,8 @@ fetch_dataone_occurrences <- function(dataset_ids,
   })
   cli::cli_progress_done(id = pb)
 
+  names(results) <- dataset_ids
+  rel_reports <- if (relational) Filter(Negate(is.null), lapply(results, function(r) attr(r, "relational_report"))) else NULL
   results <- Filter(Negate(is.null), results)
 
   if (length(results) == 0L) {
@@ -323,6 +365,8 @@ fetch_dataone_occurrences <- function(dataset_ids,
     }
   }
 
+  # S7: per dataset id, per observation table (keys, roles, unresolved codes, unlocated rows, empty events, id conflicts)
+  if (relational) attr(all_results, "relational_report") <- rel_reports
   all_results
 }
 
@@ -339,24 +383,23 @@ fetch_dataone_occurrences <- function(dataset_ids,
 #'
 #' @noRd
 .parse_eml_metadata <- function(dataset_id) {
-  eml_url <- .pasta_eml_url(dataset_id)
   message("  Fetching EML: ", str_trunc_safe(dataset_id, 80))
-
-  resp <- tryCatch(
-    httr2::request(eml_url) |>
-      httr2::req_timeout(30) |>
-      httr2::req_perform(),
-    error = function(e) {
-      message("    HTTP error: ", conditionMessage(e))
-      NULL
-    }
-  )
-  if (is.null(resp)) {
+  # S7 (Q1): the coordinating node first, for every id; PASTA only as a fallback for PASTA-form ids
+  # (scope.identifier.revision). A DOI or uuid id used to be sent to a PASTA URL built from it.
+  srcs <- c(cn = paste0(.D1_CN, "/object/", utils::URLencode(dataset_id, reserved = TRUE)))
+  if (.is_pasta_id(dataset_id)) srcs <- c(srcs, pasta = .pasta_eml_url(dataset_id))
+  body <- NULL; eml_source <- NA_character_
+  for (k in names(srcs)) {
+    r <- .d1_get(srcs[[k]], timeout = 30)
+    if (!is.null(r) && identical(r$status, 200L) && nzchar(r$body)) { body <- r$body; eml_source <- k; break }
+  }
+  if (is.null(body)) {
+    message("    HTTP error: EML not available from ", paste(names(srcs), collapse = " or "))
     return(NULL)
   }
 
   eml <- tryCatch(
-    xml2::read_xml(httr2::resp_body_string(resp)),
+    xml2::read_xml(body),
     error = function(e) {
       message("    XML parse error: ", conditionMessage(e))
       NULL
@@ -439,6 +482,7 @@ fetch_dataone_occurrences <- function(dataset_ids,
     pub_date = pub_date,
     abstract = abstract,
     entities = entities,
+    eml_source = eml_source,
     sites    = sites
   )
 }
@@ -533,34 +577,28 @@ fetch_dataone_occurrences <- function(dataset_ids,
 #' unrestricted HTTP request.
 #'
 #' @noRd
-.download_data_table <- function(data_url, timeout = 120L) {
+.download_data_table <- function(data_url, timeout = 120L, col_types = NULL) {
   if (is.na(data_url) || !nzchar(data_url)) {
     return(NULL)
   }
-  if (!.is_trusted_pasta_url(data_url)) {
-    message(
-      "    Skipping: data_url host is not a trusted PASTA/EDI host (",
-      str_trunc_safe(data_url, 80), ")."
-    )
+  # S7 (Q1): a CN resolve URL is followed to its locations (member nodes first, the CN last); every URL requested must be
+  # https on a trusted host (PASTA, the CN, or a node in the CN registry)
+  cands <- .d1_data_urls(data_url)
+  cands <- cands[vapply(cands, .is_trusted_d1_url, logical(1))]
+  if (!length(cands)) {
+    message("    Skipping: data_url host is not a trusted DataONE/PASTA host (", str_trunc_safe(data_url, 80), ").")
     return(NULL)
   }
-
-  message("    Downloading: ", str_trunc_safe(data_url, 80))
-
-  resp <- tryCatch(
-    httr2::request(data_url) |>
-      httr2::req_timeout(timeout) |>
-      httr2::req_perform(),
-    error = function(e) {
-      message("    Download error: ", conditionMessage(e))
-      NULL
-    }
-  )
-  if (is.null(resp)) {
+  raw_text <- NULL
+  for (u in cands) {
+    message("    Downloading: ", str_trunc_safe(u, 80))
+    r <- .d1_get(u, timeout = timeout)
+    if (!is.null(r) && identical(r$status, 200L) && nzchar(r$body)) { raw_text <- r$body; break }
+    message("    Not available there (", if (is.null(r)) "request failed" else paste("HTTP", r$status), ").")
+  }
+  if (is.null(raw_text)) {
     return(NULL)
   }
-
-  raw_text <- httr2::resp_body_string(resp)
   first_line <- strsplit(raw_text, "\n")[[1L]][1L]
   if (is.na(first_line) || !nzchar(stringr::str_trim(first_line))) {
     message("    Could not read first line -- file may be binary. Skipping.")
@@ -572,7 +610,7 @@ fetch_dataone_occurrences <- function(dataset_ids,
 
   tryCatch(
     readr::read_delim(raw_text,
-      delim = delim,
+      delim = delim, col_types = col_types,
       show_col_types = FALSE, name_repair = "minimal"
     ),
     error = function(e) {
@@ -1625,4 +1663,86 @@ str_trunc_safe <- function(x, width) {
     return(x)
   }
   paste0(substr(x, 1L, width - 3L), "...")
+}
+
+# ---- S7 piece 1: DataONE coordinating node (CN) routing --------------------------------------------------------------
+.D1_CN <- "https://cn.dataone.org/cn/v2"
+.d1_state <- new.env(parent = emptyenv())
+
+#' The ONE DataONE/PASTA request (mocked in tests): list(status, body) or NULL on a transport failure. `follow = FALSE`
+#' reads a CN resolve answer (303 + objectLocationList) instead of following it.
+#' @noRd
+.d1_get <- function(url, follow = TRUE, timeout = 60, range = NULL) {
+  req <- httr2::request(url) |> httr2::req_timeout(timeout) |> httr2::req_error(is_error = function(r) FALSE) |>
+    httr2::req_user_agent("TaxaID (https://github.com/DOI-USGS/TaxaID)")
+  if (!follow) req <- httr2::req_options(req, followlocation = 0L)
+  if (!is.null(range)) {
+    # S7 head read: ask for the first `range` bytes; a server that ignores Range (200) is read only up to the same cap.
+    # Returns list(status, body, truncated, total): total from Content-Range (NA if absent).
+    req <- httr2::req_headers(req, Range = sprintf("bytes=0-%.0f", range - 1))
+    col <- .d1_head_collector(range)
+    resp <- tryCatch(httr2::req_perform_stream(req, col$cb, buffer_kb = 64L),
+                     error = function(e) { message("    HTTP error: ", conditionMessage(e)); NULL })
+    if (is.null(resp)) return(NULL)
+    cr <- httr2::resp_header(resp, "content-range")
+    total <- if (is.null(cr)) NA_real_ else suppressWarnings(as.numeric(sub(".*/", "", cr)))
+    return(list(status = as.integer(httr2::resp_status(resp)), body = rawToChar(col$bytes()), truncated = col$truncated(),
+                total = total))
+  }
+  resp <- tryCatch(httr2::req_perform(req), error = function(e) { message("    HTTP error: ", conditionMessage(e)); NULL })
+  if (is.null(resp)) return(NULL)
+  list(status = as.integer(httr2::resp_status(resp)), body = tryCatch(httr2::resp_body_string(resp), error = function(e) ""))
+}
+
+#' Collects streamed chunks up to `max_bytes`; the callback returns FALSE (stop) once the cap is reached
+#' @noRd
+.d1_head_collector <- function(max_bytes) {
+  buf <- raw(0); cut <- FALSE
+  list(cb = function(chunk) {
+    room <- max_bytes - length(buf)
+    if (length(chunk) >= room) { buf <<- c(buf, chunk[seq_len(room)]); cut <<- TRUE; return(FALSE) }
+    buf <<- c(buf, chunk); TRUE
+  }, bytes = function() buf, truncated = function() cut)
+}
+
+#' A PASTA-form id: scope.identifier.revision (e.g. knb-lter-sbc.17.42)
+#' @noRd
+.is_pasta_id <- function(id) grepl("^[a-z][a-z0-9-]*\\.[0-9]+\\.[0-9]+$", id)
+
+#' Trusted download hosts: PASTA, the CN, and the baseURL hosts of the CN node registry (read once per session; if it
+#' cannot be read, PASTA + CN only, with a message, and that answer is kept for the session too)
+#' @noRd
+.d1_trusted_hosts <- function() {
+  if (!is.null(.d1_state$hosts)) return(.d1_state$hosts)
+  base <- c(.pasta_trusted_hosts, "cn.dataone.org")
+  r <- .d1_get(paste0(.D1_CN, "/node"), timeout = 60)
+  nodes <- if (!is.null(r) && identical(r$status, 200L)) tryCatch({
+    x <- xml2::read_xml(r$body); xml2::xml_ns_strip(x)
+    vapply(xml2::xml_find_all(x, ".//node/baseURL"), function(n) tolower(httr2::url_parse(xml2::xml_text(n))$hostname), "")
+  }, error = function(e) NULL) else NULL
+  if (is.null(nodes)) message("    DataONE node registry not readable: only PASTA and the CN are trusted hosts this session.")
+  .d1_state$hosts <- unique(c(base, nodes))
+  .d1_state$hosts
+}
+
+#' https on a trusted host
+#' @noRd
+.is_trusted_d1_url <- function(url) {
+  p <- tryCatch(httr2::url_parse(url), error = function(e) NULL)
+  !is.null(p) && identical(tolower(p$scheme %||% ""), "https") && tolower(p$hostname %||% "") %in% .d1_trusted_hosts()
+}
+
+#' The URLs to try for a data URL: a CN resolve URL becomes its objectLocationList's URLs (member nodes first, the CN
+#' last); any other URL is itself
+#' @noRd
+.d1_data_urls <- function(url) {
+  if (!grepl("^https://cn\\.dataone\\.org/cn/v[0-9]+/resolve/", url)) return(url)
+  r <- .d1_get(url, follow = FALSE, timeout = 60)
+  if (is.null(r) || !r$status %in% c(200L, 303L)) return(character(0))
+  locs <- tryCatch({
+    x <- xml2::read_xml(r$body); xml2::xml_ns_strip(x)
+    xml2::xml_text(xml2::xml_find_all(x, ".//objectLocation/url"))
+  }, error = function(e) character(0))
+  is_cn <- grepl("^https://cn\\.dataone\\.org/", locs)
+  c(locs[!is_cn], locs[is_cn])
 }

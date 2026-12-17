@@ -21,7 +21,8 @@ filter_gbif_quality(
   exclude_near_gbif_hq = TRUE,
   exclude_country_centroid = TRUE,
   exclude_capital = TRUE,
-  flag_institution = TRUE
+  flag_institution = TRUE,
+  exclude_datasets = NULL
 )
 }
 \arguments{
@@ -165,6 +166,18 @@ to the \strong{retained} data (see Value): \code{institution_flag},
 (the matched institution's own location, distinct from the record's own
 coordinates -- lets a downstream map-review tool plot both together).
 Skipped with a message if \code{CoordinateCleaner} is not installed.}
+
+\item{exclude_datasets}{\code{NULL} (default: nothing excluded) or a data
+frame with columns \code{datasetKey} (GBIF dataset UUIDs) and
+\code{samplingProtocol} (\code{NA} = the whole dataset): records of those
+datasets, or of those protocols within them, are removed (matched exactly,
+case-insensitively; GBIF stores e.g. \code{SBTL_FISH_PISCO}). Use it for a
+dataset whose GBIF copy is known to be wrong while a corrected source is
+read elsewhere. Removed rows are listed in \code{removed_records} with
+\code{filter_reason = "excluded_dataset"}, and
+\code{attr(, "excluded_dataset_counts")} gives the count each row removed.
+Stops if the data has no \code{datasetKey} column (or no
+\code{samplingProtocol} column when protocols are named).}
 }
 \value{
 The input data frame with low-quality rows removed. Column
