@@ -33,8 +33,8 @@
 #'   than 365 days (the default lifetime of \code{TaxaTools::verify_taxon_names()}'s
 #'   cache), or one with no recorded write time, is asked again, so a GBIF
 #'   backbone revision reaches it.
-#' @return The input dataframe with four columns appended (\code{verbatim_usageKey}
-#'   always last, after any \code{return_keys} columns):
+#' @return The input dataframe with five columns appended (\code{accepted_rank}
+#'   then \code{verbatim_usageKey} always last, after any \code{return_keys} columns):
 #'   \describe{
 #'     \item{usageKey}{Character. GBIF usage key for the matched name, or
 #'       \code{NA} if no match was found. For a synonym or misapplied name it
@@ -48,7 +48,14 @@
 #'       \code{"NO_DATA"} (no rank columns present in this row), or
 #'       \code{"ERROR"} (API call failed).}
 #'     \item{gbif_rank}{Character. The rank GBIF assigned to the matched
-#'       record, or \code{NA} if no match.}
+#'       record, or \code{NA} if no match. For a synonym this is the
+#'       synonym's rank, not \code{usageKey}'s: filter on \code{accepted_rank}.}
+#'     \item{accepted_rank}{Character. The rank of the usage \code{usageKey}
+#'       points to: \code{gbif_rank} for an accepted match; for a synonym, read
+#'       once from GBIF (a FAMILY-rank synonym can point to a SUBFAMILY, e.g.
+#'       Oxudercidae -> Oxudercinae under the Catalogue of Life). \code{NA}, with a
+#'       warning of class \code{taxaid_gkfc_accepted_rank_unknown}, when GBIF
+#'       does not answer.}
 #'     \item{verbatim_usageKey}{Character. The key GBIF's match returned,
 #'       before a synonym is replaced by its accepted key (equal to
 #'       \code{usageKey} for an accepted or doubtful name, and for a
@@ -180,8 +187,32 @@ get_keys_from_context <- function(hierarchy_df, return_keys = FALSE, cache_dir =
     if (n_recovered > 0L) sprintf(", %d LOOKUP_RECOVERED", n_recovered) else ""
   ))
 
+  results$accepted_rank <- .gkfc_accepted_ranks(results, TaxaTools::taxaid_gbif_taxonomy())
   out <- dplyr::bind_cols(hierarchy_df, results)
-  out[c(setdiff(names(out), "verbatim_usageKey"), "verbatim_usageKey")] # verbatim_usageKey is the LAST column (S6b 4b)
+  # accepted_rank just before verbatim_usageKey, which stays the LAST column (S6b 4b)
+  out[c(setdiff(names(out), c("accepted_rank", "verbatim_usageKey")), "accepted_rank", "verbatim_usageKey")]
+}
+
+# accepted_rank (col-pool-families, 12-17): the rank of the usage usageKey points to. gbif_rank is the MATCHED usage's rank; for a
+# synonym usageKey is the accepted key, whose rank can differ (Oxudercidae, FAMILY, synonym of the SUBFAMILY Oxudercinae: a FAMILY
+# filter on gbif_rank let a subfamily key through in Mugu COL-A). An accepted match reuses gbif_rank (no request); a synonym is
+# looked up once (.gkfc_accepted_rank); a failed lookup is NA with a classed warning, never the matched rank.
+.gkfc_accepted_ranks <- function(results, taxonomy) {
+  rk <- toupper(as.character(results$gbif_rank))
+  uk <- as.character(results$usageKey); vk <- as.character(results$verbatim_usageKey)
+  rk[is.na(uk)] <- NA_character_
+  syn <- which(!is.na(uk) & !is.na(vk) & uk != vk)
+  if (!length(syn)) return(rk)
+  looked <- vapply(unique(uk[syn]), function(k) .gkfc_accepted_rank(k, taxonomy), character(1))
+  rk[syn] <- unname(looked[uk[syn]])
+  miss <- syn[is.na(rk[syn])]
+  if (length(miss)) {
+    warning(structure(class = c("taxaid_gkfc_accepted_rank_unknown", "warning", "condition"), list(
+      message = sprintf("get_keys_from_context: the rank of %d accepted key(s) could not be read (%s); accepted_rank is NA for them.",
+                        length(unique(uk[miss])), paste(utils::head(unique(uk[miss]), 5L), collapse = ", ")),
+      call = NULL)))
+  }
+  rk
 }
 
 

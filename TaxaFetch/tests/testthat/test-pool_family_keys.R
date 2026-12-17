@@ -28,7 +28,7 @@ V2 <- list(
 .fake_v2 <- function(seen = NULL) function(url, ...) {
   if (!is.null(seen)) assign("urls", c(get("urls", envir = seen), url), envir = seen)
   q <- httr2::url_parse(url)$query; V2[[q$scientificName]] }
-.genera <- function(g) data.frame(genus = g, kingdom = "Animalia", phylum = "Chordata", stringsAsFactors = FALSE)
+.genera <- function(g) data.frame(genus = g, kingdom = rep("Animalia", length(g)), phylum = rep("Chordata", length(g)), stringsAsFactors = FALSE)   # rep(): data.frame(scalar, character(0)) errors
 
 test_that("COL: Epinephelus is requested by Epinephelidae (D56XK), the family GBIF's index uses -- NOT Global Names' Serranidae", {
   op <- options(TaxaID.gbif_taxonomy = COL); on.exit(options(op), add = TRUE)

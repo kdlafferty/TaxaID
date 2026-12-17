@@ -62,7 +62,7 @@ test_that("an unresolved genus (no key) is REPORTED as 'unresolved', never count
   op <- options(TaxaID.gbif_taxonomy = COL); on.exit(options(op), add = TRUE)
   local_mocked_bindings(.gbif_search_get = function(...) stop("no count for a genus without a key"))
   pk <- .keys(c("Mugil", "Higheria"), c("KVKFM", NA), c("Mugilidae", NA), c("KVH3R", NA), status = c("ok", "higher_rank"))
-  r <- expect_warning(check_pool_family_coverage(pk, c("KVH3R"), geometry = GEOM), class = "taxaid_pool_family_unresolved")
+  expect_warning(r <- check_pool_family_coverage(pk, c("KVH3R"), geometry = GEOM), class = "taxaid_pool_family_unresolved")   # expect_warning returns the CONDITION
   expect_identical(r$coverage, c("family_requested", "unresolved"))
 })
 

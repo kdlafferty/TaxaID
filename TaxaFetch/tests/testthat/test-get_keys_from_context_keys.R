@@ -17,11 +17,11 @@
 .op_bb <- options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c") # S6b 6.5: this file's fixtures are GBIF Backbone keys/ids; restored on the
 # LAST line (test-zzz_taxonomy_option_unset.R fails if it leaks). Unset, the session taxonomy is the Catalogue of Life.
 
-test_that("default output: four columns appended (verbatim_usageKey LAST, S6b 4b), no gbif_ key columns", {
+test_that("default output: five columns appended (accepted_rank, then verbatim_usageKey LAST; S6b 4b, col-pool-families), no gbif_ key columns", {
   skip_if_not_installed("rgbif")
   local_mocked_bindings(name_backbone = .rec_synonym, .package = "rgbif")
   out <- suppressMessages(get_keys_from_context(.sp("Embiotoca caryi")))
-  expect_identical(setdiff(names(out), names(.sp("x"))), c("usageKey", "matchType", "gbif_rank", "verbatim_usageKey"))
+  expect_identical(setdiff(names(out), names(.sp("x"))), c("usageKey", "matchType", "gbif_rank", "accepted_rank", "verbatim_usageKey"))
 })
 
 test_that("return_keys: a synonym's usageKey is its ACCEPTED key (S6b 4b); its own key is verbatim_usageKey, the LAST column", {

@@ -1,6 +1,15 @@
 # TaxaFetch 1.0.0
 
 * First public release.
+* Occurrence pools under the Catalogue of Life: new `pool_family_keys()` derives each genus's family key from GBIF's own
+  classification in the session taxonomy (the one its occurrence index files records under), and new
+  `check_pool_family_coverage()` stops (class `taxaid_pool_family_gap`) when a genus with records in the pool's geometry sits
+  under a family the request does not cover. Requesting by family NAMES from the match lineage or Global Names missed every
+  record of genera the Catalogue of Life re-places (groupers in Epinephelidae, not Serranidae; Girella and Kyphosus in
+  Kyphosidae; 17 genera at Mugu).
+* `get_keys_from_context()` gains `accepted_rank` (before `verbatim_usageKey`, still last): the rank of the usage `usageKey`
+  points to. `gbif_rank` is the matched usage's rank, so a FAMILY filter on it let a synonym family's SUBFAMILY key through
+  (Oxudercidae -> Oxudercinae); filter on `accepted_rank`.
 * DataONE downloads decode the response body from its bytes: a table that is not valid UTF-8 (PISCO's swath, upc and fish
   tables carry Windows-1252 bytes in free-text fields, served as charset-less text/csv) previously came back as NA and was
   left out silently; such lines are now decoded as Windows-1252, with a message. A relational fetch reads only the tables it

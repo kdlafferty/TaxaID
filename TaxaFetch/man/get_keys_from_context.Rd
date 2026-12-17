@@ -38,8 +38,8 @@ cache), or one with no recorded write time, is asked again, so a GBIF
 backbone revision reaches it.}
 }
 \value{
-The input dataframe with four columns appended (\code{verbatim_usageKey}
-always last, after any \code{return_keys} columns):
+The input dataframe with five columns appended (\code{accepted_rank}
+then \code{verbatim_usageKey} always last, after any \code{return_keys} columns):
 \describe{
 \item{usageKey}{Character. GBIF usage key for the matched name, or
 \code{NA} if no match was found. For a synonym or misapplied name it
@@ -53,7 +53,14 @@ filed under the synonym, a small fraction of the taxon's records.}
 \code{"NO_DATA"} (no rank columns present in this row), or
 \code{"ERROR"} (API call failed).}
 \item{gbif_rank}{Character. The rank GBIF assigned to the matched
-record, or \code{NA} if no match.}
+record, or \code{NA} if no match. For a synonym this is the
+synonym's rank, not \code{usageKey}'s: filter on \code{accepted_rank}.}
+\item{accepted_rank}{Character. The rank of the usage \code{usageKey}
+points to: \code{gbif_rank} for an accepted match; for a synonym, read
+once from GBIF (a FAMILY-rank synonym can point to a SUBFAMILY, e.g.
+Oxudercidae -> Oxudercinae under the Catalogue of Life). \code{NA}, with a
+warning of class \code{taxaid_gkfc_accepted_rank_unknown}, when GBIF
+does not answer.}
 \item{verbatim_usageKey}{Character. The key GBIF's match returned,
 before a synonym is replaced by its accepted key (equal to
 \code{usageKey} for an accepted or doubtful name, and for a
