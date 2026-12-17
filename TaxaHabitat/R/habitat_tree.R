@@ -145,6 +145,8 @@ tree_ancestors <- function(tree, node) {
 habitat_matches <- function(path, nodes) {
   path <- as.character(path)
   if (!length(path)) return(logical(0))
+  # assign_habitat_biological()'s habitat_path ("a > a.b > a.b.c"): its last node carries the whole path (ids are hierarchical)
+  path <- sub("^.* > ", "", path)
   hit <- rep(FALSE, length(path))
   ok <- !is.na(path)
   for (n in nodes) hit[ok] <- hit[ok] | path[ok] == n | startsWith(path[ok], paste0(n, "."))

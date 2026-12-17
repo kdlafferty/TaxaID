@@ -646,6 +646,13 @@ assign_habitat_biological <- function(occurrence_data,
 #'   assignment to clearly dominant habitats. For transitional areas (e.g.,
 #'   estuaries), a lower threshold (0.2) may better capture mixed habitats.
 #'   Default \code{0.3}.
+#' @param habitat_tree Optional \code{\link{habitat_tree}}: the deepest-level rule of
+#'   \code{\link{assign_habitat_biological}} over the whole assemblage at one site
+#'   (each taxon once; \code{habitats_df} with absolute node ratings). Below
+#'   \code{threshold} \code{main_habitat} is \code{NA}, as for the flat rule. Adds
+#'   \code{habitat_path}, \code{habitat_level} and \code{habitat_conflict}.
+#' @param zones Optional one-row \code{\link{habitat_point_zones}} table for the site
+#'   (only with \code{habitat_tree}); \code{NULL}: the assemblage alone decides.
 #'
 #' @return A one-row data frame with columns:
 #' \describe{
@@ -706,7 +713,9 @@ assign_habitat_biological <- function(occurrence_data,
 consensus_habitat <- function(habitats_df,
                               habitat_cols = NULL,
                               taxon_col = "taxon_name",
-                              threshold = 0.3) {
+                              threshold = 0.3,
+                              habitat_tree = NULL,
+                              zones = NULL) {
   # --- Input checks ---
   if (!is.data.frame(habitats_df)) {
     stop("consensus_habitat: 'habitats_df' must be a dataframe.")
@@ -720,6 +729,31 @@ consensus_habitat <- function(habitats_df,
   if (!is.numeric(threshold) || length(threshold) != 1L ||
     is.na(threshold) || threshold <= 0 || threshold > 1) {
     stop("consensus_habitat: 'threshold' must be numeric in (0, 1].")
+  }
+  if (!is.null(zones) && is.null(habitat_tree)) stop("consensus_habitat: 'zones' is used only with a 'habitat_tree'.")
+  if (!is.null(habitat_tree)) {
+    # the assign_habitat_biological() tree rule over the whole assemblage at ONE site; NA (not "Uncertain") below threshold
+    if (!is.null(zones) && (!is.data.frame(zones) || nrow(zones) != 1L)) {
+      stop("consensus_habitat: 'zones' must be a one-row habitat_point_zones() table (one site).")
+    }
+    tx <- unique(as.character(habitats_df[[taxon_col]]))
+    occ <- data.frame(.site = "site", taxon_name = tx, stringsAsFactors = FALSE)
+    names(occ)[2] <- taxon_col
+    if (!is.null(zones)) { occ$decimalLongitude <- zones$decimalLongitude; occ$decimalLatitude <- zones$decimalLatitude }
+    a <- .assign_habitat_tree(occ, habitats_df, ".site", taxon_col, FALSE, threshold, 0, habitat_tree, zones)
+    a <- a[1L, , drop = FALSE]
+    mh <- if (a$main_habitat %in% .HABITAT_UNCERTAIN) NA_character_ else a$main_habitat
+    eco <- NA_character_
+    if ("ecoregion_best_guess" %in% names(habitats_df)) {
+      ev <- trimws(habitats_df[["ecoregion_best_guess"]]); ev <- ev[!is.na(ev) & nzchar(ev)]
+      if (length(ev)) eco <- names(which.max(table(ev)))
+    }
+    out <- data.frame(main_habitat = mh, ecoregion = eco,
+                      habitat_best_guess = if (nzchar(a$habitat_best_guess %||% "")) a$habitat_best_guess else NA_character_,
+                      habitat_path = a$habitat_path, habitat_level = a$habitat_level, habitat_conflict = a$habitat_conflict,
+                      stringsAsFactors = FALSE)
+    attr(out, "habitat_proportions") <- attr(a, "habitat_proportions")
+    return(out)
   }
 
   # --- Detect habitat columns ---

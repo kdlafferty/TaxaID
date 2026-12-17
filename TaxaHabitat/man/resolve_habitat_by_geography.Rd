@@ -11,7 +11,8 @@ resolve_habitat_by_geography(
   lon_col = "decimalLongitude",
   candidate_mass = 0.8,
   coast_buffer_m = 1000,
-  verbose = TRUE
+  verbose = TRUE,
+  habitat_tree = NULL
 )
 }
 \arguments{
@@ -29,6 +30,10 @@ within it are treated as shoreline and left unresolved. Default \code{1000},
 matching \code{\link[=flag_habitat_inconsistencies]{flag_habitat_inconsistencies()}}.}
 
 \item{verbose}{Logical. Report what was resolved.}
+
+\item{habitat_tree}{\code{NULL} (default) or a \code{\link[=habitat_tree]{habitat_tree()}}: with a tree the
+input is returned unchanged, with a message, because the tree's point rule
+in \code{\link[=assign_habitat_biological]{assign_habitat_biological()}} already applies geography.}
 }
 \value{
 \code{occurrence_data} with \code{main_habitat} filled in where geography was
