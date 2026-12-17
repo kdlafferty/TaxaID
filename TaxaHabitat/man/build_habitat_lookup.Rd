@@ -15,7 +15,8 @@ build_habitat_lookup(
   cache_tag = "",
   pause_seconds = 1,
   verbose = TRUE,
-  compound_rule = c("sum", "max")
+  compound_rule = c("sum", "max"),
+  habitat_tree = NULL
 )
 }
 \arguments{
@@ -44,6 +45,28 @@ cache key; change it to force fresh verdicts (e.g. after a model change).}
 or \code{"max"}. NOT part of the cache key: the cache holds the parts the model
 returned and the compound is re-derived from them on every call, so the
 rule can be changed without a single new model call.}
+
+\item{habitat_tree}{Optional \code{\link[=habitat_tree]{habitat_tree()}} (a flat scheme is converted with
+\code{\link[=as_habitat_tree]{as_habitat_tree()}}); \code{habitat_scheme} is then not used, and \code{compound_rule}
+is ignored (with a message). LEVEL LOOP: every taxon is asked the level-1
+prompt; then, for each internal node P in tree order, the taxa whose absolute
+rating r(P) is at least \code{r_min} (0.10, \code{\link[=build_habitat_prompt]{build_habitat_prompt()}}'s default) are
+asked the conditional prompt over P's children, and their absolute child
+ratings are the conditional weights x r(P). A taxon below \code{r_min}, or asked
+and left out of the answer (warned), gets r(P) / n_children for each child; a
+taxon with r(P) = 0 gets 0. The result has one numeric column per node (an
+internal node keeps its own rating, which equals the sum of its children when
+the answers sum to 1), \code{Other_weight}, \code{habitat_best_guess}, any level-1
+covariates, and \code{rated_at}: \code{"model"} when every rating of the taxon was
+asked, \code{"other_only"} when level 1 gave every realm 0 (nothing deeper asked),
+else the \code{"uniform:<P>"} entries joined by \code{"; "} in tree order. Attributes:
+\code{habitat_tree}, \code{habitat_cols} (tips + \code{Other_weight}), \code{part_cols} (tips),
+\code{node_cols} (every node id, tree order) and \code{cache_summary} (adds
+\code{n_calls_by_level}). CACHE: the key carries the token \code{"v3"}, the parent id
+and the asked column ids, one entry per (taxon, parent) holding the
+CONDITIONAL answer, so a flat cache in the same directory is never read and a
+changed parent rating re-scales a cached answer without a new call.
+Default \code{NULL}: the flat lookup, unchanged.}
 }
 \value{
 A data frame with one row per unique taxon in \code{taxon_list}

@@ -94,6 +94,27 @@
 #' @param cache_tag Character (default `""`). Free-text component of the
 #'   cache key; change it to force fresh verdicts (e.g. after a model change).
 #' @param pause_seconds,verbose Passed to `TaxaTools::prompt_api()`.
+#' @param habitat_tree Optional [habitat_tree()] (a flat scheme is converted with
+#'   [as_habitat_tree()]); `habitat_scheme` is then not used, and `compound_rule`
+#'   is ignored (with a message). LEVEL LOOP: every taxon is asked the level-1
+#'   prompt; then, for each internal node P in tree order, the taxa whose absolute
+#'   rating r(P) is at least `r_min` (0.10, [build_habitat_prompt()]'s default) are
+#'   asked the conditional prompt over P's children, and their absolute child
+#'   ratings are the conditional weights x r(P). A taxon below `r_min`, or asked
+#'   and left out of the answer (warned), gets r(P) / n_children for each child; a
+#'   taxon with r(P) = 0 gets 0. The result has one numeric column per node (an
+#'   internal node keeps its own rating, which equals the sum of its children when
+#'   the answers sum to 1), `Other_weight`, `habitat_best_guess`, any level-1
+#'   covariates, and `rated_at`: `"model"` when every rating of the taxon was
+#'   asked, `"other_only"` when level 1 gave every realm 0 (nothing deeper asked),
+#'   else the `"uniform:<P>"` entries joined by `"; "` in tree order. Attributes:
+#'   `habitat_tree`, `habitat_cols` (tips + `Other_weight`), `part_cols` (tips),
+#'   `node_cols` (every node id, tree order) and `cache_summary` (adds
+#'   `n_calls_by_level`). CACHE: the key carries the token `"v3"`, the parent id
+#'   and the asked column ids, one entry per (taxon, parent) holding the
+#'   CONDITIONAL answer, so a flat cache in the same directory is never read and a
+#'   changed parent rating re-scales a cached answer without a new call.
+#'   Default `NULL`: the flat lookup, unchanged.
 #' @return A data frame with one row per unique taxon in `taxon_list`
 #'   (the same shape [parse_hierarchical_habitat_response()] returns), in
 #'   `taxon_list` order, with a `cache_summary` attribute:
@@ -127,7 +148,9 @@ build_habitat_lookup <- function(taxon_list,
                                  cache_tag = "",
                                  pause_seconds = 1,
                                  verbose = TRUE,
-                                 compound_rule = c("sum", "max")) {
+                                 compound_rule = c("sum", "max"),
+                                 habitat_tree = NULL) {
+  compound_rule_given <- !missing(compound_rule)
   compound_rule <- match.arg(compound_rule)
   if (!is.character(taxon_list) || length(taxon_list) == 0L) {
     stop("build_habitat_lookup: 'taxon_list' must be a non-empty character vector.")
@@ -144,6 +167,15 @@ build_habitat_lookup <- function(taxon_list,
   taxon_list <- unique(taxon_list[nzchar(taxon_list)])
   if (length(taxon_list) == 0L) {
     stop("build_habitat_lookup: 'taxon_list' has no non-empty names.")
+  }
+
+  # A tree takes its own path (level loop, cache token "v3"); the flat path below is unchanged.
+  if (!is.null(habitat_tree)) {
+    if (compound_rule_given) {
+      message("build_habitat_lookup: 'compound_rule' is ignored with a habitat_tree (a tree has no compound labels).")
+    }
+    return(.build_habitat_lookup_tree(taxon_list, habitat_tree, llm_fn, cache_dir, extra_covariates, chunk_size,
+                                      geographic_context, cache_tag, pause_seconds, verbose))
   }
 
   # The scheme signature is the exact habitat column set build_habitat_prompt()
@@ -490,4 +522,148 @@ taxahabitat_clear_cache <- function(cache_dir = tools::R_user_dir("TaxaHabitat",
     error = function(e) invisible(NULL)
   )
   invisible(NULL)
+}
+
+
+# ==============================================================================
+# Habitat tree lookup (SPEC_habitat_tree_v1.1 step 5) -- internal
+# ==============================================================================
+
+#' One level-loop step: ask `taxa` the level-1 prompt (parent NULL) or the conditional prompt for `parent`, through the
+#' v3 cache. Returns the answered rows (CONDITIONAL weights for a parent), the number of LLM calls, and the models behind them.
+#' @noRd
+.habitat_tree_ask <- function(taxa, tr, parent, llm_fn, cache_dir, extra_covariates, chunk_size, geographic_context,
+                              cache_tag, pause_seconds, verbose, model_id) {
+  ec <- if (is.null(parent)) extra_covariates else character(0)
+  probe <- suppressMessages(build_habitat_prompt(taxa[1L], extra_covariates = ec, chunk_size = chunk_size,
+                                                 geographic_context = geographic_context, habitat_tree = tr, parent = parent))
+  shared_key <- paste(c("v3", cache_tag, parent %||% "<level1>", paste(probe$habitat_cols, collapse = "|"),
+                        paste(sort(ec), collapse = "|"), geographic_context %||% ""), collapse = "")
+  hits <- NULL; hit_models <- character(0); to_call <- taxa; keys <- paths <- NULL
+  if (!is.null(cache_dir)) {
+    if (!dir.exists(cache_dir)) dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE)
+    keys <- paste(shared_key, taxa, sep = "")
+    paths <- file.path(cache_dir, paste0(vapply(keys, .habitat_cache_hash, character(1)), "_habitat.rds"))
+    hit_list <- list(); hit_idx <- integer(0)
+    for (i in seq_along(paths)) {
+      ent <- .habitat_cache_read(paths[i], keys[i])
+      if (!is.null(ent)) {
+        hit_idx <- c(hit_idx, i); hit_list[[length(hit_list) + 1L]] <- ent$row
+        hit_models <- c(hit_models, ent$model %||% NA_character_)
+      }
+    }
+    if (length(hit_idx)) { hits <- dplyr::bind_rows(hit_list); to_call <- taxa[-hit_idx] }
+  }
+  parsed <- NULL; n_calls <- 0L; n_new <- 0L; model_recorded <- model_id
+  if (length(to_call)) {
+    prompt <- build_habitat_prompt(to_call, extra_covariates = ec, chunk_size = chunk_size,
+                                   geographic_context = geographic_context, habitat_tree = tr, parent = parent)
+    n_calls <- as.integer(prompt$n_chunks)
+    raw <- TaxaTools::prompt_api(prompt, llm_fn = llm_fn, pause_seconds = pause_seconds, verbose = verbose)
+    .answered <- attr(raw, "model", exact = TRUE)
+    .answered <- .answered[!is.na(.answered) & nzchar(.answered)]
+    if (length(.answered)) model_recorded <- paste(sort(unique(.answered)), collapse = "; ")
+    if (is.character(raw) && length(raw) == 1L && !is.na(raw) && nzchar(trimws(raw))) {
+      parsed <- parse_hierarchical_habitat_response(
+        raw, taxon_list = prompt$taxa, habitat_scheme = prompt,
+        extra_covariates = if (length(ec)) ec else NULL,
+        parent_rating = if (is.null(parent)) NULL else stats::setNames(rep(1, length(prompt$taxa)), prompt$taxa))
+    } else {
+      warning(sprintf("build_habitat_lookup: the LLM returned nothing usable for %s.",
+                      if (is.null(parent)) "level 1" else sprintf("the children of '%s'", parent)), call. = FALSE)
+    }
+    if (!is.null(cache_dir) && !is.null(parsed) && nrow(parsed)) {
+      pos <- match(parsed$taxon_name, taxa)
+      for (k in which(!is.na(parsed[["Habitat"]]) & !is.na(pos))) {
+        .habitat_cache_write(paths[pos[k]], keys[pos[k]], parsed[k, , drop = FALSE], model_recorded)
+        n_new <- n_new + 1L
+      }
+    }
+  }
+  rows <- dplyr::bind_rows(hits, parsed)
+  if (!is.null(rows) && nrow(rows)) rows <- rows[rows$taxon_name %in% taxa & !duplicated(rows$taxon_name), , drop = FALSE]
+  list(rows = rows, cols = probe$habitat_cols, n_calls = n_calls, n_from_cache = if (is.null(hits)) 0L else nrow(hits),
+       n_new = n_new, models = unique(c(hit_models[!is.na(hit_models)], if (!is.null(parsed) && nrow(parsed)) model_recorded)),
+       n_model_unknown = sum(is.na(hit_models)), model = model_recorded)
+}
+
+#' The level loop behind build_habitat_lookup(habitat_tree =)
+#' @noRd
+.build_habitat_lookup_tree <- function(taxon_list, habitat_tree, llm_fn, cache_dir, extra_covariates, chunk_size,
+                                       geographic_context, cache_tag, pause_seconds, verbose) {
+  tr <- as_habitat_tree(habitat_tree)
+  r_min <- formals(build_habitat_prompt)$r_min
+  model_id <- .habitat_model_id(llm_fn)
+  ask <- function(taxa, parent) .habitat_tree_ask(taxa, tr, parent, llm_fn, cache_dir, extra_covariates, chunk_size,
+                                                  geographic_context, cache_tag, pause_seconds, verbose, model_id)
+  nt <- length(taxon_list)
+  A <- matrix(NA_real_, nt, nrow(tr), dimnames = list(taxon_list, tr$node_id))
+  rated <- vector("list", nt); names(rated) <- taxon_list
+  max_parent_level <- max(tr$level[tr$node_id %in% tr$parent_id], 0L)
+  calls <- stats::setNames(integer(max_parent_level + 1L), seq_len(max_parent_level + 1L))
+  models <- character(0); n_unknown <- 0L; n_new <- 0L
+
+  # level 1
+  r1 <- ask(taxon_list, NULL)
+  calls[["1"]] <- r1$n_calls; models <- c(models, r1$models); n_unknown <- n_unknown + r1$n_model_unknown; n_new <- n_new + r1$n_new
+  l1 <- r1$rows
+  if (is.null(l1) || !nrow(l1)) l1 <- data.frame(taxon_name = character(0), stringsAsFactors = FALSE)
+  i1 <- match(taxon_list, l1$taxon_name)
+  no_l1 <- taxon_list[is.na(i1)]
+  if (length(no_l1)) warning(sprintf("build_habitat_lookup: no level-1 answer for %d taxon(s): %s; their ratings are NA.",
+                                     length(no_l1), paste(utils::head(no_l1, 10), collapse = ", ")), call. = FALSE)
+  for (k in r1$cols) A[, k] <- l1[[k]][i1]
+  other_only <- !is.na(i1) & unname(rowSums(A[, r1$cols, drop = FALSE], na.rm = TRUE)) == 0
+
+  # deeper levels: each internal node in tree order, parents before children
+  for (pid in tr$node_id[order(tr$level)][tr$node_id[order(tr$level)] %in% tr$parent_id]) {
+    kids <- tr$node_id[tr$parent_id %in% pid]
+    r <- A[, pid]
+    asked <- taxon_list[!is.na(r) & r > 0 & r >= r_min]
+    got <- NULL
+    if (length(asked)) {
+      rk <- ask(asked, pid)
+      lev <- as.character(tr$level[tr$node_id == pid] + 1L)
+      calls[[lev]] <- calls[[lev]] + rk$n_calls
+      models <- c(models, rk$models); n_unknown <- n_unknown + rk$n_model_unknown; n_new <- n_new + rk$n_new
+      got <- rk$rows
+    }
+    answered <- if (is.null(got) || !nrow(got)) character(0) else intersect(asked, got$taxon_name)
+    missed <- setdiff(asked, answered)
+    if (length(missed)) {
+      warning(sprintf("build_habitat_lookup: no answer within '%s' for %d asked taxon(s): %s; their rating of '%s' is split evenly.",
+                      pid, length(missed), paste(utils::head(missed, 10), collapse = ", "), pid), call. = FALSE)
+    }
+    for (t in answered) A[t, kids] <- unlist(got[match(t, got$taxon_name), kids]) * r[[t]]
+    unif <- setdiff(taxon_list[!is.na(r)], answered)
+    if (length(unif)) A[unif, kids] <- r[unif] / length(kids)
+    for (t in unif[r[unif] > 0]) rated[[t]] <- c(rated[[t]], paste0("uniform:", pid))
+  }
+
+  out <- data.frame(taxon_name = taxon_list, A, check.names = FALSE, stringsAsFactors = FALSE)
+  rownames(out) <- NULL
+  for (k in c("Other_weight", "habitat_best_guess", if (!is.null(geographic_context)) "ecoregion_best_guess",
+              intersect(extra_covariates, names(l1)))) {
+    if (k %in% names(l1)) out[[k]] <- l1[[k]][i1]
+  }
+  out$rated_at <- ifelse(other_only, "other_only",
+                         unname(vapply(rated, function(x) if (length(x)) paste(x, collapse = "; ") else "model", character(1))))
+  out$rated_at[is.na(i1)] <- NA_character_
+
+  models <- unique(models[!is.na(models)])
+  if (length(models) > 1L) {
+    warning(sprintf(paste0("build_habitat_lookup: this lookup draws on %d different models (%s), so the habitat weights it ",
+                           "returns are not one model's judgement. Clear the cache with taxahabitat_clear_cache(), or pass ",
+                           "cache_tag = the model identifier."), length(models), paste(models, collapse = "; ")), call. = FALSE)
+  }
+  tips <- tr$node_id[!tr$node_id %in% tr$parent_id]
+  attr(out, "habitat_tree") <- tr
+  attr(out, "habitat_cols") <- c(tips, "Other_weight")
+  attr(out, "part_cols") <- tips
+  attr(out, "node_cols") <- tr$node_id
+  attr(out, "cache_summary") <- list(
+    n_total = nt, n_from_cache = r1$n_from_cache, n_called = sum(calls), n_cached_new = n_new,
+    model = if (length(models)) paste(models, collapse = "; ") else model_id, models = models,
+    n_model_unknown = if (is.null(cache_dir)) 0L else n_unknown, n_calls_by_level = calls)
+  out
 }
