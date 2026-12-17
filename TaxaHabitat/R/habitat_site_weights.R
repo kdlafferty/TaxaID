@@ -84,6 +84,14 @@
 #'   with a message).
 #' @param site_coords `NULL` (default) or a data frame with
 #'   `decimalLatitude` and `decimalLongitude`, one row per site location.
+#' @param site_mix `NULL` (default) or a data frame with columns `node_id`
+#'   (habitat tree nodes, internal nodes allowed) and `share` (>= 0, summing to
+#'   1). With a mix, pass `site_parts = NULL`: `p_site` is the share-weighted sum
+#'   of the taxon's ABSOLUTE node ratings (a [build_habitat_lookup()] table built
+#'   with `habitat_tree`), and `site_habitat` may be several nodes, a record being
+#'   in the stratum when its `habitat_col` node lies at or under one of them
+#'   ([habitat_matches()]). An internal node with share 1 gives exactly the old
+#'   sum over its tips. The floor, median and local rules are unchanged.
 #' @return A numeric vector, one weight per row of `occurrence_data`, with
 #'   attributes `f` (the floor used), `median`, `taxa_no_score` (occurring
 #'   taxa with no score) and `table` (per occurring taxon: `p_site`, `weight`
@@ -106,7 +114,8 @@ habitat_site_weights <- function(occurrence_data,
                                  taxon_col = "taxon_name",
                                  habitat_col = "main_habitat",
                                  local_radius_km = NULL,
-                                 site_coords = NULL) {
+                                 site_coords = NULL,
+                                 site_mix = NULL) {
   missing <- match.arg(missing)
   if (!is.data.frame(occurrence_data) || !all(c(taxon_col, habitat_col) %in% names(occurrence_data))) {
     stop(sprintf("occurrence_data must be a data frame with columns '%s' and '%s'.", taxon_col, habitat_col))
@@ -114,7 +123,17 @@ habitat_site_weights <- function(occurrence_data,
   if (!is.data.frame(habitat_lookup) || !taxon_col %in% names(habitat_lookup)) {
     stop(sprintf("habitat_lookup must be a data frame with column '%s'.", taxon_col))
   }
-  if (!is.character(site_parts) || length(site_parts) < 1L || !all(site_parts %in% names(habitat_lookup))) {
+  if (!is.null(site_mix)) {
+    if (!is.null(site_parts)) stop("habitat_site_weights: give site_parts OR site_mix, not both (pass site_parts = NULL with a mix).")
+    if (!is.data.frame(site_mix) || !all(c("node_id", "share") %in% names(site_mix)) || nrow(site_mix) < 1L) {
+      stop("habitat_site_weights: site_mix must be a data frame with columns node_id and share, at least one row.")
+    }
+    sh <- suppressWarnings(as.numeric(site_mix$share))
+    if (anyNA(sh) || any(sh < 0)) stop("habitat_site_weights: every site_mix share must be a number >= 0.")
+    if (abs(sum(sh) - 1) > 1e-6) stop(sprintf("habitat_site_weights: site_mix shares must sum to 1 (they sum to %.4g).", sum(sh)))
+    unk <- setdiff(as.character(site_mix$node_id), names(habitat_lookup))
+    if (length(unk)) stop(sprintf("habitat_site_weights: site_mix node(s) not in habitat_lookup: %s", paste(unk, collapse = ", ")))
+  } else if (!is.character(site_parts) || length(site_parts) < 1L || !all(site_parts %in% names(habitat_lookup))) {
     stop(sprintf("site_parts not found in habitat_lookup: %s",
                  paste(setdiff(site_parts, names(habitat_lookup)), collapse = ", ")))
   }
@@ -132,15 +151,26 @@ habitat_site_weights <- function(occurrence_data,
   if (anyDuplicated(lk_tx)) {
     stop(sprintf("habitat_lookup has duplicate taxa: %s", paste(unique(lk_tx[duplicated(lk_tx)]), collapse = ", ")))
   }
-  m <- as.matrix(habitat_lookup[, site_parts, drop = FALSE])
-  storage.mode(m) <- "double"
-  p_site <- stats::setNames(rowSums(m), lk_tx) # NA when any site part is NA: no score
+  if (is.null(site_mix)) {
+    m <- as.matrix(habitat_lookup[, site_parts, drop = FALSE])
+    storage.mode(m) <- "double"
+    p_site <- stats::setNames(rowSums(m), lk_tx) # NA when any site part is NA: no score
+  } else {
+    # p_site = sum(share x absolute node rating); NA when any mixed node is NA (no score)
+    m <- as.matrix(habitat_lookup[, as.character(site_mix$node_id), drop = FALSE])
+    storage.mode(m) <- "double"
+    p_site <- stats::setNames(as.numeric(m %*% sh), lk_tx)
+  }
   pos <- p_site[is.finite(p_site) & p_site > 0]
   f <- if (!is.null(floor)) floor else min(0.05, if (length(pos)) min(pos) else 0.05)
 
   tx <- as.character(occurrence_data[[taxon_col]])
   occ_tx <- unique(tx[!is.na(tx)])
-  in_st <- unique(tx[as.character(occurrence_data[[habitat_col]]) %in% site_habitat])
+  in_st <- unique(tx[if (is.null(site_mix)) {
+    as.character(occurrence_data[[habitat_col]]) %in% site_habitat
+  } else {
+    habitat_matches(occurrence_data[[habitat_col]], site_habitat)   # by ancestry: tree node ids are hierarchical
+  }])
   scored_in <- intersect(in_st, names(p_site)[is.finite(p_site)])
   med <- if (length(scored_in)) stats::median(p_site[scored_in]) else NA_real_
   if (missing == "median" && is.na(med) && any(!occ_tx %in% names(p_site)[is.finite(p_site)])) {
@@ -201,6 +231,10 @@ habitat_site_weights <- function(occurrence_data,
 #'   [build_habitat_lookup()].
 #' @param part_cols `NULL` (default: the lookup's `habitat_cols` attribute
 #'   minus the compounds) or the part columns, `Other_weight` included.
+#' @param habitat_tree `NULL` (default: the lookup's `habitat_tree` attribute,
+#'   if any) or a [habitat_tree()]. With a tree, the parts are its tips (the
+#'   lookup's `habitat_cols`), an internal node is not overridable, and every
+#'   internal node of an overridden row is re-derived as the sum of its tips.
 #' @return The lookup with the overrides applied. Attribute `overrides`: one
 #'   row per override with `old_weight` and `new_weight`. One message per
 #'   overridden taxon.
@@ -215,7 +249,8 @@ apply_habitat_overrides <- function(lookup,
                                     overrides,
                                     compounds = NULL,
                                     compound_rule = c("sum", "max"),
-                                    part_cols = NULL) {
+                                    part_cols = NULL,
+                                    habitat_tree = NULL) {
   compound_rule <- match.arg(compound_rule)
   if (is.null(overrides) || (is.data.frame(overrides) && nrow(overrides) == 0L)) return(lookup)
   need <- c("taxon_name", "part", "weight", "reason", "decided_by", "date")
@@ -281,6 +316,17 @@ apply_habitat_overrides <- function(lookup,
                     paste(unique(overrides$date[j]), collapse = " / ")))
   }
   rows <- which(as.character(out$taxon_name) %in% ov_tx)
+  # a tree lookup: every internal node of an overridden row is re-derived as the sum of its tips
+  tr <- habitat_tree %||% attr(lookup, "habitat_tree")
+  if (!is.null(tr)) {
+    tr <- as_habitat_tree(tr)
+    tips <- tr$node_id[!tr$node_id %in% tr$parent_id]
+    for (nd in setdiff(tr$node_id, tips)) {
+      if (!nd %in% names(out)) next
+      under <- intersect(tips[startsWith(tips, paste0(nd, "."))], names(out))
+      out[[nd]][rows] <- rowSums(as.matrix(out[rows, under, drop = FALSE]))
+    }
+  }
   if (length(compounds)) {
     sub <- .derive_compound_weights(out[rows, , drop = FALSE], compounds, compound_rule)
     for (cn in names(compounds)) out[[cn]][rows] <- sub[[cn]]

@@ -14,7 +14,8 @@ habitat_site_weights(
   taxon_col = "taxon_name",
   habitat_col = "main_habitat",
   local_radius_km = NULL,
-  site_coords = NULL
+  site_coords = NULL,
+  site_mix = NULL
 )
 }
 \arguments{
@@ -48,6 +49,15 @@ with a message).}
 
 \item{site_coords}{\code{NULL} (default) or a data frame with
 \code{decimalLatitude} and \code{decimalLongitude}, one row per site location.}
+
+\item{site_mix}{\code{NULL} (default) or a data frame with columns \code{node_id}
+(habitat tree nodes, internal nodes allowed) and \code{share} (>= 0, summing to
+1). With a mix, pass \code{site_parts = NULL}: \code{p_site} is the share-weighted sum
+of the taxon's ABSOLUTE node ratings (a \code{\link[=build_habitat_lookup]{build_habitat_lookup()}} table built
+with \code{habitat_tree}), and \code{site_habitat} may be several nodes, a record being
+in the stratum when its \code{habitat_col} node lies at or under one of them
+(\code{\link[=habitat_matches]{habitat_matches()}}). An internal node with share 1 gives exactly the old
+sum over its tips. The floor, median and local rules are unchanged.}
 }
 \value{
 A numeric vector, one weight per row of \code{occurrence_data}, with

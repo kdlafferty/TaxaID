@@ -9,7 +9,8 @@ apply_habitat_overrides(
   overrides,
   compounds = NULL,
   compound_rule = c("sum", "max"),
-  part_cols = NULL
+  part_cols = NULL,
+  habitat_tree = NULL
 )
 }
 \arguments{
@@ -26,6 +27,11 @@ as declared in the habitat scheme. Compounds are not overridable parts.}
 
 \item{part_cols}{\code{NULL} (default: the lookup's \code{habitat_cols} attribute
 minus the compounds) or the part columns, \code{Other_weight} included.}
+
+\item{habitat_tree}{\code{NULL} (default: the lookup's \code{habitat_tree} attribute,
+if any) or a \code{\link[=habitat_tree]{habitat_tree()}}. With a tree, the parts are its tips (the
+lookup's \code{habitat_cols}), an internal node is not overridable, and every
+internal node of an overridden row is re-derived as the sum of its tips.}
 }
 \value{
 The lookup with the overrides applied. Attribute \code{overrides}: one
