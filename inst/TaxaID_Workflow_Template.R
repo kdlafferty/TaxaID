@@ -940,7 +940,6 @@ if (isTRUE(USE_TAXON_REGISTRY)) {
   taxon_registry <- TaxaTools::freeze_taxon_registry(TaxaTools::build_taxon_registry(
     .reg_names,
     run_id          = format(Sys.time(), "run-%Y%m%d-%H%M%S"),
-    key_backbone_id = 11L,
     lookup          = function(names, rank, context) {
       TaxaFetch::lookup_gbif_taxa(names, rank, context, cache_dir = TAXONOMY_CACHE_DIR)
     }
@@ -1019,7 +1018,7 @@ if (isTRUE(USE_TAXON_REGISTRY) && is.null(taxon_registry)) {
   }
   taxon_registry <- TaxaTools::freeze_taxon_registry(TaxaTools::build_taxon_registry(
     .reg_ctx(rbind(.reg_tab(likelihoods, "likelihoods"), .reg_tab(priors, "priors")), list(likelihoods, priors)),
-    run_id = format(Sys.time(), "run-%Y%m%d-%H%M%S"), key_backbone_id = 11L,
+    run_id = format(Sys.time(), "run-%Y%m%d-%H%M%S"),
     lookup = function(names, rank, context) TaxaFetch::lookup_gbif_taxa(names, rank, context, cache_dir = TAXONOMY_CACHE_DIR)
   ))
   invisible(TaxaTools::check_taxon_registry(taxon_registry, mode = "error"))

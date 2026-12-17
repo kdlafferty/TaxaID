@@ -3,7 +3,7 @@
 COL <- "7ddf754f-d193-4cc9-b351-99906754a03b"
 
 test_that("PLANTED batch (Backbone): a synonym's usage_key is its accepted key (fb2d3040 kept 2412589); accepted unchanged", {
-  op <- options(TaxaID.gbif_taxonomy = NULL); on.exit(options(op), add = TRUE, after = FALSE)
+  op <- options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c"); on.exit(options(op), add = TRUE, after = FALSE)
   local_mocked_bindings(name_backbone_checklist = function(name_data, ...) tibble::tibble(
     verbatim_name = c("Sardinops caerulea", "Sardinops sagax"), usageKey = c(2412589, 2412583),
     acceptedUsageKey = c(2412583, NA), status = c("SYNONYM", "ACCEPTED"), rank = "SPECIES",

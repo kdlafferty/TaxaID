@@ -41,6 +41,7 @@ test_that("PLANTED: sturgeon, gar and bichir under COL classes are fishes (were 
 })
 
 test_that("PLANTED non-fish guard: a sea squirt and a lancelet are never fishes; class-NA Chordata stays fishes", {
+  withr::local_options(TaxaID.gbif_taxonomy = taxaid_gbif_taxonomy("backbone")) # 6.5: the class-NA fallback is Backbone-only
   expect_false(identical(.grp("Ascidiacea", "Stolidobranchia"), "fishes"))
   expect_false(identical(.grp("Leptocardii", "Amphioxiformes"), "fishes"))
   expect_identical(.grp(NA_character_, "Perciformes"), "fishes") # the Backbone fallback is kept
@@ -48,7 +49,7 @@ test_that("PLANTED non-fish guard: a sea squirt and a lancelet are never fishes;
 
 test_that("6.8 B PLANTED both taxonomies: Chordata + class NA is fishes under the Backbone; under COL the catch-all + one message", {
   tax <- data.frame(kingdom = "Animalia", phylum = "Chordata", class = c(NA, NA, "Teleostei"), order = "Perciformes", stringsAsFactors = FALSE)
-  withr::local_options(TaxaID.gbif_taxonomy = NULL)
+  withr::local_options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c")
   expect_identical(assign_sampling_group(tax, verbose = FALSE)$sampling_group, rep("fishes", 3))
   withr::local_options(TaxaID.gbif_taxonomy = taxaid_gbif_taxonomy("col"))
   m <- expect_message(out <- assign_sampling_group(tax, verbose = FALSE), class = "taxaid_col_class_missing")

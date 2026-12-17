@@ -8,7 +8,7 @@ common_to_scientific(
   common_names,
   taxon_group = NULL,
   location = NULL,
-  backbone_id = 11L,
+  backbone_id = .session_data_source(),
   verify = TRUE,
   llm_fn = getOption("TaxaID.llm_fn"),
   ...
@@ -28,8 +28,10 @@ regionally ambiguous names
 Default \code{NULL}.}
 
 \item{backbone_id}{Integer. Taxonomic backbone for verification.
-\code{11} = GBIF (default), \code{3} = ITIS, \code{4} = NCBI,
-\code{9} = WoRMS, \code{1} = Catalogue of Life.}
+\code{11} = GBIF, \code{3} = ITIS, \code{4} = NCBI,
+\code{9} = WoRMS, \code{1} = Catalogue of Life. Default: the session
+taxonomy's (1 by default, 11 under the Backbone; see
+\code{\link{taxaid_gbif_taxonomy}}).}
 
 \item{verify}{Logical. If \code{TRUE} (default), runs
 \code{\link{verify_taxon_names}} on each non-\code{NA} LLM suggestion

@@ -16,6 +16,20 @@
 # default_sampling_scheme()
 # =============================================================================
 
+#' Ochrophyta classes with no group before S6b 6.8 (refused by the kingdom guard under both taxonomies): unicellular
+#' stramenopile algae -> phytoplankton; the mostly filamentous/benthic Xanthophyceae and Schizocladiophyceae -> macroalgae.
+#' From COL's accepted classes under Ochrophyta (S6b_6_8_class_table, 12-16); Kevin's decision 2y (12-16).
+#' @noRd
+.OCHROPHYTA_PHYTO_CLASSES <- c(
+  "Aurearenophyceae", "Bolidophyceae", "Chrysomeridophyceae", "Chrysomerophyceae", "Chrysoparadoxophyceae",
+  "Chrysophyceae", "Dictyochophyceae", "Eustigmatophyceae", "Olisthodiscophyceae", "Pelagophyceae",
+  "Phaeosacciophyceae", "Phaeothamniophyceae", "Picophagea", "Picophagophyceae", "Pinguiophyceae",
+  "Raphidophyceae", "Synchromophyceae"
+)
+#' @noRd
+.OCHROPHYTA_MACRO_CLASSES <- c("Xanthophyceae", "Schizocladiophyceae")
+
+
 #' Default Sampling-Group Classification Scheme
 #'
 #' Returns the package's default sampling-group scheme: an ORDERED list of
@@ -96,6 +110,10 @@
 #'     class-level rule, and it is: the diatom clause names
 #'     \code{class = "Bacillariophyceae"} only, never
 #'     \code{phylum = "Ochrophyta"}.
+#'     The other Ochrophyta classes are named one by one the same way: the
+#'     unicellular ones (Chrysophyceae, Dictyochophyceae, Raphidophyceae,
+#'     Pelagophyceae and 13 more) are \code{"phytoplankton"}, Xanthophyceae and
+#'     Schizocladiophyceae (mostly filamentous, benthic) are \code{"macroalgae"}.
 #'   \item \strong{Copepoda -> \code{"zooplankton"}}. GBIF's current backbone
 #'     names this class \code{"Hexanauplia"}; NCBI's backbone names it
 #'     \code{"Copepoda"}. Both spellings are added to the SAME zooplankton
@@ -151,7 +169,7 @@ default_sampling_scheme <- function() {
         group = "macroalgae",
         when = list(list(class = c(
           "Florideophyceae", "Bangiophyceae", "Compsopogonophyceae",
-          "Ulvophyceae", "Charophyceae", "Phaeophyceae"
+          "Ulvophyceae", "Charophyceae", "Phaeophyceae", .OCHROPHYTA_MACRO_CLASSES
         )))
       ),
 
@@ -178,7 +196,8 @@ default_sampling_scheme <- function() {
             "Coleochaetophyceae", "Chlorokybophyceae", "Mesostigmatophyceae",
             "Zygnematophyceae", "Dinophyceae"
           )),
-          list(class = "Bacillariophyceae") # diatoms
+          list(class = "Bacillariophyceae"), # diatoms
+          list(class = .OCHROPHYTA_PHYTO_CLASSES) # unicellular stramenopile algae (S6b 6.8 A(2), Kevin 2y 12-16)
         )
       ),
 
@@ -279,7 +298,8 @@ default_sampling_scheme <- function() {
           # S6b 6.8: Pentastomida is the Catalogue of Life class of the pentastomid orders below (COL has no such orders).
           # Siphonostomatoida (parasitic copepods) has NO COL equivalent: under COL those copepods fall to "zooplankton" (class
           # Copepoda); mapping it to Copepoda would make every copepod a parasite.
-          list(class = c("Monogenea", "Cestoda", "Trematoda", "Pentastomida")),
+          list(class = c("Monogenea", "Cestoda", "Trematoda", "Pentastomida",
+                         "Myxozoa", "Branchiura")), # COL classes (S6b 6.8 A(2), Kevin 2y 12-16): myxozoans, fish lice
           list(order = c(
             "Siphonostomatoida", "Poecilostomatoida", "Bivalvulida",
             "Multivalvulida", "Porocephalida", "Raillietiellida"
@@ -478,9 +498,11 @@ default_sampling_scheme <- function() {
 #'   section, which is what stops a homonym at another rank from overwriting
 #'   the row's whole lineage.
 #' @param backbone_id Integer backbone ID passed to
-#'   \code{\link{verify_taxon_names}} when \code{harmonise = TRUE}. Default
-#'   \code{11L} (GBIF), matching \code{default_sampling_scheme()}'s own
-#'   vocabulary. Ignored when \code{harmonise = FALSE}.
+#'   \code{\link{verify_taxon_names}} when \code{harmonise = TRUE}. Default:
+#'   the session taxonomy's name source (1, Catalogue of Life, by default; 11,
+#'   GBIF, under the Backbone; see \code{\link{taxaid_gbif_taxonomy}}), which
+#'   \code{default_sampling_scheme()}'s vocabulary covers. Ignored when
+#'   \code{harmonise = FALSE}.
 #' @param cache_dir Optional directory for a persistent, content-keyed cache
 #'   of the harmonisation lookup (one \code{.rds} file, keyed on the sorted
 #'   unique rank names actually resolved) -- only used, and only relevant,
@@ -606,7 +628,7 @@ assign_sampling_group <- function(taxonomy,
                                    rank_cols = c("kingdom", "phylum", "class", "order"),
                                    kingdom_guard = TRUE,
                                    harmonise = FALSE,
-                                   backbone_id = 11L,
+                                   backbone_id = .session_data_source(),
                                    cache_dir = NULL,
                                    verbose = TRUE,
                                    decisions = NULL) {

@@ -1,6 +1,12 @@
 # TaxaFetch 1.0.0
 
 * First public release.
+* `download_gbif_occurrences()` no longer refuses the Catalogue of Life: the
+  download is read against the session taxonomy (the Catalogue of Life by
+  default, `TaxaTools::taxaid_gbif_taxonomy()`), which is written at the
+  request root and on every taxon predicate; keys of the other taxonomy stop
+  before any request (class `taxaid_gbif_key_wrong_taxonomy`). The class
+  `taxaid_gbif_taxonomy_unsupported` is gone.
 * `fetch_dataone_occurrences()` reads every package through DataONE's
   coordinating node: EML from `cn.dataone.org` (PASTA remains a fallback for
   PASTA-form ids), and data URLs of the `cn.dataone.org/cn/v2/resolve/` form

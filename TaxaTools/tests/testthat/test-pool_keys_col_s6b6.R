@@ -1,6 +1,7 @@
 # S6b step 6.4 (12-16): build_taxon_registry(pool_keys = ) under the Catalogue of Life: the pool's COL keys are ids of the COL
 # authority (key_backbone_id = 1) in a COL session; a key of the wrong shape (a Backbone integer) is an error. Offline.
 COL <- "7ddf754f-d193-4cc9-b351-99906754a03b"
+BB <- "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c" # 6.5: the Backbone arm names its key (NULL now means COL)
 R8 <- list(key = "316165", alias = "COL26.8 XR", version = "2026-08-26", doi = "10.48580/dgyy9")
 .lk_col <- function(names, rank, context) data.frame(
   user_supplied_name = names, matched_name = "Sardinops sagax", matched_rank = "species", is_synonym = FALSE,
@@ -31,7 +32,7 @@ test_that("PLANTED: under COL, a Backbone integer pool key is refused (shape), n
 })
 
 test_that("WoRMS still refuses pool_keys under either taxonomy", {
-  for (tx in list(NULL, COL)) {
+  for (tx in list(BB, COL)) { # 6.5: NULL now means COL; the Backbone arm names BB
     withr::local_options(TaxaID.gbif_taxonomy = tx)
     expect_error(build_taxon_registry(.nm, run_id = "pk", key_backbone_id = 9L, lookup = .lk_col,
                                       pool_keys = data.frame(verbatim_name = "Sardinops sagax", species_key = "6XMKV")),

@@ -29,6 +29,9 @@
     key_backbone_id = kb, lookup = lk))))
 }
 
+.op_bb <- options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c") # S6b 6.5: this file's fixtures are GBIF Backbone keys/ids; restored on the
+# LAST line (test-zzz_taxonomy_option_unset.R fails if it leaks). Unset, the session taxonomy is the Catalogue of Life.
+
 test_that("hybrid sign: 'Citrus x limon' in the list meets 'Citrus limon' and 'Citrus ×limon' in the match list (no registry)", {
   expect_identical(nrow(.run("Citrus x limon", "Citrus limon")), 1L)
   expect_identical(nrow(.run("Citrus x limon", "Citrus ×limon")), 1L)
@@ -37,10 +40,10 @@ test_that("hybrid sign: 'Citrus x limon' in the list meets 'Citrus limon' and 'C
                    rep("citrus limon", 4))
 })
 
-for (tx in list(list(lab = "Backbone", opt = NULL, kb = 11L), list(lab = "COL", opt = "7ddf754f-d193-4cc9-b351-99906754a03b", kb = 1L))) {
+for (tx in list(list(lab = "Backbone", opt = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c", kb = 11L), list(lab = "COL", opt = "7ddf754f-d193-4cc9-b351-99906754a03b", kb = 1L))) {
   test_that(sprintf("registry (%s): a lumped spelling and a synonym meet their accepted name; without a registry they do not", tx$lab), {
     withr::local_options(TaxaID.gbif_taxonomy = tx$opt)
-    if (!is.null(tx$opt)) local_mocked_bindings(taxaid_col_release = function() list(key = "316165", alias = "COL26.8 XR",
+    if (tx$lab == "COL") local_mocked_bindings(taxaid_col_release = function() list(key = "316165", alias = "COL26.8 XR",
       version = "2026-08-26", doi = "10.48580/dgyy9"), .package = "TaxaTools")
     acc_of <- c("Citrus sinensis" = "Citrus aurantium", "Citrus aurantium" = "Citrus aurantium",
                 "Brassica nigra" = "Rhamphospermum nigrum", "Rhamphospermum nigrum" = "Rhamphospermum nigrum")
@@ -57,3 +60,5 @@ test_that("one-word list entries are genus rows; 'Capsicum spp' / 'Zanthoxylum s
   expect_true(all(c("Capsicum", "Zanthoxylum") %in% TaxaExpect:::.default_food_species_taxa))
   expect_false(any(grepl("\\b(spp|sp)\\.?$", TaxaExpect:::.default_food_species_taxa)))
 })
+
+options(.op_bb) # S6b 6.5: restore (see the top of this file)

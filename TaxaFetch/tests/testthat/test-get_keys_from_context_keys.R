@@ -14,6 +14,9 @@
   kingdomKey = 6L, phylumKey = 106L, classKey = 342L, orderKey = 900L, familyKey = 901L, genusKey = 9460134L)
 .sp <- function(name) data.frame(kingdom = "Animalia", species = name, stringsAsFactors = FALSE)
 
+.op_bb <- options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c") # S6b 6.5: this file's fixtures are GBIF Backbone keys/ids; restored on the
+# LAST line (test-zzz_taxonomy_option_unset.R fails if it leaks). Unset, the session taxonomy is the Catalogue of Life.
+
 test_that("default output: four columns appended (verbatim_usageKey LAST, S6b 4b), no gbif_ key columns", {
   skip_if_not_installed("rgbif")
   local_mocked_bindings(name_backbone = .rec_synonym, .package = "rgbif")
@@ -198,3 +201,5 @@ test_that(".gbif_taxon_key (Backbone) keeps integer-shaped keys as character and
   expect_error(k(c("12", "Q2M4"), "t"), class = "taxaid_gbif_key_not_backbone")
   expect_error(k("Q2M4", "where"), "where: 1 GBIF taxon key", fixed = TRUE)
 })
+
+options(.op_bb) # S6b 6.5: restore (see the top of this file)

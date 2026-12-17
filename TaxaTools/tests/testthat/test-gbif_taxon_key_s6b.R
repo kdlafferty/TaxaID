@@ -2,6 +2,9 @@
 BB <- "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c"
 COL <- "7ddf754f-d193-4cc9-b351-99906754a03b"
 
+.op_bb <- options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c") # S6b 6.5: this file's fixtures are GBIF Backbone keys/ids; restored on the
+# LAST line (test-zzz_taxonomy_option_unset.R fails if it leaks). Unset, the session taxonomy is the Catalogue of Life.
+
 test_that(".gbif_taxon_key (TaxaTools copy) matches the TaxaFetch rules", {
   k <- .gbif_taxon_key
   expect_identical(k(c(1L, NA), "t", BB), c("1", NA))
@@ -39,3 +42,5 @@ test_that("the three copies of .gbif_taxon_key (TaxaTools, TaxaFetch, TaxaExpect
   expect_identical(b[[2]], b[[1]])
   expect_identical(b[[3]], b[[1]])
 })
+
+options(.op_bb) # S6b 6.5: restore (see the top of this file)

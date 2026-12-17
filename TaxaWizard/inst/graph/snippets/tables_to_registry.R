@@ -75,7 +75,6 @@ if (isTRUE({{use_taxon_registry}})) {
   taxon_registry <- TaxaTools::freeze_taxon_registry(TaxaTools::build_taxon_registry(
     .reg_names,
     run_id          = format(Sys.time(), "run-%Y%m%d-%H%M%S"),
-    key_backbone_id = 11L,
     lookup          = function(names, rank, context) {
       TaxaFetch::lookup_gbif_taxa(names, rank, context, cache_dir = {{taxonomy_cache_dir}})
     }

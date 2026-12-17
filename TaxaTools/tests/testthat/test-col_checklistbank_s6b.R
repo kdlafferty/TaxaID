@@ -163,7 +163,7 @@ test_that("census under COL reads children from ChecklistBank (rgbif name_usage 
 })
 
 test_that("census under the Backbone is unchanged: rgbif name_usage, never ChecklistBank", {
-  op <- options(TaxaID.gbif_taxonomy = NULL); on.exit(options(op), add = TRUE, after = FALSE)
+  op <- options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c"); on.exit(options(op), add = TRUE, after = FALSE)
   local_mocked_bindings(.col_children = function(...) stop("ChecklistBank must not be used under the Backbone"))
   local_mocked_bindings(name_usage = function(key, ...) list(data = data.frame(key = 1L, canonicalName = "Leptocottus armatus",
                                                                                rank = "SPECIES", taxonomicStatus = "ACCEPTED")), .package = "rgbif")

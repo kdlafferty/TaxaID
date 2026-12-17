@@ -4,7 +4,7 @@ BB <- "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c"
 COL <- "7ddf754f-d193-4cc9-b351-99906754a03b"
 
 test_that("tile URLs (range check and gadget) carry the session taxonomy: Backbone by default", {
-  op <- options(TaxaID.gbif_taxonomy = NULL); on.exit(options(op), add = TRUE, after = FALSE)
+  op <- options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c"); on.exit(options(op), add = TRUE, after = FALSE)
   u <- TaxaFlag:::.gbif_tile_alpha_url("https://api.gbif.org/v2/map/occurrence/density", 6L, 10L, 20L, "2333923")
   expect_match(u, "taxonKey=2333923&checklistKey=d7dddbf4-2cf0-4f39-9b2a-bb099caae36c", fixed = TRUE)
   g <- TaxaFlag:::.gbif_tile_url("2333923", "classic.point", NULL, NULL)
@@ -24,7 +24,7 @@ test_that("under COL the URLs carry COL (the mocked fetch sees the session taxon
 })
 
 test_that("keys: character or Backbone number accepted; a number under COL and a wrong shape are refused", {
-  op <- options(TaxaID.gbif_taxonomy = NULL); on.exit(options(op), add = TRUE, after = FALSE)
+  op <- options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c"); on.exit(options(op), add = TRUE, after = FALSE)
   expect_identical(TaxaFlag:::.flag_gbif_key(2333923), "2333923")
   expect_identical(TaxaFlag:::.flag_gbif_key("2333923"), "2333923")
   expect_error(TaxaFlag:::.flag_gbif_key("3TMSV"), "GBIF Backbone")

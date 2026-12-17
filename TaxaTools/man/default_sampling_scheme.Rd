@@ -93,6 +93,10 @@ diatoms or admit the kelps into the wrong group. This MUST be a
 class-level rule, and it is: the diatom clause names
 \code{class = "Bacillariophyceae"} only, never
 \code{phylum = "Ochrophyta"}.
+The other Ochrophyta classes are named one by one the same way: the
+unicellular ones (Chrysophyceae, Dictyochophyceae, Raphidophyceae,
+Pelagophyceae and 13 more) are \code{"phytoplankton"}, Xanthophyceae and
+Schizocladiophyceae (mostly filamentous, benthic) are \code{"macroalgae"}.
 \item \strong{Copepoda -> \code{"zooplankton"}}. GBIF's current backbone
 names this class \code{"Hexanauplia"}; NCBI's backbone names it
 \code{"Copepoda"}. Both spellings are added to the SAME zooplankton

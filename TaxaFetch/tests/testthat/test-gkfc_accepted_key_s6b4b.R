@@ -20,7 +20,7 @@ COL <- "7ddf754f-d193-4cc9-b351-99906754a03b"
                                  status = "ACCEPTED", matchType = "EXACT", stringsAsFactors = FALSE))
 
 test_that("PLANTED Backbone synonym: usageKey = accepted, verbatim_usageKey = own and LAST (fb2d3040 returned the own key)", {
-  op <- options(TaxaID.gbif_taxonomy = NULL); on.exit(options(op), add = TRUE, after = FALSE)
+  op <- options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c"); on.exit(options(op), add = TRUE, after = FALSE)
   local_mocked_bindings(name_backbone = function(name, ...) .bb_rec[[name]], .package = "rgbif")
   out <- suppressMessages(get_keys_from_context(.sp(c("Sardinops caerulea", "Sardinops sagax", "Sardinops dubius"))))
   expect_identical(out$usageKey, c("2412583", "2412583", "9999001"))
@@ -40,7 +40,7 @@ test_that("PLANTED COL synonym (rgbif 3.9.0 v2 shape): usageKey = 6XMKV, verbati
 })
 
 test_that("NO_DATA and ERROR rows carry verbatim_usageKey NA; a synonym with no accepted key warns and keeps its own", {
-  op <- options(TaxaID.gbif_taxonomy = NULL); on.exit(options(op), add = TRUE, after = FALSE)
+  op <- options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c"); on.exit(options(op), add = TRUE, after = FALSE)
   local_mocked_bindings(name_backbone = function(name, ...) {
     if (name == "Failname") stop("HTTP 503")
     list(usageKey = 2412589L, matchType = "EXACT", rank = "SPECIES", status = "SYNONYM")
@@ -53,7 +53,7 @@ test_that("NO_DATA and ERROR rows carry verbatim_usageKey NA; a synonym with no 
 
 test_that("the name-match cache is v2: a v1 row (which may hold a synonym's own key) is re-resolved", {
   d <- tempfile("gkfc_"); dir.create(d); on.exit(unlink(d, recursive = TRUE), add = TRUE)
-  op <- options(TaxaID.gbif_taxonomy = NULL); on.exit(options(op), add = TRUE, after = FALSE)
+  op <- options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c"); on.exit(options(op), add = TRUE, after = FALSE)
   n <- new.env(); n$calls <- 0L
   local_mocked_bindings(name_backbone = function(name, ...) { n$calls <- n$calls + 1L; .bb_rec[[name]] }, .package = "rgbif")
   suppressMessages(get_keys_from_context(.sp("Sardinops caerulea"), cache_dir = d))

@@ -9,7 +9,7 @@ verify_taxon_names(
   backbone_id,
   batch_size = 500,
   timeout_sec = 30,
-  fallback_backbone_id = 11L,
+  fallback_backbone_id = .session_data_source(),
   decisions = NULL,
   cache_dir = NULL,
   cache_ttl_days = 365,
@@ -41,7 +41,9 @@ this backbone's Global Names Verifier API is queried instead purely to
 suggest a corrected spelling, which is then re-resolved through NCBI
 itself (the correction is never accepted from this backbone directly, so
 NCBI's own classification -- the reason the direct bypass exists at all --
-is preserved). Default \code{11} (GBIF). Must not be \code{4}.}
+is preserved). Default: the session taxonomy's name source (1, Catalogue of
+Life, by default; 11, GBIF, under the Backbone; see
+\code{\link{taxaid_gbif_taxonomy}}). Must not be \code{4}.}
 
 \item{decisions}{Only used when \code{backbone_id = 4} (NCBI); a supplied
 value is ignored, with a warning, for any other backbone. A name is not

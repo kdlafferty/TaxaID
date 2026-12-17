@@ -86,6 +86,9 @@ library(testthat)
 # Dependency / input validation
 # =============================================================================
 
+.op_bb <- options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c") # S6b 6.5: this file's fixtures are GBIF Backbone keys/ids; restored on the
+# LAST line (test-zzz_taxonomy_option_unset.R fails if it leaks). Unset, the session taxonomy is the Catalogue of Life.
+
 test_that("stops if CoordinateCleaner is not installed", {
   skip_if(
     requireNamespace("CoordinateCleaner", quietly = TRUE),
@@ -613,3 +616,5 @@ test_that("the same species keys with different local records are a different ca
   suppressMessages(do.call(check_geographic_outliers, other))
   expect_equal(n_calls$n, 2L)
 })
+
+options(.op_bb) # S6b 6.5: restore (see the top of this file)

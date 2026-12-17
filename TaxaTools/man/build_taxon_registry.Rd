@@ -7,7 +7,7 @@
 build_taxon_registry(
   names,
   run_id,
-  key_backbone_id = 11L,
+  key_backbone_id = .session_data_source(),
   pool_keys = NULL,
   lookup = NULL,
   cache_dir = NULL,
@@ -24,9 +24,10 @@ the homonym gate) optional.}
 \item{run_id}{Character scalar identifying the run; part of every stamp.}
 
 \item{key_backbone_id}{Integer: the key authority's Global Names Verifier
-data source (11 = GBIF Backbone, 1 = Catalogue of Life, 9 = WoRMS). Default
-\code{11L}. The registry tree holds the ranks on the key authority's own
-classification paths: under the GBIF Backbone (the default) its seven major
+data source (11 = GBIF Backbone, 1 = Catalogue of Life, 9 = WoRMS). Default:
+the session taxonomy's (1, Catalogue of Life, by default; 11 under the
+Backbone; see \code{\link{taxaid_gbif_taxonomy}}). The registry tree holds
+the ranks on the key authority's own classification paths: under the GBIF Backbone its seven major
 ranks (kingdom to species); under an authority whose paths carry
 intermediate ranks (WoRMS, for example) those too. A rank the authority's
 path does not carry gives \code{NA} from \code{parent_at()}; such ranks

@@ -51,8 +51,10 @@
 #'   (e.g., \code{"Pacific Northwest, USA"}, \code{"United Kingdom"}).
 #'   Default \code{NULL}.
 #' @param backbone_id Integer. Taxonomic backbone for verification.
-#'   \code{11} = GBIF (default), \code{3} = ITIS, \code{4} = NCBI,
-#'   \code{9} = WoRMS, \code{1} = Catalogue of Life.
+#'   \code{11} = GBIF, \code{3} = ITIS, \code{4} = NCBI,
+#'   \code{9} = WoRMS, \code{1} = Catalogue of Life. Default: the session
+#'   taxonomy's (1 by default, 11 under the Backbone; see
+#'   \code{\link{taxaid_gbif_taxonomy}}).
 #' @param verify Logical. If \code{TRUE} (default), runs
 #'   \code{\link{verify_taxon_names}} on each non-\code{NA} LLM suggestion
 #'   and populates \code{scientific_name_verified} and \code{verified}.
@@ -107,7 +109,7 @@
 common_to_scientific <- function(common_names,
                                  taxon_group = NULL,
                                  location = NULL,
-                                 backbone_id = 11L,
+                                 backbone_id = .session_data_source(),
                                  verify = TRUE,
                                  llm_fn = getOption("TaxaID.llm_fn"),
                                  ...) {
@@ -606,6 +608,11 @@ taxatools_clear_cache <- function(cache_dir, older_than_days = NULL, dry_run = F
 #'   \code{11} = GBIF (default, uses \pkg{rgbif}), \code{3} = ITIS (uses
 #'   \pkg{taxize}).  Other values trigger a warning and fall through to the LLM.
 #'   \code{NULL} skips backbone lookup entirely.
+#'   Unlike the name-source defaults of other TaxaTools functions, this default
+#'   stays \code{11} under the Catalogue of Life session taxonomy (S6b 6.5):
+#'   here 11 selects GBIF's vernacular-name service, which already reads the
+#'   session checklist (\code{\link{taxaid_gbif_taxonomy}}); 1 is not a
+#'   vernacular source and would fall through to the LLM.
 #' @param location Character string providing geographic context for the LLM
 #'   (e.g., \code{"Southern California Bight"}, \code{"Pacific Northwest, USA"}).
 #'   Biases the LLM toward regionally appropriate common names.  Has no effect

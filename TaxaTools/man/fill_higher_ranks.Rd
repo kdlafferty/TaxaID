@@ -11,7 +11,7 @@ fill_higher_ranks(
   fill_ranks = "family",
   record_source = FALSE,
   backbone_id = 4L,
-  fallback_backbone_id = 11L,
+  fallback_backbone_id = .session_data_source(),
   verbose = TRUE,
   decisions = NULL,
   lineage = NULL,
@@ -81,7 +81,7 @@ when you want provenance, and drop the columns before passing the frame to
 Default \code{4L} (NCBI).  Set \code{NULL} to skip the API entirely.}
 
 \item{fallback_backbone_id}{Integer.  Secondary backbone used when
-\code{backbone_id} returns no match.  Default \code{11L} (GBIF).  Set \code{NULL} or
+\code{backbone_id} returns no match.  Default: the session taxonomy's name source: 1 (Catalogue of Life) by default, 11 (GBIF) under the Backbone; see \code{\link[=taxaid_gbif_taxonomy]{taxaid_gbif_taxonomy()}}.  Set \code{NULL} or
 equal to \code{backbone_id} to skip.}
 
 \item{verbose}{Logical.  Print progress messages for API lookups.

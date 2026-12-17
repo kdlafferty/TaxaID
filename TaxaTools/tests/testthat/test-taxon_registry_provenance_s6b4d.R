@@ -19,7 +19,7 @@ R8 <- list(key = "316165", alias = "COL26.8 XR", version = "2026-08-26", doi = "
   check = function() check_taxon_registry(reg, verbose = FALSE))
 
 test_that("a new registry records its name source and key provenance (Backbone: no release lookup)", {
-  withr::local_options(TaxaID.gbif_taxonomy = NULL)
+  withr::local_options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c")
   local_mocked_bindings(taxaid_col_release = function() stop("no release lookup for a Backbone registry"))
   reg <- .build()
   expect_identical(reg$meta$key_provenance, list(key_taxonomy = BB))
@@ -30,7 +30,7 @@ test_that("a new registry records its name source and key provenance (Backbone: 
 })
 
 test_that("PLANTED: an OLD registry (no key_provenance; authority 11 = Backbone) read under COL stops in every reader, naming the rebuild", {
-  withr::local_options(TaxaID.gbif_taxonomy = NULL)
+  withr::local_options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c")
   reg <- .build(); reg$meta$key_provenance <- NULL; reg$meta$name_source <- NULL # as built before 4d (meta is not in the digest)
   expect_true(TaxaTools:::.registry_digest_ok(reg))
   withr::local_options(TaxaID.gbif_taxonomy = COL)
@@ -39,7 +39,7 @@ test_that("PLANTED: an OLD registry (no key_provenance; authority 11 = Backbone)
     e <- expect_error(f(), class = "taxaid_gbif_key_wrong_taxonomy")
     expect_match(conditionMessage(e), "Rebuild the registry.*key_backbone_id = 1")
   }
-  withr::local_options(TaxaID.gbif_taxonomy = NULL) # the same old registry still works under the Backbone
+  withr::local_options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c") # the same old registry still works under the Backbone
   for (f in .readers(reg)) expect_no_error(suppressMessages(f()))
 })
 
@@ -52,7 +52,7 @@ test_that("a registry recorded under COL stops under the Backbone; under COL it 
   expect_no_warning(suppressMessages(.readers(reg)$parent()))
   rel$r <- modifyList(R8, list(key = "317037", alias = "COL26.11 XR"))
   expect_warning(suppressMessages(.readers(reg)$parent()), class = "taxaid_gbif_key_release_changed")
-  withr::local_options(TaxaID.gbif_taxonomy = NULL)
+  withr::local_options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c")
   e <- expect_error(.readers(reg)$attach(), class = "taxaid_gbif_key_wrong_taxonomy")
   expect_match(conditionMessage(e), "key_backbone_id = 11")
 })
@@ -77,12 +77,12 @@ test_that("PLANTED both ways: build stops BEFORE any request when key_backbone_i
   e <- expect_error(build_taxon_registry(.nm, run_id = "x", key_backbone_id = 11L, lookup = no_lookup),
                     class = "taxaid_gbif_key_wrong_taxonomy")
   expect_match(conditionMessage(e), "key_backbone_id = 1,")
-  withr::local_options(TaxaID.gbif_taxonomy = NULL)
+  withr::local_options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c")
   e <- expect_error(build_taxon_registry(.nm, run_id = "x", key_backbone_id = 1L, lookup = no_lookup),
                     class = "taxaid_gbif_key_wrong_taxonomy")
   expect_match(conditionMessage(e), "key_backbone_id = 11,")
   # WoRMS ids are not GBIF keys: not checked under either taxonomy (the lookup runs)
-  for (tx in list(NULL, COL)) {
+  for (tx in list(BB, COL)) { # 6.5: NULL now means COL; the Backbone arm names BB
     withr::local_options(TaxaID.gbif_taxonomy = tx)
     expect_error(build_taxon_registry(.nm, run_id = "x", key_backbone_id = 9L, lookup = no_lookup), "the lookup must not run")
   }

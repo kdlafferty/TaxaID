@@ -28,7 +28,7 @@ test_that("tile cache (snapshot): another COL release is used with a warning; no
   c2 <- n$calls
   x <- readRDS(f); x$provenance <- NULL; saveRDS(x, f) # PLANTED: no record = Backbone -> miss under COL
   run("3TMSV"); expect_gt(n$calls, c2)
-  options(TaxaID.gbif_taxonomy = NULL)
+  options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c")
   run("2333923"); c3 <- n$calls
   fb <- setdiff(list.files(d, pattern = "_tile_range\\.rds$", full.names = TRUE), f)
   expect_identical(readRDS(fb)$provenance, list(key_taxonomy = BB))

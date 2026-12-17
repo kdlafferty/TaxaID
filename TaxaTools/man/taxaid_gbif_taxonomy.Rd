@@ -22,10 +22,14 @@ checklist matches different taxa or none, and GBIF reports no error.
 }
 \details{
 The session checklist is \code{getOption("TaxaID.gbif_taxonomy")},
-which must be one of the two keys above. Unset, it is the GBIF Backbone,
-because TaxaID 1.0's taxon keys are Backbone keys: name matching asks GBIF
-for Backbone keys explicitly, and an occurrence download must be read
-against the checklist its keys came from.
+which must be one of the two keys above. Unset, it is the Catalogue of
+Life Extended Release (COL), the taxonomy GBIF now serves. Keys are read
+against this checklist everywhere (name matching, occurrence downloads,
+registries); for work that must reproduce GBIF Backbone keys, set
+\code{options(TaxaID.gbif_taxonomy = taxaid_gbif_taxonomy("backbone"))}.
+The name-source defaults of TaxaTools functions (\code{backbone_id},
+\code{fallback_backbone_id}, \code{key_backbone_id}) follow it: 1 (COL) under COL,
+11 (GBIF Backbone) under the Backbone.
 }
 \examples{
 taxaid_gbif_taxonomy()

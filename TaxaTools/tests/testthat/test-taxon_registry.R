@@ -47,6 +47,9 @@
 }
 .names <- function(v, tbl, ...) data.frame(verbatim_name = v, source_table = tbl, ..., stringsAsFactors = FALSE)
 
+.op_bb <- options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c") # S6b 6.5: this file's fixtures are GBIF Backbone keys/ids; restored on the
+# LAST line (test-zzz_taxonomy_option_unset.R fails if it leaks). Unset, the session taxonomy is the Catalogue of Life.
+
 test_that("a synonym and its accepted name are ONE taxon, as a declared merge", {
   .mock_gnv_reg()
   reg <- build_taxon_registry(rbind(.names("Embiotoca caryi", "reference"), .names("Hypsurus caryi", "priors")),
@@ -1288,7 +1291,7 @@ test_that("build_taxon_registry and parent_at docs, the README and NEWS state th
     txt <- gsub("\\s+", " ", paste(readLines(f, warn = FALSE), collapse = " "))
     # true under any authority: the tree holds the ranks on the authority's own paths (intermediate ones under WoRMS)
     expect_true(grepl("The registry tree holds the ranks on the key authority's own classification paths", txt, fixed = TRUE), info = f)
-    expect_true(grepl("under the GBIF Backbone (the default) its seven major ranks (kingdom to species)", txt, fixed = TRUE), info = f)
+    expect_true(grepl("under the GBIF Backbone its seven major ranks (kingdom to species)", txt, fixed = TRUE), info = f)
     expect_true(grepl("under an authority whose paths carry intermediate ranks (WoRMS, for example) those too", txt, fixed = TRUE), info = f)
     expect_true(grepl("caller's own lineage columns, which pass through unchanged", txt, fixed = TRUE), info = f)
     expect_false(grepl("Whatever the authority, the registry tree holds only", txt, fixed = TRUE), info = f)
@@ -1374,3 +1377,5 @@ test_that("with context the guard does not apply: the lineage gate decides (Neop
   expect_identical(reg$names$taxon_id, "gbif:1003101")
   expect_false(reg$names$status %in% "rank_mismatch_no_context")
 })
+
+options(.op_bb) # S6b 6.5: restore (see the top of this file)
