@@ -124,3 +124,11 @@ test_that("admissible_zones (step-1 follow-up): optional pipe list of physical z
   expect_identical(dt$node_id[!is.na(dt$admissible_zones)], "estuarine")
   expect_identical(dt$admissible_zones[dt$node_id == "estuarine"], "coastal")
 })
+
+test_that("habitat_matches() (step 6d) also accepts assign_habitat_biological()'s ' > ' habitat_path, reading its last node", {
+  p <- c("marine > marine.shallow > marine.shallow.hard", "marine > marine.shallow", "marine", NA, "marine.shallow.hard")
+  expect_identical(habitat_matches(p, "marine.shallow"), c(TRUE, TRUE, FALSE, FALSE, TRUE))
+  expect_identical(habitat_matches(p, "marine.shallow.hard"), c(TRUE, FALSE, FALSE, FALSE, TRUE))
+  expect_identical(habitat_matches(p, c("freshwater", "marine")), c(TRUE, TRUE, TRUE, FALSE, TRUE))
+  expect_identical(habitat_matches(character(0), "marine"), logical(0))
+})
