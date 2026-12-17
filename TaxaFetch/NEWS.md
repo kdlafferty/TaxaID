@@ -18,7 +18,9 @@
   defaults leave behaviour unchanged) reads a package as related tables: observation tables are joined to their location
   and code (taxonomy) tables by keys found from the data, taxa come through the code table (species groups as their
   genus, WoRMS ids only when unambiguous), per-size rows are summed, a count of 0 is "absent", and unresolved codes,
-  unlocated rows, empty samples and id conflicts are reported in attribute `relational_report`. New export
+  unlocated rows, empty samples and id conflicts are reported in attribute `relational_report`. A location
+  table that repeats a key (PISCO's site table: 1,544 keys, at most 0.40 km apart) is collapsed to each key's
+  centroid, with a classed message when points of one key lie more than 1 km apart. New export
   `describe_dataone_package()` shows the roles and joins without converting anything.
 * `filter_gbif_quality(exclude_datasets =)` (new, last argument) removes named
   GBIF datasets, or named sampling protocols within them (e.g. the PISCO kelp

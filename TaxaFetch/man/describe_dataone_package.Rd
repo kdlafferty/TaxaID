@@ -13,8 +13,9 @@ describe_dataone_package(dataset_id, verbose = TRUE)
 }
 \value{
 Invisibly, a list: \code{dataset_id}; \code{entities}, a data frame (entity, role, read, n_rows); \code{joins}, a data frame
-(observation, target_role, target, obs_cols, target_cols, containment, basis, partition, problem), one row per
-observation table and target role.
+(observation, target_role, target, obs_cols, target_cols, containment, basis, partition, location_collapse, problem), one
+row per observation table and target role. A location table not unique on its key is accepted and collapsed to each
+key's centroid at fetch; \code{location_collapse} says how many keys and the largest spread.
 }
 \description{
 The cheap look before a fetch. Each table's role (observation, location, code, other) comes from the package's EML

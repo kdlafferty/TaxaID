@@ -73,6 +73,7 @@ test_that("REAL PISCO end to end through fetch_dataone_occurrences(relational = 
   expect_true(all(c("BFRE", "BLEN", "BOTH") %in% r$id_conflicts$code))
   expect_gt(nrow(r$empty_events), 0L)
   expect_identical(nrow(r$unresolved_codes), 0L); expect_identical(nrow(r$unlocated), 0L)
+  expect_identical(r$location$n_keys_collapsed, 3L)    # LIVE RED 12-16: the real site table repeats keys; collapsed, not refused
   expect_identical(r$n_outside_bbox, 0L)
 })
 
@@ -158,6 +159,8 @@ test_that("describe_dataone_package(): roles from EML, small tables in full, the
   j <- d$joins[d$joins$observation == FISH, ]
   expect_identical(j$target[j$target_role == "code"], "PISCO taxonomic lookup table")
   expect_identical(j$target[j$target_role == "location"], "PISCO kelp forest site lookup table")
+  expect_match(j$location_collapse[j$target_role == "location"], "^not unique on campus\\+method\\+survey_year\\+site: 3 key\\(s\\) -> centroid at fetch \\(max spread 0\\.40 km; 0 over 1 km\\)$")
+  expect_true(is.na(j$location_collapse[j$target_role == "code"]))
   expect_true(all(j$containment >= 0.95))
   expect_true(all(is.na(j$partition)))
 })

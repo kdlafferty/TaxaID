@@ -22,11 +22,27 @@ test_that("attribute definitions name the target tables (real PISCO EML wording)
   expect_false("count" %in% t$column)
 })
 
-test_that("fish -> sites: the composite key campus+method+survey_year+site, fully contained, the site table unique on it", {
-  k <- TaxaFetch:::.rel_keys(fish, FISH, sites)
+test_that("REAL (fixture re-cut 12-16): the PISCO site table is NOT unique on its key -- 3 real duplicated keys -- so a CODE-role join stops", {
+  expect_error(TaxaFetch:::.rel_keys(fish, FISH, sites), "not unique on campus\\+method\\+survey_year\\+site")
+})
+
+test_that("fish -> sites as a LOCATION: the composite key, fully contained; the duplicated keys accepted for the centroid collapse", {
+  k <- TaxaFetch:::.rel_keys(fish, FISH, sites, allow_duplicate_target = TRUE)
   expect_setequal(k$obs_cols, c("campus", "method", "survey_year", "site"))
   expect_gte(k$containment, 0.95)
   expect_null(k$partition)
+  expect_identical(k$n_duplicate_keys, 3L)
+  expect_identical(nrow(k$target), nrow(sites))   # nothing dropped here; the collapse happens at fetch
+})
+
+test_that("a CODE table stays strict in detection: the location role alone may be non-unique", {
+  tax_dup <- rbind(tax, transform(tax[tax$campus == "UCSC" & tax$classcode == "SMYS", ], Species = "planted"))
+  d <- TaxaFetch:::.rel_detect(list("PISCO kelp forest fish data" = fish, "PISCO taxonomic lookup table" = tax_dup,
+                                    "PISCO kelp forest site lookup table" = sites), TaxaFetch:::.default_dwc_map)
+  j <- d$joins[["PISCO kelp forest fish data"]]
+  expect_null(j$code)                                   # duplicate SMYS: no partition token -> refused
+  expect_match(paste(j$problems, collapse = " "), "not unique on campus\\+classcode")
+  expect_identical(j$location$n_duplicate_keys, 3L)     # the same call accepts the location table
 })
 
 test_that("fish -> taxonomy (REAL): campus+classcode is already unique (codes are distinct across sample types), so no partition", {

@@ -46,6 +46,20 @@ test_that("REAL fish slice: one row per event x taxon (per-size rows summed), pr
   rep <- attr(out, "relational_report")
   expect_gt(nrow(rep$empty_events), 0L)       # NO_ORG transects are effort with nothing seen, not taxa
   expect_identical(sum(out$individualCount), sum(as.numeric(fish$count[fish$classcode != "NO_ORG"])))  # summing loses nothing
+  expect_identical(rep$location$n_keys_collapsed, 3L)   # the 3 real duplicated site keys (fixture re-cut 12-16)
+  expect_true(abs(rep$location$max_spread_km - 0.403) < 0.005)
+  expect_identical(rep$location$n_keys_over_1km, 0L)
+})
+
+test_that("PLANTED: fish rows at a REAL duplicated site key get that key's centroid (one coordinate per key)", {
+  dk <- sites[sites$campus == "UCSB" & sites$method == "SBTL_FISH_PISCO" & sites$survey_year == "2010" & sites$site == "LECHUZA", ]
+  expect_identical(nrow(dk), 2L)
+  o <- fish[fish$classcode == "SMYS", ][1, ]
+  o$campus <- "UCSB"; o$survey_year <- "2010"; o$site <- "LECHUZA"; o$year <- "2010"
+  out <- .run(obs = o)
+  expect_identical(nrow(out), 1L)
+  expect_equal(out$decimalLatitude, mean(as.numeric(dk$latitude)))
+  expect_equal(out$decimalLongitude, mean(as.numeric(dk$longitude)))
 })
 
 test_that("PLANTED status: sum 0 -> absent; a NA count or a missing-value code -> NA (never present); quantity without 'individual' -> organismQuantity", {

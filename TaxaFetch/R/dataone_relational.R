@@ -54,9 +54,11 @@
 }
 
 #' The join key from an observation table to a target table, and the target restricted to its partition when one is needed.
-#' Returns list(obs_cols, target_cols, containment, partition = NULL | list(column, value), target).
+#' allow_duplicate_target = TRUE (the LOCATION role only): a target not unique on the key, with no partition that makes it so,
+#' is accepted as is; the caller collapses each key to its centroid (.rel_location_collapse). A code table must stay unique.
+#' Returns list(obs_cols, target_cols, containment, partition = NULL | list(column, value), target, n_duplicate_keys).
 #' @noRd
-.rel_keys <- function(obs, obs_name, target, min_contain = .REL_MIN_CONTAIN) {
+.rel_keys <- function(obs, obs_name, target, min_contain = .REL_MIN_CONTAIN, allow_duplicate_target = FALSE) {
   on <- names(obs); tn <- names(target)
   shared <- intersect(tolower(on), tolower(tn))
   pass <- Filter(function(s) .rel_containment(obs, on[tolower(on) == s][1], target, tn[tolower(tn) == s][1]) >= min_contain, shared)
@@ -94,13 +96,19 @@
         }
       }
     }
+    if (is.null(partition) && isTRUE(allow_duplicate_target)) {
+      n_dup <- length(unique(key(target)[duplicated(key(target))]))
+      return(list(obs_cols = unname(oc), target_cols = unname(tc), containment = cont, partition = NULL, target = target,
+                  n_duplicate_keys = n_dup))
+    }
     if (is.null(partition)) {
       d <- unique(key(target)[duplicated(key(target))])
       stop(sprintf("relational join %s: the target is not unique on %s and no partition column matches the entity name (duplicate keys: %s). Supply `join_map`.",
                    obs_name, paste(tc, collapse = "+"), paste(utils::head(gsub("\r", "/", d), 5L), collapse = ", ")), call. = FALSE)
     }
   }
-  list(obs_cols = unname(oc), target_cols = unname(tc), containment = cont, partition = partition, target = target)
+  list(obs_cols = unname(oc), target_cols = unname(tc), containment = cont, partition = partition, target = target,
+       n_duplicate_keys = 0L)
 }
 
 #' Validate a user-supplied join_map against the real tables (S7 §2.2): every named entity, every `by` column on both sides,
@@ -346,7 +354,8 @@
   pick <- function(o, role) {
     best <- NULL; probs <- character(0)
     for (tn in names(roles)[roles == role]) {
-      k <- tryCatch(.rel_keys(tables[[o]], o, tables[[tn]]), error = function(e) { probs <<- c(probs, conditionMessage(e)); NULL })
+      k <- tryCatch(.rel_keys(tables[[o]], o, tables[[tn]], allow_duplicate_target = identical(role, "location")),
+                    error = function(e) { probs <<- c(probs, conditionMessage(e)); NULL })
       if (!is.null(k) && (is.null(best) || k$containment > best$containment)) best <- c(list(entity = tn), k)
     }
     list(best = best, problems = probs)
@@ -403,6 +412,17 @@
   res
 }
 
+#' describe_dataone_package(): how a location table not unique on its join key will be collapsed at fetch time (NA otherwise)
+#' @noRd
+.rel_collapse_note <- function(k, role) {
+  if (!identical(role, "location") || is.null(k) || !isTRUE(k$n_duplicate_keys > 0L)) return(NA_character_)
+  m <- .map_columns_to_dwc(names(k$target), .default_dwc_map)
+  lat <- names(m)[which(m == "decimalLatitude")[1]]; lon <- names(m)[which(m == "decimalLongitude")[1]]
+  cl <- suppressMessages(.rel_location_collapse(k$target, k$target_cols, lat, lon))
+  sprintf("not unique on %s: %d key(s) -> centroid at fetch (max spread %.2f km; %d over %g km)", paste(k$target_cols, collapse = "+"),
+          cl$n_keys_collapsed, cl$max_spread_km, cl$n_keys_over_1km, .REL_SPREAD_WARN_KM)
+}
+
 #' Bytes read from the head of an observation table by describe_dataone_package() (1 MB; fixed)
 #' @noRd
 .REL_HEAD_BYTES <- 1024^2
@@ -454,8 +474,9 @@
 #' @param dataset_id A DataONE package identifier (a DOI or a PASTA id).
 #' @param verbose Logical; print the roles and joins. Default TRUE.
 #' @return Invisibly, a list: `dataset_id`; `entities`, a data frame (entity, role, read, n_rows); `joins`, a data frame
-#'   (observation, target_role, target, obs_cols, target_cols, containment, basis, partition, problem), one row per
-#'   observation table and target role.
+#'   (observation, target_role, target, obs_cols, target_cols, containment, basis, partition, location_collapse, problem), one
+#'   row per observation table and target role. A location table not unique on its key is accepted and collapsed to each
+#'   key's centroid at fetch; \code{location_collapse} says how many keys and the largest spread.
 #' @examples
 #' \dontrun{
 #' describe_dataone_package("doi:10.6085/AA/PISCO_kelpforest.1.11")
@@ -492,17 +513,19 @@ describe_dataone_package <- function(dataset_id, verbose = TRUE) {
       target_cols = if (is.null(k)) NA_character_ else paste(k$target_cols, collapse = "+"),
       containment = k$containment %||% NA_real_, basis = basis[[o]],
       partition = if (is.null(k$partition)) NA_character_ else paste0(k$partition$column, " == ", k$partition$value),
+      location_collapse = .rel_collapse_note(k, r),
       problem = if (is.null(k)) paste(det$joins[[o]]$problems, collapse = " | ") else NA_character_, stringsAsFactors = FALSE)
   }
   joins <- if (length(rows)) do.call(rbind, rows) else data.frame(observation = character(0), target_role = character(0),
     target = character(0), obs_cols = character(0), target_cols = character(0), containment = numeric(0), basis = character(0),
-    partition = character(0), problem = character(0), stringsAsFactors = FALSE)
+    partition = character(0), location_collapse = character(0), problem = character(0), stringsAsFactors = FALSE)
   if (verbose) {
     message(sprintf("%s: %d table(s)", dataset_id, nrow(ent)))
     for (i in seq_len(nrow(ent))) message(sprintf("  %-12s %s (%s)", ent$role[i], ent$entity[i], ent$read[i]))
     for (i in seq_len(nrow(joins))) message(sprintf("  join %s -> %s: %s", joins$observation[i], joins$target_role[i],
       if (is.na(joins$target[i])) paste("NONE;", joins$problem[i]) else sprintf("%s on %s (containment %.2f, %s)%s", joins$target[i],
-        joins$obs_cols[i], joins$containment[i], joins$basis[i], if (is.na(joins$partition[i])) "" else paste0(", partition ", joins$partition[i]))))
+        joins$obs_cols[i], joins$containment[i], joins$basis[i], paste0(if (is.na(joins$partition[i])) "" else paste0(", partition ", joins$partition[i]),
+        if (is.na(joins$location_collapse[i])) "" else paste0("; ", joins$location_collapse[i])))))
   }
   invisible(list(dataset_id = dataset_id, entities = ent, joins = joins))
 }
