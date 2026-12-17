@@ -38,12 +38,13 @@ test_that("default tree: estuarine nodes are marine (Q3); terrestrial at sea and
   expect_identical(f$spatial_flag, c("unlikely", "unlikely", "likely", "likely"))
 })
 
-test_that("DEPTH flag-only: marine.deep* at coastal / shelf, and intertidal or estuarine at marine_deep -> questionable, never unlikely", {
+test_that("DEPTH flag-only: marine.deep* at coastal / shelf, and intertidal or estuarine at marine_deep OR abyssal -> questionable, never unlikely", {
   .zfix_mock()
   occ <- rbind(.at("P4", "marine.deep.bottom", 1), .at("P3", "marine.deep.water", 2), .at("P5", "marine.intertidal.hard", 3),
-               .at("P5", "estuarine.shallow.soft", 4), .at("P5", "marine.deep.bottom", 5), .at("P4", "marine.intertidal.soft", 6))
+               .at("P5", "estuarine.shallow.soft", 4), .at("P5", "marine.deep.bottom", 5), .at("P4", "marine.intertidal.soft", 6),
+               .at("P6", "marine.intertidal.hard", 7))                                 # "deep" = > 200 m: abyssal too
   f <- .flag(occ, habitat_tree = default_habitat_tree)
-  expect_identical(f$spatial_flag, c("questionable", "questionable", "questionable", "questionable", "likely", "likely"))
+  expect_identical(f$spatial_flag, c("questionable", "questionable", "questionable", "questionable", "likely", "likely", "questionable"))
   expect_true(all(grepl("depth", f$spatial_flag_reason[1:4], ignore.case = TRUE)))
   expect_false(any(f$spatial_flag == "unlikely"))
 })
