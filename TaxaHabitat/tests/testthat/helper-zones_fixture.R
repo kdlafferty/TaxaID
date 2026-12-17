@@ -20,6 +20,33 @@
   decimalLatitude = rep(20.5, 6),
   main_habitat = c("Terrestrial", "Marine", "Marine", "Marine", "Marine", "Marine"),
   stringsAsFactors = FALSE)
+# the PIN fixture: every flag path the flagger has today (flag_habitat_inconsistencies.R l.588-662 at a9881d36), run with
+# marine_questionable_km = 0.4 so the marine coastal-buffer path is exercised both ways. Points reuse the 6 locations above; the flagger
+# keys points by (lon, lat, habitat) but joins its flags back by (lon, lat) ONLY (l.698-701 at a9881d36), so a location carrying two
+# habitats multiplies rows (r2 pin: 13 -> 29). Each case therefore gets its OWN location: the same longitude (same zone and distance)
+# at its own latitude (0.002 deg = 222 m apart, all inside the island's 20-21 band).
+.zfix_flag_points <- function() {
+  p <- .zfix_points(); at <- function(id) p[p$point == id, c("decimalLongitude", "decimalLatitude")]
+  k <- 0L
+  row <- function(case, id, hab) { x <- at(id); k <<- k + 1L
+    data.frame(case = case, decimalLongitude = x$decimalLongitude, decimalLatitude = x$decimalLatitude + 0.002 * k,
+               main_habitat = hab, stringsAsFactors = FALSE) }
+  out <- rbind(
+    row("terrestrial_on_land_likely",        "P1", "Terrestrial"),
+    row("marine_inland_unlikely",            "P1", "Marine"),
+    row("marine_coastal_0.31km_questionable", "P2", "Marine"),
+    row("marine_coastal_0.52km_likely",      "P3", "Marine"),
+    row("terrestrial_coastal_questionable",  "P2", "Terrestrial"),
+    row("terrestrial_at_sea_unlikely",       "P4", "Terrestrial"),
+    row("freshwater_at_sea_likely_unverified", "P4", "Freshwater"),
+    row("marine_shelf_likely",               "P4", "Marine"),
+    row("marine_deep_likely_zone_in_reason", "P5", "Marine"),
+    row("marine_abyssal_likely",             "P6", "Marine"),
+    row("unknown_habitat_skipped",           "P4", "Moon dust"),
+    row("uncertain_not_validated",           "P5", "Uncertain"))
+  rbind(out, data.frame(case = "missing_coordinates", decimalLongitude = NA_real_, decimalLatitude = 20.5, main_habitat = "Marine",
+                        stringsAsFactors = FALSE))
+}
 # install the mocks for the calling test (testthat 3e: local to the caller's frame)
 .zfix_mock <- function(env = parent.frame()) {
   testthat::skip_if_not_installed("sf"); testthat::skip_if_not_installed("marmap"); testthat::skip_if_not_installed("rnaturalearth")

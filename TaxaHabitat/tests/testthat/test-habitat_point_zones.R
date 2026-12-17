@@ -60,10 +60,12 @@ test_that("zones = (precomputed) makes NO geography call and gives the same outp
   expect_identical(names(formals(flag_habitat_inconsistencies))[length(formals(flag_habitat_inconsistencies))], "zones")   # new arg LAST
 })
 
-test_that("PIN: the refactored flagger's output equals the pre-refactor flagger's (a9881d36) on the same fixture, new columns aside", {
+test_that("PIN: the refactored flagger's output equals the pre-refactor flagger's (a9881d36) on a fixture hitting EVERY flag path", {
   .zfix_mock()
   pin <- readRDS(testthat::test_path("fixtures", "flagger_pin_step2.rds"))
-  f <- flag_habitat_inconsistencies(.zfix_points(), verbose = FALSE)
+  expect_setequal(pin$spatial_flag, c("likely", "questionable", "unlikely"))    # the pin itself can catch a broken flag path
+  expect_identical(nrow(pin), nrow(.zfix_flag_points()))                         # one output row per input row
+  f <- suppressWarnings(flag_habitat_inconsistencies(.zfix_flag_points(), verbose = FALSE, marine_questionable_km = 0.4))
   expect_identical(f[, names(pin), drop = FALSE], pin)
   expect_identical(setdiff(names(f), names(pin)), c("physical_zone", "in_coastal_buffer"))
 })

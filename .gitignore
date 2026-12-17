@@ -35,6 +35,8 @@
 !TaxaLikely/tests/testthat/fixtures/*.csv
 # TaxaFetch DataONE fixtures -- real trimmed/redacted PISCO slices (~280 KB, fixtures/dataone/README.md); the S7 tests read them via test_path().
 !TaxaFetch/tests/testthat/fixtures/dataone/*.csv
+# Package test fixtures (.rds), e.g. TaxaHabitat's pre-refactor flagger pin (habitat-tree step 2): small, recorded by a reviewed script.
+!*/tests/testthat/fixtures/*.rds
 
 
 # ── Stray plot/output files ──────────────────────
