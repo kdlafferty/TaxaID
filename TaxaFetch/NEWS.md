@@ -1,6 +1,27 @@
 # TaxaFetch 1.0.0
 
 * First public release.
+* `fetch_dataone_occurrences()` reads every package through DataONE's
+  coordinating node: EML from `cn.dataone.org` (PASTA remains a fallback for
+  PASTA-form ids), and data URLs of the `cn.dataone.org/cn/v2/resolve/` form
+  are followed to the member node that holds the data. Downloads are limited to
+  https hosts that are PASTA, the coordinating node, or a node in DataONE's
+  node registry. Packages that already resolved give the same output; packages
+  hosted on other member nodes (e.g. PISCO) are no longer skipped.
+* `fetch_dataone_occurrences(relational =, join_map =, observation_entities =, cache_dir =)` (new, last arguments;
+  defaults leave behaviour unchanged) reads a package as related tables: observation tables are joined to their location
+  and code (taxonomy) tables by keys found from the data, taxa come through the code table (species groups as their
+  genus, WoRMS ids only when unambiguous), per-size rows are summed, a count of 0 is "absent", and unresolved codes,
+  unlocated rows, empty samples and id conflicts are reported in attribute `relational_report`. New export
+  `describe_dataone_package()` shows the roles and joins without converting anything.
+* `filter_gbif_quality(exclude_datasets =)` (new, last argument) removes named
+  GBIF datasets, or named sampling protocols within them (e.g. the PISCO kelp
+  forest fish protocols, whose GBIF copy carries checklist rows), with every
+  removal audited and counted per dataset/protocol.
+* `dedupe_occurrences()` keeps presence and absence apart: with an
+  `occurrenceStatus` column, an `ABSENT`/`NOT_DETECTED` row is no longer
+  collapsed into (or kept instead of) a present record at the same species ×
+  date × location.
 * Under the Catalogue of Life, `fetch_gbif_occurrence_counts()` names and
   classifies the counted species from ChecklistBank
   (`TaxaTools::taxaid_col_classification()`): GBIF's species API answers only

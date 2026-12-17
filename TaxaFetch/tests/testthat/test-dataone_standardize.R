@@ -702,12 +702,18 @@ test_that(".is_trusted_pasta_url() handles unparseable input without erroring", 
   expect_false(TaxaFetch:::.is_trusted_pasta_url(""))
 })
 
-test_that(".download_data_table() refuses an untrusted data_url without a network call", {
+test_that(".download_data_table() refuses an untrusted data_url without requesting it", {
+  # S7: the trusted set includes the DataONE node registry, read once per session; the data URL itself is never requested
+  e <- TaxaFetch:::.d1_state; rm(list = ls(e), envir = e); on.exit(rm(list = ls(e), envir = e), add = TRUE)
+  seen <- new.env()
+  local_mocked_bindings(.d1_get = function(url, ...) { assign("u", c(get0("u", seen, ifnotfound = character(0)), url), seen)
+    list(status = 500L, body = "") }, .package = "TaxaFetch")
   expect_message(
     result <- TaxaFetch:::.download_data_table("https://evil.example.com/data.csv"),
-    "not a trusted PASTA/EDI host"
+    "not a trusted DataONE/PASTA host"
   )
   expect_null(result)
+  expect_false(any(grepl("evil.example.com", get0("u", seen, ifnotfound = character(0)))))
 })
 
 # =============================================================================

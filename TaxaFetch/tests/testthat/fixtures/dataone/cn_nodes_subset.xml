@@ -1,0 +1,47 @@
+<ns0:nodeList xmlns:ns0="http://ns.dataone.org/service/types/v2.0">
+    <node replicate="false" synchronize="true" type="mn" state="up">
+        <identifier>urn:node:PISCO</identifier>
+        <name>PISCO MN</name>
+        <description>The Partnership for Interdisciplinary Studies of Coastal Oceans is a long-term ecosystem research and monitoring program established with the goals of understanding dynamics of the coastal ocean ecosystem along the U.S. west coast,  sharing that knowledge so ocean managers and policy makers can take science based decisions regarding coastal and marine stewardship, and producing a new generation of scientists trained in interdisciplinary collaborative approaches.</description>
+        <baseURL>https://data.piscoweb.org/metacat/d1/mn</baseURL>
+        <services>
+            <service name="MNCore" version="v1" available="true" />
+            <service name="MNCore" version="v2" available="true" />
+            <service name="MNRead" version="v1" available="true" />
+            <service name="MNRead" version="v2" available="true" />
+            <service name="MNAuthorization" version="v1" available="true" />
+            <service name="MNAuthorization" version="v2" available="true" />
+            <service name="MNStorage" version="v1" available="true">
+                <restriction methodName="create">
+                    </restriction>
+                <restriction methodName="update">
+                    </restriction>
+            </service>
+            <service name="MNStorage" version="v2" available="true">
+                <restriction methodName="create">
+                    </restriction>
+                <restriction methodName="update">
+                    </restriction>
+            </service>
+            <service name="MNReplication" version="v1" available="true" />
+            <service name="MNReplication" version="v2" available="true" />
+            <service name="MNPackage" version="v1" available="true" />
+            <service name="MNPackage" version="v2" available="true" />
+            <service name="MNView" version="v2" available="true" />
+        </services>
+        <synchronization>
+            <schedule hour="*" mday="*" min="0/3" mon="*" sec="10" wday="?" year="*" />
+            <lastHarvested>2026-12-17T00:08:36.952+00:00</lastHarvested>
+            <lastCompleteHarvest>1900-01-01T00:00:00.000+00:00</lastCompleteHarvest>
+        </synchronization>
+        <property key="CN_operational_status">operational</property>
+        <property key="CN_date_operational">2012-07-23T00:00:0.000Z</property>
+        <property key="CN_node_name">PISCO MN</property>
+        <property key="CN_logo_url">https://raw.githubusercontent.com/DataONEorg/member-node-info/master/production/graphics/web/PISCO.png</property>
+        <property key="CN_info_url">http://www.piscoweb.org/</property>
+        <property key="CN_location_lonlat">-123.222656,44.590467</property>
+        <property key="upgrade_status">success</property>
+        <property key="metacat_version">3.5.1</property>
+        <property key="read_only_mode">false</property>
+    </node>
+    </ns0:nodeList>

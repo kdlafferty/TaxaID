@@ -1,0 +1,10 @@
+<ns0:objectLocationList xmlns:ns0="http://ns.dataone.org/service/types/v1">
+    <identifier>doi:10.6085/AA/PISCO_kelpforest_fish.1.11</identifier>
+    <objectLocation>
+        <nodeIdentifier>urn:node:PISCO</nodeIdentifier>
+        <baseURL>https://data.piscoweb.org/metacat/d1/mn</baseURL>
+        <version>v1</version>
+        <version>v2</version>
+        <url>https://data.piscoweb.org/metacat/d1/mn/v2/object/doi:10.6085%2FAA%2FPISCO_kelpforest_fish.1.11</url>
+    </objectLocation>
+</ns0:objectLocationList>

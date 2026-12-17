@@ -573,12 +573,17 @@ print.dataone_preview <- function(x, ...) {
   if (is.na(data_url) || !nzchar(data_url)) {
     return(make_skip("no data URL", cat = cat_entity))
   }
-  if (!.is_trusted_pasta_url(data_url)) {
+  # S7: ONE trust rule in the package (.is_trusted_d1_url, shared with .download_data_table): a CN resolve URL is
+  # followed to its locations (member nodes first) and the first trusted one is previewed
+  cands <- .d1_data_urls(data_url)
+  cands <- cands[vapply(cands, .is_trusted_d1_url, logical(1))]
+  if (!length(cands)) {
     return(make_skip(
-      "data_url host is not a trusted PASTA/EDI host",
+      "data_url host is not a trusted DataONE/PASTA host",
       cat = cat_entity
     ))
   }
+  data_url <- cands[[1L]]
 
   # HEAD request for file size (fast -- no download)
   file_mb <- .get_content_length(data_url)

@@ -1,0 +1,937 @@
+<ns0:eml xmlns:ns0="https://eml.ecoinformatics.org/eml-2.2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" packageId="doi:10.6085/AA/PISCO_kelpforest.1.11" xsi:schemaLocation="https://eml.ecoinformatics.org/eml-2.2.0/eml.xsd https://eml.ecoinformatics.org/eml-2.2.0/eml.xsd" system="unknown">
+  <dataset>
+    <title>PISCO Kelp Forest Community Surveys</title>
+    <methods>
+      <methodStep>
+        <description>
+          <para>
+    The geographic scope of the PISCO kelp forest monitoring program
+    spans southern Oregon and north central, central, and southern
+    California, encompassing three ecoregions distinguished by distinct
+    oceanographic environments. The vast majority of surveys are
+    conducted in central and southern California. In central California
+    site selection was confined to areas that supported kelp forests at
+    the onset of the monitoring program. In southern California site
+    selection included forested and non-forested sites of comparable
+    rocky reef habitat. Surveys are conducted annually, generally from
+    June to late October. To comprehensively and quantitatively
+    characterize the ecological community and geological features at
+    each kelp forest site, five different sampling methods are employed,
+    all of which are conducted visually by SCUBA divers. Sites are
+    surveyed for fishes and benthic organisms separately, with differing
+    transect replication for the two methods (described below).
+    Transects are laid in a stratified random design with non-fixed
+    transects at specified locations (sites) and targeted depth zones.
+    The number and arrangement of these zones depends on the width and
+    slope of the rocky reef at each site. Fish transects and benthic
+    macroalgae and invertebrate transects overlap with but are spatially
+    distinct from one another. Often, benthic sampling is conducted in
+    the early part of the summer, with fish sampling commencing later in
+    the summer and continuing into the fall, in order to constrain the
+    seasonality of sampling.
+  </para>
+          <para>
+    Fish surveys (entity: PISCO kelp forest fish data) The density of
+    all conspicuous fishes (i.e. species whose adults are longer than 10
+    cm and visually detectable by SCUBA divers) are visually recorded
+    along replicate 2m wide by 2m tall by 30m long (120m3) transects. In
+    pairs, one diver surveys this volume along the reef surface
+    (searching within cracks and crevices), while another surveys the
+    same volume roughly one third to one half up into the water column
+    (i.e. “mid-water”) above the benthic diver, depending on visibility
+    and bottom depth. Canopy transects of the same dimensions as the
+    mid-water and bottom transects are surveyed at a subset of sites,
+    mainly to target juvenile fish recruiting to the kelp canopy. Canopy
+    transects are only done where kelp canopy extends to the surface and
+    are usually completed separately from the bottom and midwater
+    transects. On canopy transects, the fish counter swims 2m below the
+    surface counting fishes in the top two meters of the water column.
+    Typically, for each portion of the water column sampled, three 30m
+    long transects are distributed end-to-end and 5-10m apart at each of
+    the 5m, 10m, 15m, and 20m isobaths. Survey depths may vary based on
+    reef topography. Counts on mid-water and bottom transects are
+    eventually combined, thereby generating 12 replicate transects for
+    each site for analyses. At sites with narrow kelp beds, particularly
+    in parts of the Northern Channel Islands, only two zones are
+    sampled, with four transects in each depth zone for a total of eight
+    replicate transects. Fish transects are generally only conducted
+    with at least 3m of horizontal visibility. The total length (TL) of
+    each fish observed is estimated to the closest 1cm. For each
+    transect, divers record the transect depth, horizontal visibility
+    along each transect, water temperature, and sea state (surge), and
+    percent of the transect volume occupied by kelp (PISCO only).
+  </para>
+          <para>
+    Benthic swaths for algae and invertebrate densities (entity: PISCO
+    kelp forest swath data)
+  </para>
+          <para>
+    The density of conspicuous, individually distinguishable macroalgae
+    and macroinvertebrates (i.e. organisms larger than 2.5 cm and
+    visually detectable by SCUBA divers) are visually recorded along
+    replicate 2m wide by 30m long (60m2) transects. For select species
+    (e.g., sea urchins), high densities are spatially subsampled to
+    allow extrapolation to three separate 20m2 segments of the transect.
+    Typically, two 30m long transects are distributed end-to-end and
+    5-10m apart at each of the 5m, 12.5m, and 20m isobaths. This usually
+    generates six replicate transects for each site. At sites with
+    narrow kelp beds, particularly in parts of the Northern Channel
+    Islands, only two zones are sampled, with two transects in each
+    depth zone for a total of four replicate transects. Giant kelp
+    (<emphasis>Macrocystis pyrifera</emphasis>) and bull kelp
+    (<emphasis>Nereocystis luetkeana</emphasis>) individuals are
+    enumerated when they reach a stipe height of &gt; 1m, and the number
+    of giant kelp stipes for each individual are also counted. Size
+    cut-offs for inclusion of other understory kelps and large
+    macroalgae, and descriptions of size cut-offs for invertebrates are
+    described in the taxonomic table.
+  </para>
+          <para>
+    Benthic point contact for algae and invertebrate percent cover
+    (entity: PISCO kelp forest UPC data) The percent cover of sessile
+    non-individually distinguishable macroalgae and macroinvertebrates
+    (e.g. colonial invertebrates, foliose macroalgae) are visually
+    recorded along the same replicate 30m long transects used to conduct
+    benthic swath surveys. Typically, two 30m long transects are
+    distributed end-to-end and 5-10m apart at each of the 5m, 12.5m, and
+    20m isobaths. This usually generates six replicate transects for
+    each site. At sites with narrow kelp beds, particularly in parts of
+    the Northern Channel Islands, only two zones are sampled, with two
+    transects in each depth zone for a total of four replicate
+    transects. At each meter mark along the 30m transect, the diver
+    records the underlying substrate (bedrock, boulder, cobble, or
+    sand), vertical relief (maximum vertical distance in a 0.5x1m box
+    centered on the point, categorized into 0-10cm, 10cm-1m, 1-2m, and
+    &gt;2m bins), and cover (non-mobile primary space holding organism
+    or bare substrate type). An additional category consisting of a
+    small subset of specific organisms which may be ephemeral and tend
+    to create a layer over primary space holders are recorded, when
+    present, as a superlayer. Examples include low-lying, very
+    large-bladed macroalgae such as <emphasis>Laminaria
+    farlowii</emphasis>, brittle stars, drift algae, and abalone in the
+    Northern region. Superlayer classifications vary by survey region
+    and are further defined in the taxonomic table.
+  </para>
+          <para>
+    Size surveys for selected algae and invertebrates (entity: PISCO
+    kelp forest size frequency data) Size frequency measurements of body
+    size of targeted invertebrate species (e.g., red and purple urchins,
+    abalone in the genus Haliotis, spiny lobsters, seastars) are
+    recorded by divers both along benthic transects and at random
+    locations within a study site. Organisms are generally measured by
+    divers in situ, and measured sizes correspond with test diameter for
+    urchins, length of longest arm for seastars, shell length for
+    shelled mollusks, carapace length for lobsters, and total turgid
+    length for sea cucumbers. In the case of urchins sampled by UCSB
+  </para>
+          <para>
+    in Southern California, large numbers of individuals may be
+    collected in bags and brought aboard the research vessel to
+    facilitate measurement. 
+  </para>
+          <para>
+    Quadrat surveys (entity: PISCO kelp forest quadrat data) Quadrat
+    sampling is conducted by counting organisms within a 1x1m PVC
+    folding quadrat designed to capture densities of select species
+    (recruits and smaller or cryptic invertebrates and algae). Six
+    quadrats are placed at meters 2, 7, 12, 17, 22 and 27 along the same
+    30m transects used for benthic sampling (swath and UPC). Quadrat
+    surveys were done only at sites in southern California surveyed by
+    UCSB. Quadrat sampling was discontinued after 2010.
+  </para>
+          <para>
+    For a complete description see
+    http://www.piscoweb.org/kelp-forest-sampling-protocols
+  </para>
+        </description>
+      </methodStep>
+    </methods>
+    <dataTable>
+      <entityName>PISCO kelp  forest swath data</entityName>
+      <entityDescription>Transect-level counts (densities) of macroinvertebrates and select macroalgae.</entityDescription>
+      <physical>
+        <objectName>PISCO_kelpforest_swath.1.11.csv</objectName>
+        <size unit="bytes">33316050</size>
+        <dataFormat>
+          <textFormat>
+            <numHeaderLines>1</numHeaderLines>
+            <recordDelimiter>\r\n</recordDelimiter>
+            <attributeOrientation>column</attributeOrientation>
+            <simpleDelimited>
+              <fieldDelimiter>,</fieldDelimiter>
+              <quoteCharacter>"</quoteCharacter>
+            </simpleDelimited>
+          </textFormat>
+        </dataFormat>
+        <distribution>
+          <online>
+            <url>https://cn.dataone.org/cn/v2/resolve/doi:10.6085/AA/PISCO_kelpforest_swath.1.11</url>
+          </online>
+        </distribution>
+      </physical>
+      <attributeList>
+        <attribute>
+          <attributeName>campus</attributeName>
+          <attributeDefinition>The academic partner campus that conducted the survey</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>method</attributeName>
+          <attributeDefinition>The code describing the sampling technique and monitoring program that conducted each survey</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>survey_year</attributeName>
+          <attributeDefinition>The designated year associated with the annual survey. In most cases, survey_year and year are the same. In rare cases, surveys are completed early in the year following the designated survey year. In these cases, survey_year will differ from year</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>year</attributeName>
+          <attributeDefinition>Year that the survey was conducted</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>month</attributeName>
+          <attributeDefinition>Month that the survey was conducted</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>day</attributeName>
+          <attributeDefinition>Day that the survey was conducted</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>site</attributeName>
+          <attributeDefinition>The unique site where the survey was performed (as defined in the site table). This site refers to a specific GPS location and is often associated with a geographic placename. Often, multiple site replicates will be associated with a single placename, and will be delineated with additional geographical or directional information (e.g. North/South/East/West/Central - N/S/E/W/CEN, Upcoast/Downcoast - UC/DC)</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>zone</attributeName>
+          <attributeDefinition>A division of the site into 2 to 4 categories representing onshore-offshore stratification associated with targeted bottom depths for transects</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>transect</attributeName>
+          <attributeDefinition>The unique transect replicate within each site and zone</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>classcode</attributeName>
+          <attributeDefinition>The unique taxonomic classification code that is being counted, as defined in the taxonomic table. This refers to a code that defines the Genus and Species that is identified, a code that represents a limited number of species that can't be narrowed down to one species, or in some cases family-level or higher order groupings. Generally, for invertebrates and algae, the classcode is comprised of the first three letters of the genus, and the first three letters of the species, with some exceptions</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>count</attributeName>
+          <attributeDefinition>The count is the number of individuals of a given classcode (of a given size when applicable) per transect</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>size</attributeName>
+          <attributeDefinition>For Macrocystis pyrifera, this represents the number of individual stipes growing for each individual. For a select number of invertebrate species that are measured on swath transects, this represents the size (in centimeters) of the following:  test diameter for urchins, length of longest arm for seastars, shell length for abalone, carapace length for lobsters, total turgid length for sea cucumbers</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>disease</attributeName>
+          <attributeDefinition>For some years echinoderm disease was recorded on transects for select species. When systematic observation for disease was conducted, disease is indicated here. Where blank, disease was not evaluated.</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>observer</attributeName>
+          <attributeDefinition>The diver who conducted the survey transect</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>depth</attributeName>
+          <attributeDefinition>Depth of the transect estimated by the diver</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>notes</attributeName>
+          <attributeDefinition>Free text notes taken at the time of the sample, or added at the time of data entry</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>site_name_old</attributeName>
+          <attributeDefinition>In cases when specific sites have been surveyed by multiple campuses using different site names, this variable indicates the alternative (historical) site name</attributeDefinition>
+          </attribute>
+      </attributeList>
+      <numberOfRecords>285808</numberOfRecords>
+    </dataTable>
+    <dataTable>
+      <entityName>PISCO kelp forest upc data</entityName>
+      <entityDescription>Transect-level percent cover of substrate, relief, and cover of non-mobile invertebrates and algae based on a uniform point contact methodology.</entityDescription>
+      <physical>
+        <objectName>PISCO_kelpforest_upc.1.11.csv</objectName>
+        <size unit="bytes">20101670</size>
+        <dataFormat>
+          <textFormat>
+            <numHeaderLines>1</numHeaderLines>
+            <recordDelimiter>\r\n</recordDelimiter>
+            <attributeOrientation>column</attributeOrientation>
+            <simpleDelimited>
+              <fieldDelimiter>,</fieldDelimiter>
+              <quoteCharacter>"</quoteCharacter>
+            </simpleDelimited>
+          </textFormat>
+        </dataFormat>
+        <distribution>
+          <online>
+            <url>https://cn.dataone.org/cn/v2/resolve/doi:10.6085/AA/PISCO_kelpforest_upc.1.11</url>
+          </online>
+        </distribution>
+      </physical>
+      <attributeList>
+        <attribute>
+          <attributeName>campus</attributeName>
+          <attributeDefinition>The academic partner campus that conducted the survey</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>method</attributeName>
+          <attributeDefinition>The code describing the sampling technique and monitoring program that conducted each survey</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>survey_year</attributeName>
+          <attributeDefinition>The designated year associated with the annual survey. In most cases, survey_year and year are the same. In rare cases, surveys are completed early in the year following the designated survey year. In these cases, survey_year will differ from year</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>year</attributeName>
+          <attributeDefinition>Year that the survey was conducted</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>month</attributeName>
+          <attributeDefinition>Month that the survey was conducted</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>day</attributeName>
+          <attributeDefinition>Day that the survey was conducted</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>site</attributeName>
+          <attributeDefinition>The unique site where the survey was performed (as defined in the site table). This site refers to a specific GPS location and is often associated with a geographic placename. Often, multiple site replicates will be associated with a single placename, and will be delineated with additional geographical or directional information (e.g. North/South/East/West/Central - N/S/E/W/CEN, Upcoast/Downcoast - UC/DC)</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>zone</attributeName>
+          <attributeDefinition>A division of the site into 2 to 4 categories representing onshore-offshore stratification associated with targeted bottom depths for transects</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>transect</attributeName>
+          <attributeDefinition>The unique transect replicate within each site and zone</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>category</attributeName>
+          <attributeDefinition>The code indicating which of four types of data are collected on each point. Categories may be SUBSTRATE, RELIEF, COVER and SUPERLAYER. Percent cover should be calculated for each category separately. For SUPERLAYER, the total number of points will not necessarily equal the targeted number of points surveyed in each of the other categories (i.e. superlayer is specific to certain organisms that are only included if present).</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>classcode</attributeName>
+          <attributeDefinition>The unique taxonomic classification code that is being counted, as defined in the taxonomic table. This refers to a code that defines the Genus and Species that is identified, a code that represents a limited number of species that can't be narrowed down to one species, or in some cases family-level, higher order, or morphological groupings. Generally, for invertebrates and algae, the classcode is comprised of the first three letters of the genus, and the first three letters of the species, with some exceptions, and upc organisms are often classified by common names for groups of species</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>count</attributeName>
+          <attributeDefinition>The number of points of a given category and classcode per transect</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>pct_cov</attributeName>
+          <attributeDefinition>Percent cover, calculated by dividing the number of points of a given category and classcode by the total number of points of a category per transect. The percent cover of superlayer is calculated by dividing the number of points of a superlayer classcode by the total number of points in the cover category, since superlayers are not present at all points.</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>observer</attributeName>
+          <attributeDefinition>The diver who conducted the survey transect</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>depth</attributeName>
+          <attributeDefinition>Depth of the transect estimated by the diver</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>notes</attributeName>
+          <attributeDefinition>Free text notes taken at the time of the sample, or added at the time of data entry</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>site_name_old</attributeName>
+          <attributeDefinition>In cases when specific sites have been surveyed by multiple campuses using different site names, this variable indicates the alternative (historical) site name</attributeDefinition>
+          </attribute>
+      </attributeList>
+      <numberOfRecords>198668</numberOfRecords>
+    </dataTable>
+    <dataTable>
+      <entityName>PISCO kelp forest size frequency data</entityName>
+      <entityDescription>Size frequency measurements of select invertebrates. Organisms are measured on survey transects, or off of survey transects across the general site.</entityDescription>
+      <physical>
+        <objectName>PISCO_kelpforest_sizefreq.1.11.csv</objectName>
+        <size unit="bytes">2616775</size>
+        <dataFormat>
+          <textFormat>
+            <numHeaderLines>1</numHeaderLines>
+            <recordDelimiter>\r\n</recordDelimiter>
+            <attributeOrientation>column</attributeOrientation>
+            <simpleDelimited>
+              <fieldDelimiter>,</fieldDelimiter>
+              <quoteCharacter>"</quoteCharacter>
+            </simpleDelimited>
+          </textFormat>
+        </dataFormat>
+        <distribution>
+          <online>
+            <url>https://cn.dataone.org/cn/v2/resolve/doi:10.6085/AA/PISCO_kelpforest_sizefreq.1.11</url>
+          </online>
+        </distribution>
+      </physical>
+      <attributeList>
+        <attribute>
+          <attributeName>campus</attributeName>
+          <attributeDefinition>The academic partner campus that conducted the survey</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>method</attributeName>
+          <attributeDefinition>The code describing the sampling technique and monitoring program that conducted each survey</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>survey_year</attributeName>
+          <attributeDefinition>The designated year associated with the annual survey. In most cases, survey_year and year are the same. In rare cases, surveys are completed early in the year following the designated survey year. In these cases, survey_year will differ from year</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>year</attributeName>
+          <attributeDefinition>Year that the survey was conducted</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>month</attributeName>
+          <attributeDefinition>Month that the survey was conducted</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>day</attributeName>
+          <attributeDefinition>Day that the survey was conducted</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>site</attributeName>
+          <attributeDefinition>The unique site where the survey was performed (as defined in the site table). This site refers to a specific GPS location and is often associated with a geographic placename. Often, multiple site replicates will be associated with a single placename, and will be delineated with additional geographical or directional information (e.g. North/South/East/West/Central - N/S/E/W/CEN, Upcoast/Downcoast - UC/DC)</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>location</attributeName>
+          <attributeDefinition>The location where the size observation was recorded: RANDOM indicates sizes measures across the general site that were not specifically located on the swath/upc transect, TRANSECT indicates sizes measured on the swath/upc transects, and SIZE_TRANSECT applies to HSU only where specific size frequency transects are conducted separately from swath/upc transects</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>zone</attributeName>
+          <attributeDefinition>A division of the site into 2 to 4 categories representing onshore-offshore stratification associated with targeted bottom depths for transects. If size information is not associated with a specific zone this will be left blank</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>transect</attributeName>
+          <attributeDefinition>The unique transect replicate within each site and zone. If size information is not associated with a specific transect this will be left blank.</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>classcode</attributeName>
+          <attributeDefinition>The unique taxonomic classification code that is being counted, as defined in the taxonomic table. This refers to a code that defines the Genus and Species that is identified, a code that represents a limited number of species that can't be narrowed down to one species, or in some cases family-level or higher order groupings. Generally, for invertebrates and algae, the classcode is comprised of the first three letters of the genus, and the first three letters of the species, with some exceptions</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>count</attributeName>
+          <attributeDefinition>The number of individuals of a given classcode and size observed at the finest spatial scale indicated (site, zone, or transect)</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>size</attributeName>
+          <attributeDefinition>Size (in centimeters) of observation. For specific species groups, measured sizes correspond with test diameter for urchins, length of longest arm for seastars, shell length for shelled mollusks, carapace length for lobsters, total turgid length for sea cucumbers</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>disease</attributeName>
+          <attributeDefinition>For some years echinoderm disease was recorded for select species. When systematic observation for disease was conducted, disease is indicated here. Where blank, disease was not evaluated.</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>depth</attributeName>
+          <attributeDefinition>Depth of the size observation estimated by the diver</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>observer</attributeName>
+          <attributeDefinition>The diver who measured the organism</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>notes</attributeName>
+          <attributeDefinition>Free text notes taken at the time of the sample, or added at the time of data entry</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>site_name_old</attributeName>
+          <attributeDefinition>In cases when specific sites have been surveyed by multiple campuses using different site names, this variable indicates the alternative (historical) site name</attributeDefinition>
+          </attribute>
+      </attributeList>
+      <numberOfRecords>19140</numberOfRecords>
+    </dataTable>
+    <dataTable>
+      <entityName>PISCO kelp forest fish data</entityName>
+      <entityDescription>Transect-level counts (densities) and size estimates of kelp forest fishes.</entityDescription>
+      <physical>
+        <objectName>PISCO_kelpforest_fish.1.11.csv</objectName>
+        <size unit="bytes">68403795</size>
+        <dataFormat>
+          <textFormat>
+            <numHeaderLines>1</numHeaderLines>
+            <recordDelimiter>\r\n</recordDelimiter>
+            <attributeOrientation>column</attributeOrientation>
+            <simpleDelimited>
+              <fieldDelimiter>,</fieldDelimiter>
+              <quoteCharacter>"</quoteCharacter>
+            </simpleDelimited>
+          </textFormat>
+        </dataFormat>
+        <distribution>
+          <online>
+            <url>https://cn.dataone.org/cn/v2/resolve/doi:10.6085/AA/PISCO_kelpforest_fish.1.11</url>
+          </online>
+        </distribution>
+      </physical>
+      <attributeList>
+        <attribute>
+          <attributeName>campus</attributeName>
+          <attributeDefinition>The academic partner campus that conducted the survey</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>method</attributeName>
+          <attributeDefinition>The code describing the sampling technique and monitoring program that conducted each survey</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>survey_year</attributeName>
+          <attributeDefinition>The designated year associated with the annual survey. In most cases, survey_year and year are the same. In rare cases, surveys are completed early in the year following the designated survey year. In these cases, survey_year will differ from year</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>year</attributeName>
+          <attributeDefinition>Year that the survey was conducted</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>month</attributeName>
+          <attributeDefinition>Month that the survey was conducted</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>day</attributeName>
+          <attributeDefinition>Day that the survey was conducted</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>site</attributeName>
+          <attributeDefinition>The unique site where the survey was performed (as defined in the site table). This site refers to a specific GPS location and is often associated with a geographic placename. Often, multiple site replicates will be associated with a single placename, and will be delineated with additional geographical or directional information (e.g. North/South/East/West/Central - N/S/E/W/CEN, Upcoast/Downcoast - UC/DC)</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>zone</attributeName>
+          <attributeDefinition>A division of the site into 2 to 4 categories representing onshore-offshore stratification associated with targeted bottom depths for transects</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>level</attributeName>
+          <attributeDefinition>The horizontal placement of the transect within the water column. Includes BOT: bottom transects placed at the seafloor, MID: midwater transects placed at roughly half the depth of the seafloor, and CAN:  canopy transects placed at the surface to survey the top two meters of the water column and kelp canopy (when present)</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>transect</attributeName>
+          <attributeDefinition>The unique transect replicate within each site, zone, and level</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>classcode</attributeName>
+          <attributeDefinition>The unique taxonomic classification code that is being counted, as defined in the taxonomic table. This refers to a code that defines the Genus and Species that is identified, a code that represents a limited number of species that can't be narrowed down to one species, or in some cases family-level or higher order groupings. Generally, for fishes, the classcode is comprised of the first letter of the genus, and the first three letters of the species, with some exceptions</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>count</attributeName>
+          <attributeDefinition>The count is the number of individuals of a given classcode of a given size per transect</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>fish_tl</attributeName>
+          <attributeDefinition>The total length of an individual or group of individuals (of the same length) OR the average total length for a group of fish where a range in lengths is specified (rounded to the nearest cm)</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>min_tl</attributeName>
+          <attributeDefinition>The minimum size of the sampled class, used only when a range of sizes was recorded for a group of individuals of a species</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>max_tl</attributeName>
+          <attributeDefinition>The maximum size of the sampled class, used only when a range of sizes was recorded for a group of individuals of a species</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>row_weight_g</attributeName>
+          <attributeDefinition>The estimated wet weight in g of all fish oberserved on this row. Weights are calculated using the diver estimated total length converted to wet biomass using length-weight relationships published in the literature</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>sex</attributeName>
+          <attributeDefinition>The sex classification for sexually dimorphic species where sex can be distinguished visually and is recorded. For some species, individuals with juvenile markings are also indicated here</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>observer</attributeName>
+          <attributeDefinition>The diver who conducted the survey transect</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>depth</attributeName>
+          <attributeDefinition>Depth of the transect estimated by the diver</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>vis</attributeName>
+          <attributeDefinition>The diver's estimation of horizontal visibility on each  transect. Measured by reeling in the transect tape and noting the distance at which the end of the tape can first be seen</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>temp</attributeName>
+          <attributeDefinition>The temperature on each transect measured by the diver's computer</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>surge</attributeName>
+          <attributeDefinition>The diver's estimation of magnitude of horizontal displacement on each transect</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>pctcnpy</attributeName>
+          <attributeDefinition>The diver's estimation of the percent of the transect, by volume, that is occupied by kelp. This estimation is specific to the level of the transect that is being surveyed (i.e. excluding canopy transects, this not an estimation of surface canopy but of the amount of kelp within the transect at the specified level)</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>notes</attributeName>
+          <attributeDefinition>Free text notes taken at the time of the sample, or added at the time of data entry</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>site_name_old</attributeName>
+          <attributeDefinition>In cases when specific sites have been surveyed by multiple campuses using different site names, this variable indicates the alternative (historical) site name</attributeDefinition>
+          </attribute>
+      </attributeList>
+      <numberOfRecords>446881</numberOfRecords>
+    </dataTable>
+    <dataTable>
+      <entityName>PISCO kelp forest quadrat data</entityName>
+      <entityDescription>Quadrat counts (densities) of select invertebrates and algae.</entityDescription>
+      <physical>
+        <objectName>PISCO_kelpforest_quad.1.11.csv</objectName>
+        <size unit="bytes">4954171</size>
+        <dataFormat>
+          <textFormat>
+            <numHeaderLines>1</numHeaderLines>
+            <recordDelimiter>\r\n</recordDelimiter>
+            <attributeOrientation>column</attributeOrientation>
+            <simpleDelimited>
+              <fieldDelimiter>,</fieldDelimiter>
+              <quoteCharacter>"</quoteCharacter>
+            </simpleDelimited>
+          </textFormat>
+        </dataFormat>
+        <distribution>
+          <online>
+            <url>https://cn.dataone.org/cn/v2/resolve/doi:10.6085/AA/PISCO_kelpforest_quad.1.11</url>
+          </online>
+        </distribution>
+      </physical>
+      <attributeList>
+        <attribute>
+          <attributeName>campus</attributeName>
+          <attributeDefinition>The academic partner campus that conducted the survey</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>method</attributeName>
+          <attributeDefinition>The code describing the sampling technique and monitoring program that conducted each survey</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>survey_year</attributeName>
+          <attributeDefinition>The designated year associated with the annual survey. In most cases, survey_year and year are the same. In rare cases, surveys are completed early in the year following the designated survey year. In these cases, survey_year will differ from year</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>year</attributeName>
+          <attributeDefinition>Year that the survey was conducted</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>month</attributeName>
+          <attributeDefinition>Month that the survey was conducted</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>day</attributeName>
+          <attributeDefinition>Day that the survey was conducted</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>site</attributeName>
+          <attributeDefinition>The unique site where the survey was performed (as defined in the site table). This site refers to a specific GPS location and is often associated with a geographic placename. Often, multiple site replicates will be associated with a single placename, and will be delineated with additional geographical or directional information (e.g. North/South/East/West/Central - N/S/E/W/CEN, Upcoast/Downcoast - UC/DC)</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>zone</attributeName>
+          <attributeDefinition>A division of the site into 2 to 4 categories representing onshore-offshore stratification associated with targeted bottom depths for transects.</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>transect</attributeName>
+          <attributeDefinition>The unique transect replicate within each site and zone.</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>quad</attributeName>
+          <attributeDefinition>The unique quadrat replicate within each site, zone and transect.</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>classcode</attributeName>
+          <attributeDefinition>The unique taxonomic classification code that is being counted, as defined in the taxonomic table. This refers to a code that defines the Genus and Species that is identified, a code that represents a limited number of species that can't be narrowed down to one species, or in some cases family-level or higher order groupings. Generally, for invertebrates and algae, the classcode is comprised of the first three letters of the genus, and the first three letters of the species, with some exceptions</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>count</attributeName>
+          <attributeDefinition>The number of individuals of a given classcode and size observed at the finest spatial scale indicated (site, zone, transect, and quadrat)</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>depth</attributeName>
+          <attributeDefinition>Depth of the size observation estimated by the diver</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>observer</attributeName>
+          <attributeDefinition>The diver who recorded the organism</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>notes</attributeName>
+          <attributeDefinition>Free text notes taken at the time of the sample, or added at the time of data entry</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>site_name_old</attributeName>
+          <attributeDefinition>In cases when specific sites have been surveyed by multiple campuses using different site names, this variable indicates the alternative (historical) site name</attributeDefinition>
+          </attribute>
+      </attributeList>
+      <numberOfRecords>44561</numberOfRecords>
+    </dataTable>
+    <dataTable>
+      <entityName>PISCO taxonomic lookup table</entityName>
+      <entityDescription>Species (and species-grouping) code descriptions, taxonomic classifications, and sampling histories for all sampled organisms.</entityDescription>
+      <physical>
+        <objectName>PISCO_kelpforest_taxon_table.1.11.csv</objectName>
+        <size unit="bytes">201464</size>
+        <dataFormat>
+          <textFormat>
+            <numHeaderLines>1</numHeaderLines>
+            <recordDelimiter>\r\n</recordDelimiter>
+            <attributeOrientation>column</attributeOrientation>
+            <simpleDelimited>
+              <fieldDelimiter>,</fieldDelimiter>
+              <quoteCharacter>"</quoteCharacter>
+            </simpleDelimited>
+          </textFormat>
+        </dataFormat>
+        <distribution>
+          <online>
+            <url>https://cn.dataone.org/cn/v2/resolve/doi:10.6085/AA/PISCO_kelpforest_taxon_table.1.11</url>
+          </online>
+        </distribution>
+      </physical>
+      <attributeList>
+        <attribute>
+          <attributeName>campus</attributeName>
+          <attributeDefinition>The academic partner campus associated with each sample type and monitoring history</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>sample_type</attributeName>
+          <attributeDefinition>The type of survey in which a particular taxonomic code is used. These correspond to the major PISCO subtidal community survey types: fish, swath, upc (uniform point contact), and size-frequency</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>sample_subtype</attributeName>
+          <attributeDefinition>Defines types of observations within a particular survey type. Examples include SUBSTRATE, RELIEF and COVER which are types of classifications within the UPC sample-type methodology. And INVERT and ALGAE are subtypes within the swath sample-type</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>classcode</attributeName>
+          <attributeDefinition>The unique taxonomic classification code that is being counted, as defined in the taxonomic table. This refers to a code that defines the Genus and Species that is identified, a code that represents a limited number of species that can't be narrowed down to one species, or in some cases family-level or higher order groupings</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>Kingdom</attributeName>
+          <attributeDefinition>The scientific kingdom name, will be NA for non-living, and non-biological classcodes</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>Phylum</attributeName>
+          <attributeDefinition>The scientific phylum name, will be NA for higher level groupings, non-living, and non-biological classcodes</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>Class</attributeName>
+          <attributeDefinition>The scientific class name, will be NA for higher level groupings, non-living, and non-biological classcodes</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>Order</attributeName>
+          <attributeDefinition>The scientific order name, will be NA for higher level groupings, non-living, and non-biological classcodes</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>Family</attributeName>
+          <attributeDefinition>The scientific family name, will be NA for higher level groupings, non-living, and non-biological classcodes</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>Genus</attributeName>
+          <attributeDefinition>The scientific genus name, will be NA for higher level groupings, non-living, and non-biological classcodes</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>Species</attributeName>
+          <attributeDefinition>The scientific species name, will be NA for higher level groupings, non-living, and non-biological classcodes</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>species_definition</attributeName>
+          <attributeDefinition>The scientific genus and species if applicable. If a classcode is comprised of a higher-level taxonomic grouping, the higher level taxonomic classification is listed. Specific species groupings, non-living, or non-biological classcodes are described here.</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>taxonomic_source</attributeName>
+          <attributeDefinition>The source of the taxonomic identifier. For all classcodes associated with living organisms, the source is the World Register of Marine Species (WoRMS, http://www.marinespecies.org/), for non-living, non-biological, and some groupings, the codes are defined by the specific project (PISCO Kelp Forest Monitoring Program)</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>taxonomic_id</attributeName>
+          <attributeDefinition>The unique numeric identifier for one or more taxonomic groupings as defined in the Aphia database: https://www.marinespecies.org/about.php#what_is_aphia, will be NA for non-living, and non-biological classcodes</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>common_name</attributeName>
+          <attributeDefinition>The common name or description for a species or a higher taxonomic grouping</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>notes</attributeName>
+          <attributeDefinition>The notes describing how a classcode is sampled or which species are included in higher taxonomic level classcodes</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>size_cutoff</attributeName>
+          <attributeDefinition>The description of the size cut-off (in centimeters) for inclusion in sampling. This generally applies to organisms sampled on swath surveys. The size is indicated in addition to the corresponding measurement dimension for specific organisms</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>LOOKED1999</attributeName>
+          <attributeDefinition>The record of whether a classcode was sampled by the indicated group in 1999. 'yes' indicates that the organism was sampled. These columns are used to track sampling history, so that zeros are not assigned to organisms that were not sampled</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>LOOKED2000</attributeName>
+          <attributeDefinition>The record of whether a classcode was sampled by the indicated group in 2000. 'yes' indicates that the organism was sampled. These columns are used to track sampling history, so that zeros are not assigned to organisms that were not sampled</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>LOOKED2001</attributeName>
+          <attributeDefinition>The record of whether a classcode was sampled by the indicated group in 2001. 'yes' indicates that the organism was sampled. These columns are used to track sampling history, so that zeros are not assigned to organisms that were not sampled</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>LOOKED2002</attributeName>
+          <attributeDefinition>The record of whether a classcode was sampled by the indicated group in 2002. 'yes' indicates that the organism was sampled. These columns are used to track sampling history, so that zeros are not assigned to organisms that were not sampled</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>LOOKED2003</attributeName>
+          <attributeDefinition>The record of whether a classcode was sampled by the indicated group in 2003. 'yes' indicates that the organism was sampled. These columns are used to track sampling history, so that zeros are not assigned to organisms that were not sampled</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>LOOKED2004</attributeName>
+          <attributeDefinition>The record of whether a classcode was sampled by the indicated group in 2004. 'yes' indicates that the organism was sampled. These columns are used to track sampling history, so that zeros are not assigned to organisms that were not sampled</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>LOOKED2005</attributeName>
+          <attributeDefinition>The record of whether a classcode was sampled by the indicated group in 2005. 'yes' indicates that the organism was sampled. These columns are used to track sampling history, so that zeros are not assigned to organisms that were not sampled</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>LOOKED2006</attributeName>
+          <attributeDefinition>The record of whether a classcode was sampled by the indicated group in 2006. 'yes' indicates that the organism was sampled. These columns are used to track sampling history, so that zeros are not assigned to organisms that were not sampled</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>LOOKED2007</attributeName>
+          <attributeDefinition>The record of whether a classcode was sampled by the indicated group in 2007. 'yes' indicates that the organism was sampled. These columns are used to track sampling history, so that zeros are not assigned to organisms that were not sampled</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>LOOKED2008</attributeName>
+          <attributeDefinition>The record of whether a classcode was sampled by the indicated group in 2008. 'yes' indicates that the organism was sampled. These columns are used to track sampling history, so that zeros are not assigned to organisms that were not sampled</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>LOOKED2009</attributeName>
+          <attributeDefinition>The record of whether a classcode was sampled by the indicated group in 2009. 'yes' indicates that the organism was sampled. These columns are used to track sampling history, so that zeros are not assigned to organisms that were not sampled</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>LOOKED2010</attributeName>
+          <attributeDefinition>The record of whether a classcode was sampled by the indicated group in 2010. 'yes' indicates that the organism was sampled. These columns are used to track sampling history, so that zeros are not assigned to organisms that were not sampled</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>LOOKED2011</attributeName>
+          <attributeDefinition>The record of whether a classcode was sampled by the indicated group in 2011. 'yes' indicates that the organism was sampled. These columns are used to track sampling history, so that zeros are not assigned to organisms that were not sampled</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>LOOKED2012</attributeName>
+          <attributeDefinition>The record of whether a classcode was sampled by the indicated group in 2012. 'yes' indicates that the organism was sampled. These columns are used to track sampling history, so that zeros are not assigned to organisms that were not sampled</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>LOOKED2013</attributeName>
+          <attributeDefinition>The record of whether a classcode was sampled by the indicated group in 2013. 'yes' indicates that the organism was sampled. These columns are used to track sampling history, so that zeros are not assigned to organisms that were not sampled</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>LOOKED2014</attributeName>
+          <attributeDefinition>The record of whether a classcode was sampled by the indicated group in 2014. 'yes' indicates that the organism was sampled. These columns are used to track sampling history, so that zeros are not assigned to organisms that were not sampled</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>LOOKED2015</attributeName>
+          <attributeDefinition>The record of whether a classcode was sampled by the indicated group in 2015. 'yes' indicates that the organism was sampled. These columns are used to track sampling history, so that zeros are not assigned to organisms that were not sampled</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>LOOKED2016</attributeName>
+          <attributeDefinition>The record of whether a classcode was sampled by the indicated group in 2016. 'yes' indicates that the organism was sampled. These columns are used to track sampling history, so that zeros are not assigned to organisms that were not sampled</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>LOOKED2017</attributeName>
+          <attributeDefinition>The record of whether a classcode was sampled by the indicated group in 2017. 'yes' indicates that the organism was sampled. These columns are used to track sampling history, so that zeros are not assigned to organisms that were not sampled</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>LOOKED2018</attributeName>
+          <attributeDefinition>The record of whether a classcode was sampled by the indicated group in 2018. 'yes' indicates that the organism was sampled. These columns are used to track sampling history, so that zeros are not assigned to organisms that were not sampled</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>LOOKED2019</attributeName>
+          <attributeDefinition>The record of whether a classcode was sampled by the indicated group in 2019. 'yes' indicates that the organism was sampled. These columns are used to track sampling history, so that zeros are not assigned to organisms that were not sampled</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>LOOKED2020</attributeName>
+          <attributeDefinition>The record of whether a classcode was sampled by the indicated group in 2020. 'yes' indicates that the organism was sampled. These columns are used to track sampling history, so that zeros are not assigned to organisms that were not sampled</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>LOOKED2021</attributeName>
+          <attributeDefinition>The record of whether a classcode was sampled by the indicated group in 2020. 'yes' indicates that the organism was sampled. These columns are used to track sampling history, so that zeros are not assigned to organisms that were not sampled</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>LOOKED2022</attributeName>
+          <attributeDefinition>The record of whether a classcode was sampled by the indicated group in 2020. 'yes' indicates that the organism was sampled. These columns are used to track sampling history, so that zeros are not assigned to organisms that were not sampled</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>LOOKED2023</attributeName>
+          <attributeDefinition>The record of whether a classcode was sampled by the indicated group in 2020. 'yes' indicates that the organism was sampled. These columns are used to track sampling history, so that zeros are not assigned to organisms that were not sampled</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>LOOKED2024</attributeName>
+          <attributeDefinition>The record of whether a classcode was sampled by the indicated group in 2020. 'yes' indicates that the organism was sampled. These columns are used to track sampling history, so that zeros are not assigned to organisms that were not sampled</attributeDefinition>
+          </attribute>
+      </attributeList>
+      <numberOfRecords>693</numberOfRecords>
+    </dataTable>
+    <dataTable>
+      <entityName>PISCO kelp forest site lookup table</entityName>
+      <entityDescription>Site table with coordinate, year sampled, and MPA information associated with each site.</entityDescription>
+      <physical>
+        <objectName>PISCO_kelpforest_site_table.1.11.csv</objectName>
+        <size unit="bytes">1092929</size>
+        <dataFormat>
+          <textFormat>
+            <numHeaderLines>1</numHeaderLines>
+            <recordDelimiter>\r\n</recordDelimiter>
+            <attributeOrientation>column</attributeOrientation>
+            <simpleDelimited>
+              <fieldDelimiter>,</fieldDelimiter>
+              <quoteCharacter>"</quoteCharacter>
+            </simpleDelimited>
+          </textFormat>
+        </dataFormat>
+        <distribution>
+          <online>
+            <url>https://cn.dataone.org/cn/v2/resolve/doi:10.6085/AA/PISCO_kelpforest_site_table.1.11</url>
+          </online>
+        </distribution>
+      </physical>
+      <attributeList>
+        <attribute>
+          <attributeName>campus</attributeName>
+          <attributeDefinition>The academic partner campus associated with each sampling site for a given year</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>method</attributeName>
+          <attributeDefinition>Survey type and monitoring group associated with each site in each year</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>survey_year</attributeName>
+          <attributeDefinition>The designated year associated with the annual survey. In most cases, survey_year and year are the same. In rare cases, surveys are completed early in the year following the designated survey year. In these cases, survey_year will differ from year</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>site</attributeName>
+          <attributeDefinition>The unique site where the survey was performed. This site refers to a specific GPS location and is often associated with a geographic placename. Often, multiple site replicates will be associated with a single placename, and will be delineated with additional geographical or directional information (e.g. North/South/East/West/Central - N/S/E/W/CEN, Upcoast/Downcoast - UC/DC)</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>latitude</attributeName>
+          <attributeDefinition>Site latitude in WGS84. Often the specific site location is associated with a boat anchor point. If multiple anchor points are associated with a single site, this may be represent a represenatitive location for the site, or the centroid of the site</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>longitude</attributeName>
+          <attributeDefinition>Site longitude in WGS84. Often specific site location is associated with a boat anchor point. If multiple anchor points are associated with a single site, this may be represent a represenatitive location for the site, or the centroid of the site</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>MPA_Name</attributeName>
+          <attributeDefinition>Name of Marine Protected Area with which the site is associated</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>mpa_type</attributeName>
+          <attributeDefinition>Marine Protected Area designation (level of protection)</attributeDefinition>
+          </attribute>
+        <attribute>
+          <attributeName>site_status</attributeName>
+          <attributeDefinition>Site is an MPA site or a reference site</attributeDefinition>
+          </attribute>
+      </attributeList>
+      <numberOfRecords>10405</numberOfRecords>
+    </dataTable>
+    <otherEntity>
+      <entityName>PISCO kelp forest methods description</entityName>
+      <entityDescription>Text document describing the methods for each of the 5 survey types included in the package (fish, swath, UPC, size frequency, and quadrat</entityDescription>
+      <physical>
+        <objectName>PISCO_kelpforest_methods.1.11.pdf</objectName>
+        <size unit="bytes">105090</size>
+        <dataFormat>
+          <externallyDefinedFormat>
+            <formatName>Adobe Portable Document Format</formatName>
+          </externallyDefinedFormat>
+        </dataFormat>
+        <distribution>
+          <online>
+            <url>https://cn.dataone.org/cn/v2/resolve/doi:10.6085/AA/PISCO_kelpforest_methods.1.11</url>
+          </online>
+        </distribution>
+      </physical>
+      </otherEntity>
+  </dataset>
+  </ns0:eml>

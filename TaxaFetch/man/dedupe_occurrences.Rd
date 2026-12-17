@@ -21,7 +21,11 @@ or any other TaxaFetch source function.}
 
 \item{collapse_duplicate_occasions}{Logical. Default \code{TRUE}. Collapse
 rows describing the same species x date x location \emph{detection
-occasion} to one row, keeping the first. Unlike the \code{gbifID} check
+occasion} to one row, keeping the first. When an \code{occurrenceStatus}
+column is present, presence and absence (\code{ABSENT} or
+\code{NOT_DETECTED}) are different occasions: an absent row never replaces
+a present one, and occasions holding both are counted in a message.
+Unlike the \code{gbifID} check
 below (an exact-ID match, unambiguous), this is a content-based match --
 see Details for what it is for and why it defaults on.}
 
