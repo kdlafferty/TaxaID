@@ -1,6 +1,10 @@
 # TaxaFetch 1.0.0
 
 * First public release.
+* DataONE downloads decode the response body from its bytes: a table that is not valid UTF-8 (PISCO's swath, upc and fish
+  tables carry Windows-1252 bytes in free-text fields, served as charset-less text/csv) previously came back as NA and was
+  left out silently; such lines are now decoded as Windows-1252, with a message. A relational fetch reads only the tables it
+  needs (the observation tables asked for, plus the location and code tables).
 * Under the Catalogue of Life (or any non-Backbone session taxonomy), the per-key occurrence fetch
   (`fetch_gbif_occurrences()`, and `get_gbif_occurrences()` for key sets below `key_threshold`) reads GBIF's
   occurrence-search JSON itself and takes keys AND names from the session checklist's classification. GBIF's search

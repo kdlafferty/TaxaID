@@ -373,7 +373,12 @@
 .process_one_relational <- function(id, bbox, dwc_map, verbose, timeout, join_map, observation_entities, cache_dir) {
   meta <- .parse_eml_metadata(id)
   if (is.null(meta)) stop("relational: EML could not be read.", call. = FALSE)
-  tables <- .rel_read_tables(meta, timeout = timeout, cache_dir = cache_dir)
+  # read only the tables this fetch needs (S7 fix, 12-16: PISCO's other observation tables are 60 MB more): the observation
+  # tables asked for (all, when observation_entities and join_map are NULL) and the location and code tables, roles from EML
+  er <- .rel_roles_from_eml(meta, dwc_map)
+  need <- if (!is.null(join_map)) unique(c(join_map$observation, join_map$location$entity, join_map$code$entity)) else
+    unique(c(observation_entities %||% names(er)[er == "observation"], names(er)[er %in% c("location", "code")]))
+  tables <- .rel_read_tables(meta, timeout = timeout, cache_dir = cache_dir, entity_names = need)
   det <- .rel_detect(tables, dwc_map, join_map, observation_entities)
   ents <- stats::setNames(meta$entities, vapply(meta$entities, function(e) e$entity_name %||% NA_character_, character(1)))
   outs <- list(); reps <- list()

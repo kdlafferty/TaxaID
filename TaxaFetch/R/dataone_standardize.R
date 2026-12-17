@@ -599,6 +599,10 @@ fetch_dataone_occurrences <- function(dataset_ids,
   if (is.null(raw_text)) {
     return(NULL)
   }
+  if (length(raw_text) != 1L || is.na(raw_text)) {   # S7 encoding fix: any route that still yields NA is named, never parsed
+    message("    Skipping: the response body could not be decoded (", str_trunc_safe(data_url, 80), ").")
+    return(NULL)
+  }
   first_line <- strsplit(raw_text, "\n")[[1L]][1L]
   if (is.na(first_line) || !nzchar(stringr::str_trim(first_line))) {
     message("    Could not read first line -- file may be binary. Skipping.")
@@ -1686,12 +1690,35 @@ str_trunc_safe <- function(x, width) {
     if (is.null(resp)) return(NULL)
     cr <- httr2::resp_header(resp, "content-range")
     total <- if (is.null(cr)) NA_real_ else suppressWarnings(as.numeric(sub(".*/", "", cr)))
-    return(list(status = as.integer(httr2::resp_status(resp)), body = rawToChar(col$bytes()), truncated = col$truncated(),
+    return(list(status = as.integer(httr2::resp_status(resp)), body = .d1_decode_body(col$bytes()), truncated = col$truncated(),
                 total = total))
   }
   resp <- tryCatch(httr2::req_perform(req), error = function(e) { message("    HTTP error: ", conditionMessage(e)); NULL })
   if (is.null(resp)) return(NULL)
-  list(status = as.integer(httr2::resp_status(resp)), body = tryCatch(httr2::resp_body_string(resp), error = function(e) ""))
+  # decoded from RAW (S7 encoding fix): httr2::resp_body_string() returns NA, without an error, for a body that is not valid
+  # UTF-8 under a charset-less text/csv (PISCO's swath/upc/fish tables), and NA then failed silently downstream
+  list(status = as.integer(httr2::resp_status(resp)), body = .d1_decode_body(httr2::resp_body_raw(resp)))
+}
+
+#' A response body as one UTF-8 string, never NA: valid UTF-8 is returned as is; otherwise only the LINES that are not valid
+#' UTF-8 are decoded as Windows-1252 (a superset of Latin-1 for printable bytes; bytes it leaves undefined become <xx>), so a
+#' file mixing valid UTF-8 and single-byte text is not garbled; one message counts the recoded lines. NUL bytes are dropped.
+#' @noRd
+.d1_decode_body <- function(raw) {
+  if (!length(raw)) return("")
+  raw <- raw[raw != as.raw(0)]
+  s <- rawToChar(raw)
+  if (validUTF8(s)) { Encoding(s) <- "UTF-8"; return(s) }
+  # split BYTE-wise: strsplit(perl = TRUE) on an invalid-UTF-8 string warns and returns one mangled part that tests as valid
+  # (probe_iconv.R, R 4.5.2), so nothing was recoded; useBytes = TRUE never validates. The trailing newline is kept.
+  parts <- strsplit(s, "\n", fixed = TRUE, useBytes = TRUE)[[1L]]
+  bad <- !validUTF8(parts)
+  parts[bad] <- iconv(parts[bad], from = "CP1252", to = "UTF-8", sub = "byte")
+  Encoding(parts) <- "UTF-8"   # every part is valid UTF-8 now; useBytes = TRUE may have marked them "bytes", which paste() refuses
+  message(sprintf("    the response body is not valid UTF-8 (%d line(s) with %d non-ASCII byte(s)); those lines were decoded as Windows-1252.",
+                  sum(bad), sum(as.integer(raw) > 127L)))
+  out <- paste0(paste(parts, collapse = "\n"), if (raw[length(raw)] == as.raw(10L)) "\n" else ""); Encoding(out) <- "UTF-8"
+  out
 }
 
 #' Collects streamed chunks up to `max_bytes`; the callback returns FALSE (stop) once the cap is reached

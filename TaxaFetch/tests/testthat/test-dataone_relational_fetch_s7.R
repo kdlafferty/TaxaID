@@ -77,6 +77,17 @@ test_that("REAL PISCO end to end through fetch_dataone_occurrences(relational = 
   expect_identical(r$n_outside_bbox, 0L)
 })
 
+test_that("S7 fix: a fetch for the fish table requests ONLY the fish, location and code tables (no other observation table)", {
+  .reset(); on.exit(.reset(), add = TRUE)
+  seen <- new.env()
+  local_mocked_bindings(.d1_get = .api(log = seen))
+  out <- suppressMessages(TaxaFetch::fetch_dataone_occurrences(PID, BBOX, relational = TRUE, observation_entities = FISH, verbose = FALSE))
+  u <- get("u", seen)
+  expect_gt(nrow(out), 0L)
+  expect_false(any(grepl("PISCO_kelpforest_(swath|upc|quad|sizefreq)", u)))   # neither resolved nor downloaded
+  expect_true(any(grepl("PISCO_kelpforest_fish", u)) && any(grepl("taxon_table", u)) && any(grepl("site_table", u)))
+})
+
 test_that("bbox applies: a bbox that excludes the sites returns no records and counts them as outside", {
   .reset(); on.exit(.reset(), add = TRUE)
   local_mocked_bindings(.d1_get = .api())
