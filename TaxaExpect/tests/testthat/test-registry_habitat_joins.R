@@ -5,8 +5,9 @@
                                      Freshwater = c(0.2, 0.1), stringsAsFactors = FALSE)
 
 test_that("registry closes the 1.0 formals, default NULL, on all three habitat-join functions", {
-  # Only arguments added after it may follow it: site_weight_col on estimate_kernel_priors().
-  later <- list(condition_evidence_on_habitat = character(0), estimate_kernel_priors = "site_weight_col",
+  # Only arguments added after it may follow it: site_weight_col on estimate_kernel_priors(); site_mix on
+  # condition_evidence_on_habitat() (habitat tree, step 8a; pinned in test-habitat_record_weights_tree.R).
+  later <- list(condition_evidence_on_habitat = "site_mix", estimate_kernel_priors = "site_weight_col",
                 estimate_kernel_priors_from_counts = character(0))
   for (fn in names(later)) {
     nm <- names(formals(get(fn)))
