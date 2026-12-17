@@ -6,9 +6,10 @@
 
 test_that("registry closes the 1.0 formals, default NULL, on all three habitat-join functions", {
   # Only arguments added after it may follow it: site_weight_col on estimate_kernel_priors(); site_mix on
-  # condition_evidence_on_habitat() (habitat tree, step 8a; pinned in test-habitat_record_weights_tree.R).
-  later <- list(condition_evidence_on_habitat = "site_mix", estimate_kernel_priors = "site_weight_col",
-                estimate_kernel_priors_from_counts = character(0))
+  # condition_evidence_on_habitat() (habitat tree, step 8a; pinned in test-habitat_record_weights_tree.R); site_mix and
+  # habitat_tree on estimate_kernel_priors() and _from_counts() (step 8b; pinned in test-kernel_priors_tree.R).
+  later <- list(condition_evidence_on_habitat = "site_mix", estimate_kernel_priors = c("site_weight_col", "site_mix", "habitat_tree"),
+                estimate_kernel_priors_from_counts = c("site_mix", "habitat_tree"))
   for (fn in names(later)) {
     nm <- names(formals(get(fn)))
     i <- match("registry", nm)
