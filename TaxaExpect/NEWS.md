@@ -1,6 +1,19 @@
 # TaxaExpect 1.0.0
 
 * First public release.
+* `generate_domestic_food_priors()` compares its species lists with the match
+  list and the existing priors by a normalised name (the hybrid sign, case
+  and spacing ignored) and, when `registry` is supplied, through the
+  registry's accepted ids, so a synonym or a lumped spelling (e.g. *Citrus
+  sinensis* under the Catalogue of Life's *Citrus aurantium*) is recognised.
+  One-word list entries are genus rows (`taxon_name_rank = "genus"`); the
+  "Capsicum spp" and "Zanthoxylum sp." entries are now the genera.
+  Six list names that GBIF resolves under neither the GBIF Backbone nor the
+  Catalogue of Life were corrected: *Diospyros digyna* → *D. nigra*, *Prunus
+  dulcis* → *P. amygdalus*, *Piper methysticum* → *Macropiper methysticum*;
+  *Citrus unshiu* and *Chenopodium ambrosioides* removed (*Citrus reticulata*
+  and *Dysphania ambrosioides* are already listed); the genus entry *Aronia*
+  removed (its species are listed).
 * `generate_regional_proximity_evidence()` resolves a synonym to its ACCEPTED
   key (`TaxaTools::taxaid_gbif_accepted_key()`). A synonym's own key retrieves only the records filed under the synonym (Sardinops caeruleus: 519 of 201,197 occurrence records), so taxa matched through a synonym were under-represented before this change.
 * `generate_regional_proximity_evidence()` resolves names against the
