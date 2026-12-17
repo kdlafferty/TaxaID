@@ -61,7 +61,7 @@ test_that("parser, conditional: absolute = conditional x parent rating per taxon
   m <- match(.taxa, out$taxon_name)
   expect_equal(out[["marine.shallow.hard"]][m], c(0.72, 0.05, 0.08))
   expect_equal(out[["marine.shallow.water"]][m], c(0.09, 0.30, 0.06))
-  expect_equal(rowSums(out[m, p$habitat_cols]), unname(r))
+  expect_equal(unname(rowSums(out[m, p$habitat_cols])), unname(r))   # rowSums carries the row names
   expect_true(all(out$Other_weight %in% 0))
   expect_identical(utils::tail(names(formals(parse_hierarchical_habitat_response)), 1L), "parent_rating")
 })

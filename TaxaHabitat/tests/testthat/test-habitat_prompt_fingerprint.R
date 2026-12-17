@@ -23,7 +23,11 @@
 
 # Fill from the failure message of one run, then commit the value. The sentinel
 # must FAIL rather than skip: an un-initialised fingerprint is an absent guard.
-.hpf_expected <- "0992572018-0463484266-011692"
+# Step 4 (habitat tree, 12-17): moved from "0992572018-0463484266-011692" WITHOUT a token bump. The source changed by the
+# tree branch (an early return when habitat_tree is given) and two argument checks; the flat prompt text is byte-identical
+# (test-habitat_prompt_tree.R "FLAT PIN") and the flat cache key unchanged (old-code caches read back by the new code with no
+# LLM call, fp_key_step4.R). Tree prompts get their own token in build_habitat_lookup() (step 5).
+.hpf_expected <- "1559042396-0036833126-012293"
 
 .hpf_fingerprint <- function() {
   ns <- asNamespace("TaxaHabitat")

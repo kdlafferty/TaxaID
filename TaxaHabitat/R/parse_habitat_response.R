@@ -42,6 +42,13 @@
 #' @param extra_covariates Character vector. Names of any additional binary
 #'   covariate columns to retain from the parsed output. Default \code{NULL}
 #'   (no extra columns retained). Ignored when no matching columns are found.
+#' @param parent_rating Named numeric vector (taxon name -> absolute weight of the
+#'   prompt's parent node, in [0, 1]); required when \code{habitat_scheme} is a
+#'   CONDITIONAL tree prompt (\code{build_habitat_prompt(habitat_tree =, parent =)}),
+#'   and an error otherwise. The conditional weights (checked for summing to 1 as
+#'   given) are multiplied by the taxon's rating, so the children's absolute weights
+#'   sum to the parent's. Every taxon in \code{taxon_list} needs a value. Default
+#'   \code{NULL}.
 #'
 #' @return A data.frame with one row per species and the following columns:
 #' \describe{
@@ -153,7 +160,8 @@
 parse_hierarchical_habitat_response <- function(raw_text,
                                                 taxon_list,
                                                 habitat_scheme = NULL,
-                                                extra_covariates = NULL) {
+                                                extra_covariates = NULL,
+                                                parent_rating = NULL) {
   # ---------------------------------------------------------------------------
   # Argument checks
   # ---------------------------------------------------------------------------
@@ -173,6 +181,29 @@ parse_hierarchical_habitat_response <- function(raw_text,
   if (n_dup > 0L) {
     warning(sprintf("parse_hierarchical_habitat_response: removing %d duplicate(s) from taxon_list.", n_dup))
     taxon_list <- unique(taxon_list)
+  }
+
+  # A CONDITIONAL tree prompt (build_habitat_prompt(habitat_tree =, parent =)) is answered within its parent; the answer is
+  # made absolute below with each taxon's parent rating, so a rating must be given for every taxon asked.
+  cond_parent <- if (inherits(habitat_scheme, "habitat_prompt")) habitat_scheme$parent else NULL
+  if (!is.null(cond_parent)) {
+    if (is.null(parent_rating)) {
+      stop(sprintf(paste0("parse_hierarchical_habitat_response: the prompt is conditional on '%s'; 'parent_rating' ",
+                          "(named numeric: each taxon's absolute weight for '%s') is required."), cond_parent, cond_parent),
+           call. = FALSE)
+    }
+    if (!is.numeric(parent_rating) || is.null(names(parent_rating)) || anyNA(parent_rating) ||
+        any(parent_rating < 0 | parent_rating > 1)) {
+      stop("parse_hierarchical_habitat_response: 'parent_rating' must be a named numeric vector of values in [0, 1].", call. = FALSE)
+    }
+    no_rating <- setdiff(taxon_list, names(parent_rating))
+    if (length(no_rating) > 0L) {
+      stop(sprintf("parse_hierarchical_habitat_response: 'parent_rating' has no value for %d taxon(s): %s.",
+                   length(no_rating), paste(head(no_rating, 10), collapse = ", ")), call. = FALSE)
+    }
+  } else if (!is.null(parent_rating)) {
+    stop("parse_hierarchical_habitat_response: 'parent_rating' applies only to a conditional prompt (build_habitat_prompt(parent =)).",
+         call. = FALSE)
   }
 
   # ---------------------------------------------------------------------------
@@ -406,6 +437,13 @@ parse_hierarchical_habitat_response <- function(raw_text,
       sum(bad_rows),
       paste(head(parsed$taxon_name[bad_rows], 3), collapse = ", ")
     ), call. = FALSE)
+  }
+
+  # Conditional -> absolute: each weight times the taxon's parent rating (checked against the conditional sums above).
+  # A returned name that was not asked has no rating and gets NA weights.
+  if (!is.null(cond_parent)) {
+    r_row <- unname(parent_rating[parsed$taxon_name])
+    for (wc in weight_cols) parsed[[wc]] <- parsed[[wc]] * r_row
   }
 
   # ---------------------------------------------------------------------------

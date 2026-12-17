@@ -10,7 +10,10 @@ build_habitat_prompt(
   chunk_size = 60L,
   habitat_scheme = NULL,
   geographic_context = NULL,
-  compound_rule = c("sum", "max")
+  compound_rule = c("sum", "max"),
+  habitat_tree = NULL,
+  parent = NULL,
+  r_min = 0.1
 )
 }
 \arguments{
@@ -52,6 +55,25 @@ the species' habitat use that sum to 1 with the plain labels, so the
 union's share is their SUM (capped at 1); \code{"max"} takes the largest
 part instead, which never falls below a component either but discards the
 other parts' shares. Ignored when no scheme row declares \code{parts}.}
+
+\item{habitat_tree}{Optional \code{\link{habitat_tree}} (a flat scheme is converted
+with \code{\link{as_habitat_tree}}). When given, \code{habitat_scheme} is not used:
+with \code{parent = NULL} the prompt is the LEVEL-1 prompt (the tree's level-1
+nodes, by node id, each with its label and definition, plus \code{Other_weight}
+and \code{habitat_best_guess} as in a flat prompt). Default \code{NULL}: the flat
+prompt, unchanged.}
+
+\item{parent}{Optional node id of \code{habitat_tree} that has children. The prompt
+is then CONDITIONAL: "Given that" the species occurs in \code{parent} (its label
+and definition are stated), its use within \code{parent} is distributed across
+\code{parent}'s children only, summing to 1, with no \code{Other_weight}, no
+\code{habitat_best_guess} and no extra covariates (those are asked at level 1).
+\code{\link{parse_hierarchical_habitat_response}} turns the answer into absolute
+weights with \code{parent_rating}.}
+
+\item{r_min}{Number in [0, 1), default 0.10: the parent rating at or above which a
+taxon is asked the conditional prompt for that parent. Recorded on the object here;
+used by the tree lookup that chooses whom to ask.}
 }
 \value{
 An object of class \code{c("habitat_prompt", "llm_prompt")}, which
