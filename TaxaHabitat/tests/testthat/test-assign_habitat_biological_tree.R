@@ -143,3 +143,15 @@ test_that("(7) ESTUARINE at an OCEAN point (admissible_zones = coastal): NO reno
   z$physical_zone <- "coastal"
   expect_identical(.pt6(.run6(.occ6("E1", sp, -120.5, 34.0), hab, z), "E1")$main_habitat, "estuarine.shallow.soft")
 })
+
+test_that("single species AND geography at some level -> habitat_source 'single_species+geography' (the deep-zone label is not hidden)", {
+  hab <- .sp6("Lone pelagic", marine.shallow.water = 1)
+  z <- .zone6(data.frame(lon = -121, lat = 33, zone = "marine_deep", km = 60, elev = -800))
+  p <- .pt6(.run6(.occ6("G1", "Lone pelagic", -121, 33), hab, z), "G1")
+  expect_identical(p$main_habitat, "marine.deep")
+  expect_identical(p$habitat_source, "single_species+geography"); expect_identical(p$n_species_at_point, 1L)
+  expect_true(p$habitat_conflict)
+  # the same species inside the coastal band: no geography -> plain single_species
+  z$physical_zone <- "coastal"
+  expect_identical(.pt6(.run6(.occ6("G1", "Lone pelagic", -121, 33), hab, z), "G1")$habitat_source, "single_species")
+})
