@@ -1,6 +1,8 @@
 # TaxaExpect 1.0.0
 
 * First public release.
+* `generate_regional_proximity_evidence()` resolves a synonym to its ACCEPTED
+  key (`TaxaTools::taxaid_gbif_accepted_key()`). A synonym's own key retrieves only the records filed under the synonym (Sardinops caeruleus: 519 of 201,197 occurrence records), so taxa matched through a synonym were under-represented before this change.
 * `generate_regional_proximity_evidence()` resolves names against the
   session GBIF taxonomy.
 * `generate_regional_proximity_evidence()` keeps resolved GBIF keys as

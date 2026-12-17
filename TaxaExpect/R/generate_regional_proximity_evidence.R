@@ -381,10 +381,10 @@ generate_regional_proximity_evidence <- function(
     # NCBI-native
     # taxon list found several real Great Lakes fish names resolve to a GBIF
     # SYNONYM's usageKey (e.g. "Erimonax monachus" -> key 2367386, status
-    # SYNONYM, accepted species "Cyprinella monacha") -- fetching by that
-    # key correctly returns real, quality-filterable occurrence records
-    # (GBIF's occurrence search transparently expands a synonym key to its
-    # accepted-key's records), but matching those records' `species` column
+    # SYNONYM, accepted species "Cyprinella monacha"). Since S6b 4b the
+    # ACCEPTED key is fetched instead: a synonym's own key returns only the
+    # records filed under the synonym (measured 12-16: 519 of 201,197 for
+    # Sardinops caeruleus), not the accepted taxon's. Matching those records' `species` column
     # against the ORIGINAL query name always failed, silently zeroing every
     # such taxon's evidence despite real surviving data. `nm` (not
     # `gbif_species`) is still what's reported in the returned `taxon_name`
@@ -519,7 +519,11 @@ generate_regional_proximity_evidence <- function(
   if (is.na(resolved_rank) || resolved_rank != "SPECIES") {
     return(NA_real_)
   }
-  .gbif_taxon_key(res$usageKey[[1]], "generate_regional_proximity_evidence")
+  # S6b 4b: a synonym resolves to its ACCEPTED key (its own key retrieves only the records filed under the synonym)
+  fld <- function(f) if (f %in% names(res) && length(res[[f]])) res[[f]][[1]] else NA
+  TaxaTools::taxaid_gbif_accepted_key(.gbif_taxon_key(res$usageKey[[1]], "generate_regional_proximity_evidence"),
+                                      .gbif_taxon_key(fld("acceptedUsageKey"), "generate_regional_proximity_evidence"),
+                                      as.character(fld("status")))
 }
 
 #' Batch-resolve taxon names to GBIF backbone usageKeys, one name_backbone_checklist() call
@@ -646,7 +650,12 @@ generate_regional_proximity_evidence <- function(
   ok <- rep(FALSE, length(taxon_names))
   ok[has_idx] <- is_species[idx[has_idx]]
 
-  out$usage_key[ok] <- .gbif_taxon_key(res$usageKey[idx[ok]], "generate_regional_proximity_evidence")
+  # S6b 4b: a synonym resolves to its ACCEPTED key (its own key retrieves only the records filed under the synonym)
+  fld <- function(f) if (f %in% names(res)) res[[f]][idx[ok]] else rep(NA, sum(ok))
+  out$usage_key[ok] <- TaxaTools::taxaid_gbif_accepted_key(
+    .gbif_taxon_key(res$usageKey[idx[ok]], "generate_regional_proximity_evidence"),
+    .gbif_taxon_key(fld("acceptedUsageKey"), "generate_regional_proximity_evidence"),
+    as.character(fld("status")))
   out$gbif_species[ok] <- resolved_species[idx[ok]]
 
   out

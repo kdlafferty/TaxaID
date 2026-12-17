@@ -1,6 +1,11 @@
 # TaxaFetch 1.0.0
 
 * First public release.
+* `get_keys_from_context()`: `usageKey` is the ACCEPTED key for a synonym or
+  misapplied name (`TaxaTools::taxaid_gbif_accepted_key()`); the key GBIF
+  matched is kept in a new last column, `verbatim_usageKey`. A synonym's own key retrieves only the records filed under the synonym (Sardinops caeruleus: 519 of 201,197 occurrence records), so taxa matched through a synonym were under-represented before this change.
+  Cached rows from before this change are re-resolved once. `lookup_gbif_taxa()`
+  is unchanged (it reads the matched record's own key from `verbatim_usageKey`).
 * Caches holding GBIF keys record their provenance (`TaxaTools::taxaid_key_provenance()`):
   the `get_keys_from_context()` name-match cache, the `fetch_gbif_occurrences()`
   checkpoint, the `fetch_gbif_occurrence_counts()` cache and the

@@ -14,18 +14,20 @@
   kingdomKey = 6L, phylumKey = 106L, classKey = 342L, orderKey = 900L, familyKey = 901L, genusKey = 9460134L)
 .sp <- function(name) data.frame(kingdom = "Animalia", species = name, stringsAsFactors = FALSE)
 
-test_that("default output is unchanged: three columns appended, no gbif_ key columns", {
+test_that("default output: four columns appended (verbatim_usageKey LAST, S6b 4b), no gbif_ key columns", {
   skip_if_not_installed("rgbif")
   local_mocked_bindings(name_backbone = .rec_synonym, .package = "rgbif")
   out <- suppressMessages(get_keys_from_context(.sp("Embiotoca caryi")))
-  expect_identical(setdiff(names(out), names(.sp("x"))), c("usageKey", "matchType", "gbif_rank"))
+  expect_identical(setdiff(names(out), names(.sp("x"))), c("usageKey", "matchType", "gbif_rank", "verbatim_usageKey"))
 })
 
-test_that("return_keys: a synonym keeps its OWN usageKey and reports its accepted key and every rank's key", {
+test_that("return_keys: a synonym's usageKey is its ACCEPTED key (S6b 4b); its own key is verbatim_usageKey, the LAST column", {
   skip_if_not_installed("rgbif")
   local_mocked_bindings(name_backbone = .rec_synonym, .package = "rgbif")
   out <- suppressMessages(get_keys_from_context(.sp("Embiotoca caryi"), return_keys = TRUE))
-  expect_identical(out$usageKey, "2389311")
+  expect_identical(out$usageKey, "2389310")           # was "2389311" (the synonym's own record) before 4b
+  expect_identical(out$verbatim_usageKey, "2389311")
+  expect_identical(utils::tail(names(out), 1L), "verbatim_usageKey") # after the gbif_ columns too
   expect_identical(out$gbif_acceptedUsageKey, "2389310")
   expect_identical(out$gbif_status, "SYNONYM")
   expect_true(out$gbif_synonym)

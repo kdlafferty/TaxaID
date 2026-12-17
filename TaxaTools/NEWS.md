@@ -1,6 +1,13 @@
 # TaxaTools 1.0.0
 
 * First public release.
+* New export `taxaid_gbif_accepted_key()`: the GBIF key to use for a matched
+  name, the accepted key for a synonym (`SYNONYM`, any `*_SYNONYM`,
+  `MISAPPLIED`, or a missing status with a different accepted key) and the
+  own key otherwise. A synonym with no accepted key, or an unknown status,
+  keeps its own key with a classed warning. A synonym's own key retrieves only the records filed under the synonym (Sardinops caeruleus: 519 of 201,197 occurrence records), so taxa matched through a synonym were under-represented before this change.
+  `scientific_to_common()` reads a synonym's vernacular names from its accepted
+  taxon.
 * GBIF taxon keys carry their provenance across files. New exports
   `taxaid_key_provenance()`, `taxaid_check_key_provenance()`,
   `taxaid_save_keys()` and `taxaid_read_keys()`: every TaxaID writer of keys

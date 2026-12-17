@@ -289,8 +289,16 @@ common_to_scientific <- function(common_names,
   if (is.null(bb) || identical(bb$matchType, "NONE")) {
     return(NULL)
   }
-  # Use speciesKey when available; fall back to usageKey for higher ranks
-  key <- if (!is.null(bb$speciesKey) && !is.na(bb$speciesKey)) {
+  # A synonym's vernacular names are filed under its ACCEPTED taxon (S6b 4b): take acceptedUsageKey for a synonym
+  # (the same rule as get_keys_from_context(); under the Catalogue of Life the v2 match may carry no speciesKey for
+  # it). Otherwise use speciesKey when available; fall back to usageKey for higher ranks.
+  fld <- function(f) { v <- bb[[f]]; if (is.null(v) || !length(v)) NA else v[[1L]] }
+  acc_key <- if (!is.na(fld("usageKey"))) {
+    taxaid_gbif_accepted_key(fld("usageKey"), fld("acceptedUsageKey"), as.character(fld("status")))
+  } else NA_character_
+  key <- if (!is.na(acc_key) && !identical(acc_key, .gbif_taxon_key(fld("usageKey"), "scientific_to_common"))) {
+    acc_key
+  } else if (!is.null(bb$speciesKey) && !is.na(bb$speciesKey)) {
     bb$speciesKey
   } else {
     bb$usageKey

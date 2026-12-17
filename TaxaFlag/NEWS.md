@@ -1,6 +1,8 @@
 # TaxaFlag 1.0.0
 
 * First public release.
+* `review_spatial_context()` maps a synonym's ACCEPTED taxon
+  (`TaxaTools::taxaid_gbif_accepted_key()`). A synonym's own key retrieves only the records filed under the synonym (Sardinops caeruleus: 519 of 201,197 occurrence records), so taxa matched through a synonym were under-represented before this change.
 * `review_spatial_context()` resolves a typed name against the session GBIF
   taxonomy (GBIF's v2 name match under the Catalogue of Life).
 * `check_gbif_tile_range()` and the `review_spatial_context()` map name the

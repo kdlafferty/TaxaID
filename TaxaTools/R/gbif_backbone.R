@@ -132,3 +132,72 @@ taxaid_gbif_taxonomy <- function(which = NULL) {
   }
   invisible(TRUE)
 }
+
+#' GBIF taxonomic statuses whose own key is replaced by the accepted key (S6b 4b). Backbone: SYNONYM,
+#' HETEROTYPIC_SYNONYM, HOMOTYPIC_SYNONYM, PROPARTE_SYNONYM, MISAPPLIED; Catalogue of Life (GBIF v2 match /
+#' ChecklistBank): SYNONYM, AMBIGUOUS_SYNONYM, MISAPPLIED. Any *_SYNONYM counts.
+#' @noRd
+.GBIF_STATUS_OWN <- c("ACCEPTED", "DOUBTFUL", "PROVISIONALLY_ACCEPTED")
+.GBIF_STATUS_TO_ACCEPTED <- c("SYNONYM", "HETEROTYPIC_SYNONYM", "HOMOTYPIC_SYNONYM", "PROPARTE_SYNONYM",
+                              "AMBIGUOUS_SYNONYM", "MISAPPLIED")
+
+#' The GBIF key to use for a matched name: the accepted key for a synonym
+#'
+#' A GBIF name match for a synonym returns the synonym's OWN key, and an
+#' occurrence search by that key returns only the records filed under the
+#' synonym, a small fraction of the taxon's records (measured 12-16: Sardinops
+#' caeruleus, 519 records under its own Backbone key against 201,197 under the
+#' accepted Sardinops sagax). TaxaID therefore uses the accepted key for
+#' synonyms and misapplied names, and keeps a name's own key otherwise.
+#'
+#' @param usage_key Character (or Backbone numeric) keys as matched.
+#' @param accepted_key The matched record's accepted key (`acceptedUsageKey`),
+#'   same length; `NA` where there is none.
+#' @param status The matched record's taxonomic status, same length; matched
+#'   case-insensitively after trimming.
+#' @return A character vector of keys, the same length as `usage_key`: the
+#'   accepted key where `status` is a synonym (`SYNONYM` or any
+#'   `*_SYNONYM`) or `MISAPPLIED`, or where the status is missing and the
+#'   accepted key differs from the own key; the own key otherwise
+#'   (`ACCEPTED`, `DOUBTFUL`, `PROVISIONALLY_ACCEPTED`, or a missing status
+#'   with no different accepted key). A synonym with no accepted key keeps its own key with a warning
+#'   (class `taxaid_gbif_synonym_no_accepted`); an unknown status keeps its own
+#'   key with a warning (class `taxaid_gbif_status_unknown`). Keys are checked
+#'   against the session taxonomy.
+#' @examples
+#' taxaid_gbif_accepted_key(c("2412589", "2412583"), c("2412583", NA), c("SYNONYM", "ACCEPTED"))
+#' @export
+taxaid_gbif_accepted_key <- function(usage_key, accepted_key, status) {
+  n <- length(usage_key)
+  if (length(accepted_key) != n || length(status) != n) {
+    stop("taxaid_gbif_accepted_key: `usage_key`, `accepted_key` and `status` must have the same length.", call. = FALSE)
+  }
+  own <- .gbif_taxon_key(usage_key, "taxaid_gbif_accepted_key")
+  acc <- .gbif_taxon_key(accepted_key, "taxaid_gbif_accepted_key")
+  st <- toupper(trimws(as.character(status)))
+  st[!is.na(st) & !nzchar(st)] <- NA_character_
+  to_acc <- !is.na(st) & (st %in% .GBIF_STATUS_TO_ACCEPTED | grepl("_SYNONYM$", st))
+  # no status at all, but an accepted key different from the own key: GBIF states the synonymy by the key alone
+  # (the rule lookup_gbif_taxa() reads too)
+  to_acc <- to_acc | (is.na(st) & !is.na(own) & !is.na(acc) & acc != own)
+  unknown <- !is.na(st) & !to_acc & !st %in% .GBIF_STATUS_OWN
+  if (any(unknown & !is.na(own))) {
+    u <- unique(st[unknown & !is.na(own)])
+    warning(structure(class = c("taxaid_gbif_status_unknown", "warning", "condition"), list(
+      message = sprintf("taxaid_gbif_accepted_key: unknown GBIF taxonomic status %s; the matched key is kept (keys %s).",
+                        paste0("\"", u, "\"", collapse = ", "), paste(utils::head(unique(own[unknown & !is.na(own)]), 5L), collapse = ", ")),
+      call = NULL)))
+  }
+  no_acc <- to_acc & !is.na(own) & is.na(acc)
+  if (any(no_acc)) {
+    warning(structure(class = c("taxaid_gbif_synonym_no_accepted", "warning", "condition"), list(
+      message = sprintf(paste0("taxaid_gbif_accepted_key: %d synonym/misapplied key(s) carry no accepted key (%s); the own key ",
+                               "is kept, which retrieves only the records filed under the synonym."),
+                        sum(no_acc), paste(utils::head(unique(own[no_acc]), 5L), collapse = ", ")),
+      call = NULL)))
+  }
+  out <- own
+  swap <- to_acc & !is.na(acc)
+  out[swap] <- acc[swap]
+  out
+}

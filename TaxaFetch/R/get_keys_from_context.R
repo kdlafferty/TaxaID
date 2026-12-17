@@ -18,8 +18,9 @@
 #'   \code{gbif_synonym}, \code{gbif_canonicalName}, and for each rank from
 #'   kingdom to species its key and name (\code{gbif_kingdomKey},
 #'   \code{gbif_kingdom}, ..., \code{gbif_speciesKey}, \code{gbif_species}).
-#'   No extra request is made. A synonym's \code{usageKey} is its OWN record;
-#'   its accepted record is \code{gbif_acceptedUsageKey}. A species answered
+#'   No extra request is made. For a synonym, \code{usageKey} and
+#'   \code{gbif_acceptedUsageKey} are both the accepted record, and its own
+#'   record is \code{verbatim_usageKey}. A species answered
 #'   only at a higher rank (\code{matchType = "HIGHERRANK"}) carries that higher
 #'   rank's key in \code{usageKey}: read \code{gbif_rank} before treating it as
 #'   the species.
@@ -32,10 +33,14 @@
 #'   than 365 days (the default lifetime of \code{TaxaTools::verify_taxon_names()}'s
 #'   cache), or one with no recorded write time, is asked again, so a GBIF
 #'   backbone revision reaches it.
-#' @return The input dataframe with three columns appended:
+#' @return The input dataframe with four columns appended (\code{verbatim_usageKey}
+#'   always last, after any \code{return_keys} columns):
 #'   \describe{
-#'     \item{usageKey}{Integer. GBIF usage key for the matched name, or
-#'       \code{NA} if no match was found.}
+#'     \item{usageKey}{Character. GBIF usage key for the matched name, or
+#'       \code{NA} if no match was found. For a synonym or misapplied name it
+#'       is the ACCEPTED key (\code{TaxaTools::taxaid_gbif_accepted_key()}):
+#'       an occurrence search by a synonym's own key returns only the records
+#'       filed under the synonym, a small fraction of the taxon's records.}
 #'     \item{matchType}{Character. GBIF match quality: \code{"EXACT"},
 #'       \code{"FUZZY"}, \code{"HIGHERRANK"}, \code{"LOOKUP_RECOVERED"}
 #'       (a \code{"HIGHERRANK"} result recovered via a secondary
@@ -44,6 +49,10 @@
 #'       \code{"ERROR"} (API call failed).}
 #'     \item{gbif_rank}{Character. The rank GBIF assigned to the matched
 #'       record, or \code{NA} if no match.}
+#'     \item{verbatim_usageKey}{Character. The key GBIF's match returned,
+#'       before a synonym is replaced by its accepted key (equal to
+#'       \code{usageKey} for an accepted or doubtful name, and for a
+#'       \code{"LOOKUP_RECOVERED"} row).}
 #'   }
 #'
 #' @details
@@ -171,7 +180,8 @@ get_keys_from_context <- function(hierarchy_df, return_keys = FALSE, cache_dir =
     if (n_recovered > 0L) sprintf(", %d LOOKUP_RECOVERED", n_recovered) else ""
   ))
 
-  dplyr::bind_cols(hierarchy_df, results)
+  out <- dplyr::bind_cols(hierarchy_df, results)
+  out[c(setdiff(names(out), "verbatim_usageKey"), "verbatim_usageKey")] # verbatim_usageKey is the LAST column (S6b 4b)
 }
 
 
@@ -210,6 +220,7 @@ get_keys_from_context <- function(hierarchy_df, return_keys = FALSE, cache_dir =
       usageKey = NA_character_,
       matchType = "NO_DATA",
       gbif_rank = NA_character_,
+      verbatim_usageKey = NA_character_,
       stringsAsFactors = FALSE
     ))
   }
@@ -240,7 +251,7 @@ get_keys_from_context <- function(hierarchy_df, return_keys = FALSE, cache_dir =
   ckey <- NULL
   if (!is.null(cache_dir)) {
     ckey <- list(request = api_args[setdiff(sort(names(api_args)), "verbose")], return_keys = isTRUE(return_keys),
-                 version = "get_keys_from_context_v1")
+                 version = "get_keys_from_context_v2") # v2 (S6b 4b): usageKey is the ACCEPTED key; v1 rows are re-resolved
     cpath <- file.path(cache_dir, paste0(.cache_hash(ckey), "_gbif_keys.rds"))
     if (file.exists(cpath)) {
       hit <- tryCatch(readRDS(cpath), error = function(e) NULL)
@@ -268,10 +279,17 @@ get_keys_from_context <- function(hierarchy_df, return_keys = FALSE, cache_dir =
       usage_key <- record[["usageKey"]]
       if (is.null(usage_key) || length(usage_key) == 0) usage_key <- NA_character_
 
+      # S6b 4b: a synonym's OWN key retrieves only the records filed under the synonym (~0.2% for Sardinops caeruleus),
+      # so usageKey is the ACCEPTED key; the key GBIF matched is kept in verbatim_usageKey. rgbif returns the same
+      # columns (usageKey, acceptedUsageKey, status) under the Backbone (v1) and the Catalogue of Life (v2 match).
+      own_key <- .gbif_taxon_key(usage_key, "get_keys_from_context", api_args$checklistKey)
+      first <- function(f) { v <- record[[f]]; if (is.null(v) || !length(v)) NA else v[[1L]] }
       result <- data.frame(
-        usageKey = .gbif_taxon_key(usage_key, "get_keys_from_context", api_args$checklistKey),
+        usageKey = TaxaTools::taxaid_gbif_accepted_key(own_key, .gbif_taxon_key(first("acceptedUsageKey"), "get_keys_from_context",
+                                                                               api_args$checklistKey), first("status")),
         matchType = as.character(record$matchType %||% NA_character_),
         gbif_rank = as.character(record[["rank"]] %||% NA_character_),
+        verbatim_usageKey = own_key,
         stringsAsFactors = FALSE
       )
 
@@ -285,6 +303,8 @@ get_keys_from_context <- function(hierarchy_df, return_keys = FALSE, cache_dir =
       )
       recovery_failed <- isTRUE(attr(result, "recovery_failed"))   # read before cbind(), which drops it
       attr(result, "recovery_failed") <- NULL
+      # a LOOKUP_RECOVERED row is a new answer (the recovery votes over accepted keys): it is its own verbatim key
+      if (!"verbatim_usageKey" %in% names(result)) result$verbatim_usageKey <- result$usageKey
       if (return_keys) result <- cbind(result, .gkfc_key_columns(record, result, api_args$checklistKey))
       if (!is.null(ckey) && !identical(result$matchType, "ERROR") && !recovery_failed) {
         saveRDS(list(key = ckey, row = result, written_at = Sys.time(),
@@ -303,6 +323,7 @@ get_keys_from_context <- function(hierarchy_df, return_keys = FALSE, cache_dir =
         usageKey = NA_character_,
         matchType = "ERROR",
         gbif_rank = NA_character_,
+        verbatim_usageKey = NA_character_,
         stringsAsFactors = FALSE
       )
     }

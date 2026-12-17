@@ -141,8 +141,10 @@ lookup_gbif_taxa <- function(names, rank = NULL, context = NULL, cache_dir = NUL
 
   mt <- g$matchType
   matched <- mt %in% c("EXACT", "FUZZY", "VARIANT", "HIGHERRANK") & !is.na(g$usageKey)
-  syn <- .lgt_is_synonym(g$gbif_synonym, g$gbif_status, g$gbif_acceptedUsageKey, g$usageKey)
-  cur <- dplyr::if_else(!is.na(g$gbif_acceptedUsageKey), g$gbif_acceptedUsageKey, g$usageKey)
+  # S6b 4b: get_keys_from_context()'s usageKey is the ACCEPTED key; the matched record's own key is verbatim_usageKey
+  own <- g$verbatim_usageKey
+  syn <- .lgt_is_synonym(g$gbif_synonym, g$gbif_status, g$gbif_acceptedUsageKey, own)
+  cur <- dplyr::if_else(!is.na(g$gbif_acceptedUsageKey), g$gbif_acceptedUsageKey, own)
   mr <- tolower(g$gbif_rank)
 
   path <- ranks <- ids <- acc <- rep(NA_character_, n)
@@ -166,7 +168,7 @@ lookup_gbif_taxa <- function(names, rank = NULL, context = NULL, cache_dir = NUL
     score = NA_real_,
     verified = mt != "ERROR",
     matched = matched,
-    record_id = dplyr::if_else(matched, as.character(g$usageKey), NA_character_),
+    record_id = dplyr::if_else(matched, as.character(own), NA_character_),
     current_record_id = dplyr::if_else(matched, as.character(cur), NA_character_),
     classification_ids = ids,
     data_source_id = 11L,

@@ -1049,7 +1049,7 @@ review_spatial_context <- function(input_df,
 }
 
 
-#' Resolve a taxon name to a GBIF backbone usageKey
+#' Resolve a taxon name to a GBIF key in the session taxonomy (the ACCEPTED key for a synonym, S6b 4b)
 #' Direct GBIF species-match call -- same endpoint/approach used to develop
 #' and verify check_gbif_tile_range() itself; no extra dependency beyond
 #' httr2 (already required by this gadget).
@@ -1063,7 +1063,8 @@ review_spatial_context <- function(input_df,
         name = name
       )
     )
-    key <- httr2::resp_body_json(resp)$usageKey
+    j <- httr2::resp_body_json(resp)
+    own <- j$usageKey; acc <- j$acceptedUsageKey; status <- j$status
   } else {
     # COL (S6b step 3): GBIF's v2 match takes the checklist; v1 answers only with Backbone keys
     resp <- httr2::req_perform(
@@ -1072,7 +1073,11 @@ review_spatial_context <- function(input_df,
         scientificName = name, checklistKey = tax
       )
     )
-    key <- httr2::resp_body_json(resp)$usage$key
+    j <- httr2::resp_body_json(resp)
+    own <- j$usage$key; acc <- j$acceptedUsage$key; status <- j$usage$status
   }
-  if (is.null(key)) NA_character_ else format(key, scientific = FALSE, trim = TRUE)
+  if (is.null(own)) return(NA_character_)
+  # S6b 4b: a synonym's own key maps only the records filed under the synonym; map the ACCEPTED taxon
+  txt <- function(k) if (is.null(k)) NA_character_ else format(k, scientific = FALSE, trim = TRUE)
+  TaxaTools::taxaid_gbif_accepted_key(txt(own), txt(acc), if (is.null(status)) NA_character_ else as.character(status))
 }

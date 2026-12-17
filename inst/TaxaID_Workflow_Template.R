@@ -495,9 +495,9 @@ likelihoods <- likelihoods
 
 key_matches <- TaxaFetch::get_keys_from_context(taxa, cache_dir = TAXONOMY_CACHE_DIR)   # answered rows cached: a rerun asks GBIF only for new or failed rows
 # fetch_gbif_occurrences() takes the usageKey COLUMN, not the whole table that
-# get_keys_from_context() returns: it begins with as.integer(keys), and a data
-# frame cannot be coerced to integer. Passing the table raises
-# "'list' object cannot be coerced to type 'integer'".
+# get_keys_from_context() returns. usageKey is the ACCEPTED key: for a synonym,
+# the key GBIF matched (which retrieves only the records filed under the
+# synonym) is kept in verbatim_usageKey.
 keys <- key_matches$usageKey[!is.na(key_matches$usageKey)]
 
 # --- Check GBIF match quality BEFORE requesting anything ---------------------
