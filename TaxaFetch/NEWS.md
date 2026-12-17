@@ -10,6 +10,8 @@
 * `pool_family_keys()` reads an optional `species` column: a genus with no genus-rank match (under COL, Micropterus with kingdom/phylum
   context falls to the phylum) is placed from its matched binomial's classification (`ok_via_species`; a renamed species placed
   under its new genus is `ok_via_species_genus_changed`, with the new genus's key).
+* The pool guards' GBIF counts are paced (>= 1 s apart) and an HTTP 429 is retried (Retry-After, else 5/15/45 s; at most 4 attempts;
+  a final failure stops). The occurrence-search GET signals a 429 as class `taxaid_gbif_http_429`.
 * New `check_pool_genus_presence()`: the end-to-end pool guard, on the pool as downloaded. Every placed match genus with no row in
   the raw pool is counted in the pool's geometry and years; a count > 0 stops (class `taxaid_pool_genus_missing`). It catches a
   lost genus whatever the cause. Known limit: partial loss (a genus present with far fewer rows than GBIF's count) passes.

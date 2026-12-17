@@ -613,6 +613,12 @@ fetch_gbif_occurrences <- function(keys,
   resp <- httr2::request(url) |> httr2::req_timeout(timeout) |> httr2::req_error(is_error = function(r) FALSE) |>
     httr2::req_user_agent("TaxaID (https://github.com/DOI-USGS/TaxaID)") |> httr2::req_perform()
   st <- httr2::resp_status(resp)
+  if (identical(st, 429L)) {   # col-pool-families v4: a rate limit is its own class, with Retry-After (seconds) when GBIF sends it
+    ra <- suppressWarnings(as.numeric(httr2::resp_header(resp, "Retry-After", default = NA_character_)))
+    stop(structure(class = c("taxaid_gbif_http_429", "error", "condition"), list(
+      message = sprintf("GBIF occurrence search returned HTTP 429 (rate limited; Retry-After %s) (%s)", if (is.na(ra)) "not given" else ra, substr(url, 1L, 120L)),
+      call = NULL, retry_after = if (length(ra) == 1L && is.finite(ra)) ra else NA_real_)))
+  }
   if (st != 200L) stop(sprintf("GBIF occurrence search returned HTTP %d (%s)", st, substr(url, 1L, 120L)), call. = FALSE)
   httr2::resp_body_json(resp, simplifyVector = FALSE)   # httr2 is imported; jsonlite is only suggested
 }

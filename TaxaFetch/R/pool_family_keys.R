@@ -236,7 +236,9 @@ check_pool_family_coverage <- function(pool_keys, requested_keys, geometry = NUL
   gk <- as.character(pk$genus_key); fk <- as.character(pk$family_key)
   cov <- ifelse(is.na(gk), "unresolved", ifelse(!is.na(fk) & fk %in% req, "family_requested", ifelse(gk %in% req, "genus_requested", NA_character_)))
   n <- rep(NA_integer_, nrow(pk))
-  for (i in which(is.na(cov))) {
+  todo <- which(is.na(cov))   # fixed once: cov is filled inside the loop
+  for (j in seq_along(todo)) { i <- todo[j]
+    if (j > 1L) .pool_sleep(1)   # v4 pacing: >= 1 s between successive counts
     n[i] <- .pool_count(gk[i], pk$genus[i], taxonomy, geometry, NULL, "check_pool_family_coverage")
     cov[i] <- if (n[i] > 0L) "gap" else "none_in_geometry"
   }
@@ -263,13 +265,25 @@ check_pool_family_coverage <- function(pool_keys, requested_keys, geometry = NUL
   invisible(pk)
 }
 
+# All guard waits go through here (mockable: tests make no real waits).
+.pool_sleep <- function(s) Sys.sleep(s)
+
 # GBIF's count of present, georeferenced records of one taxon key in the session taxonomy, the geometry and the year range (the
 # download's own filters); limit 0. A missing or non-integer count stops: a guard never passes on a failed request.
 .pool_count <- function(key, genus, taxonomy, geometry, year_range, what) {
   url <- .gbif_query_url("https://api.gbif.org/v1/occurrence/search",
                          list(taxonKey = key, checklistKey = taxonomy, occurrenceStatus = "PRESENT", hasCoordinate = "true",
                               geometry = geometry, year = year_range, limit = "0"))
-  cnt <- .gbif_search_get(url)$count
+  waits <- c(5, 15, 45)
+  for (attempt in 1:4) {   # v4: an HTTP 429 is retried (Retry-After, else 5/15/45 s); a 4th failure stops; any other error is not retried
+    res <- tryCatch(.gbif_search_get(url), taxaid_gbif_http_429 = function(e) e)
+    if (!inherits(res, "taxaid_gbif_http_429")) break
+    if (attempt == 4L) stop(sprintf("%s: GBIF kept rate-limiting the count for genus %s (key %s) after 4 attempts: %s", what, genus, key, conditionMessage(res)), call. = FALSE)
+    w <- if (is.finite(res$retry_after %||% NA_real_)) res$retry_after else waits[attempt]
+    if (w > 120) { message(sprintf("%s: GBIF asked to wait %g s (Retry-After); capped at 120 s.", what, w)); w <- 120 }
+    .pool_sleep(w)
+  }
+  cnt <- res$count
   if (is.null(cnt) || length(cnt) != 1L || is.na(suppressWarnings(as.integer(cnt)))) {
     stop(sprintf("%s: GBIF returned no record count for genus %s (key %s).", what, genus, key), call. = FALSE)
   }
@@ -327,7 +341,9 @@ check_pool_genus_presence <- function(pool_keys, raw_occurrences, geometry = NUL
   n_raw <- ifelse(is.na(gk), NA_integer_, as.integer(tab[gk])); n_raw[!is.na(gk) & is.na(n_raw)] <- 0L
   pres <- ifelse(is.na(gk), "unresolved", ifelse(n_raw > 0L, "in_raw", NA_character_))
   n <- rep(NA_integer_, nrow(pk))
-  for (i in which(is.na(pres))) {
+  todo <- which(is.na(pres))   # fixed once: pres is filled inside the loop
+  for (j in seq_along(todo)) { i <- todo[j]
+    if (j > 1L) .pool_sleep(1)   # v4 pacing: >= 1 s between successive counts
     n[i] <- .pool_count(gk[i], pk$genus[i], taxonomy, geometry, year_range, "check_pool_genus_presence")
     pres[i] <- if (n[i] > 0L) "missing" else "none_in_geometry"
   }
