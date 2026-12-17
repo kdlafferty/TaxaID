@@ -9,7 +9,14 @@ pool_family_keys(genus_df, cache_dir = NULL)
 \arguments{
 \item{genus_df}{Data frame with a \code{genus} column; optional context columns
 \code{kingdom}, \code{phylum}, \code{class}, \code{order} (strongly recommended
-under the Catalogue of Life, which holds cross-phylum homonyms).}
+under the Catalogue of Life, which holds cross-phylum homonyms).
+An optional \code{species} column (one matched binomial per genus) is used only
+when the genus itself gets no genus-rank match: the binomial is matched in the
+session taxonomy with the same context and, when that match is EXACT and resolves
+to a SPECIES, the GENUS and FAMILY entries of its classification are taken --
+status \code{"ok_via_species"}, or \code{"ok_via_species_genus_changed"} when the
+taxonomy files the species under another genus (a rename; the new genus's key is
+returned). Both are reported in a message. Otherwise \code{"species_unresolved"}.}
 
 \item{cache_dir}{Optional directory; each answered genus is cached there (keyed by
 the taxonomy, the genus and its context), so a rerun asks GBIF only for new genera.}
@@ -17,7 +24,9 @@ the taxonomy, the genus and its context), so a rerun asks GBIF only for new gene
 \value{
 \code{genus_df} (as a data frame) with columns \code{genus_key},
 \code{family}, \code{family_key} (character) and \code{pool_family_status}
-(\code{"ok"}, \code{"no_match"}, \code{"higher_rank"} or \code{"no_family"}) appended.
+(\code{"ok"}, \code{"ok_via_species"}, \code{"ok_via_species_genus_changed"},
+\code{"no_match"}, \code{"higher_rank"}, \code{"no_family"} or
+\code{"species_unresolved"}) appended.
 }
 \description{
 For each genus, asks GBIF's name match for the genus in the session taxonomy
