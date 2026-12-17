@@ -125,7 +125,7 @@ plan_gbif_fetch <- function(keys,
   sp <- tapply(sp, names(sp), sum)
   n_species <- length(sp)
   known <- character(0)
-  path <- if (is.null(cache_dir)) NULL else file.path(cache_dir, "gbif_species_classification.rds")
+  path <- .gbif_species_classification_path(cache_dir, taxonomy) # per taxonomy (S6b 6.1)
   if (!is.null(path) && file.exists(path)) {
     known <- tryCatch(readRDS(path)$speciesKey, error = function(e) character(0))
   }

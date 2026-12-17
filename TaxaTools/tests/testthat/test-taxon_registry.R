@@ -1259,10 +1259,11 @@ test_that("GUARD: only ONE of the ids in use, another kingdom, or GENUS rank: ne
 test_that("pool_keys under a non-GBIF key authority stop: a GBIF species key is not an id of that authority", {
   .mock_gnv_reg()
   pk <- data.frame(verbatim_name = "Hypsurus caryi", species_key = 9999001L)
-  for (kb in c(9L, 1L)) {
-    expect_error(build_taxon_registry(.names("Hypsurus caryi", "pool"), run_id = "g2", key_backbone_id = kb, lookup = .real_lookup,
-                                      pool_keys = pk), "pool_keys.*key_backbone_id")
-  }
+  expect_error(build_taxon_registry(.names("Hypsurus caryi", "pool"), run_id = "g2", key_backbone_id = 9L, lookup = .real_lookup,
+                                    pool_keys = pk), "pool_keys.*key_backbone_id")
+  # S6b 6.4: id 1 (COL) is a GBIF checklist; under the Backbone session it is refused by the taxonomy check instead
+  expect_error(build_taxon_registry(.names("Hypsurus caryi", "pool"), run_id = "g2", key_backbone_id = 1L, lookup = .real_lookup,
+                                    pool_keys = pk), class = "taxaid_gbif_key_wrong_taxonomy")
   # GBIF, and no pool keys under any authority: unchanged
   expect_s3_class(build_taxon_registry(.names("Hypsurus caryi", "pool"), run_id = "g2", lookup = .real_lookup, pool_keys = pk), "taxon_registry")
   expect_s3_class(build_taxon_registry(.names("Hypsurus caryi", "pool"), run_id = "g2", key_backbone_id = 9L, lookup = .real_lookup),

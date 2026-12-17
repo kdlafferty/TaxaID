@@ -216,7 +216,7 @@ fetch_gbif_occurrence_counts <- function(keys,
 
   n_lookups <- 0L
   if (resolve_names) {
-    cls <- .gbif_species_classification(unique(out$speciesKey), cache_dir, max_active, base_url)
+    cls <- .gbif_species_classification(unique(out$speciesKey), cache_dir, max_active, base_url, taxonomy)
     n_lookups <- attr(cls, "n_fetched")
     out <- merge(cls, out, by = "speciesKey", all.y = TRUE, sort = FALSE)
   }
@@ -262,20 +262,40 @@ fetch_gbif_occurrence_counts <- function(keys,
   })
 }
 
+#' The species-classification cache file of a taxonomy (S6b 6.1): the Backbone keeps its old name; COL has its own file
+#' @noRd
+.gbif_species_classification_path <- function(cache_dir, taxonomy) {
+  if (is.null(cache_dir)) return(NULL)
+  file.path(cache_dir, if (identical(taxonomy, TaxaTools::taxaid_gbif_taxonomy("backbone"))) "gbif_species_classification.rds"
+                       else "gbif_species_classification_col.rds")
+}
+
 #' Name + classification for GBIF species keys, cached per key
 #'
-#' One accumulating cache file: a key once resolved is never re-requested.
-#' Backbone reclassification is rare; clear the file to refresh.
+#' One accumulating cache file per taxonomy: a key once resolved is never re-requested.
+#' Backbone reclassification is rare; clear the file to refresh. Under the Catalogue of Life the keys are COL ids, which
+#' GBIF's /species/{key} cannot resolve (Backbone keys only): they are read from ChecklistBank (S6b 6.1). The file records
+#' its key provenance; a record from another COL release is reused with a warning (a snapshot, 4a).
 #' @noRd
-.gbif_species_classification <- function(species_keys, cache_dir, max_active, base_url) {
+.gbif_species_classification <- function(species_keys, cache_dir, max_active, base_url, taxonomy = TaxaTools::taxaid_gbif_taxonomy()) {
   cols <- c("speciesKey", "taxon_name", "kingdom", "phylum", "class", "order", "family", "genus")
-  path <- if (is.null(cache_dir)) NULL else file.path(cache_dir, "gbif_species_classification.rds")
+  path <- .gbif_species_classification_path(cache_dir, taxonomy)
   known <- if (!is.null(path) && file.exists(path)) {
     tryCatch(readRDS(path), error = function(e) NULL)
   }
+  if (!is.null(known) && !TaxaTools::taxaid_check_key_provenance(attr(known, "key_provenance"), "species classification cache", "snapshot", taxonomy)) {
+    known <- NULL
+  }
   if (is.null(known)) known <- as.data.frame(stats::setNames(replicate(length(cols), character(0), simplify = FALSE), cols))
   need <- setdiff(as.character(species_keys), known$speciesKey)
-  if (length(need)) {
+  if (length(need) && !identical(taxonomy, TaxaTools::taxaid_gbif_taxonomy("backbone"))) {
+    cc <- TaxaTools::taxaid_col_classification(need)
+    new <- data.frame(speciesKey = need, cc[, c("taxon_name", cols[3:8])], stringsAsFactors = FALSE)
+    new <- new[!new$speciesKey %in% attr(cc, "failed_ids"), , drop = FALSE] # a failed id is not cached: it is asked again next time
+    known <- rbind(known[, cols, drop = FALSE], new)
+    attr(known, "key_provenance") <- TaxaTools::taxaid_key_provenance(taxonomy)
+    if (!is.null(path)) saveRDS(known, path)
+  } else if (length(need)) {
     js <- .gbif_get_json_parallel(paste0(base_url, "/species/", need), max(max_active, 8L))
     g <- function(x, f) if (is.null(x[[f]])) NA_character_ else as.character(x[[f]])
     new <- data.frame(
@@ -290,6 +310,7 @@ fetch_gbif_occurrence_counts <- function(keys,
       stringsAsFactors = FALSE
     )
     known <- rbind(known, new)
+    attr(known, "key_provenance") <- TaxaTools::taxaid_key_provenance(taxonomy)
     if (!is.null(path)) saveRDS(known, path)
   }
   out <- known[match(as.character(species_keys), known$speciesKey), cols]

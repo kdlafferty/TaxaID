@@ -1,0 +1,358 @@
+{
+ "release": "316165",
+ "animalia_id": "N",
+ "total": 39,
+ "phyla": [
+  {
+   "id": "622BD",
+   "name": "Acanthocephala",
+   "rank": "phylum",
+   "status": "accepted",
+   "kingdom": "Animalia",
+   "phylum": "Acanthocephala",
+   "class": null
+  },
+  {
+   "id": "NN",
+   "name": "Annelida",
+   "rank": "phylum",
+   "status": "accepted",
+   "kingdom": "Animalia",
+   "phylum": "Annelida",
+   "class": null
+  },
+  {
+   "id": "RT",
+   "name": "Arthropoda",
+   "rank": "phylum",
+   "status": "accepted",
+   "kingdom": "Animalia",
+   "phylum": "Arthropoda",
+   "class": null
+  },
+  {
+   "id": "B8V3K",
+   "name": "Brachiopoda",
+   "rank": "phylum",
+   "status": "accepted",
+   "kingdom": "Animalia",
+   "phylum": "Brachiopoda",
+   "class": null
+  },
+  {
+   "id": "622CG",
+   "name": "Bryozoa",
+   "rank": "phylum",
+   "status": "accepted",
+   "kingdom": "Animalia",
+   "phylum": "Bryozoa",
+   "class": null
+  },
+  {
+   "id": "36",
+   "name": "Chaetognatha",
+   "rank": "phylum",
+   "status": "accepted",
+   "kingdom": "Animalia",
+   "phylum": "Chaetognatha",
+   "class": null
+  },
+  {
+   "id": "CH2",
+   "name": "Chordata",
+   "rank": "phylum",
+   "status": "accepted",
+   "kingdom": "Animalia",
+   "phylum": "Chordata",
+   "class": null
+  },
+  {
+   "id": "CN2",
+   "name": "Cnidaria",
+   "rank": "phylum",
+   "status": "accepted",
+   "kingdom": "Animalia",
+   "phylum": "Cnidaria",
+   "class": null
+  },
+  {
+   "id": "B8V3L",
+   "name": "Ctenophora",
+   "rank": "phylum",
+   "status": "accepted",
+   "kingdom": "Animalia",
+   "phylum": "Ctenophora",
+   "class": null
+  },
+  {
+   "id": "622CL",
+   "name": "Cycliophora",
+   "rank": "phylum",
+   "status": "accepted",
+   "kingdom": "Animalia",
+   "phylum": "Cycliophora",
+   "class": null
+  },
+  {
+   "id": "3Z",
+   "name": "Dicyemida",
+   "rank": "phylum",
+   "status": "accepted",
+   "kingdom": "Animalia",
+   "phylum": "Dicyemida",
+   "class": null
+  },
+  {
+   "id": "CHN",
+   "name": "Echinodermata",
+   "rank": "phylum",
+   "status": "accepted",
+   "kingdom": "Animalia",
+   "phylum": "Echinodermata",
+   "class": null
+  },
+  {
+   "id": "BDTX4",
+   "name": "Entoprocta",
+   "rank": "phylum",
+   "status": "accepted",
+   "kingdom": "Animalia",
+   "phylum": "Entoprocta",
+   "class": null
+  },
+  {
+   "id": "B8V3M",
+   "name": "Gastrotricha",
+   "rank": "phylum",
+   "status": "accepted",
+   "kingdom": "Animalia",
+   "phylum": "Gastrotricha",
+   "class": null
+  },
+  {
+   "id": "B8VF3",
+   "name": "Gnathostomulida",
+   "rank": "phylum",
+   "status": "accepted",
+   "kingdom": "Animalia",
+   "phylum": "Gnathostomulida",
+   "class": null
+  },
+  {
+   "id": "4R",
+   "name": "Hemichordata",
+   "rank": "phylum",
+   "status": "accepted",
+   "kingdom": "Animalia",
+   "phylum": "Hemichordata",
+   "class": null
+  },
+  {
+   "id": "B8VF5",
+   "name": "Kinorhyncha",
+   "rank": "phylum",
+   "status": "accepted",
+   "kingdom": "Animalia",
+   "phylum": "Kinorhyncha",
+   "class": null
+  },
+  {
+   "id": "B8VF6",
+   "name": "Loricifera",
+   "rank": "phylum",
+   "status": "accepted",
+   "kingdom": "Animalia",
+   "phylum": "Loricifera",
+   "class": null
+  },
+  {
+   "id": "54",
+   "name": "Micrognathozoa",
+   "rank": "phylum",
+   "status": "accepted",
+   "kingdom": "Animalia",
+   "phylum": "Micrognathozoa",
+   "class": null
+  },
+  {
+   "id": "M2L",
+   "name": "Mollusca",
+   "rank": "phylum",
+   "status": "accepted",
+   "kingdom": "Animalia",
+   "phylum": "Mollusca",
+   "class": null
+  },
+  {
+   "id": "NM",
+   "name": "Nematoda",
+   "rank": "phylum",
+   "status": "accepted",
+   "kingdom": "Animalia",
+   "phylum": "Nematoda",
+   "class": null
+  },
+  {
+   "id": "5B",
+   "name": "Nematomorpha",
+   "rank": "phylum",
+   "status": "accepted",
+   "kingdom": "Animalia",
+   "phylum": "Nematomorpha",
+   "class": null
+  },
+  {
+   "id": "5C",
+   "name": "Nemertea",
+   "rank": "phylum",
+   "status": "accepted",
+   "kingdom": "Animalia",
+   "phylum": "Nemertea",
+   "class": null
+  },
+  {
+   "id": "BV844",
+   "name": "Onychophora",
+   "rank": "phylum",
+   "status": "accepted",
+   "kingdom": "Animalia",
+   "phylum": "Onychophora",
+   "class": null
+  },
+  {
+   "id": "CVJLH",
+   "name": "Orthonectida",
+   "rank": "phylum",
+   "status": "accepted",
+   "kingdom": "Animalia",
+   "phylum": "Orthonectida",
+   "class": null
+  },
+  {
+   "id": "5P",
+   "name": "Phoronida",
+   "rank": "phylum",
+   "status": "accepted",
+   "kingdom": "Animalia",
+   "phylum": "Phoronida",
+   "class": null
+  },
+  {
+   "id": "B8V3N",
+   "name": "Placozoa",
+   "rank": "phylum",
+   "status": "accepted",
+   "kingdom": "Animalia",
+   "phylum": "Placozoa",
+   "class": null
+  },
+  {
+   "id": "7NF2H",
+   "name": "Platyhelminthes",
+   "rank": "phylum",
+   "status": "accepted",
+   "kingdom": "Animalia",
+   "phylum": "Platyhelminthes",
+   "class": null
+  },
+  {
+   "id": "B8TXQ",
+   "name": "Porifera",
+   "rank": "phylum",
+   "status": "accepted",
+   "kingdom": "Animalia",
+   "phylum": "Porifera",
+   "class": null
+  },
+  {
+   "id": "B8VF9",
+   "name": "Priapulida",
+   "rank": "phylum",
+   "status": "accepted",
+   "kingdom": "Animalia",
+   "phylum": "Priapulida",
+   "class": null
+  },
+  {
+   "id": "5Y",
+   "name": "Rotifera",
+   "rank": "phylum",
+   "status": "accepted",
+   "kingdom": "Animalia",
+   "phylum": "Rotifera",
+   "class": null
+  },
+  {
+   "id": "63",
+   "name": "Sipuncula",
+   "rank": "phylum",
+   "status": "accepted",
+   "kingdom": "Animalia",
+   "phylum": "Sipuncula",
+   "class": null
+  },
+  {
+   "id": "L2QNW",
+   "name": "Tardigrada",
+   "rank": "phylum",
+   "status": "accepted",
+   "kingdom": "Animalia",
+   "phylum": "Tardigrada",
+   "class": null
+  },
+  {
+   "id": "7NF2K",
+   "name": "Xenacoelomorpha",
+   "rank": "phylum",
+   "status": "accepted",
+   "kingdom": "Animalia",
+   "phylum": "Xenacoelomorpha",
+   "class": null
+  },
+  {
+   "id": "CB6XB",
+   "name": "Kamptozoa",
+   "rank": "phylum",
+   "status": "ambiguous synonym",
+   "kingdom": "Animalia",
+   "phylum": "Cycliophora",
+   "class": null
+  },
+  {
+   "id": "4T",
+   "name": "Kamptozoa",
+   "rank": "phylum",
+   "status": "ambiguous synonym",
+   "kingdom": "Animalia",
+   "phylum": "Entoprocta",
+   "class": null
+  },
+  {
+   "id": "BMH72",
+   "name": "Onychophora",
+   "rank": "phylum",
+   "status": "synonym",
+   "kingdom": "Animalia",
+   "phylum": "Onychophora",
+   "class": null
+  },
+  {
+   "id": "64",
+   "name": "Sipunculoidea",
+   "rank": "phylum",
+   "status": "synonym",
+   "kingdom": "Animalia",
+   "phylum": "Sipuncula",
+   "class": null
+  },
+  {
+   "id": "66",
+   "name": "Stomochordata",
+   "rank": "phylum",
+   "status": "synonym",
+   "kingdom": "Animalia",
+   "phylum": "Hemichordata",
+   "class": null
+  }
+ ]
+}

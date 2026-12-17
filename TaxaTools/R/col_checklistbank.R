@@ -297,3 +297,61 @@ taxaid_col_search <- function(q, rank = NULL, limit = 20L) {
 taxaid_col_release <- function() {
   .col_release()[c("key", "alias", "version", "doi")]
 }
+
+#' Catalogue of Life classification of taxon ids
+#'
+#' For each Catalogue of Life id, its own name and rank and its kingdom,
+#' phylum, class, order, family and genus, read from ChecklistBank in the
+#' release GBIF serves. Used where GBIF's species API cannot answer: it
+#' resolves only GBIF Backbone keys.
+#'
+#' @param ids Character Catalogue of Life ids (e.g. occurrence-count facet keys
+#'   under the Catalogue of Life). `NA` gives an `NA` row.
+#' @param dataset_key The ChecklistBank release; defaults to the one GBIF serves
+#'   ([taxaid_col_release()]).
+#' @return A data frame with one row per id, in order: `id`, `taxon_name`,
+#'   `rank` (upper case), `kingdom`, `phylum`, `class`, `order`, `family`,
+#'   `genus`. Ranks the Catalogue of Life inserts between these (gigaclass,
+#'   superclass, suborder, ...) are not returned. An id whose request fails
+#'   (for example a COL synonym id, which `/taxon/{id}` does not serve) gives a
+#'   row of `NA`; all such ids are named in ONE warning (class
+#'   `taxaid_col_classification_failed`) and listed in `attr(, "failed_ids")`.
+#' @details Two requests per distinct id (`/taxon/{id}` and its
+#'   `/classification`, which lists ancestors only). Network: api.checklistbank.org
+#'   (public, no key).
+#' @section Disclaimer:
+#' Any use of trade, firm, or product names is for descriptive purposes only
+#' and does not imply endorsement by the U.S. Government. The Catalogue of Life
+#' and ChecklistBank are named as data sources.
+#' @export
+taxaid_col_classification <- function(ids, dataset_key = .col_release()$key) {
+  ranks <- c("kingdom", "phylum", "class", "order", "family", "genus")
+  ids <- as.character(ids)
+  one <- function(id) {
+    tx <- .col_get_json(sprintf("%s/dataset/%s/taxon/%s", .CLB_BASE, dataset_key, utils::URLencode(id, reserved = TRUE)))
+    cl <- .col_get_json(sprintf("%s/dataset/%s/taxon/%s/classification", .CLB_BASE, dataset_key, utils::URLencode(id, reserved = TRUE)))
+    own_rank <- tolower(as.character(tx$name$rank %||% NA))
+    own_name <- as.character(tx$name$scientificName %||% NA)
+    lin <- vapply(ranks, function(r) {
+      if (identical(own_rank, r)) return(own_name) # classification excludes the taxon itself
+      z <- Filter(function(x) identical(tolower(x$rank %||% ""), r), cl %||% list())
+      if (length(z)) as.character(z[[1]]$name) else NA_character_
+    }, character(1))
+    c(taxon_name = own_name, rank = toupper(own_rank), lin)
+  }
+  u <- unique(ids[!is.na(ids)])
+  na_row <- stats::setNames(rep(NA_character_, 2L + length(ranks)), c("taxon_name", "rank", ranks))
+  failed <- character(0)
+  rows <- lapply(u, function(id) tryCatch(one(id), taxaid_col_api_error = function(e) { failed <<- c(failed, id); na_row }))
+  names(rows) <- u
+  if (length(failed)) {
+    warning(structure(class = c("taxaid_col_classification_failed", "warning", "condition"), list(
+      message = sprintf("taxaid_col_classification: %d id(s) could not be read from ChecklistBank and are NA (e.g. %s).",
+                        length(failed), paste(utils::head(failed, 5L), collapse = ", ")), call = NULL)))
+  }
+  m <- do.call(rbind, lapply(ids, function(id) if (is.na(id)) na_row else rows[[id]]))
+  if (is.null(m)) m <- matrix(character(0), 0L, 2L + length(ranks), dimnames = list(NULL, names(na_row)))
+  out <- data.frame(id = ids, m, stringsAsFactors = FALSE, row.names = NULL)
+  attr(out, "failed_ids") <- failed
+  out
+}

@@ -1,0 +1,2143 @@
+{
+ "offset": 0,
+ "limit": 1000,
+ "total": 19,
+ "result": [
+  {
+   "id": "PH",
+   "classification": [
+    {
+     "id": "CS5HF",
+     "name": "Eukaryota",
+     "authorship": "(Chatton, 1925) Whittaker & Margulis, 1978",
+     "rank": "domain",
+     "status": "accepted",
+     "label": "Eukaryota (Chatton, 1925) Whittaker & Margulis, 1978",
+     "labelHtml": "Eukaryota (Chatton, 1925) Whittaker &amp; Margulis, 1978"
+    },
+    {
+     "id": "N",
+     "name": "Animalia",
+     "rank": "kingdom",
+     "status": "accepted",
+     "label": "Animalia",
+     "labelHtml": "Animalia"
+    },
+    {
+     "id": "CH2",
+     "name": "Chordata",
+     "rank": "phylum",
+     "status": "accepted",
+     "label": "Chordata",
+     "labelHtml": "Chordata"
+    },
+    {
+     "id": "8V4V3",
+     "name": "Vertebrata",
+     "rank": "subphylum",
+     "status": "accepted",
+     "label": "Vertebrata",
+     "labelHtml": "Vertebrata"
+    },
+    {
+     "id": "8V4V5",
+     "name": "Gnathostomata",
+     "rank": "infraphylum",
+     "status": "accepted",
+     "label": "Gnathostomata",
+     "labelHtml": "Gnathostomata"
+    },
+    {
+     "id": "8VVWB",
+     "name": "Osteichthyes",
+     "rank": "parvphylum",
+     "status": "accepted",
+     "label": "Osteichthyes",
+     "labelHtml": "Osteichthyes"
+    },
+    {
+     "id": "9CK8W",
+     "name": "Tetrapoda",
+     "rank": "megaclass",
+     "status": "accepted",
+     "label": "Tetrapoda",
+     "labelHtml": "Tetrapoda"
+    },
+    {
+     "id": "PH",
+     "name": "Amphibia",
+     "rank": "class",
+     "code": "zoological",
+     "status": "accepted",
+     "label": "Amphibia",
+     "labelHtml": "Amphibia"
+    }
+   ],
+   "usage": {
+    "created": "2026-08-04T06:27:18.72021",
+    "modified": "2026-08-04T06:27:18.72021",
+    "datasetKey": 316165,
+    "id": "PH",
+    "sectorKey": 1506,
+    "verbatimSourceKey": 345506566,
+    "name": {
+     "created": "2026-08-04T06:27:18.72021",
+     "modified": "2026-08-04T06:27:18.72021",
+     "datasetKey": 316165,
+     "id": "oOQUzQX78O9DB_DvVrehf1",
+     "sectorKey": 1506,
+     "verbatimSourceKey": 345506566,
+     "namesIndexId": 476608,
+     "scientificName": "Amphibia",
+     "rank": "class",
+     "uninomial": "Amphibia",
+     "code": "zoological",
+     "nomStatus": "acceptable",
+     "origin": "source",
+     "type": "scientific",
+     "link": "https://www.itis.gov/servlet/SingleRpt/SingleRpt?search_topic=TSN&search_value=173420",
+     "remarks": "http://purl.obolibrary.org/obo/NOMEN_0000224",
+     "parsed": true,
+     "notho": []
+    },
+    "status": "accepted",
+    "origin": "source",
+    "parentId": "9CK8W",
+    "link": "https://www.itis.gov/servlet/SingleRpt/SingleRpt?search_topic=TSN&search_value=173420",
+    "referenceIds": [
+     "521a20af-c514-4434-9d97-7f8b9151cb25",
+     "1710e2bf-f40e-4a34-8fbc-f95cf93b2422"
+    ],
+    "extinct": false,
+    "label": "Amphibia",
+    "labelHtml": "Amphibia",
+    "merged": false
+   },
+   "sectorDatasetKey": 2144,
+   "sectorPublisherKey": "bc092ff0-02e4-11dc-991f-b8a03c50a862",
+   "group": "chordates",
+   "vernacularNames": [
+    {
+     "name": "amphibiens",
+     "language": "fra"
+    },
+    {
+     "name": "anf\u00edbio",
+     "language": "por"
+    },
+    {
+     "name": "Amphibians",
+     "language": "eng"
+    }
+   ]
+  },
+  {
+   "id": "622C5",
+   "classification": [
+    {
+     "id": "CS5HF",
+     "name": "Eukaryota",
+     "authorship": "(Chatton, 1925) Whittaker & Margulis, 1978",
+     "rank": "domain",
+     "status": "accepted",
+     "label": "Eukaryota (Chatton, 1925) Whittaker & Margulis, 1978",
+     "labelHtml": "Eukaryota (Chatton, 1925) Whittaker &amp; Margulis, 1978"
+    },
+    {
+     "id": "N",
+     "name": "Animalia",
+     "rank": "kingdom",
+     "status": "accepted",
+     "label": "Animalia",
+     "labelHtml": "Animalia"
+    },
+    {
+     "id": "CH2",
+     "name": "Chordata",
+     "rank": "phylum",
+     "status": "accepted",
+     "label": "Chordata",
+     "labelHtml": "Chordata"
+    },
+    {
+     "id": "7NF2Z",
+     "name": "Tunicata",
+     "rank": "subphylum",
+     "status": "accepted",
+     "label": "Tunicata",
+     "labelHtml": "Tunicata"
+    },
+    {
+     "id": "622C5",
+     "name": "Appendicularia",
+     "rank": "class",
+     "code": "zoological",
+     "status": "accepted",
+     "label": "Appendicularia",
+     "labelHtml": "Appendicularia"
+    }
+   ],
+   "usage": {
+    "created": "2026-08-03T16:48:43.207549",
+    "modified": "2026-08-03T16:48:43.207549",
+    "datasetKey": 316165,
+    "id": "622C5",
+    "sectorKey": 1503,
+    "verbatimSourceKey": 340106147,
+    "name": {
+     "created": "2026-08-03T16:48:43.207549",
+     "modified": "2026-08-03T16:48:43.207549",
+     "datasetKey": 316165,
+     "id": "PzfTZ7VDwcQm9hPiuRQJ_",
+     "sectorKey": 1503,
+     "verbatimSourceKey": 340106147,
+     "namesIndexId": 740856,
+     "scientificName": "Appendicularia",
+     "rank": "class",
+     "uninomial": "Appendicularia",
+     "code": "zoological",
+     "nomStatus": "established",
+     "origin": "source",
+     "type": "scientific",
+     "link": "https://www.marinespecies.org/aphia.php?p=taxdetails&id=146421",
+     "parsed": true,
+     "notho": []
+    },
+    "status": "accepted",
+    "origin": "source",
+    "parentId": "7NF2Z",
+    "link": "https://www.marinespecies.org/aphia.php?p=taxdetails&id=146421",
+    "environments": [
+     "brackish",
+     "marine"
+    ],
+    "label": "Appendicularia",
+    "labelHtml": "Appendicularia",
+    "merged": false
+   },
+   "sectorDatasetKey": 1178,
+   "group": "chordates"
+  },
+  {
+   "id": "B8V3P",
+   "classification": [
+    {
+     "id": "CS5HF",
+     "name": "Eukaryota",
+     "authorship": "(Chatton, 1925) Whittaker & Margulis, 1978",
+     "rank": "domain",
+     "status": "accepted",
+     "label": "Eukaryota (Chatton, 1925) Whittaker & Margulis, 1978",
+     "labelHtml": "Eukaryota (Chatton, 1925) Whittaker &amp; Margulis, 1978"
+    },
+    {
+     "id": "N",
+     "name": "Animalia",
+     "rank": "kingdom",
+     "status": "accepted",
+     "label": "Animalia",
+     "labelHtml": "Animalia"
+    },
+    {
+     "id": "CH2",
+     "name": "Chordata",
+     "rank": "phylum",
+     "status": "accepted",
+     "label": "Chordata",
+     "labelHtml": "Chordata"
+    },
+    {
+     "id": "7NF2Z",
+     "name": "Tunicata",
+     "rank": "subphylum",
+     "status": "accepted",
+     "label": "Tunicata",
+     "labelHtml": "Tunicata"
+    },
+    {
+     "id": "B8V3P",
+     "name": "Ascidiacea",
+     "authorship": "Blainville, 1824",
+     "rank": "class",
+     "code": "zoological",
+     "status": "accepted",
+     "label": "Ascidiacea Blainville, 1824",
+     "labelHtml": "Ascidiacea Blainville, 1824"
+    }
+   ],
+   "usage": {
+    "created": "2026-08-11T17:39:41.326741",
+    "modified": "2026-08-11T17:39:41.326741",
+    "datasetKey": 316165,
+    "id": "B8V3P",
+    "sectorKey": 1504,
+    "verbatimSourceKey": 351031426,
+    "name": {
+     "created": "2026-08-11T17:39:41.326741",
+     "modified": "2026-08-11T17:39:41.326741",
+     "datasetKey": 316165,
+     "id": "mK3_2SaXIpO96CnJYdf9O",
+     "sectorKey": 1504,
+     "verbatimSourceKey": 351031426,
+     "namesIndexId": 821000,
+     "scientificName": "Ascidiacea",
+     "authorship": "Blainville, 1824",
+     "rank": "class",
+     "uninomial": "Ascidiacea",
+     "combinationAuthorship": {
+      "authors": [
+       "Blainville"
+      ],
+      "year": "1824"
+     },
+     "code": "zoological",
+     "nomStatus": "established",
+     "publishedInId": "83a2822f-75f4-4cd8-a496-37e527813a5c",
+     "origin": "source",
+     "type": "scientific",
+     "link": "https://www.marinespecies.org/ascidiacea/aphia.php?p=taxdetails&id=1839",
+     "parsed": true,
+     "notho": []
+    },
+    "status": "accepted",
+    "origin": "source",
+    "parentId": "7NF2Z",
+    "link": "https://www.marinespecies.org/ascidiacea/aphia.php?p=taxdetails&id=1839",
+    "referenceIds": [
+     "83a2822f-75f4-4cd8-a496-37e527813a5c"
+    ],
+    "environments": [
+     "freshwater",
+     "marine"
+    ],
+    "label": "Ascidiacea Blainville, 1824",
+    "labelHtml": "Ascidiacea Blainville, 1824",
+    "merged": false
+   },
+   "sectorDatasetKey": 1186,
+   "group": "chordates"
+  },
+  {
+   "id": "V2",
+   "classification": [
+    {
+     "id": "CS5HF",
+     "name": "Eukaryota",
+     "authorship": "(Chatton, 1925) Whittaker & Margulis, 1978",
+     "rank": "domain",
+     "status": "accepted",
+     "label": "Eukaryota (Chatton, 1925) Whittaker & Margulis, 1978",
+     "labelHtml": "Eukaryota (Chatton, 1925) Whittaker &amp; Margulis, 1978"
+    },
+    {
+     "id": "N",
+     "name": "Animalia",
+     "rank": "kingdom",
+     "status": "accepted",
+     "label": "Animalia",
+     "labelHtml": "Animalia"
+    },
+    {
+     "id": "CH2",
+     "name": "Chordata",
+     "rank": "phylum",
+     "status": "accepted",
+     "label": "Chordata",
+     "labelHtml": "Chordata"
+    },
+    {
+     "id": "8V4V3",
+     "name": "Vertebrata",
+     "rank": "subphylum",
+     "status": "accepted",
+     "label": "Vertebrata",
+     "labelHtml": "Vertebrata"
+    },
+    {
+     "id": "8V4V5",
+     "name": "Gnathostomata",
+     "rank": "infraphylum",
+     "status": "accepted",
+     "label": "Gnathostomata",
+     "labelHtml": "Gnathostomata"
+    },
+    {
+     "id": "8VVWB",
+     "name": "Osteichthyes",
+     "rank": "parvphylum",
+     "status": "accepted",
+     "label": "Osteichthyes",
+     "labelHtml": "Osteichthyes"
+    },
+    {
+     "id": "9CK8W",
+     "name": "Tetrapoda",
+     "rank": "megaclass",
+     "status": "accepted",
+     "label": "Tetrapoda",
+     "labelHtml": "Tetrapoda"
+    },
+    {
+     "id": "V2",
+     "name": "Aves",
+     "rank": "class",
+     "code": "zoological",
+     "status": "accepted",
+     "label": "Aves",
+     "labelHtml": "Aves"
+    }
+   ],
+   "usage": {
+    "created": "2026-08-04T07:18:07.041382",
+    "modified": "2026-08-04T07:18:07.041382",
+    "datasetKey": 316165,
+    "id": "V2",
+    "sectorKey": 1507,
+    "verbatimSourceKey": 346016919,
+    "name": {
+     "created": "2026-08-04T07:18:07.041382",
+     "modified": "2026-08-04T07:18:07.041382",
+     "datasetKey": 316165,
+     "id": "ZpW-mkmhG_ALE8lTEsQLc2",
+     "sectorKey": 1507,
+     "verbatimSourceKey": 346016919,
+     "namesIndexId": 9872,
+     "scientificName": "Aves",
+     "rank": "class",
+     "uninomial": "Aves",
+     "code": "zoological",
+     "nomStatus": "acceptable",
+     "origin": "source",
+     "type": "scientific",
+     "link": "https://www.itis.gov/servlet/SingleRpt/SingleRpt?search_topic=TSN&search_value=174371",
+     "remarks": "http://purl.obolibrary.org/obo/NOMEN_0000224",
+     "parsed": true,
+     "notho": []
+    },
+    "status": "accepted",
+    "origin": "source",
+    "parentId": "9CK8W",
+    "link": "https://www.itis.gov/servlet/SingleRpt/SingleRpt?search_topic=TSN&search_value=174371",
+    "referenceIds": [
+     "551632cd-e8fa-4afb-b365-8c2fc4b24e40"
+    ],
+    "extinct": false,
+    "label": "Aves",
+    "labelHtml": "Aves",
+    "merged": false
+   },
+   "sectorDatasetKey": 2144,
+   "sectorPublisherKey": "bc092ff0-02e4-11dc-991f-b8a03c50a862",
+   "group": "chordates",
+   "vernacularNames": [
+    {
+     "name": "oiseaux",
+     "language": "fra"
+    },
+    {
+     "name": "Birds",
+     "language": "eng"
+    }
+   ]
+  },
+  {
+   "id": "8W",
+   "classification": [
+    {
+     "id": "CS5HF",
+     "name": "Eukaryota",
+     "authorship": "(Chatton, 1925) Whittaker & Margulis, 1978",
+     "rank": "domain",
+     "status": "accepted",
+     "label": "Eukaryota (Chatton, 1925) Whittaker & Margulis, 1978",
+     "labelHtml": "Eukaryota (Chatton, 1925) Whittaker &amp; Margulis, 1978"
+    },
+    {
+     "id": "N",
+     "name": "Animalia",
+     "rank": "kingdom",
+     "status": "accepted",
+     "label": "Animalia",
+     "labelHtml": "Animalia"
+    },
+    {
+     "id": "CH2",
+     "name": "Chordata",
+     "rank": "phylum",
+     "status": "accepted",
+     "label": "Chordata",
+     "labelHtml": "Chordata"
+    },
+    {
+     "id": "8V4V3",
+     "name": "Vertebrata",
+     "rank": "subphylum",
+     "status": "accepted",
+     "label": "Vertebrata",
+     "labelHtml": "Vertebrata"
+    },
+    {
+     "id": "KTXJW",
+     "name": "Agnatha",
+     "authorship": "Cope, 1889",
+     "rank": "infraphylum",
+     "code": "zoological",
+     "status": "accepted",
+     "label": "Agnatha Cope, 1889",
+     "labelHtml": "Agnatha Cope, 1889"
+    },
+    {
+     "id": "KVLBR",
+     "name": "Osteostracomorphi",
+     "rank": "superclass",
+     "code": "zoological",
+     "status": "accepted",
+     "label": "Osteostracomorphi",
+     "labelHtml": "Osteostracomorphi"
+    },
+    {
+     "id": "8W",
+     "name": "Cephalaspidomorphi",
+     "rank": "class",
+     "code": "zoological",
+     "status": "accepted",
+     "label": "Cephalaspidomorphi",
+     "labelHtml": "Cephalaspidomorphi"
+    }
+   ],
+   "usage": {
+    "created": "2026-08-11T17:26:52.571022",
+    "modified": "2026-08-11T17:26:52.571022",
+    "datasetKey": 316165,
+    "id": "8W",
+    "sectorKey": 60425,
+    "verbatimSourceKey": 350891850,
+    "name": {
+     "created": "2026-08-11T17:26:52.571022",
+     "modified": "2026-08-11T17:26:52.571022",
+     "datasetKey": 316165,
+     "id": "K4poRYEdgVON3GaqsyQ5L2",
+     "sectorKey": 60425,
+     "verbatimSourceKey": 350891850,
+     "namesIndexId": 1713208,
+     "scientificName": "Cephalaspidomorphi",
+     "rank": "class",
+     "uninomial": "Cephalaspidomorphi",
+     "code": "zoological",
+     "nomStatus": "established",
+     "origin": "source",
+     "type": "scientific",
+     "link": "https://www.marinespecies.org/aphia.php?p=taxdetails&id=10190",
+     "parsed": true,
+     "notho": []
+    },
+    "status": "accepted",
+    "origin": "source",
+    "parentId": "KVLBR",
+    "link": "https://www.marinespecies.org/aphia.php?p=taxdetails&id=10190",
+    "extinct": true,
+    "environments": [
+     "marine"
+    ],
+    "label": "\u2020Cephalaspidomorphi",
+    "labelHtml": "\u2020Cephalaspidomorphi",
+    "merged": false
+   },
+   "sectorDatasetKey": 1010,
+   "group": "chordates"
+  },
+  {
+   "id": "8V4V9",
+   "classification": [
+    {
+     "id": "CS5HF",
+     "name": "Eukaryota",
+     "authorship": "(Chatton, 1925) Whittaker & Margulis, 1978",
+     "rank": "domain",
+     "status": "accepted",
+     "label": "Eukaryota (Chatton, 1925) Whittaker & Margulis, 1978",
+     "labelHtml": "Eukaryota (Chatton, 1925) Whittaker &amp; Margulis, 1978"
+    },
+    {
+     "id": "N",
+     "name": "Animalia",
+     "rank": "kingdom",
+     "status": "accepted",
+     "label": "Animalia",
+     "labelHtml": "Animalia"
+    },
+    {
+     "id": "CH2",
+     "name": "Chordata",
+     "rank": "phylum",
+     "status": "accepted",
+     "label": "Chordata",
+     "labelHtml": "Chordata"
+    },
+    {
+     "id": "8V4V3",
+     "name": "Vertebrata",
+     "rank": "subphylum",
+     "status": "accepted",
+     "label": "Vertebrata",
+     "labelHtml": "Vertebrata"
+    },
+    {
+     "id": "8V4V5",
+     "name": "Gnathostomata",
+     "rank": "infraphylum",
+     "status": "accepted",
+     "label": "Gnathostomata",
+     "labelHtml": "Gnathostomata"
+    },
+    {
+     "id": "8VVWB",
+     "name": "Osteichthyes",
+     "rank": "parvphylum",
+     "status": "accepted",
+     "label": "Osteichthyes",
+     "labelHtml": "Osteichthyes"
+    },
+    {
+     "id": "8VR36",
+     "name": "Actinopterygii",
+     "rank": "gigaclass",
+     "code": "zoological",
+     "status": "accepted",
+     "label": "Actinopterygii",
+     "labelHtml": "Actinopterygii"
+    },
+    {
+     "id": "KTWM8",
+     "name": "Actinopteri",
+     "rank": "superclass",
+     "code": "zoological",
+     "status": "accepted",
+     "label": "Actinopteri",
+     "labelHtml": "Actinopteri"
+    },
+    {
+     "id": "8V4V9",
+     "name": "Chondrostei",
+     "rank": "class",
+     "code": "zoological",
+     "status": "accepted",
+     "label": "Chondrostei",
+     "labelHtml": "Chondrostei"
+    }
+   ],
+   "usage": {
+    "created": "2026-08-11T17:28:10.23471",
+    "modified": "2026-08-11T17:28:10.23471",
+    "datasetKey": 316165,
+    "id": "8V4V9",
+    "sectorKey": 60427,
+    "verbatimSourceKey": 350898389,
+    "name": {
+     "created": "2026-08-11T17:28:10.23471",
+     "modified": "2026-08-11T17:28:10.23471",
+     "datasetKey": 316165,
+     "id": "zdbvAzeBrCvEE_obrvl6X2",
+     "sectorKey": 60427,
+     "verbatimSourceKey": 350898389,
+     "namesIndexId": 2011359,
+     "scientificName": "Chondrostei",
+     "rank": "class",
+     "uninomial": "Chondrostei",
+     "code": "zoological",
+     "nomStatus": "established",
+     "origin": "source",
+     "type": "scientific",
+     "link": "https://www.marinespecies.org/aphia.php?p=taxdetails&id=1517379",
+     "parsed": true,
+     "notho": []
+    },
+    "status": "accepted",
+    "origin": "source",
+    "parentId": "KTWM8",
+    "link": "https://www.marinespecies.org/aphia.php?p=taxdetails&id=1517379",
+    "environments": [
+     "brackish",
+     "freshwater",
+     "marine"
+    ],
+    "label": "Chondrostei",
+    "labelHtml": "Chondrostei",
+    "merged": false
+   },
+   "sectorDatasetKey": 1010,
+   "group": "chordates"
+  },
+  {
+   "id": "8VJWW",
+   "classification": [
+    {
+     "id": "CS5HF",
+     "name": "Eukaryota",
+     "authorship": "(Chatton, 1925) Whittaker & Margulis, 1978",
+     "rank": "domain",
+     "status": "accepted",
+     "label": "Eukaryota (Chatton, 1925) Whittaker & Margulis, 1978",
+     "labelHtml": "Eukaryota (Chatton, 1925) Whittaker &amp; Margulis, 1978"
+    },
+    {
+     "id": "N",
+     "name": "Animalia",
+     "rank": "kingdom",
+     "status": "accepted",
+     "label": "Animalia",
+     "labelHtml": "Animalia"
+    },
+    {
+     "id": "CH2",
+     "name": "Chordata",
+     "rank": "phylum",
+     "status": "accepted",
+     "label": "Chordata",
+     "labelHtml": "Chordata"
+    },
+    {
+     "id": "8V4V3",
+     "name": "Vertebrata",
+     "rank": "subphylum",
+     "status": "accepted",
+     "label": "Vertebrata",
+     "labelHtml": "Vertebrata"
+    },
+    {
+     "id": "8V4V5",
+     "name": "Gnathostomata",
+     "rank": "infraphylum",
+     "status": "accepted",
+     "label": "Gnathostomata",
+     "labelHtml": "Gnathostomata"
+    },
+    {
+     "id": "8VVWB",
+     "name": "Osteichthyes",
+     "rank": "parvphylum",
+     "status": "accepted",
+     "label": "Osteichthyes",
+     "labelHtml": "Osteichthyes"
+    },
+    {
+     "id": "8VR36",
+     "name": "Actinopterygii",
+     "rank": "gigaclass",
+     "code": "zoological",
+     "status": "accepted",
+     "label": "Actinopterygii",
+     "labelHtml": "Actinopterygii"
+    },
+    {
+     "id": "KV4BC",
+     "name": "Cladistia",
+     "rank": "superclass",
+     "code": "zoological",
+     "status": "accepted",
+     "label": "Cladistia",
+     "labelHtml": "Cladistia"
+    },
+    {
+     "id": "8VJWW",
+     "name": "Cladistii",
+     "rank": "class",
+     "code": "zoological",
+     "status": "accepted",
+     "label": "Cladistii",
+     "labelHtml": "Cladistii"
+    }
+   ],
+   "usage": {
+    "created": "2026-08-11T17:28:10.23471",
+    "modified": "2026-08-11T17:28:10.23471",
+    "datasetKey": 316165,
+    "id": "8VJWW",
+    "sectorKey": 60427,
+    "verbatimSourceKey": 350898392,
+    "name": {
+     "created": "2026-08-11T17:28:10.23471",
+     "modified": "2026-08-11T17:28:10.23471",
+     "datasetKey": 316165,
+     "id": "FQdTAGdaoyQuA8MYNrYbv",
+     "sectorKey": 60427,
+     "verbatimSourceKey": 350898392,
+     "namesIndexId": 2121590,
+     "scientificName": "Cladistii",
+     "rank": "class",
+     "uninomial": "Cladistii",
+     "code": "zoological",
+     "nomStatus": "established",
+     "origin": "source",
+     "type": "scientific",
+     "link": "https://www.marinespecies.org/aphia.php?p=taxdetails&id=843663",
+     "parsed": true,
+     "notho": []
+    },
+    "status": "accepted",
+    "origin": "source",
+    "parentId": "KV4BC",
+    "link": "https://www.marinespecies.org/aphia.php?p=taxdetails&id=843663",
+    "extinct": false,
+    "environments": [
+     "freshwater"
+    ],
+    "label": "Cladistii",
+    "labelHtml": "Cladistii",
+    "merged": false
+   },
+   "sectorDatasetKey": 1010,
+   "group": "chordates"
+  },
+  {
+   "id": "8V4VB",
+   "classification": [
+    {
+     "id": "CS5HF",
+     "name": "Eukaryota",
+     "authorship": "(Chatton, 1925) Whittaker & Margulis, 1978",
+     "rank": "domain",
+     "status": "accepted",
+     "label": "Eukaryota (Chatton, 1925) Whittaker & Margulis, 1978",
+     "labelHtml": "Eukaryota (Chatton, 1925) Whittaker &amp; Margulis, 1978"
+    },
+    {
+     "id": "N",
+     "name": "Animalia",
+     "rank": "kingdom",
+     "status": "accepted",
+     "label": "Animalia",
+     "labelHtml": "Animalia"
+    },
+    {
+     "id": "CH2",
+     "name": "Chordata",
+     "rank": "phylum",
+     "status": "accepted",
+     "label": "Chordata",
+     "labelHtml": "Chordata"
+    },
+    {
+     "id": "8V4V3",
+     "name": "Vertebrata",
+     "rank": "subphylum",
+     "status": "accepted",
+     "label": "Vertebrata",
+     "labelHtml": "Vertebrata"
+    },
+    {
+     "id": "8V4V5",
+     "name": "Gnathostomata",
+     "rank": "infraphylum",
+     "status": "accepted",
+     "label": "Gnathostomata",
+     "labelHtml": "Gnathostomata"
+    },
+    {
+     "id": "8VVWB",
+     "name": "Osteichthyes",
+     "rank": "parvphylum",
+     "status": "accepted",
+     "label": "Osteichthyes",
+     "labelHtml": "Osteichthyes"
+    },
+    {
+     "id": "8VSMX",
+     "name": "Sarcopterygii",
+     "rank": "gigaclass",
+     "code": "zoological",
+     "status": "accepted",
+     "label": "Sarcopterygii",
+     "labelHtml": "Sarcopterygii"
+    },
+    {
+     "id": "8V4VB",
+     "name": "Coelacanthi",
+     "rank": "class",
+     "code": "zoological",
+     "status": "accepted",
+     "label": "Coelacanthi",
+     "labelHtml": "Coelacanthi"
+    }
+   ],
+   "usage": {
+    "created": "2026-08-11T17:37:55.404072",
+    "modified": "2026-08-11T17:37:55.404072",
+    "datasetKey": 316165,
+    "id": "8V4VB",
+    "sectorKey": 60428,
+    "verbatimSourceKey": 351017805,
+    "name": {
+     "created": "2026-08-11T17:37:55.404072",
+     "modified": "2026-08-11T17:37:55.404072",
+     "datasetKey": 316165,
+     "id": "ReDyNBturot69hHYc-y5A0",
+     "sectorKey": 60428,
+     "verbatimSourceKey": 351017805,
+     "namesIndexId": 2234012,
+     "scientificName": "Coelacanthi",
+     "rank": "class",
+     "uninomial": "Coelacanthi",
+     "code": "zoological",
+     "nomStatus": "established",
+     "origin": "source",
+     "type": "scientific",
+     "link": "https://www.marinespecies.org/aphia.php?p=taxdetails&id=843665",
+     "parsed": true,
+     "notho": []
+    },
+    "status": "accepted",
+    "origin": "source",
+    "parentId": "8VSMX",
+    "link": "https://www.marinespecies.org/aphia.php?p=taxdetails&id=843665",
+    "extinct": false,
+    "environments": [
+     "marine"
+    ],
+    "label": "Coelacanthi",
+    "labelHtml": "Coelacanthi",
+    "merged": false
+   },
+   "sectorDatasetKey": 1010,
+   "group": "chordates"
+  },
+  {
+   "id": "8V4VF",
+   "classification": [
+    {
+     "id": "CS5HF",
+     "name": "Eukaryota",
+     "authorship": "(Chatton, 1925) Whittaker & Margulis, 1978",
+     "rank": "domain",
+     "status": "accepted",
+     "label": "Eukaryota (Chatton, 1925) Whittaker & Margulis, 1978",
+     "labelHtml": "Eukaryota (Chatton, 1925) Whittaker &amp; Margulis, 1978"
+    },
+    {
+     "id": "N",
+     "name": "Animalia",
+     "rank": "kingdom",
+     "status": "accepted",
+     "label": "Animalia",
+     "labelHtml": "Animalia"
+    },
+    {
+     "id": "CH2",
+     "name": "Chordata",
+     "rank": "phylum",
+     "status": "accepted",
+     "label": "Chordata",
+     "labelHtml": "Chordata"
+    },
+    {
+     "id": "8V4V3",
+     "name": "Vertebrata",
+     "rank": "subphylum",
+     "status": "accepted",
+     "label": "Vertebrata",
+     "labelHtml": "Vertebrata"
+    },
+    {
+     "id": "8V4V5",
+     "name": "Gnathostomata",
+     "rank": "infraphylum",
+     "status": "accepted",
+     "label": "Gnathostomata",
+     "labelHtml": "Gnathostomata"
+    },
+    {
+     "id": "8VVWB",
+     "name": "Osteichthyes",
+     "rank": "parvphylum",
+     "status": "accepted",
+     "label": "Osteichthyes",
+     "labelHtml": "Osteichthyes"
+    },
+    {
+     "id": "8VSMX",
+     "name": "Sarcopterygii",
+     "rank": "gigaclass",
+     "code": "zoological",
+     "status": "accepted",
+     "label": "Sarcopterygii",
+     "labelHtml": "Sarcopterygii"
+    },
+    {
+     "id": "8V4VF",
+     "name": "Dipneusti",
+     "rank": "class",
+     "code": "zoological",
+     "status": "accepted",
+     "label": "Dipneusti",
+     "labelHtml": "Dipneusti"
+    }
+   ],
+   "usage": {
+    "created": "2026-08-11T17:37:55.404072",
+    "modified": "2026-08-11T17:37:55.404072",
+    "datasetKey": 316165,
+    "id": "8V4VF",
+    "sectorKey": 60428,
+    "verbatimSourceKey": 351017806,
+    "name": {
+     "created": "2026-08-11T17:37:55.404072",
+     "modified": "2026-08-11T17:37:55.404072",
+     "datasetKey": 316165,
+     "id": "109rOeYrlfOGBWN1PXWYI0",
+     "sectorKey": 60428,
+     "verbatimSourceKey": 351017806,
+     "namesIndexId": 2934193,
+     "scientificName": "Dipneusti",
+     "rank": "class",
+     "uninomial": "Dipneusti",
+     "code": "zoological",
+     "nomStatus": "established",
+     "origin": "source",
+     "type": "scientific",
+     "link": "https://www.marinespecies.org/aphia.php?p=taxdetails&id=843666",
+     "parsed": true,
+     "notho": []
+    },
+    "status": "accepted",
+    "origin": "source",
+    "parentId": "8VSMX",
+    "link": "https://www.marinespecies.org/aphia.php?p=taxdetails&id=843666",
+    "extinct": false,
+    "environments": [
+     "freshwater"
+    ],
+    "label": "Dipneusti",
+    "labelHtml": "Dipneusti",
+    "merged": false
+   },
+   "sectorDatasetKey": 1010,
+   "group": "chordates"
+  },
+  {
+   "id": "LB",
+   "classification": [
+    {
+     "id": "CS5HF",
+     "name": "Eukaryota",
+     "authorship": "(Chatton, 1925) Whittaker & Margulis, 1978",
+     "rank": "domain",
+     "status": "accepted",
+     "label": "Eukaryota (Chatton, 1925) Whittaker & Margulis, 1978",
+     "labelHtml": "Eukaryota (Chatton, 1925) Whittaker &amp; Margulis, 1978"
+    },
+    {
+     "id": "N",
+     "name": "Animalia",
+     "rank": "kingdom",
+     "status": "accepted",
+     "label": "Animalia",
+     "labelHtml": "Animalia"
+    },
+    {
+     "id": "CH2",
+     "name": "Chordata",
+     "rank": "phylum",
+     "status": "accepted",
+     "label": "Chordata",
+     "labelHtml": "Chordata"
+    },
+    {
+     "id": "8V4V3",
+     "name": "Vertebrata",
+     "rank": "subphylum",
+     "status": "accepted",
+     "label": "Vertebrata",
+     "labelHtml": "Vertebrata"
+    },
+    {
+     "id": "8V4V5",
+     "name": "Gnathostomata",
+     "rank": "infraphylum",
+     "status": "accepted",
+     "label": "Gnathostomata",
+     "labelHtml": "Gnathostomata"
+    },
+    {
+     "id": "8X6G5",
+     "name": "Chondrichthyes",
+     "rank": "parvphylum",
+     "code": "zoological",
+     "status": "accepted",
+     "label": "Chondrichthyes",
+     "labelHtml": "Chondrichthyes"
+    },
+    {
+     "id": "LB",
+     "name": "Elasmobranchii",
+     "rank": "class",
+     "code": "zoological",
+     "status": "accepted",
+     "label": "Elasmobranchii",
+     "labelHtml": "Elasmobranchii"
+    }
+   ],
+   "usage": {
+    "created": "2026-08-11T17:27:17.428697",
+    "modified": "2026-08-11T17:27:17.428697",
+    "datasetKey": 316165,
+    "id": "LB",
+    "sectorKey": 60426,
+    "verbatimSourceKey": 350892476,
+    "name": {
+     "created": "2026-08-11T17:27:17.428697",
+     "modified": "2026-08-11T17:27:17.428697",
+     "datasetKey": 316165,
+     "id": "ZsZ8Pipbu0fv-_e60FxDE",
+     "sectorKey": 60426,
+     "verbatimSourceKey": 350892476,
+     "namesIndexId": 3187250,
+     "scientificName": "Elasmobranchii",
+     "rank": "class",
+     "uninomial": "Elasmobranchii",
+     "code": "zoological",
+     "nomStatus": "established",
+     "origin": "source",
+     "type": "scientific",
+     "link": "https://www.marinespecies.org/aphia.php?p=taxdetails&id=10193",
+     "parsed": true,
+     "notho": []
+    },
+    "status": "accepted",
+    "origin": "source",
+    "parentId": "8X6G5",
+    "link": "https://www.marinespecies.org/aphia.php?p=taxdetails&id=10193",
+    "environments": [
+     "brackish",
+     "freshwater",
+     "marine"
+    ],
+    "label": "Elasmobranchii",
+    "labelHtml": "Elasmobranchii",
+    "merged": false
+   },
+   "sectorDatasetKey": 1010,
+   "group": "chordates"
+  },
+  {
+   "id": "CK",
+   "classification": [
+    {
+     "id": "CS5HF",
+     "name": "Eukaryota",
+     "authorship": "(Chatton, 1925) Whittaker & Margulis, 1978",
+     "rank": "domain",
+     "status": "accepted",
+     "label": "Eukaryota (Chatton, 1925) Whittaker & Margulis, 1978",
+     "labelHtml": "Eukaryota (Chatton, 1925) Whittaker &amp; Margulis, 1978"
+    },
+    {
+     "id": "N",
+     "name": "Animalia",
+     "rank": "kingdom",
+     "status": "accepted",
+     "label": "Animalia",
+     "labelHtml": "Animalia"
+    },
+    {
+     "id": "CH2",
+     "name": "Chordata",
+     "rank": "phylum",
+     "status": "accepted",
+     "label": "Chordata",
+     "labelHtml": "Chordata"
+    },
+    {
+     "id": "8V4V3",
+     "name": "Vertebrata",
+     "rank": "subphylum",
+     "status": "accepted",
+     "label": "Vertebrata",
+     "labelHtml": "Vertebrata"
+    },
+    {
+     "id": "8V4V5",
+     "name": "Gnathostomata",
+     "rank": "infraphylum",
+     "status": "accepted",
+     "label": "Gnathostomata",
+     "labelHtml": "Gnathostomata"
+    },
+    {
+     "id": "8X6G5",
+     "name": "Chondrichthyes",
+     "rank": "parvphylum",
+     "code": "zoological",
+     "status": "accepted",
+     "label": "Chondrichthyes",
+     "labelHtml": "Chondrichthyes"
+    },
+    {
+     "id": "CK",
+     "name": "Holocephali",
+     "rank": "class",
+     "code": "zoological",
+     "status": "accepted",
+     "label": "Holocephali",
+     "labelHtml": "Holocephali"
+    }
+   ],
+   "usage": {
+    "created": "2026-08-11T17:27:17.428697",
+    "modified": "2026-08-11T17:27:17.428697",
+    "datasetKey": 316165,
+    "id": "CK",
+    "sectorKey": 60426,
+    "verbatimSourceKey": 350892477,
+    "name": {
+     "created": "2026-08-11T17:27:17.428697",
+     "modified": "2026-08-11T17:27:17.428697",
+     "datasetKey": 316165,
+     "id": "-HPDjJZ-Iivc7d4Tu42Gi0",
+     "sectorKey": 60426,
+     "verbatimSourceKey": 350892477,
+     "namesIndexId": 4334637,
+     "scientificName": "Holocephali",
+     "rank": "class",
+     "uninomial": "Holocephali",
+     "code": "zoological",
+     "nomStatus": "established",
+     "origin": "source",
+     "type": "scientific",
+     "link": "https://www.marinespecies.org/aphia.php?p=taxdetails&id=10196",
+     "parsed": true,
+     "notho": []
+    },
+    "status": "accepted",
+    "origin": "source",
+    "parentId": "8X6G5",
+    "link": "https://www.marinespecies.org/aphia.php?p=taxdetails&id=10196",
+    "environments": [
+     "brackish",
+     "marine"
+    ],
+    "label": "Holocephali",
+    "labelHtml": "Holocephali",
+    "merged": false
+   },
+   "sectorDatasetKey": 1010,
+   "group": "chordates"
+  },
+  {
+   "id": "8V4VC",
+   "classification": [
+    {
+     "id": "CS5HF",
+     "name": "Eukaryota",
+     "authorship": "(Chatton, 1925) Whittaker & Margulis, 1978",
+     "rank": "domain",
+     "status": "accepted",
+     "label": "Eukaryota (Chatton, 1925) Whittaker & Margulis, 1978",
+     "labelHtml": "Eukaryota (Chatton, 1925) Whittaker &amp; Margulis, 1978"
+    },
+    {
+     "id": "N",
+     "name": "Animalia",
+     "rank": "kingdom",
+     "status": "accepted",
+     "label": "Animalia",
+     "labelHtml": "Animalia"
+    },
+    {
+     "id": "CH2",
+     "name": "Chordata",
+     "rank": "phylum",
+     "status": "accepted",
+     "label": "Chordata",
+     "labelHtml": "Chordata"
+    },
+    {
+     "id": "8V4V3",
+     "name": "Vertebrata",
+     "rank": "subphylum",
+     "status": "accepted",
+     "label": "Vertebrata",
+     "labelHtml": "Vertebrata"
+    },
+    {
+     "id": "8V4V5",
+     "name": "Gnathostomata",
+     "rank": "infraphylum",
+     "status": "accepted",
+     "label": "Gnathostomata",
+     "labelHtml": "Gnathostomata"
+    },
+    {
+     "id": "8VVWB",
+     "name": "Osteichthyes",
+     "rank": "parvphylum",
+     "status": "accepted",
+     "label": "Osteichthyes",
+     "labelHtml": "Osteichthyes"
+    },
+    {
+     "id": "8VR36",
+     "name": "Actinopterygii",
+     "rank": "gigaclass",
+     "code": "zoological",
+     "status": "accepted",
+     "label": "Actinopterygii",
+     "labelHtml": "Actinopterygii"
+    },
+    {
+     "id": "KTWM8",
+     "name": "Actinopteri",
+     "rank": "superclass",
+     "code": "zoological",
+     "status": "accepted",
+     "label": "Actinopteri",
+     "labelHtml": "Actinopteri"
+    },
+    {
+     "id": "8V4VC",
+     "name": "Holostei",
+     "rank": "class",
+     "code": "zoological",
+     "status": "accepted",
+     "label": "Holostei",
+     "labelHtml": "Holostei"
+    }
+   ],
+   "usage": {
+    "created": "2026-08-11T17:28:10.23471",
+    "modified": "2026-08-11T17:28:10.23471",
+    "datasetKey": 316165,
+    "id": "8V4VC",
+    "sectorKey": 60427,
+    "verbatimSourceKey": 350898390,
+    "name": {
+     "created": "2026-08-11T17:28:10.23471",
+     "modified": "2026-08-11T17:28:10.23471",
+     "datasetKey": 316165,
+     "id": "hQCOrfRykQQVAOgjehwwp",
+     "sectorKey": 60427,
+     "verbatimSourceKey": 350898390,
+     "namesIndexId": 4343507,
+     "scientificName": "Holostei",
+     "rank": "class",
+     "uninomial": "Holostei",
+     "code": "zoological",
+     "nomStatus": "established",
+     "origin": "source",
+     "type": "scientific",
+     "link": "https://www.marinespecies.org/aphia.php?p=taxdetails&id=1517380",
+     "parsed": true,
+     "notho": []
+    },
+    "status": "accepted",
+    "origin": "source",
+    "parentId": "KTWM8",
+    "link": "https://www.marinespecies.org/aphia.php?p=taxdetails&id=1517380",
+    "environments": [
+     "brackish",
+     "freshwater"
+    ],
+    "label": "Holostei",
+    "labelHtml": "Holostei",
+    "merged": false
+   },
+   "sectorDatasetKey": 1010,
+   "group": "chordates"
+  },
+  {
+   "id": "DR",
+   "classification": [
+    {
+     "id": "CS5HF",
+     "name": "Eukaryota",
+     "authorship": "(Chatton, 1925) Whittaker & Margulis, 1978",
+     "rank": "domain",
+     "status": "accepted",
+     "label": "Eukaryota (Chatton, 1925) Whittaker & Margulis, 1978",
+     "labelHtml": "Eukaryota (Chatton, 1925) Whittaker &amp; Margulis, 1978"
+    },
+    {
+     "id": "N",
+     "name": "Animalia",
+     "rank": "kingdom",
+     "status": "accepted",
+     "label": "Animalia",
+     "labelHtml": "Animalia"
+    },
+    {
+     "id": "CH2",
+     "name": "Chordata",
+     "rank": "phylum",
+     "status": "accepted",
+     "label": "Chordata",
+     "labelHtml": "Chordata"
+    },
+    {
+     "id": "7NF2Q",
+     "name": "Cephalochordata",
+     "rank": "subphylum",
+     "code": "zoological",
+     "status": "accepted",
+     "label": "Cephalochordata",
+     "labelHtml": "Cephalochordata"
+    },
+    {
+     "id": "DR",
+     "name": "Leptocardii",
+     "rank": "class",
+     "code": "zoological",
+     "status": "accepted",
+     "label": "Leptocardii",
+     "labelHtml": "Leptocardii"
+    }
+   ],
+   "usage": {
+    "created": "2026-08-03T16:15:56.421309",
+    "modified": "2026-08-03T16:15:56.421309",
+    "datasetKey": 316165,
+    "id": "DR",
+    "sectorKey": 1502,
+    "verbatimSourceKey": 339897581,
+    "name": {
+     "created": "2026-08-03T16:15:56.421309",
+     "modified": "2026-08-03T16:15:56.421309",
+     "datasetKey": 316165,
+     "id": "zoW9rUSx7kfvDlKQZL12d1",
+     "sectorKey": 1502,
+     "verbatimSourceKey": 339897581,
+     "namesIndexId": 4930198,
+     "scientificName": "Leptocardii",
+     "rank": "class",
+     "uninomial": "Leptocardii",
+     "code": "zoological",
+     "nomStatus": "established",
+     "origin": "source",
+     "type": "scientific",
+     "link": "https://www.marinespecies.org/aphia.php?p=taxdetails&id=104897",
+     "parsed": true,
+     "notho": []
+    },
+    "status": "accepted",
+    "origin": "source",
+    "parentId": "7NF2Q",
+    "link": "https://www.marinespecies.org/aphia.php?p=taxdetails&id=104897",
+    "environments": [
+     "marine"
+    ],
+    "label": "Leptocardii",
+    "labelHtml": "Leptocardii",
+    "merged": false
+   },
+   "sectorDatasetKey": 1154,
+   "group": "chordates"
+  },
+  {
+   "id": "6224G",
+   "classification": [
+    {
+     "id": "CS5HF",
+     "name": "Eukaryota",
+     "authorship": "(Chatton, 1925) Whittaker & Margulis, 1978",
+     "rank": "domain",
+     "status": "accepted",
+     "label": "Eukaryota (Chatton, 1925) Whittaker & Margulis, 1978",
+     "labelHtml": "Eukaryota (Chatton, 1925) Whittaker &amp; Margulis, 1978"
+    },
+    {
+     "id": "N",
+     "name": "Animalia",
+     "rank": "kingdom",
+     "status": "accepted",
+     "label": "Animalia",
+     "labelHtml": "Animalia"
+    },
+    {
+     "id": "CH2",
+     "name": "Chordata",
+     "rank": "phylum",
+     "status": "accepted",
+     "label": "Chordata",
+     "labelHtml": "Chordata"
+    },
+    {
+     "id": "8V4V3",
+     "name": "Vertebrata",
+     "rank": "subphylum",
+     "status": "accepted",
+     "label": "Vertebrata",
+     "labelHtml": "Vertebrata"
+    },
+    {
+     "id": "8V4V5",
+     "name": "Gnathostomata",
+     "rank": "infraphylum",
+     "status": "accepted",
+     "label": "Gnathostomata",
+     "labelHtml": "Gnathostomata"
+    },
+    {
+     "id": "8VVWB",
+     "name": "Osteichthyes",
+     "rank": "parvphylum",
+     "status": "accepted",
+     "label": "Osteichthyes",
+     "labelHtml": "Osteichthyes"
+    },
+    {
+     "id": "9CK8W",
+     "name": "Tetrapoda",
+     "rank": "megaclass",
+     "status": "accepted",
+     "label": "Tetrapoda",
+     "labelHtml": "Tetrapoda"
+    },
+    {
+     "id": "6224G",
+     "name": "Mammalia",
+     "authorship": "Linnaeus, 1758",
+     "rank": "class",
+     "code": "zoological",
+     "status": "accepted",
+     "label": "Mammalia Linnaeus, 1758",
+     "labelHtml": "Mammalia Linnaeus, 1758"
+    }
+   ],
+   "usage": {
+    "created": "2026-08-04T07:15:12.718989",
+    "modified": "2026-08-04T07:15:12.718989",
+    "datasetKey": 316165,
+    "id": "6224G",
+    "sectorKey": 1508,
+    "verbatimSourceKey": 345987423,
+    "name": {
+     "created": "2026-08-04T07:15:12.718989",
+     "modified": "2026-08-04T07:15:12.718989",
+     "datasetKey": 316165,
+     "id": "IN370GclKnsiESuf0K1MV1",
+     "sectorKey": 1508,
+     "verbatimSourceKey": 345987423,
+     "namesIndexId": 17558,
+     "scientificName": "Mammalia",
+     "authorship": "Linnaeus, 1758",
+     "rank": "class",
+     "uninomial": "Mammalia",
+     "combinationAuthorship": {
+      "authors": [
+       "Linnaeus"
+      ],
+      "year": "1758"
+     },
+     "code": "zoological",
+     "nomStatus": "acceptable",
+     "origin": "source",
+     "type": "scientific",
+     "link": "https://www.itis.gov/servlet/SingleRpt/SingleRpt?search_topic=TSN&search_value=179913",
+     "remarks": "http://purl.obolibrary.org/obo/NOMEN_0000224",
+     "parsed": true,
+     "notho": []
+    },
+    "status": "accepted",
+    "origin": "source",
+    "parentId": "9CK8W",
+    "link": "https://www.itis.gov/servlet/SingleRpt/SingleRpt?search_topic=TSN&search_value=179913",
+    "referenceIds": [
+     "8385fde7-7e44-4603-953b-ac05f65e45f8",
+     "f5a9472e-0aa6-42bf-a51e-b6e2bacd2258",
+     "ef7f8978-21a0-4f97-b0d5-6faa36479bd4",
+     "8069077d-ce96-41b0-809e-9edc7bff64c9",
+     "c9a9a252-694c-4593-a771-bddb96bb96b4",
+     "fba61b58-e448-4c58-92fc-ac86645e9245"
+    ],
+    "extinct": false,
+    "label": "Mammalia Linnaeus, 1758",
+    "labelHtml": "Mammalia Linnaeus, 1758",
+    "merged": false
+   },
+   "sectorDatasetKey": 2144,
+   "sectorPublisherKey": "bc092ff0-02e4-11dc-991f-b8a03c50a862",
+   "group": "chordates",
+   "vernacularNames": [
+    {
+     "name": "mam\u00edfero",
+     "language": "por"
+    },
+    {
+     "name": "mammif\u00e8res",
+     "language": "fra"
+    },
+    {
+     "name": "mammals",
+     "language": "eng"
+    }
+   ]
+  },
+  {
+   "id": "6225G",
+   "classification": [
+    {
+     "id": "CS5HF",
+     "name": "Eukaryota",
+     "authorship": "(Chatton, 1925) Whittaker & Margulis, 1978",
+     "rank": "domain",
+     "status": "accepted",
+     "label": "Eukaryota (Chatton, 1925) Whittaker & Margulis, 1978",
+     "labelHtml": "Eukaryota (Chatton, 1925) Whittaker &amp; Margulis, 1978"
+    },
+    {
+     "id": "N",
+     "name": "Animalia",
+     "rank": "kingdom",
+     "status": "accepted",
+     "label": "Animalia",
+     "labelHtml": "Animalia"
+    },
+    {
+     "id": "CH2",
+     "name": "Chordata",
+     "rank": "phylum",
+     "status": "accepted",
+     "label": "Chordata",
+     "labelHtml": "Chordata"
+    },
+    {
+     "id": "8V4V3",
+     "name": "Vertebrata",
+     "rank": "subphylum",
+     "status": "accepted",
+     "label": "Vertebrata",
+     "labelHtml": "Vertebrata"
+    },
+    {
+     "id": "KTXJW",
+     "name": "Agnatha",
+     "authorship": "Cope, 1889",
+     "rank": "infraphylum",
+     "code": "zoological",
+     "status": "accepted",
+     "label": "Agnatha Cope, 1889",
+     "labelHtml": "Agnatha Cope, 1889"
+    },
+    {
+     "id": "8VQW5",
+     "name": "Cyclostomi",
+     "rank": "superclass",
+     "code": "zoological",
+     "status": "accepted",
+     "label": "Cyclostomi",
+     "labelHtml": "Cyclostomi"
+    },
+    {
+     "id": "6225G",
+     "name": "Myxini",
+     "rank": "class",
+     "code": "zoological",
+     "status": "accepted",
+     "label": "Myxini",
+     "labelHtml": "Myxini"
+    }
+   ],
+   "usage": {
+    "created": "2026-08-11T17:26:52.571022",
+    "modified": "2026-08-11T17:26:52.571022",
+    "datasetKey": 316165,
+    "id": "6225G",
+    "sectorKey": 60425,
+    "verbatimSourceKey": 350891848,
+    "name": {
+     "created": "2026-08-11T17:26:52.571022",
+     "modified": "2026-08-11T17:26:52.571022",
+     "datasetKey": 316165,
+     "id": "8gmGnYtpVNQ43_Ngq5lUD0",
+     "sectorKey": 60425,
+     "verbatimSourceKey": 350891848,
+     "namesIndexId": 5907339,
+     "scientificName": "Myxini",
+     "rank": "class",
+     "uninomial": "Myxini",
+     "code": "zoological",
+     "nomStatus": "established",
+     "origin": "source",
+     "type": "scientific",
+     "link": "https://www.marinespecies.org/aphia.php?p=taxdetails&id=10189",
+     "parsed": true,
+     "notho": []
+    },
+    "status": "accepted",
+    "origin": "source",
+    "parentId": "8VQW5",
+    "link": "https://www.marinespecies.org/aphia.php?p=taxdetails&id=10189",
+    "environments": [
+     "marine"
+    ],
+    "label": "Myxini",
+    "labelHtml": "Myxini",
+    "merged": false
+   },
+   "sectorDatasetKey": 1010,
+   "group": "chordates"
+  },
+  {
+   "id": "8VJWX",
+   "classification": [
+    {
+     "id": "CS5HF",
+     "name": "Eukaryota",
+     "authorship": "(Chatton, 1925) Whittaker & Margulis, 1978",
+     "rank": "domain",
+     "status": "accepted",
+     "label": "Eukaryota (Chatton, 1925) Whittaker & Margulis, 1978",
+     "labelHtml": "Eukaryota (Chatton, 1925) Whittaker &amp; Margulis, 1978"
+    },
+    {
+     "id": "N",
+     "name": "Animalia",
+     "rank": "kingdom",
+     "status": "accepted",
+     "label": "Animalia",
+     "labelHtml": "Animalia"
+    },
+    {
+     "id": "CH2",
+     "name": "Chordata",
+     "rank": "phylum",
+     "status": "accepted",
+     "label": "Chordata",
+     "labelHtml": "Chordata"
+    },
+    {
+     "id": "8V4V3",
+     "name": "Vertebrata",
+     "rank": "subphylum",
+     "status": "accepted",
+     "label": "Vertebrata",
+     "labelHtml": "Vertebrata"
+    },
+    {
+     "id": "KTXJW",
+     "name": "Agnatha",
+     "authorship": "Cope, 1889",
+     "rank": "infraphylum",
+     "code": "zoological",
+     "status": "accepted",
+     "label": "Agnatha Cope, 1889",
+     "labelHtml": "Agnatha Cope, 1889"
+    },
+    {
+     "id": "8VQW5",
+     "name": "Cyclostomi",
+     "rank": "superclass",
+     "code": "zoological",
+     "status": "accepted",
+     "label": "Cyclostomi",
+     "labelHtml": "Cyclostomi"
+    },
+    {
+     "id": "8VJWX",
+     "name": "Petromyzonti",
+     "rank": "class",
+     "code": "zoological",
+     "status": "accepted",
+     "label": "Petromyzonti",
+     "labelHtml": "Petromyzonti"
+    }
+   ],
+   "usage": {
+    "created": "2026-08-11T17:26:52.571022",
+    "modified": "2026-08-11T17:26:52.571022",
+    "datasetKey": 316165,
+    "id": "8VJWX",
+    "sectorKey": 60425,
+    "verbatimSourceKey": 350891849,
+    "name": {
+     "created": "2026-08-11T17:26:52.571022",
+     "modified": "2026-08-11T17:26:52.571022",
+     "datasetKey": 316165,
+     "id": "oI4IM0Kjt9e3Alpa9ksVK1",
+     "sectorKey": 60425,
+     "verbatimSourceKey": 350891849,
+     "namesIndexId": 6842827,
+     "scientificName": "Petromyzonti",
+     "rank": "class",
+     "uninomial": "Petromyzonti",
+     "code": "zoological",
+     "nomStatus": "established",
+     "origin": "source",
+     "type": "scientific",
+     "link": "https://www.marinespecies.org/aphia.php?p=taxdetails&id=843662",
+     "parsed": true,
+     "notho": []
+    },
+    "status": "accepted",
+    "origin": "source",
+    "parentId": "8VQW5",
+    "link": "https://www.marinespecies.org/aphia.php?p=taxdetails&id=843662",
+    "environments": [
+     "brackish",
+     "freshwater",
+     "marine"
+    ],
+    "label": "Petromyzonti",
+    "labelHtml": "Petromyzonti",
+    "merged": false
+   },
+   "sectorDatasetKey": 1010,
+   "group": "chordates"
+  },
+  {
+   "id": "RP",
+   "classification": [
+    {
+     "id": "CS5HF",
+     "name": "Eukaryota",
+     "authorship": "(Chatton, 1925) Whittaker & Margulis, 1978",
+     "rank": "domain",
+     "status": "accepted",
+     "label": "Eukaryota (Chatton, 1925) Whittaker & Margulis, 1978",
+     "labelHtml": "Eukaryota (Chatton, 1925) Whittaker &amp; Margulis, 1978"
+    },
+    {
+     "id": "N",
+     "name": "Animalia",
+     "rank": "kingdom",
+     "status": "accepted",
+     "label": "Animalia",
+     "labelHtml": "Animalia"
+    },
+    {
+     "id": "CH2",
+     "name": "Chordata",
+     "rank": "phylum",
+     "status": "accepted",
+     "label": "Chordata",
+     "labelHtml": "Chordata"
+    },
+    {
+     "id": "8V4V3",
+     "name": "Vertebrata",
+     "rank": "subphylum",
+     "status": "accepted",
+     "label": "Vertebrata",
+     "labelHtml": "Vertebrata"
+    },
+    {
+     "id": "8V4V5",
+     "name": "Gnathostomata",
+     "rank": "infraphylum",
+     "status": "accepted",
+     "label": "Gnathostomata",
+     "labelHtml": "Gnathostomata"
+    },
+    {
+     "id": "8VVWB",
+     "name": "Osteichthyes",
+     "rank": "parvphylum",
+     "status": "accepted",
+     "label": "Osteichthyes",
+     "labelHtml": "Osteichthyes"
+    },
+    {
+     "id": "9CK8W",
+     "name": "Tetrapoda",
+     "rank": "megaclass",
+     "status": "accepted",
+     "label": "Tetrapoda",
+     "labelHtml": "Tetrapoda"
+    },
+    {
+     "id": "RP",
+     "name": "Reptilia",
+     "authorship": "Laurenti, 1768",
+     "rank": "class",
+     "code": "zoological",
+     "status": "accepted",
+     "label": "Reptilia Laurenti, 1768",
+     "labelHtml": "Reptilia Laurenti, 1768"
+    }
+   ],
+   "usage": {
+    "created": "2025-10-27T14:31:20.33844",
+    "modified": "2025-10-27T14:31:20.33844",
+    "datasetKey": 316165,
+    "id": "RP",
+    "name": {
+     "created": "2025-10-27T14:31:20.33844",
+     "modified": "2025-10-27T14:31:20.33844",
+     "datasetKey": 316165,
+     "id": "FI8WMzbyYusD9xVGkS0E02",
+     "namesIndexId": 18013,
+     "scientificName": "Reptilia",
+     "authorship": "Laurenti, 1768",
+     "rank": "class",
+     "uninomial": "Reptilia",
+     "combinationAuthorship": {
+      "authors": [
+       "Laurenti"
+      ],
+      "year": "1768"
+     },
+     "code": "zoological",
+     "nomStatus": "acceptable",
+     "origin": "source",
+     "type": "scientific",
+     "link": "https://www.itis.gov/servlet/SingleRpt/SingleRpt?search_topic=TSN&search_value=173747",
+     "remarks": "http://purl.obolibrary.org/obo/NOMEN_0000224",
+     "parsed": true,
+     "notho": []
+    },
+    "status": "accepted",
+    "origin": "source",
+    "parentId": "9CK8W",
+    "link": "https://www.itis.gov/servlet/SingleRpt/SingleRpt?search_topic=TSN&search_value=173747",
+    "referenceIds": [
+     "3900f9de-2cc5-48cc-8093-5f2c80aec182",
+     "f4790fa0-1145-46d9-a78a-3d08e1f32460",
+     "c44db3b4-b058-41da-9431-f04afd20e905",
+     "899eb154-9e21-43c4-bb71-0309584644d3",
+     "8dcdc6b6-f51d-4389-b347-cada8c829cfc",
+     "8a4fd33d-08b4-4a38-ba63-7b278c9bc7b6"
+    ],
+    "extinct": false,
+    "label": "Reptilia Laurenti, 1768",
+    "labelHtml": "Reptilia Laurenti, 1768"
+   },
+   "group": "chordates",
+   "vernacularNames": [
+    {
+     "name": "r\u00e9pteis",
+     "language": "por"
+    },
+    {
+     "name": "reptiles",
+     "language": "fra"
+    },
+    {
+     "name": "Reptiles",
+     "language": "eng"
+    }
+   ]
+  },
+  {
+   "id": "8V4VD",
+   "classification": [
+    {
+     "id": "CS5HF",
+     "name": "Eukaryota",
+     "authorship": "(Chatton, 1925) Whittaker & Margulis, 1978",
+     "rank": "domain",
+     "status": "accepted",
+     "label": "Eukaryota (Chatton, 1925) Whittaker & Margulis, 1978",
+     "labelHtml": "Eukaryota (Chatton, 1925) Whittaker &amp; Margulis, 1978"
+    },
+    {
+     "id": "N",
+     "name": "Animalia",
+     "rank": "kingdom",
+     "status": "accepted",
+     "label": "Animalia",
+     "labelHtml": "Animalia"
+    },
+    {
+     "id": "CH2",
+     "name": "Chordata",
+     "rank": "phylum",
+     "status": "accepted",
+     "label": "Chordata",
+     "labelHtml": "Chordata"
+    },
+    {
+     "id": "8V4V3",
+     "name": "Vertebrata",
+     "rank": "subphylum",
+     "status": "accepted",
+     "label": "Vertebrata",
+     "labelHtml": "Vertebrata"
+    },
+    {
+     "id": "8V4V5",
+     "name": "Gnathostomata",
+     "rank": "infraphylum",
+     "status": "accepted",
+     "label": "Gnathostomata",
+     "labelHtml": "Gnathostomata"
+    },
+    {
+     "id": "8VVWB",
+     "name": "Osteichthyes",
+     "rank": "parvphylum",
+     "status": "accepted",
+     "label": "Osteichthyes",
+     "labelHtml": "Osteichthyes"
+    },
+    {
+     "id": "8VR36",
+     "name": "Actinopterygii",
+     "rank": "gigaclass",
+     "code": "zoological",
+     "status": "accepted",
+     "label": "Actinopterygii",
+     "labelHtml": "Actinopterygii"
+    },
+    {
+     "id": "KTWM8",
+     "name": "Actinopteri",
+     "rank": "superclass",
+     "code": "zoological",
+     "status": "accepted",
+     "label": "Actinopteri",
+     "labelHtml": "Actinopteri"
+    },
+    {
+     "id": "8V4VD",
+     "name": "Teleostei",
+     "rank": "class",
+     "code": "zoological",
+     "status": "accepted",
+     "label": "Teleostei",
+     "labelHtml": "Teleostei"
+    }
+   ],
+   "usage": {
+    "created": "2026-08-11T17:28:10.23471",
+    "modified": "2026-08-11T17:28:10.23471",
+    "datasetKey": 316165,
+    "id": "8V4VD",
+    "sectorKey": 60427,
+    "verbatimSourceKey": 350898391,
+    "name": {
+     "created": "2026-08-11T17:28:10.23471",
+     "modified": "2026-08-11T17:28:10.23471",
+     "datasetKey": 316165,
+     "id": "SmNNr88z8C8228NJrOzQb2",
+     "sectorKey": 60427,
+     "verbatimSourceKey": 350898391,
+     "namesIndexId": 8987577,
+     "scientificName": "Teleostei",
+     "rank": "class",
+     "uninomial": "Teleostei",
+     "code": "zoological",
+     "nomStatus": "established",
+     "origin": "source",
+     "type": "scientific",
+     "link": "https://www.marinespecies.org/aphia.php?p=taxdetails&id=293496",
+     "parsed": true,
+     "notho": []
+    },
+    "status": "accepted",
+    "origin": "source",
+    "parentId": "KTWM8",
+    "link": "https://www.marinespecies.org/aphia.php?p=taxdetails&id=293496",
+    "environments": [
+     "brackish",
+     "freshwater",
+     "marine"
+    ],
+    "label": "Teleostei",
+    "labelHtml": "Teleostei",
+    "merged": false
+   },
+   "sectorDatasetKey": 1010,
+   "group": "chordates"
+  },
+  {
+   "id": "L2QHG",
+   "classification": [
+    {
+     "id": "CS5HF",
+     "name": "Eukaryota",
+     "authorship": "(Chatton, 1925) Whittaker & Margulis, 1978",
+     "rank": "domain",
+     "status": "accepted",
+     "label": "Eukaryota (Chatton, 1925) Whittaker & Margulis, 1978",
+     "labelHtml": "Eukaryota (Chatton, 1925) Whittaker &amp; Margulis, 1978"
+    },
+    {
+     "id": "N",
+     "name": "Animalia",
+     "rank": "kingdom",
+     "status": "accepted",
+     "label": "Animalia",
+     "labelHtml": "Animalia"
+    },
+    {
+     "id": "CH2",
+     "name": "Chordata",
+     "rank": "phylum",
+     "status": "accepted",
+     "label": "Chordata",
+     "labelHtml": "Chordata"
+    },
+    {
+     "id": "7NF2Z",
+     "name": "Tunicata",
+     "rank": "subphylum",
+     "status": "accepted",
+     "label": "Tunicata",
+     "labelHtml": "Tunicata"
+    },
+    {
+     "id": "L2QHG",
+     "name": "Thaliacea",
+     "authorship": "Van der Hoeven, 1850",
+     "rank": "class",
+     "code": "zoological",
+     "status": "accepted",
+     "label": "Thaliacea Van der Hoeven, 1850",
+     "labelHtml": "Thaliacea Van der Hoeven, 1850"
+    }
+   ],
+   "usage": {
+    "created": "2026-08-03T16:49:04.575314",
+    "modified": "2026-08-03T16:49:04.575314",
+    "datasetKey": 316165,
+    "id": "L2QHG",
+    "sectorKey": 1505,
+    "verbatimSourceKey": 340106398,
+    "name": {
+     "created": "2026-08-03T16:49:04.575314",
+     "modified": "2026-08-03T16:49:04.575314",
+     "datasetKey": 316165,
+     "id": "4Su-n32wkcv44d9fMjfqJ0",
+     "sectorKey": 1505,
+     "verbatimSourceKey": 340106398,
+     "namesIndexId": 9063654,
+     "scientificName": "Thaliacea",
+     "authorship": "Van der Hoeven, 1850",
+     "rank": "class",
+     "uninomial": "Thaliacea",
+     "combinationAuthorship": {
+      "authors": [
+       "Van der Hoeven"
+      ],
+      "year": "1850"
+     },
+     "code": "zoological",
+     "nomStatus": "established",
+     "publishedInId": "08f89831-5536-413e-96cc-07d68ef09f0d",
+     "publishedInPage": "138",
+     "origin": "source",
+     "type": "scientific",
+     "link": "https://www.marinespecies.org/aphia.php?p=taxdetails&id=22626",
+     "parsed": true,
+     "notho": []
+    },
+    "status": "accepted",
+    "origin": "source",
+    "parentId": "7NF2Z",
+    "link": "https://www.marinespecies.org/aphia.php?p=taxdetails&id=22626",
+    "referenceIds": [
+     "08f89831-5536-413e-96cc-07d68ef09f0d"
+    ],
+    "extinct": false,
+    "environments": [
+     "marine"
+    ],
+    "label": "Thaliacea Van der Hoeven, 1850",
+    "labelHtml": "Thaliacea Van der Hoeven, 1850",
+    "merged": false
+   },
+   "sectorDatasetKey": 1185,
+   "group": "chordates"
+  }
+ ],
+ "empty": false,
+ "last": true
+}

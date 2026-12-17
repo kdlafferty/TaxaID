@@ -1,6 +1,12 @@
 # TaxaFetch 1.0.0
 
 * First public release.
+* Under the Catalogue of Life, `fetch_gbif_occurrence_counts()` names and
+  classifies the counted species from ChecklistBank
+  (`TaxaTools::taxaid_col_classification()`): GBIF's species API answers only
+  GBIF Backbone keys. The classification cache is kept per taxonomy
+  (`gbif_species_classification_col.rds` under COL) and records its provenance;
+  `plan_gbif_fetch()` reads the same file.
 * `get_keys_from_context()`: `usageKey` is the ACCEPTED key for a synonym or
   misapplied name (`TaxaTools::taxaid_gbif_accepted_key()`); the key GBIF
   matched is kept in a new last column, `verbatim_usageKey`. A synonym's own key retrieves only the records filed under the synonym (Sardinops caeruleus: 519 of 201,197 occurrence records), so taxa matched through a synonym were under-represented before this change.

@@ -412,9 +412,11 @@ utils::globalVariables(c("taxon_id", "verbatim_name", "source_table", "name_clea
 #'   unchanged.
 #' @param pool_keys \code{NULL} or a data frame with \code{verbatim_name} and
 #'   \code{species_key}: the occurrence pool's accepted key per name, used as the
-#'   identifier ahead of any lookup. The keys are GBIF Backbone keys, so
-#'   \code{pool_keys} is accepted only with \code{key_backbone_id = 11}; under
-#'   another key authority it is an error. Optional \code{kingdom} ... \code{genus}
+#'   identifier ahead of any lookup. The keys are GBIF keys of the session
+#'   taxonomy (\code{\link{taxaid_gbif_taxonomy}}), so \code{pool_keys} is
+#'   accepted only with the matching \code{key_backbone_id}: 11 under the GBIF
+#'   Backbone, 1 under the Catalogue of Life. Under another key authority it is
+#'   an error, and a key of the wrong shape for that taxonomy is an error. Optional \code{kingdom} ... \code{genus}
 #'   columns give each key's lineage for the tie-break. An optional
 #'   \code{genus_key} column gives each key's own genus key, which checks where
 #'   a key no lookup described is placed (see Value).
@@ -481,9 +483,12 @@ build_taxon_registry <- function(names, run_id, key_backbone_id = 11L, pool_keys
     stop("`run_id` must be a non-empty character scalar.")
   }
   key_backbone_id <- as.integer(key_backbone_id)
-  if (!is.null(pool_keys) && !identical(key_backbone_id, 11L)) {
-    stop(sprintf(paste0("`pool_keys` holds GBIF Backbone keys, and `key_backbone_id` is %d: they would become ids in ",
-                        "another authority's key space. Use pool_keys only with key_backbone_id = 11."), key_backbone_id))
+  # S6b 6.4: pool_keys are the occurrence pool's GBIF keys, of the session taxonomy (Backbone or COL). They are ids only of a
+  # GBIF-checklist authority (11 Backbone, 1 COL); the taxonomy check below then requires it to be the session's.
+  if (!is.null(pool_keys) && !key_backbone_id %in% c(11L, 1L)) {
+    stop(sprintf(paste0("`pool_keys` holds GBIF keys, and `key_backbone_id` is %d: they would become ids in ",
+                        "another authority's key space. Use pool_keys only with key_backbone_id = 11 (GBIF Backbone) or 1 (Catalogue ",
+                        "of Life), the one that is the session taxonomy."), key_backbone_id))
   }
   # S6b 4d: ids of a GBIF checklist (11 Backbone, 1 COL) must be the session's taxonomy, checked before any request
   # (after the pool_keys check, so pool_keys under a non-Backbone authority keeps its own message):
@@ -749,6 +754,8 @@ build_taxon_registry <- function(names, run_id, key_backbone_id = 11L, pool_keys
     # A name the pool holds under 2+ different keys has no one pool key: it is not keyed from the pool
     # (match() would silently take the first) and is listed in meta$pool_key_ambiguous for the guard.
     pkv <- pool_keys[!is.na(pool_keys$verbatim_name) & !is.na(pool_keys$species_key), c("verbatim_name", "species_key"), drop = FALSE]
+    # S6b 6.4: the keys must have the shape of the authority's GBIF taxonomy (integers for the Backbone, COL ids for COL)
+    pkv$species_key <- .gbif_taxon_key(pkv$species_key, "build_taxon_registry(pool_keys)", .registry_key_taxonomy(key_backbone_id))
     pkv <- unique(data.frame(verbatim_name = as.character(pkv$verbatim_name), species_key = as.character(pkv$species_key),
                              stringsAsFactors = FALSE))
     amb_names <- unique(pkv$verbatim_name[duplicated(pkv$verbatim_name)])

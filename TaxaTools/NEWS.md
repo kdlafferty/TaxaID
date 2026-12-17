@@ -1,6 +1,15 @@
 # TaxaTools 1.0.0
 
 * First public release.
+* New export `taxaid_col_classification()`: a Catalogue of Life id's own name
+  and rank and its kingdom..genus, read from ChecklistBank in the release GBIF
+  serves.
+* `default_sampling_scheme()`'s "fishes" group includes every Catalogue of
+  Life fish class (Teleostei, Chondrostei, Holostei, Cladistii, ...): under COL
+  ray-finned fishes carry a class, which the GBIF Backbone does not give them.
+* `build_taxon_registry(pool_keys = )` accepts the occurrence pool's keys under
+  the Catalogue of Life too (`key_backbone_id = 1` in a COL session); the keys
+  are checked for that taxonomy's shape.
 * `build_taxon_registry()` records where its names were matched
   (`meta$name_source`) and which GBIF taxonomy, and Catalogue of Life release,
   its ids are keys of (`meta$key_provenance`). The functions that read a

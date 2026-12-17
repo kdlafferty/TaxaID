@@ -1,0 +1,1707 @@
+{
+ "release": "316165",
+ "names": {
+  "Acanthocephala": [
+   {
+    "id": "622BD",
+    "name": "Acanthocephala",
+    "rank": "phylum",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Acanthocephala",
+    "class": null
+   },
+   {
+    "id": "8NKD3",
+    "name": "Acanthocephala",
+    "rank": "genus",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Arthropoda",
+    "class": "Insecta"
+   },
+   {
+    "id": "8TKML",
+    "name": "Acanthocephala",
+    "rank": "genus",
+    "status": "synonym",
+    "kingdom": "Plantae",
+    "phylum": "Tracheophyta",
+    "class": "Magnoliopsida"
+   }
+  ],
+  "Acoelomorpha": [
+   {
+    "id": "7NF2L",
+    "name": "Acoelomorpha",
+    "rank": "subphylum",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Xenacoelomorpha",
+    "class": null
+   }
+  ],
+  "Actinopteri": [
+   {
+    "id": "KTWM8",
+    "name": "Actinopteri",
+    "rank": "superclass",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Chordata",
+    "class": null
+   }
+  ],
+  "Actinopterygii": [
+   {
+    "id": "8VR36",
+    "name": "Actinopterygii",
+    "rank": "gigaclass",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Chordata",
+    "class": null
+   }
+  ],
+  "Alismatales": [
+   {
+    "id": "62287",
+    "name": "Alismatales",
+    "rank": "order",
+    "status": "accepted",
+    "kingdom": "Plantae",
+    "phylum": "Tracheophyta",
+    "class": "Liliopsida"
+   }
+  ],
+  "Amphibia": [
+   {
+    "id": "PH",
+    "name": "Amphibia",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Chordata",
+    "class": "Amphibia"
+   },
+   {
+    "id": "LCJ56",
+    "name": "Amphibia",
+    "rank": "genus",
+    "status": "synonym",
+    "kingdom": "Animalia",
+    "phylum": "Mollusca",
+    "class": "Gastropoda"
+   },
+   {
+    "id": "7M",
+    "name": "Amphibia",
+    "rank": "genus",
+    "status": "synonym",
+    "kingdom": "Plantae",
+    "phylum": "Rhodophyta",
+    "class": "Florideophyceae"
+   },
+   {
+    "id": "8KTJZ",
+    "name": "Amphibia",
+    "rank": "genus",
+    "status": "synonym",
+    "kingdom": "Animalia",
+    "phylum": "Arthropoda",
+    "class": "Insecta"
+   }
+  ],
+  "Animalia": [
+   {
+    "id": "N",
+    "name": "Animalia",
+    "rank": "kingdom",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": null,
+    "class": null
+   }
+  ],
+  "Annelida": [
+   {
+    "id": "NN",
+    "name": "Annelida",
+    "rank": "phylum",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Annelida",
+    "class": null
+   }
+  ],
+  "Anthoathecata": [
+   {
+    "id": "7NFXD",
+    "name": "Anthoathecata",
+    "rank": "order",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Cnidaria",
+    "class": "Hydrozoa"
+   }
+  ],
+  "Anthocerotopsida": [
+   {
+    "id": "KZQF9",
+    "name": "Anthocerotopsida",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Plantae",
+    "phylum": "Anthocerotophyta",
+    "class": "Anthocerotopsida"
+   }
+  ],
+  "Apicomplexa": [
+   {
+    "id": "D3MYV",
+    "name": "Apicomplexa",
+    "rank": "subphylum",
+    "status": "accepted",
+    "kingdom": "Chromista",
+    "phylum": "Myzozoa",
+    "class": null
+   }
+  ],
+  "Appendicularia": [
+   {
+    "id": "622C5",
+    "name": "Appendicularia",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Chordata",
+    "class": "Appendicularia"
+   },
+   {
+    "id": "7V",
+    "name": "Appendicularia",
+    "rank": "genus",
+    "status": "accepted",
+    "kingdom": "Plantae",
+    "phylum": "Tracheophyta",
+    "class": "Magnoliopsida"
+   },
+   {
+    "id": "7NF37",
+    "name": "Appendicularia",
+    "rank": "genus",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Chordata",
+    "class": "Appendicularia"
+   },
+   {
+    "id": "LLQGM",
+    "name": "Appendicularia",
+    "rank": "genus",
+    "status": "synonym",
+    "kingdom": "Animalia",
+    "phylum": "Chordata",
+    "class": "Appendicularia"
+   },
+   {
+    "id": "LLQGL",
+    "name": "Appendicularia",
+    "rank": "genus",
+    "status": "synonym",
+    "kingdom": "Fungi",
+    "phylum": "Ascomycota",
+    "class": "Laboulbeniomycetes"
+   }
+  ],
+  "Arachnida": [
+   {
+    "id": "CCQKT",
+    "name": "Arachnida",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Arthropoda",
+    "class": "Arachnida"
+   }
+  ],
+  "Arthropoda": [
+   {
+    "id": "RT",
+    "name": "Arthropoda",
+    "rank": "phylum",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Arthropoda",
+    "class": null
+   }
+  ],
+  "Aschelminthes": [],
+  "Aves": [
+   {
+    "id": "V2",
+    "name": "Aves",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Chordata",
+    "class": "Aves"
+   }
+  ],
+  "Bacillariophyceae": [
+   {
+    "id": "88",
+    "name": "Bacillariophyceae",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Chromista",
+    "phylum": "Ochrophyta",
+    "class": "Bacillariophyceae"
+   }
+  ],
+  "Bangiophyceae": [
+   {
+    "id": "8B",
+    "name": "Bangiophyceae",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Plantae",
+    "phylum": "Rhodophyta",
+    "class": "Bangiophyceae"
+   }
+  ],
+  "Bivalvulida": [
+   {
+    "id": "84JWB",
+    "name": "Bivalvulida",
+    "rank": "order",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Cnidaria",
+    "class": "Myxozoa"
+   }
+  ],
+  "Brachiopoda": [
+   {
+    "id": "B8V3K",
+    "name": "Brachiopoda",
+    "rank": "phylum",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Brachiopoda",
+    "class": null
+   }
+  ],
+  "Branchiopoda": [
+   {
+    "id": "8H",
+    "name": "Branchiopoda",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Arthropoda",
+    "class": "Branchiopoda"
+   },
+   {
+    "id": "M4JVK",
+    "name": "Branchiopoda",
+    "rank": "genus",
+    "status": "synonym",
+    "kingdom": "Animalia",
+    "phylum": "Arthropoda",
+    "class": "Branchiopoda"
+   }
+  ],
+  "Bryopsida": [
+   {
+    "id": "DJXKW",
+    "name": "Bryopsida",
+    "rank": "genus",
+    "status": "accepted",
+    "kingdom": "Plantae",
+    "phylum": "Bryophyta",
+    "class": "Bryopsida"
+   },
+   {
+    "id": "CHTRW",
+    "name": "Bryopsida",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Plantae",
+    "phylum": "Bryophyta",
+    "class": "Bryopsida"
+   }
+  ],
+  "Bryozoa": [
+   {
+    "id": "622CG",
+    "name": "Bryozoa",
+    "rank": "phylum",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Bryozoa",
+    "class": null
+   }
+  ],
+  "Cephalaspidomorphi": [
+   {
+    "id": "8W",
+    "name": "Cephalaspidomorphi",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Chordata",
+    "class": "Cephalaspidomorphi"
+   }
+  ],
+  "Cephalochordata": [
+   {
+    "id": "7NF2Q",
+    "name": "Cephalochordata",
+    "rank": "subphylum",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Chordata",
+    "class": null
+   }
+  ],
+  "Cestoda": [
+   {
+    "id": "8Z",
+    "name": "Cestoda",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Platyhelminthes",
+    "class": "Cestoda"
+   }
+  ],
+  "Chaetognatha": [
+   {
+    "id": "36",
+    "name": "Chaetognatha",
+    "rank": "phylum",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Chaetognatha",
+    "class": null
+   },
+   {
+    "id": "8ZXFR",
+    "name": "Chaetognatha",
+    "rank": "genus",
+    "status": "synonym",
+    "kingdom": "Animalia",
+    "phylum": "Arthropoda",
+    "class": "Insecta"
+   }
+  ],
+  "Charophyceae": [
+   {
+    "id": "MRKTH",
+    "name": "Charophyceae",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Plantae",
+    "phylum": "Charophyta",
+    "class": "Charophyceae"
+   }
+  ],
+  "Chilopoda": [
+   {
+    "id": "93",
+    "name": "Chilopoda",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Arthropoda",
+    "class": "Chilopoda"
+   }
+  ],
+  "Chlorokybophyceae": [
+   {
+    "id": "97",
+    "name": "Chlorokybophyceae",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Plantae",
+    "phylum": "Charophyta",
+    "class": "Chlorokybophyceae"
+   }
+  ],
+  "Chlorophyta": [
+   {
+    "id": "3C",
+    "name": "Chlorophyta",
+    "rank": "phylum",
+    "status": "accepted",
+    "kingdom": "Plantae",
+    "phylum": "Chlorophyta",
+    "class": null
+   }
+  ],
+  "Chondrichthyes": [
+   {
+    "id": "8X6G5",
+    "name": "Chondrichthyes",
+    "rank": "parvphylum",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Chordata",
+    "class": null
+   }
+  ],
+  "Chordata": [
+   {
+    "id": "CH2",
+    "name": "Chordata",
+    "rank": "phylum",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Chordata",
+    "class": null
+   }
+  ],
+  "Ciliophora": [
+   {
+    "id": "3H",
+    "name": "Ciliophora",
+    "rank": "phylum",
+    "status": "accepted",
+    "kingdom": "Chromista",
+    "phylum": "Ciliophora",
+    "class": null
+   },
+   {
+    "id": "3PWC",
+    "name": "Ciliophora",
+    "rank": "genus",
+    "status": "accepted",
+    "kingdom": "Fungi",
+    "phylum": "Ascomycota",
+    "class": null
+   }
+  ],
+  "Cnidaria": [
+   {
+    "id": "CN2",
+    "name": "Cnidaria",
+    "rank": "phylum",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Cnidaria",
+    "class": null
+   }
+  ],
+  "Coelacanthi": [
+   {
+    "id": "8V4VB",
+    "name": "Coelacanthi",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Chordata",
+    "class": "Coelacanthi"
+   }
+  ],
+  "Coleochaetophyceae": [
+   {
+    "id": "9M",
+    "name": "Coleochaetophyceae",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Plantae",
+    "phylum": "Charophyta",
+    "class": "Coleochaetophyceae"
+   }
+  ],
+  "Collembola": [
+   {
+    "id": "KZS5W",
+    "name": "Collembola",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Arthropoda",
+    "class": "Collembola"
+   }
+  ],
+  "Compsopogonophyceae": [
+   {
+    "id": "9S",
+    "name": "Compsopogonophyceae",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Plantae",
+    "phylum": "Rhodophyta",
+    "class": "Compsopogonophyceae"
+   }
+  ],
+  "Copepoda": [
+   {
+    "id": "B8V3R",
+    "name": "Copepoda",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Arthropoda",
+    "class": "Copepoda"
+   }
+  ],
+  "Craniata": [
+   {
+    "id": "87BR4",
+    "name": "Craniata",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Brachiopoda",
+    "class": "Craniata"
+   }
+  ],
+  "Crocodylia": [
+   {
+    "id": "329",
+    "name": "Crocodylia",
+    "rank": "order",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Chordata",
+    "class": "Reptilia"
+   }
+  ],
+  "Ctenophora": [
+   {
+    "id": "87BR2",
+    "name": "Ctenophora",
+    "rank": "genus",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Arthropoda",
+    "class": "Insecta"
+   },
+   {
+    "id": "B8V3L",
+    "name": "Ctenophora",
+    "rank": "phylum",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Ctenophora",
+    "class": null
+   },
+   {
+    "id": "N55LY",
+    "name": "Ctenophora",
+    "rank": "genus",
+    "status": "accepted",
+    "kingdom": "Chromista",
+    "phylum": "Ochrophyta",
+    "class": "Bacillariophyceae"
+   }
+  ],
+  "Cubozoa": [
+   {
+    "id": "B8V3T",
+    "name": "Cubozoa",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Cnidaria",
+    "class": "Cubozoa"
+   }
+  ],
+  "Cycadopsida": [
+   {
+    "id": "CGVH9",
+    "name": "Cycadopsida",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Plantae",
+    "phylum": "Tracheophyta",
+    "class": "Cycadopsida"
+   }
+  ],
+  "Cycliophora": [
+   {
+    "id": "622CL",
+    "name": "Cycliophora",
+    "rank": "phylum",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Cycliophora",
+    "class": null
+   },
+   {
+    "id": "BMJ98",
+    "name": "Cycliophora",
+    "rank": "class",
+    "status": "synonym",
+    "kingdom": "Animalia",
+    "phylum": "Cycliophora",
+    "class": "Cycliophora"
+   }
+  ],
+  "Dicyemida": [
+   {
+    "id": "3Z",
+    "name": "Dicyemida",
+    "rank": "phylum",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Dicyemida",
+    "class": null
+   }
+  ],
+  "Dinophyceae": [
+   {
+    "id": "622D3",
+    "name": "Dinophyceae",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Chromista",
+    "phylum": "Miozoa",
+    "class": "Dinophyceae"
+   }
+  ],
+  "Diplopoda": [
+   {
+    "id": "7NF3S",
+    "name": "Diplopoda",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Arthropoda",
+    "class": "Diplopoda"
+   }
+  ],
+  "Diplura": [
+   {
+    "id": "L237Z",
+    "name": "Diplura",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Arthropoda",
+    "class": "Diplura"
+   },
+   {
+    "id": "46FP",
+    "name": "Diplura",
+    "rank": "genus",
+    "status": "accepted",
+    "kingdom": "Chromista",
+    "phylum": "Ochrophyta",
+    "class": "Phaeophyceae"
+   },
+   {
+    "id": "CV3B6",
+    "name": "Diplura",
+    "rank": "genus",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Arthropoda",
+    "class": "Arachnida"
+   },
+   {
+    "id": "8ZXK6",
+    "name": "Diplura",
+    "rank": "genus",
+    "status": "synonym",
+    "kingdom": "Animalia",
+    "phylum": "Arthropoda",
+    "class": "Insecta"
+   },
+   {
+    "id": "BDX2G",
+    "name": "Diplura",
+    "rank": "genus",
+    "status": "synonym",
+    "kingdom": "Animalia",
+    "phylum": "Cnidaria",
+    "class": "Hydrozoa"
+   }
+  ],
+  "Dipneusti": [
+   {
+    "id": "8V4VF",
+    "name": "Dipneusti",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Chordata",
+    "class": "Dipneusti"
+   }
+  ],
+  "Echinodermata": [
+   {
+    "id": "CHN",
+    "name": "Echinodermata",
+    "rank": "phylum",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Echinodermata",
+    "class": null
+   }
+  ],
+  "Echiura": [
+   {
+    "id": "84JMN",
+    "name": "Echiura",
+    "rank": "subclass",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Annelida",
+    "class": "Polychaeta"
+   }
+  ],
+  "Ectoprocta": [],
+  "Elasmobranchii": [
+   {
+    "id": "LB",
+    "name": "Elasmobranchii",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Chordata",
+    "class": "Elasmobranchii"
+   }
+  ],
+  "Entoprocta": [
+   {
+    "id": "BDTX4",
+    "name": "Entoprocta",
+    "rank": "phylum",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Entoprocta",
+    "class": null
+   },
+   {
+    "id": "BMH43",
+    "name": "Entoprocta",
+    "rank": "class",
+    "status": "synonym",
+    "kingdom": "Animalia",
+    "phylum": "Entoprocta",
+    "class": "Entoprocta"
+   }
+  ],
+  "Euphausiacea": [
+   {
+    "id": "B8WLM",
+    "name": "Euphausiacea",
+    "rank": "order",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Arthropoda",
+    "class": "Malacostraca"
+   }
+  ],
+  "Eurotatoria": [
+   {
+    "id": "CD9PH",
+    "name": "Eurotatoria",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Rotifera",
+    "class": "Eurotatoria"
+   }
+  ],
+  "Florideophyceae": [
+   {
+    "id": "BN",
+    "name": "Florideophyceae",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Plantae",
+    "phylum": "Rhodophyta",
+    "class": "Florideophyceae"
+   }
+  ],
+  "Gastrotricha": [
+   {
+    "id": "B8V3M",
+    "name": "Gastrotricha",
+    "rank": "phylum",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Gastrotricha",
+    "class": null
+   }
+  ],
+  "Gnathostomulida": [
+   {
+    "id": "B8VF3",
+    "name": "Gnathostomulida",
+    "rank": "phylum",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Gnathostomulida",
+    "class": null
+   }
+  ],
+  "Haplomitriopsida": [
+   {
+    "id": "9JFXG",
+    "name": "Haplomitriopsida",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Plantae",
+    "phylum": "Marchantiophyta",
+    "class": "Haplomitriopsida"
+   }
+  ],
+  "Hemichordata": [
+   {
+    "id": "4R",
+    "name": "Hemichordata",
+    "rank": "phylum",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Hemichordata",
+    "class": null
+   }
+  ],
+  "Hexanauplia": [],
+  "Holocephali": [
+   {
+    "id": "CK",
+    "name": "Holocephali",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Chordata",
+    "class": "Holocephali"
+   }
+  ],
+  "Hydridae": [
+   {
+    "id": "7NHW6",
+    "name": "Hydridae",
+    "rank": "family",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Cnidaria",
+    "class": "Hydrozoa"
+   }
+  ],
+  "Hydrozoa": [
+   {
+    "id": "B8V3X",
+    "name": "Hydrozoa",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Cnidaria",
+    "class": "Hydrozoa"
+   }
+  ],
+  "Hyolitha": [],
+  "Insecta": [
+   {
+    "id": "H6",
+    "name": "Insecta",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Arthropoda",
+    "class": "Insecta"
+   }
+  ],
+  "Intramacronucleata": [
+   {
+    "id": "QPPBT",
+    "name": "Intramacronucleata",
+    "rank": "subphylum",
+    "status": "accepted",
+    "kingdom": "Chromista",
+    "phylum": "Ciliophora",
+    "class": null
+   }
+  ],
+  "Jungermanniopsida": [
+   {
+    "id": "9J9G4",
+    "name": "Jungermanniopsida",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Plantae",
+    "phylum": "Marchantiophyta",
+    "class": "Jungermanniopsida"
+   }
+  ],
+  "Kamptozoa": [
+   {
+    "id": "CB6XB",
+    "name": "Kamptozoa",
+    "rank": "phylum",
+    "status": "ambiguous synonym",
+    "kingdom": "Animalia",
+    "phylum": "Cycliophora",
+    "class": null
+   },
+   {
+    "id": "4T",
+    "name": "Kamptozoa",
+    "rank": "phylum",
+    "status": "ambiguous synonym",
+    "kingdom": "Animalia",
+    "phylum": "Entoprocta",
+    "class": null
+   }
+  ],
+  "Kinorhyncha": [
+   {
+    "id": "B8VF5",
+    "name": "Kinorhyncha",
+    "rank": "phylum",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Kinorhyncha",
+    "class": null
+   }
+  ],
+  "Klebsormidiophyceae": [
+   {
+    "id": "QFCRR",
+    "name": "Klebsormidiophyceae",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Plantae",
+    "phylum": "Charophyta",
+    "class": "Klebsormidiophyceae"
+   }
+  ],
+  "Lepidosauria": [],
+  "Leptothecata": [
+   {
+    "id": "7NG7R",
+    "name": "Leptothecata",
+    "rank": "order",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Cnidaria",
+    "class": "Hydrozoa"
+   }
+  ],
+  "Liliopsida": [
+   {
+    "id": "L2L",
+    "name": "Liliopsida",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Plantae",
+    "phylum": "Tracheophyta",
+    "class": "Liliopsida"
+   }
+  ],
+  "Loricifera": [
+   {
+    "id": "B8VF6",
+    "name": "Loricifera",
+    "rank": "phylum",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Loricifera",
+    "class": null
+   }
+  ],
+  "Lycopodiopsida": [
+   {
+    "id": "LYC",
+    "name": "Lycopodiopsida",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Plantae",
+    "phylum": "Tracheophyta",
+    "class": "Lycopodiopsida"
+   },
+   {
+    "id": "KT27P",
+    "name": "Lycopodiopsida",
+    "rank": "class",
+    "status": "synonym",
+    "kingdom": "Plantae",
+    "phylum": "Tracheophyta",
+    "class": "Lycopodiopsida"
+   }
+  ],
+  "Magnoliopsida": [
+   {
+    "id": "MG",
+    "name": "Magnoliopsida",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Plantae",
+    "phylum": "Tracheophyta",
+    "class": "Magnoliopsida"
+   },
+   {
+    "id": "V5CJF",
+    "name": "Magnoliopsida",
+    "rank": "class",
+    "status": "synonym",
+    "kingdom": "Plantae",
+    "phylum": "Tracheophyta",
+    "class": "Magnoliopsida"
+   }
+  ],
+  "Mammalia": [
+   {
+    "id": "6224G",
+    "name": "Mammalia",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Chordata",
+    "class": "Mammalia"
+   }
+  ],
+  "Marchantiopsida": [
+   {
+    "id": "KYRH8",
+    "name": "Marchantiopsida",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Plantae",
+    "phylum": "Marchantiophyta",
+    "class": "Marchantiopsida"
+   }
+  ],
+  "Mesostigmatophyceae": [
+   {
+    "id": "6225Q",
+    "name": "Mesostigmatophyceae",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Plantae",
+    "phylum": "Charophyta",
+    "class": "Mesostigmatophyceae"
+   }
+  ],
+  "Metazoa": [],
+  "Micrognathozoa": [
+   {
+    "id": "54",
+    "name": "Micrognathozoa",
+    "rank": "phylum",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Micrognathozoa",
+    "class": null
+   },
+   {
+    "id": "55",
+    "name": "Micrognathozoa",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Micrognathozoa",
+    "class": "Micrognathozoa"
+   }
+  ],
+  "Mollusca": [
+   {
+    "id": "M2L",
+    "name": "Mollusca",
+    "rank": "phylum",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Mollusca",
+    "class": null
+   }
+  ],
+  "Monoblastozoa": [],
+  "Monogenea": [
+   {
+    "id": "B8V3Y",
+    "name": "Monogenea",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Platyhelminthes",
+    "class": "Monogenea"
+   }
+  ],
+  "Multivalvulida": [
+   {
+    "id": "84JXQ",
+    "name": "Multivalvulida",
+    "rank": "order",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Cnidaria",
+    "class": "Myxozoa"
+   }
+  ],
+  "Myxini": [
+   {
+    "id": "6225G",
+    "name": "Myxini",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Chordata",
+    "class": "Myxini"
+   }
+  ],
+  "Myxozoa": [
+   {
+    "id": "B8VF4",
+    "name": "Myxozoa",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Cnidaria",
+    "class": "Myxozoa"
+   }
+  ],
+  "Myzostomida": [],
+  "Nematoda": [
+   {
+    "id": "NM",
+    "name": "Nematoda",
+    "rank": "phylum",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Nematoda",
+    "class": null
+   }
+  ],
+  "Nematomorpha": [
+   {
+    "id": "5B",
+    "name": "Nematomorpha",
+    "rank": "phylum",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Nematomorpha",
+    "class": null
+   }
+  ],
+  "Nemertea": [
+   {
+    "id": "5C",
+    "name": "Nemertea",
+    "rank": "phylum",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Nemertea",
+    "class": null
+   }
+  ],
+  "Nemertinea": [],
+  "Onychophora": [
+   {
+    "id": "68GD",
+    "name": "Onychophora",
+    "rank": "genus",
+    "status": "accepted",
+    "kingdom": "Fungi",
+    "phylum": "Ascomycota",
+    "class": null
+   },
+   {
+    "id": "BV844",
+    "name": "Onychophora",
+    "rank": "phylum",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Onychophora",
+    "class": null
+   },
+   {
+    "id": "BMH72",
+    "name": "Onychophora",
+    "rank": "phylum",
+    "status": "synonym",
+    "kingdom": "Animalia",
+    "phylum": "Onychophora",
+    "class": null
+   }
+  ],
+  "Orthonectida": [
+   {
+    "id": "CVJLH",
+    "name": "Orthonectida",
+    "rank": "phylum",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Orthonectida",
+    "class": null
+   }
+  ],
+  "Ostracoda": [
+   {
+    "id": "62299",
+    "name": "Ostracoda",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Arthropoda",
+    "class": "Ostracoda"
+   }
+  ],
+  "Perkinsea": [
+   {
+    "id": "G2",
+    "name": "Perkinsea",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Chromista",
+    "phylum": "Myzozoa",
+    "class": "Perkinsea"
+   }
+  ],
+  "Petromyzonti": [
+   {
+    "id": "8VJWX",
+    "name": "Petromyzonti",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Chordata",
+    "class": "Petromyzonti"
+   }
+  ],
+  "Phaeophyceae": [
+   {
+    "id": "RCWTK",
+    "name": "Phaeophyceae",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Chromista",
+    "phylum": "Ochrophyta",
+    "class": "Phaeophyceae"
+   }
+  ],
+  "Phoronida": [
+   {
+    "id": "5P",
+    "name": "Phoronida",
+    "rank": "phylum",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Phoronida",
+    "class": null
+   }
+  ],
+  "Pinopsida": [
+   {
+    "id": "C7ZVJ",
+    "name": "Pinopsida",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Plantae",
+    "phylum": "Tracheophyta",
+    "class": "Pinopsida"
+   }
+  ],
+  "Placozoa": [
+   {
+    "id": "B8V3N",
+    "name": "Placozoa",
+    "rank": "phylum",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Placozoa",
+    "class": null
+   }
+  ],
+  "Platyhelminthes": [
+   {
+    "id": "7NF2H",
+    "name": "Platyhelminthes",
+    "rank": "phylum",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Platyhelminthes",
+    "class": null
+   }
+  ],
+  "Poecilostomatoida": [
+   {
+    "id": "BDTXZ",
+    "name": "Poecilostomatoida",
+    "rank": "suborder",
+    "status": "synonym",
+    "kingdom": "Animalia",
+    "phylum": "Arthropoda",
+    "class": "Copepoda"
+   }
+  ],
+  "Pogonophora": [
+   {
+    "id": "8VVLL",
+    "name": "Pogonophora",
+    "rank": "genus",
+    "status": "accepted",
+    "kingdom": "Plantae",
+    "phylum": "Tracheophyta",
+    "class": "Magnoliopsida"
+   },
+   {
+    "id": "RYZFV",
+    "name": "Pogonophora",
+    "rank": "family",
+    "status": "synonym",
+    "kingdom": "Animalia",
+    "phylum": "Annelida",
+    "class": "Polychaeta"
+   },
+   {
+    "id": "6TNR",
+    "name": "Pogonophora",
+    "rank": "genus",
+    "status": "synonym",
+    "kingdom": "Plantae",
+    "phylum": "Rhodophyta",
+    "class": "Florideophyceae"
+   }
+  ],
+  "Polypodiopsida": [
+   {
+    "id": "GV",
+    "name": "Polypodiopsida",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Plantae",
+    "phylum": "Tracheophyta",
+    "class": "Polypodiopsida"
+   },
+   {
+    "id": "KTBXP",
+    "name": "Polypodiopsida",
+    "rank": "class",
+    "status": "synonym",
+    "kingdom": "Plantae",
+    "phylum": "Tracheophyta",
+    "class": "Polypodiopsida"
+   }
+  ],
+  "Porifera": [
+   {
+    "id": "B8TXQ",
+    "name": "Porifera",
+    "rank": "phylum",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Porifera",
+    "class": null
+   }
+  ],
+  "Porocephalida": [],
+  "Porpitidae": [
+   {
+    "id": "7NKM3",
+    "name": "Porpitidae",
+    "rank": "family",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Cnidaria",
+    "class": "Hydrozoa"
+   }
+  ],
+  "Postciliodesmatophora": [
+   {
+    "id": "S2V6V",
+    "name": "Postciliodesmatophora",
+    "rank": "subphylum",
+    "status": "accepted",
+    "kingdom": "Chromista",
+    "phylum": "Ciliophora",
+    "class": null
+   }
+  ],
+  "Prasinodermophyta": [],
+  "Priapulida": [
+   {
+    "id": "B8VF9",
+    "name": "Priapulida",
+    "rank": "phylum",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Priapulida",
+    "class": null
+   }
+  ],
+  "Protalveolata": [
+   {
+    "id": "D3N34",
+    "name": "Protalveolata",
+    "rank": "infraphylum",
+    "status": "accepted",
+    "kingdom": "Chromista",
+    "phylum": "Myzozoa",
+    "class": null
+   }
+  ],
+  "Pteropoda": [
+   {
+    "id": "7NFFH",
+    "name": "Pteropoda",
+    "rank": "order",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Mollusca",
+    "class": "Gastropoda"
+   }
+  ],
+  "Raillietiellida": [],
+  "Reptilia": [
+   {
+    "id": "RP",
+    "name": "Reptilia",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Chordata",
+    "class": "Reptilia"
+   }
+  ],
+  "Rhodellophyceae": [
+   {
+    "id": "HH",
+    "name": "Rhodellophyceae",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Plantae",
+    "phylum": "Rhodophyta",
+    "class": "Rhodellophyceae"
+   }
+  ],
+  "Rhombozoa": [
+   {
+    "id": "B8VFC",
+    "name": "Rhombozoa",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Dicyemida",
+    "class": "Rhombozoa"
+   }
+  ],
+  "Rhynchocephalia": [],
+  "Rhynchocoela": [],
+  "Rotifera": [
+   {
+    "id": "5Y",
+    "name": "Rotifera",
+    "rank": "phylum",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Rotifera",
+    "class": null
+   },
+   {
+    "id": "SFWSP",
+    "name": "Rotifera",
+    "rank": "genus",
+    "status": "synonym",
+    "kingdom": "Animalia",
+    "phylum": "Rotifera",
+    "class": "Eurotatoria"
+   }
+  ],
+  "Salinella": [
+   {
+    "id": "SKGTL",
+    "name": "Salinella",
+    "rank": "genus",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Arthropoda",
+    "class": "Collembola"
+   }
+  ],
+  "Sarcopterygii": [
+   {
+    "id": "8VSMX",
+    "name": "Sarcopterygii",
+    "rank": "gigaclass",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Chordata",
+    "class": null
+   }
+  ],
+  "Scyphozoa": [
+   {
+    "id": "B8V42",
+    "name": "Scyphozoa",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Cnidaria",
+    "class": "Scyphozoa"
+   }
+  ],
+  "Siphonostomatoida": [],
+  "Sipuncula": [
+   {
+    "id": "63",
+    "name": "Sipuncula",
+    "rank": "phylum",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Sipuncula",
+    "class": null
+   }
+  ],
+  "Sphagnopsida": [
+   {
+    "id": "L2PBL",
+    "name": "Sphagnopsida",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Plantae",
+    "phylum": "Bryophyta",
+    "class": "Sphagnopsida"
+   }
+  ],
+  "Squamata": [
+   {
+    "id": "45C",
+    "name": "Squamata",
+    "rank": "order",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Chordata",
+    "class": "Reptilia"
+   }
+  ],
+  "Stylonematophyceae": [
+   {
+    "id": "JC",
+    "name": "Stylonematophyceae",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Plantae",
+    "phylum": "Rhodophyta",
+    "class": "Stylonematophyceae"
+   }
+  ],
+  "Tardigrada": [
+   {
+    "id": "L2QNW",
+    "name": "Tardigrada",
+    "rank": "phylum",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Tardigrada",
+    "class": null
+   }
+  ],
+  "Teleostei": [
+   {
+    "id": "8V4VD",
+    "name": "Teleostei",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Chordata",
+    "class": "Teleostei"
+   }
+  ],
+  "Testudines": [
+   {
+    "id": "477",
+    "name": "Testudines",
+    "rank": "order",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Chordata",
+    "class": "Reptilia"
+   }
+  ],
+  "Trematoda": [
+   {
+    "id": "JW",
+    "name": "Trematoda",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Platyhelminthes",
+    "class": "Trematoda"
+   }
+  ],
+  "Tunicata": [
+   {
+    "id": "7NF2Z",
+    "name": "Tunicata",
+    "rank": "subphylum",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Chordata",
+    "class": null
+   }
+  ],
+  "Ulvophyceae": [
+   {
+    "id": "K8",
+    "name": "Ulvophyceae",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Plantae",
+    "phylum": "Chlorophyta",
+    "class": "Ulvophyceae"
+   }
+  ],
+  "Urochordata": [],
+  "Velellidae": [
+   {
+    "id": "BDWS7",
+    "name": "Velellidae",
+    "rank": "family",
+    "status": "synonym",
+    "kingdom": "Animalia",
+    "phylum": "Cnidaria",
+    "class": "Hydrozoa"
+   }
+  ],
+  "Vertebrata": [
+   {
+    "id": "8V4V3",
+    "name": "Vertebrata",
+    "rank": "subphylum",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Chordata",
+    "class": null
+   },
+   {
+    "id": "TPDW7",
+    "name": "Vertebrata",
+    "rank": "genus",
+    "status": "accepted",
+    "kingdom": "Plantae",
+    "phylum": "Rhodophyta",
+    "class": "Florideophyceae"
+   }
+  ],
+  "Vestimentifera": [],
+  "Xenacoelomorpha": [
+   {
+    "id": "7NF2K",
+    "name": "Xenacoelomorpha",
+    "rank": "phylum",
+    "status": "accepted",
+    "kingdom": "Animalia",
+    "phylum": "Xenacoelomorpha",
+    "class": null
+   }
+  ],
+  "Zygnematophyceae": [
+   {
+    "id": "TY2TC",
+    "name": "Zygnematophyceae",
+    "rank": "class",
+    "status": "accepted",
+    "kingdom": "Plantae",
+    "phylum": "Charophyta",
+    "class": "Zygnematophyceae"
+   }
+  ]
+ }
+}

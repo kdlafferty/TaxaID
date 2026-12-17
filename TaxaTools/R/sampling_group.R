@@ -245,13 +245,16 @@ default_sampling_scheme <- function() {
       # swallow them.
       list(
         group = "fishes",
-        when = list(
-          list(class = c(
+        when = c(list(
+          # S6b 6.7: plus every Catalogue of Life fish class (COL gives ray-finned fishes a class)
+          list(class = union(c(
             "Actinopteri", "Actinopterygii", "Teleostei", "Chondrichthyes",
             "Elasmobranchii", "Holocephali", "Myxini", "Petromyzonti",
             "Cephalaspidomorphi", "Sarcopterygii", "Coelacanthi", "Dipneusti"
-          )),
-          list(phylum = "Chordata", class = NA_character_)
+          ), .COL_FISH_CLASSES))),
+          # S6b 6.8 B: the class-less-Chordata fallback is a BACKBONE artefact (no class for ray-finned fishes). COL gives every
+          # chordate a class, so under COL a Chordata row with no class is a data gap: it goes to the catch-all, with a message.
+          if (identical(taxaid_gbif_taxonomy(), .GBIF_BACKBONE_CHECKLIST)) list(list(phylum = "Chordata", class = NA_character_))
         )
       ),
 
@@ -273,7 +276,10 @@ default_sampling_scheme <- function() {
       list(
         group = "parasites",
         when = list(
-          list(class = c("Monogenea", "Cestoda", "Trematoda")),
+          # S6b 6.8: Pentastomida is the Catalogue of Life class of the pentastomid orders below (COL has no such orders).
+          # Siphonostomatoida (parasitic copepods) has NO COL equivalent: under COL those copepods fall to "zooplankton" (class
+          # Copepoda); mapping it to Copepoda would make every copepod a parasite.
+          list(class = c("Monogenea", "Cestoda", "Trematoda", "Pentastomida")),
           list(order = c(
             "Siphonostomatoida", "Poecilostomatoida", "Bivalvulida",
             "Multivalvulida", "Porocephalida", "Raillietiellida"
@@ -713,6 +719,14 @@ assign_sampling_group <- function(taxonomy,
   group[catch_all_hit] <- scheme$catch_all
   matched[catch_all_hit] <- TRUE
   basis[catch_all_hit] <- "catch_all"
+  # S6b 6.8 B: under COL a Chordata row with no class is a data gap, not a fish (see default_sampling_scheme()); counted once
+  if (!identical(taxaid_gbif_taxonomy(), .GBIF_BACKBONE_CHECKLIST) && all(c("phylum", "class") %in% names(taxonomy))) {
+    n_gap <- sum(catch_all_hit & !is.na(taxonomy$phylum) & taxonomy$phylum == "Chordata" & .sg_is_blank(taxonomy$class))
+    if (n_gap) message(structure(class = c("taxaid_col_class_missing", "message", "condition"), list(
+      message = sprintf(paste0("assign_sampling_group: %d Chordata row(s) have no class. Under the Catalogue of Life every chordate ",
+                               "has one, so these are not taken as fishes: they go to the catch-all (\"%s\"). Fill their class."),
+                        n_gap, scheme$catch_all), call = NULL)))
+  }
 
   # --- Kingdom guard, and the phylum fallback behind it ----------------------
   # Both fire ONLY at the catch-all. A row any rule matched, at any rank, is
@@ -1155,3 +1169,13 @@ assign_sampling_group <- function(taxonomy,
   }
   out
 }
+
+#' Catalogue of Life classes under Chordata (release 316165, ChecklistBank, read 12-16; every class-rank taxon), split into fish
+#' and non-fish (S6b 6.7). The sets match release 316165 (a pinned test over its frozen class list); a LIVE test reads the
+#' release GBIF currently serves and fails on any Chordata class neither set names (run it before each release).
+#' @noRd
+.COL_FISH_CLASSES <- c("Myxini", "Petromyzonti", "Cephalaspidomorphi", "Elasmobranchii", "Holocephali", "Chondrostei",
+                       "Holostei", "Teleostei", "Cladistii", "Coelacanthi", "Dipneusti")
+#' @noRd
+.COL_NONFISH_CHORDATE_CLASSES <- c("Amphibia", "Aves", "Mammalia", "Reptilia", "Leptocardii", "Appendicularia",
+                                   "Ascidiacea", "Thaliacea")

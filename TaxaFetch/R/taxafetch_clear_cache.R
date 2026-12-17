@@ -25,7 +25,7 @@
 .taxafetch_cache_patterns <- c(
   "\\.zip($|\\.)", "^gbif_dl_.*_meta\\.rds$", "^gbif_fetch_.*\\.rds$",
   "\\.geojson$", "^openalex_cache_.*\\.rds$", "^gbif_outlier_verdicts_.*\\.rds$",
-  "^gbif_counts_.*\\.rds$", "^gbif_species_classification\\.rds$"
+  "^gbif_counts_.*\\.rds$", "^gbif_species_classification(_col)?\\.rds$"
 )
 
 

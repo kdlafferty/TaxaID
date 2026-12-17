@@ -1,0 +1,61 @@
+{
+ "created": "2026-08-11T17:32:30.336508",
+ "modified": "2026-08-11T17:32:30.336508",
+ "datasetKey": 316165,
+ "id": "3TMSV",
+ "sectorKey": 60427,
+ "verbatimSourceKey": 350963938,
+ "name": {
+  "created": "2026-08-11T17:32:30.336508",
+  "modified": "2026-08-11T17:32:30.336508",
+  "datasetKey": 316165,
+  "id": "qW7IzDTxjI7734ixC5sPT1",
+  "sectorKey": 60427,
+  "verbatimSourceKey": 350963938,
+  "namesIndexId": 7058517,
+  "identifier": [
+   "zoobank:ee38fa28-71ae-4b1f-b6dc-fcbde2efe330",
+   "zoobank:f2e5b97c-07c6-4a1e-a93e-19bc96200926"
+  ],
+  "scientificName": "Leptocottus armatus",
+  "authorship": "Girard, 1854",
+  "rank": "species",
+  "genus": "Leptocottus",
+  "specificEpithet": "armatus",
+  "combinationAuthorship": {
+   "authors": [
+    "Girard"
+   ],
+   "year": "1854"
+  },
+  "code": "zoological",
+  "nomStatus": "established",
+  "publishedInId": "1ed61f0b-8dab-4a59-8ce1-7517e62f7b58",
+  "origin": "source",
+  "type": "scientific",
+  "link": "https://www.marinespecies.org/aphia.php?p=taxdetails&id=254345",
+  "merged": false,
+  "parsed": true,
+  "notho": []
+ },
+ "status": "accepted",
+ "origin": "source",
+ "parentId": "KVJ2R",
+ "identifier": [
+  "worms:urn:lsid:marinespecies.org:taxname:254345",
+  "tsn:167302",
+  "inat:49163",
+  "wikidata:Q2708915"
+ ],
+ "link": "https://www.marinespecies.org/aphia.php?p=taxdetails&id=254345",
+ "referenceIds": [
+  "1ed61f0b-8dab-4a59-8ce1-7517e62f7b58"
+ ],
+ "environments": [
+  "brackish",
+  "marine"
+ ],
+ "label": "Leptocottus armatus Girard, 1854",
+ "labelHtml": "<i>Leptocottus armatus</i> Girard, 1854",
+ "merged": false
+}

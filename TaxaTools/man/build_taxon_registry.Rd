@@ -35,9 +35,11 @@ unchanged.}
 
 \item{pool_keys}{\code{NULL} or a data frame with \code{verbatim_name} and
 \code{species_key}: the occurrence pool's accepted key per name, used as the
-identifier ahead of any lookup. The keys are GBIF Backbone keys, so
-\code{pool_keys} is accepted only with \code{key_backbone_id = 11}; under
-another key authority it is an error. Optional \code{kingdom} ... \code{genus}
+identifier ahead of any lookup. The keys are GBIF keys of the session
+taxonomy (\code{\link{taxaid_gbif_taxonomy}}), so \code{pool_keys} is
+accepted only with the matching \code{key_backbone_id}: 11 under the GBIF
+Backbone, 1 under the Catalogue of Life. Under another key authority it is
+an error, and a key of the wrong shape for that taxonomy is an error. Optional \code{kingdom} ... \code{genus}
 columns give each key's lineage for the tie-break. An optional
 \code{genus_key} column gives each key's own genus key, which checks where
 a key no lookup described is placed (see Value).}
