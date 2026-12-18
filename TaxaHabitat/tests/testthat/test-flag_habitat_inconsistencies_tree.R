@@ -70,9 +70,9 @@ test_that("with a tree: a node not in the tree is skipped (likely, named); Uncer
   expect_match(f$spatial_flag_reason[3], "missing coordinates")
 })
 
-test_that("habitat_tree is the LAST formal; a flat scheme converts with as_habitat_tree(); without a tree the habitat_scheme path is unchanged", {
+test_that("habitat_tree follows zones (then the bathy args, 12-18); a flat scheme converts with as_habitat_tree(); without a tree the habitat_scheme path is unchanged", {
   fm <- names(formals(flag_habitat_inconsistencies))
-  expect_identical(utils::tail(fm, 2L), c("zones", "habitat_tree"))
+  expect_identical(utils::tail(fm, 4L), c("zones", "habitat_tree", "bathy", "bathy_cache_dir"))
   .zfix_mock()
   pin <- readRDS(testthat::test_path("fixtures", "flagger_pin_step2.rds"))
   f <- suppressWarnings(flag_habitat_inconsistencies(.zfix_flag_points(), verbose = FALSE, marine_questionable_km = 0.4))

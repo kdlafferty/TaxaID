@@ -31,7 +31,7 @@ test_that("the thresholds pass through: a 100 m buffer and a 1000 m neritic dept
   expect_identical(z$physical_zone[5], "marine_shallow")                     # -800 m is neritic at 1000 m
 })
 
-test_that("rows with NA coordinates are dropped; no complete point stops; GEBCO failure -> NA elevation, ocean = marine_shallow + warning", {
+test_that("rows with NA coordinates are dropped; no complete point stops; GEBCO failure -> NA elevation, ocean = marine_depth_unknown + warning", {
   .zfix_mock()
   occ <- .zfix_points(); occ$decimalLatitude[2] <- NA
   expect_identical(nrow(habitat_point_zones(occ, verbose = FALSE)), 5L)
@@ -40,7 +40,7 @@ test_that("rows with NA coordinates are dropped; no complete point stops; GEBCO 
   local_mocked_bindings(getNOAA.bathy = function(...) stop("offline"), .package = "marmap")
   expect_warning(z <- habitat_point_zones(.zfix_points(), verbose = FALSE), "bathymetry")
   expect_true(all(is.na(z$elevation_m)))
-  expect_identical(sort(unique(z$physical_zone[!z$in_land & !z$in_coastal_buffer])), "marine_shallow")
+  expect_identical(sort(unique(z$physical_zone[!z$in_land & !z$in_coastal_buffer])), "marine_depth_unknown")   # bathy spec 12-18 (was marine_shallow)
 })
 
 test_that("the flagger now returns physical_zone and in_coastal_buffer, and its geography equals habitat_point_zones()'s", {
@@ -61,8 +61,8 @@ test_that("zones = (precomputed) makes NO geography call and gives the same outp
   .zfix_mock_dead()
   b <- flag_habitat_inconsistencies(.zfix_points(), verbose = FALSE, zones = z)
   expect_identical(b, a)
-  # step 2 added `zones` LAST; step 3 then added `habitat_tree` after it (order pinned in test-flag_habitat_inconsistencies_tree.R)
-  expect_identical(utils::tail(names(formals(flag_habitat_inconsistencies)), 2L), c("zones", "habitat_tree"))
+  # step 2 added `zones` LAST; step 3 added `habitat_tree`; the bathy spec (12-18) added `bathy`, `bathy_cache_dir` after them
+  expect_identical(utils::tail(names(formals(flag_habitat_inconsistencies)), 4L), c("zones", "habitat_tree", "bathy", "bathy_cache_dir"))
 })
 
 test_that("PIN: the refactored flagger's output equals the pre-refactor flagger's (a9881d36) on a fixture hitting EVERY flag path", {
