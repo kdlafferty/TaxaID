@@ -1665,8 +1665,13 @@ join_priors <- function(likelihoods,
     if ("hypothesis_type" %in% names(result)) "hypothesis_type",
     "grid_id", "main_habitat"
   )
-  result <- result |>
-    dplyr::arrange(dplyr::desc(prior_mean)) |>
+  # Ties on prior_mean are broken by MEASUREMENT before input order: under a registry a taxon held under two names (a synonym and its
+  # accepted name) shares one key and one prior, and the row kept must be the measured one, never a restored copy
+  # (TaxaLikely::restore_suppressed_candidates()) -- a restored row carries a copied score, and posterior_consensus(bar_restored_species)
+  # would bar the call (Mugu COL 16S, 12-17: Mugil ashanteensis's restored row kept over the measured M. cephalus row, six calls at
+  # posterior 1.0 held at genus). Without `is_restored`, prior_mean alone orders the rows. Without a registry, two names never share a key.
+  .restored_last <- if ("is_restored" %in% names(result)) result$is_restored %in% TRUE else rep(FALSE, nrow(result))
+  result <- result[order(-result$prior_mean, .restored_last, method = "radix"), , drop = FALSE] |>
     dplyr::distinct(dplyr::across(dplyr::all_of(dedup_keys)), .keep_all = TRUE)
 
   # Fill taxonomy from taxonomy_lookup (e.g. from match_df reference taxonomy)
