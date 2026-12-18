@@ -14,6 +14,18 @@
 * New `habitat_site_key()`: one label for a site described by several tree
   nodes (the top-most nodes, sorted, joined by `"+"`), used to label the
   priors and the samples of that site alike.
+* A site of several tree nodes now runs through the whole kernel path. The
+  fit records `site_key`, `habitat_tree` and `site_mix` in `$params`.
+  `generate_undetected_diversity()` labels its singleton mirrors with the
+  site key (it used the node vector and failed). `kernel_budget_sensitivity()`
+  and `plot_theta_surface()` re-fit with the fit's tree, mix and habitat
+  weights. `print()` and the plot label name the site by its key.
+* `kernel_budget_sensitivity()` also re-fits with the fit's
+  `habitat_levels` and `habitat_weights` without a tree, so a fit that
+  counted unplaceable records at their habitat weight is reproduced. This
+  CHANGES `kernel_budget_sensitivity()` results for flat fits made with
+  `habitat_weights`: before, the re-fits silently dropped those records and
+  `reproduces_fit` could be `FALSE`.
 
 * `estimate_kernel_priors()` and `calibrate_kernel_bandwidth()` take
   `site_weight_col`, a per-record site weight in [0, 1] (for example from

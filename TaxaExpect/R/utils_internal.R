@@ -291,3 +291,12 @@
   }
   invisible(NULL)
 }
+
+# The one label of a kernel fit's site (12-18 audit): the recorded site key (habitat_site_key() under a tree), else -- for a fit made
+# before site_key was recorded -- the key of several nodes or the single habitat name. Used wherever a fit's site is LABELLED or
+# written into main_habitat; never the raw site_habitat vector.
+.site_label_of <- function(p) {
+  if (!is.null(p$site_key)) return(p$site_key)
+  sh <- p$site_habitat
+  if (length(sh) > 1L) habitat_site_key(sh) else sh
+}

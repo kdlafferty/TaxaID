@@ -354,7 +354,8 @@ plot_theta_surface <- function(kernel_fit,
     # A fit built with habitat_levels/habitat_weights counted unplaceable
     # records at their taxon's weight; the surface must count them the same
     # way or the site-identity invariant fails.
-    habitat_levels = p$habitat_levels, habitat_weights = p$habitat_weights
+    habitat_levels = p$habitat_levels, habitat_weights = p$habitat_weights,
+    habitat_tree = p$habitat_tree, site_mix = p$site_mix, site_label = .site_label_of(p)   # 12-18: the fit's tree stratum
   )
 
   # Computed from the SAME `mask` argument that clips `surf` below, so a drawn
@@ -566,15 +567,17 @@ as.data.frame.taxaexpect_theta_surface <- function(x, row.names = NULL, optional
                                   lambda_covariate, lambda_latitude,
                                   taxon, n_grid, bbox,
                                   taxon_col, lat_col, lon_col, habitat_col,
-                                  habitat_levels = NULL, habitat_weights = NULL) {
+                                  habitat_levels = NULL, habitat_weights = NULL,
+                                  habitat_tree = NULL, site_mix = NULL, site_label = paste(site_habitat, collapse = "+")) {
   hab <- occurrence_data[[habitat_col]]
   hw <- .habitat_record_weights(hab, occurrence_data[[taxon_col]], site_habitat,
-                                habitat_levels, habitat_weights, "plot_theta_surface")
+                                habitat_levels, habitat_weights, "plot_theta_surface",
+                                habitat_tree = habitat_tree, site_mix = site_mix)
   keep <- hw$keep & !is.na(occurrence_data[[taxon_col]]) &
     !is.na(occurrence_data[[lat_col]]) & !is.na(occurrence_data[[lon_col]])
   rec <- occurrence_data[keep, , drop = FALSE]
   if (nrow(rec) == 0L) {
-    stop(sprintf("plot_theta_surface: no usable records with %s == '%s'.", habitat_col, site_habitat))
+    stop(sprintf("plot_theta_surface: no usable records with %s == '%s'.", habitat_col, site_label))
   }
   taxa <- as.character(rec[[taxon_col]])
   rec_lat <- as.numeric(rec[[lat_col]])
@@ -873,7 +876,7 @@ as.data.frame.taxaexpect_theta_surface <- function(x, row.names = NULL, optional
 #' @noRd
 .theta_surface_condition_label <- function(params) {
   hab_col <- if (is.null(params$habitat_col)) "habitat" else params$habitat_col
-  parts <- sprintf("%s: %s", hab_col, params$site_habitat)
+  parts <- sprintf("%s: %s", hab_col, .site_label_of(params))
   if (!is.null(params$covariate_col)) {
     parts <- c(parts, if (is.null(params$covariate_at)) {
       sprintf(

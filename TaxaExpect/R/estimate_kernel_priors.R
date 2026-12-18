@@ -455,7 +455,7 @@ estimate_kernel_priors <- function(occurrence_data,
         "contribute nothing."
       ),
       format(hw$n_unplaceable, big.mark = ","), site_label,
-      sum(n_rec[!(as.character(rec[[habitat_col]]) %in% site_habitat)]),
+      sum(n_rec[if (is.null(habitat_tree)) !(as.character(rec[[habitat_col]]) %in% site_habitat) else !.key_under(as.character(rec[[habitat_col]]), site_habitat)]),
       format(hw$n_no_weight, big.mark = ","), hw$n_taxa_no_weight,
       format(hw$n_zero_weight, big.mark = ","), hw$n_taxa_zero_weight
     ))
@@ -757,6 +757,8 @@ estimate_kernel_priors <- function(occurrence_data,
       sampling_group_col = sampling_group_col,
       n_sampling_groups = length(grp_levels),
       site_habitat = site_habitat, site_id = site_id,
+      site_key = site_label,   # the priors' main_habitat (habitat_site_key() under a tree); refits and labels read it
+      habitat_tree = habitat_tree, site_mix = site_mix,   # so refits from params (kernel_budget_sensitivity, plot_theta_surface) use the same stratum
       lambda_km = lambda_km, m = m,
       covariate_col = covariate_col,
       site_covariate = site_covariate,
@@ -771,7 +773,7 @@ estimate_kernel_priors <- function(occurrence_data,
       lon_col = lon_col, habitat_col = habitat_col,
       count_col = count_col,
       habitat_levels = habitat_levels,
-      habitat_weights = hw$lookup,
+      habitat_weights = if (is.null(habitat_tree)) hw$lookup else habitat_weights,   # tree: the node-column lookup a refit needs
       n_records_unplaceable = hw$n_unplaceable,
       # Weighted record total (fractional once unplaceable records count at
       # their taxon's weight) and the whole-detection count that f1/f2 are
@@ -793,7 +795,7 @@ estimate_kernel_priors <- function(occurrence_data,
 print.taxaexpect_kernel_priors <- function(x, ...) {
   cat(sprintf(
     "taxaexpect_kernel_priors: %d taxa at %s (%s)\n  n_eff = %.0f effective records (of %s in stratum), lambda = %g km%s, m = %g\n  singletons: %d, Good-Turing missing mass: %.3g\n",
-    nrow(x$priors), x$params$site_id, paste(x$params$site_habitat, collapse = "+"),
+    nrow(x$priors), x$params$site_id, .site_label_of(x$params),
     # The stratum count is a sum of record weights, fractional once
     # unplaceable records count at their taxon's habitat weight.
     x$n_eff, .fmt_count(x$params$n_records_stratum), x$params$lambda_km,
