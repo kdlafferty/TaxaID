@@ -21,7 +21,7 @@ if (is.null(.site_key)) {
          "use the multi-site step for several sites.")
   }
 }
-site_spec <- list(grid_id = .site_key, main_habitat = {{main_habitat}})
+site_spec <- list(grid_id = .site_key, main_habitat = {{site_key}})
 
 # --- The run's taxon registry (taxa matched by GBIF id, not by name) ---
 # The registry built once for the run (edge tables_to_registry) is reused here; the

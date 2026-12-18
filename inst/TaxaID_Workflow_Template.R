@@ -48,6 +48,14 @@ NCBI_EMAIL                 <- Sys.getenv("ENTREZ_EMAIL")             # Required 
 SITE_LAT                   <- 0                                      # Site latitude, decimal degrees
 SITE_LON                   <- 0                                      # Site longitude, decimal degrees
 SITE_HABITAT               <- "Marine"                               # Habitat of the sampling site itself
+HABITAT_TREE               <- TaxaHabitat::default_habitat_tree      # [habitat tree] Habitat tree; NULL restores the flat scheme exactly
+HABITAT_LEVEL              <- 1                                      # [habitat tree] Deepest tree level rated: 1 = realm only (one prompt per chunk, as the flat default)
+SITE_NODES                 <- tolower(SITE_HABITAT)                  # [habitat tree] The site's node id(s) in HABITAT_TREE; for the realm level, the lower-case realm
+if (!is.null(HABITAT_TREE) && !all(SITE_NODES %in% HABITAT_TREE$node_id)) stop("SITE_NODES must be node ids of HABITAT_TREE, e.g. 'estuarine'; see default_habitat_tree$node_id. Got: ", paste(SITE_NODES, collapse = ", "), call. = FALSE)  # [habitat tree]
+SITE_MIX                   <- NULL                                   # [habitat tree] Site habitat mix (node_id, share) for record weighting; NULL = off
+SITE_STRATUM               <- if (is.null(HABITAT_TREE)) SITE_HABITAT else SITE_NODES # [habitat tree] The prior stratum: SITE_NODES with a tree, SITE_HABITAT without
+SITE_KEY                   <- if (is.null(HABITAT_TREE)) SITE_HABITAT else TaxaExpect::habitat_site_key(SITE_NODES) # [habitat tree] One label for the site: the priors' and the samples' main_habitat
+HABITAT_TREE_USED          <- if (is.null(HABITAT_TREE)) NULL else TaxaHabitat::habitat_tree(HABITAT_TREE[HABITAT_TREE$level <= HABITAT_LEVEL, ]) # [habitat tree] HABITAT_TREE cut to HABITAT_LEVEL
 HABITAT_SCHEME             <- NULL                                   # Habitat vocabulary; NULL uses the package default
 GEOGRAPHIC_HINT            <- "the study region"                     # Plain-language region, used in LLM prompts
 SAMPLING_DATE              <- Sys.Date()                             # Sampling date, or Sys.Date() if not recorded
@@ -621,6 +629,7 @@ unique_taxa <- unique_taxa[!is.na(unique_taxa) & nzchar(unique_taxa)]
 # cache. Force fresh verdicts with TaxaHabitat::taxahabitat_clear_cache(<cache_dir>).
 habitat_lookup <- TaxaHabitat::build_habitat_lookup(
   unique_taxa,
+  habitat_tree       = HABITAT_TREE_USED,  # [habitat tree] NULL = the flat scheme below; compound_rule is then ignored
   habitat_scheme     = HABITAT_SCHEME,
   llm_fn             = LLM_FN,
   geographic_context = GEOGRAPHIC_HINT,
@@ -640,6 +649,7 @@ habitat_lookup <- TaxaHabitat::build_habitat_lookup(
 # Step 3: Assign habitat to occurrences
 std_occurrences <- TaxaHabitat::assign_habitat_biological(
   occurrence_data = occurrences,
+  habitat_tree = HABITAT_TREE_USED,  # [habitat tree] the deepest resolved node per point
   habitats_df = habitat_lookup,
   threshold   = 0.5
 )
@@ -699,10 +709,16 @@ std_occurrences <- std_occurrences
 if (!is.null(SITE_WEIGHT_PARTS)) {
   .site_lookup <- TaxaHabitat::apply_habitat_overrides(habitat_lookup, HABITAT_OVERRIDES)
   std_occurrences$site_weight <- as.numeric(TaxaHabitat::habitat_site_weights(
-    std_occurrences, .site_lookup, SITE_WEIGHT_PARTS, SITE_HABITAT
+    std_occurrences, .site_lookup, SITE_WEIGHT_PARTS, SITE_STRATUM
   ))
   .cal_weight_col <- "site_weight"
 }
+if (!is.null(SITE_MIX)) {  # [habitat tree] record weighting from the site's habitat mix (off by default)
+  .site_lookup <- TaxaHabitat::apply_habitat_overrides(habitat_lookup, HABITAT_OVERRIDES)  # [habitat tree]
+  std_occurrences$site_weight <- as.numeric(TaxaHabitat::habitat_site_weights(  # [habitat tree]
+    std_occurrences, .site_lookup, NULL, SITE_STRATUM, site_mix = SITE_MIX))  # [habitat tree]
+  .cal_weight_col <- "site_weight"  # [habitat tree]
+}  # [habitat tree]
 std_occurrences_fit <- std_occurrences
 .fit_weight_col <- .cal_weight_col
 if (!is.null(SITE_CHECKLIST)) {
@@ -715,7 +731,7 @@ if (!is.null(SITE_CHECKLIST)) {
     code_key     = SITE_CHECKLIST_CODE_KEY,
     site_lat     = SITE_LAT,
     site_lon     = SITE_LON,
-    site_stratum = SITE_HABITAT,
+    site_stratum = SITE_KEY,
     pool         = unique(std_occurrences[!is.na(std_occurrences$genus), c("taxon_name", "genus")])
   )
   print(attr(.site_recs, "report"))
@@ -758,7 +774,8 @@ if (!is.null(SITE_CHECKLIST)) {
 # widening UPWARD. Keep this in step with the canonical workflow template.
 kernel_cal <- TaxaExpect::calibrate_kernel_bandwidth(
   std_occurrences,
-  site_habitat       = SITE_HABITAT,
+  habitat_tree       = HABITAT_TREE_USED, site_mix = SITE_MIX,  # [habitat tree]
+  site_habitat       = SITE_STRATUM,
   lambda_grid        = c(1, 2, 5, 10, 25, 50, 100),
   sampling_group_col = SAMPLING_GROUP_COL,
   site_weight_col    = .cal_weight_col
@@ -816,9 +833,10 @@ if (!is.null(kernel_cal$by_group)) {
 # is the authoritative per-group table.
 kernel_priors_fit <- TaxaExpect::estimate_kernel_priors(
   std_occurrences_fit,
+  habitat_tree       = HABITAT_TREE_USED, site_mix = SITE_MIX,  # [habitat tree]
   site_lat           = SITE_LAT,
   site_lon           = SITE_LON,
-  site_habitat       = SITE_HABITAT,
+  site_habitat       = SITE_STRATUM,
   lambda_km          = kernel_cal$best$lambda_km,
   site_id            = sprintf("Site_%.2f_%.2f", SITE_LAT, SITE_LON),
   sampling_group_col = SAMPLING_GROUP_COL,
@@ -858,9 +876,10 @@ message(sprintf(
 if (isTRUE(INCLUDE_DOMESTIC_PRIORS)) {
   kernel_priors_pooled <- TaxaExpect::estimate_kernel_priors(
     std_occurrences,
+    habitat_tree = HABITAT_TREE_USED,  # [habitat tree]
     site_lat     = SITE_LAT,
     site_lon     = SITE_LON,
-    site_habitat = SITE_HABITAT,
+    site_habitat = SITE_STRATUM,
     lambda_km    = kernel_cal$best$lambda_km,
     site_id      = kernel_priors_fit$params$site_id
   )
@@ -1048,7 +1067,7 @@ if (is.null(.site_key)) {
          "use the multi-site step for several sites.")
   }
 }
-site_spec <- list(grid_id = .site_key, main_habitat = SITE_HABITAT)
+site_spec <- list(grid_id = .site_key, main_habitat = SITE_KEY)
 
 # --- The run's taxon registry (taxa matched by GBIF id, not by name) ---
 # The registry built once for the run (edge tables_to_registry) is reused here; the

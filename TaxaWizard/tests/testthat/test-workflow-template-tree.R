@@ -35,8 +35,8 @@ test_that("the default renders the realm-level tree: Section 0 constants and the
     expect_true(any(grepl(re, txt)), info = re)
   one <- paste(txt, collapse = "\n")
   for (fn in c("build_habitat_lookup", "assign_habitat_biological", "calibrate_kernel_bandwidth", "estimate_kernel_priors")) {
-    # the tree argument sits right after the call's first argument, before any nested parenthesis
-    expect_true(grepl(paste0(fn, "\\([^)]*habitat_tree = "), one), info = fn)
+    # the tree argument sits right after the call's first argument, before any nested parenthesis (snippets align "=")
+    expect_true(grepl(paste0(fn, "\\([^)]*habitat_tree +="), one), info = fn)
   }
   expect_match(one, "main_habitat = SITE_KEY", fixed = TRUE)                      # the posterior's site label = the priors' label
 })

@@ -53,6 +53,15 @@ CONFIG <- list(
   lon               = list("SITE_LON",          "0",                 "Site longitude, decimal degrees"),
   site_habitat      = list("SITE_HABITAT",      '"Marine"',          "Habitat of the sampling site itself"),
   main_habitat      = list("SITE_HABITAT",      '"Marine"',          "Same as SITE_HABITAT; the graph names it twice"),
+  # The habitat tree (SPEC_habitat_tree_v1.1 step 9; Kevin 12-17: new users get the realm-level tree, weighting off). Every
+  # Section-0 line these emit carries "[habitat tree]" (test-workflow-template-tree.R drops them to pin the flat template).
+  habitat_tree      = list("HABITAT_TREE",      "TaxaHabitat::default_habitat_tree", "[habitat tree] Habitat tree; NULL restores the flat scheme exactly"),
+  habitat_level     = list("HABITAT_LEVEL",     "1",                 "[habitat tree] Deepest tree level rated: 1 = realm only (one prompt per chunk, as the flat default)"),
+  site_nodes        = list("SITE_NODES",        "tolower(SITE_HABITAT)", "[habitat tree] The site's node id(s) in HABITAT_TREE; for the realm level, the lower-case realm"),
+  site_mix          = list("SITE_MIX",          "NULL",              "[habitat tree] Site habitat mix (node_id, share) for record weighting; NULL = off"),
+  site_stratum      = list("SITE_STRATUM",      "if (is.null(HABITAT_TREE)) SITE_HABITAT else SITE_NODES", "[habitat tree] The prior stratum: SITE_NODES with a tree, SITE_HABITAT without"),
+  site_key          = list("SITE_KEY",          "if (is.null(HABITAT_TREE)) SITE_HABITAT else TaxaExpect::habitat_site_key(SITE_NODES)", "[habitat tree] One label for the site: the priors' and the samples' main_habitat"),
+  habitat_tree_used = list("HABITAT_TREE_USED", "if (is.null(HABITAT_TREE)) NULL else TaxaHabitat::habitat_tree(HABITAT_TREE[HABITAT_TREE$level <= HABITAT_LEVEL, ])", "[habitat tree] HABITAT_TREE cut to HABITAT_LEVEL"),
   habitat_scheme    = list("HABITAT_SCHEME",    "NULL",              "Habitat vocabulary; NULL uses the package default"),
   geographic_hint   = list("GEOGRAPHIC_HINT",   '"the study region"', "Plain-language region, used in LLM prompts"),
   date              = list("SAMPLING_DATE",     "Sys.Date()",        "Sampling date, or Sys.Date() if not recorded"),
@@ -193,6 +202,11 @@ if (length(missing_ph) > 0L) {
 
 # ---- Section 0: only the constants this path actually uses -------------------
 used_config <- unique(used_config)
+# the tree's derived constants are built from these, which no snippet names directly
+if (any(c("site_stratum", "site_key", "habitat_tree_used") %in% used_config)) {
+  # site_habitat too: SITE_NODES and the derived constants read it, and its own CONFIG line (not main_habitat's) must define it
+  used_config <- unique(c(used_config, "site_habitat", "habitat_tree", "habitat_level", "site_nodes"))
+}
 seen_const <- character(0)
 cfg_lines <- character(0)
 for (key in names(CONFIG)) {
@@ -202,6 +216,11 @@ for (key in names(CONFIG)) {
   seen_const <- c(seen_const, const)
   cfg_lines <- c(cfg_lines, sprintf("%-26s <- %-38s # %s",
                                     const, CONFIG[[key]][[2]], CONFIG[[key]][[3]]))
+  if (identical(key, "site_nodes")) {
+    cfg_lines <- c(cfg_lines, paste0(
+      "if (!is.null(HABITAT_TREE) && !all(SITE_NODES %in% HABITAT_TREE$node_id)) stop(\"SITE_NODES must be node ids of HABITAT_TREE, ",
+      "e.g. 'estuarine'; see default_habitat_tree$node_id. Got: \", paste(SITE_NODES, collapse = \", \"), call. = FALSE)  # [habitat tree]"))
+  }
 }
 
 header <- c(

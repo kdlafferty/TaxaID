@@ -46,10 +46,16 @@ std_occurrences <- {{input_var}}
 if (!is.null({{site_weight_parts}})) {
   .site_lookup <- TaxaHabitat::apply_habitat_overrides({{habitat_lookup_var}}, {{habitat_overrides}})
   std_occurrences$site_weight <- as.numeric(TaxaHabitat::habitat_site_weights(
-    std_occurrences, .site_lookup, {{site_weight_parts}}, {{site_habitat}}
+    std_occurrences, .site_lookup, {{site_weight_parts}}, {{site_stratum}}
   ))
   .cal_weight_col <- "site_weight"
 }
+if (!is.null({{site_mix}})) {  # [habitat tree] record weighting from the site's habitat mix (off by default)
+  .site_lookup <- TaxaHabitat::apply_habitat_overrides({{habitat_lookup_var}}, {{habitat_overrides}})  # [habitat tree]
+  std_occurrences$site_weight <- as.numeric(TaxaHabitat::habitat_site_weights(  # [habitat tree]
+    std_occurrences, .site_lookup, NULL, {{site_stratum}}, site_mix = {{site_mix}}))  # [habitat tree]
+  .cal_weight_col <- "site_weight"  # [habitat tree]
+}  # [habitat tree]
 std_occurrences_fit <- std_occurrences
 .fit_weight_col <- .cal_weight_col
 if (!is.null({{site_checklist}})) {
@@ -62,7 +68,7 @@ if (!is.null({{site_checklist}})) {
     code_key     = {{site_checklist_code_key}},
     site_lat     = {{lat}},
     site_lon     = {{lon}},
-    site_stratum = {{site_habitat}},
+    site_stratum = {{site_key}},
     pool         = unique(std_occurrences[!is.na(std_occurrences$genus), c("taxon_name", "genus")])
   )
   print(attr(.site_recs, "report"))
@@ -105,7 +111,8 @@ if (!is.null({{site_checklist}})) {
 # widening UPWARD. Keep this in step with the canonical workflow template.
 kernel_cal <- TaxaExpect::calibrate_kernel_bandwidth(
   std_occurrences,
-  site_habitat       = {{site_habitat}},
+  habitat_tree       = {{habitat_tree_used}}, site_mix = {{site_mix}},  # [habitat tree]
+  site_habitat       = {{site_stratum}},
   lambda_grid        = c(1, 2, 5, 10, 25, 50, 100),
   sampling_group_col = {{sampling_group_col}},
   site_weight_col    = .cal_weight_col
@@ -163,9 +170,10 @@ if (!is.null(kernel_cal$by_group)) {
 # is the authoritative per-group table.
 kernel_priors_fit <- TaxaExpect::estimate_kernel_priors(
   std_occurrences_fit,
+  habitat_tree       = {{habitat_tree_used}}, site_mix = {{site_mix}},  # [habitat tree]
   site_lat           = {{lat}},
   site_lon           = {{lon}},
-  site_habitat       = {{site_habitat}},
+  site_habitat       = {{site_stratum}},
   lambda_km          = kernel_cal$best$lambda_km,
   site_id            = sprintf("Site_%.2f_%.2f", {{lat}}, {{lon}}),
   sampling_group_col = {{sampling_group_col}},
@@ -205,9 +213,10 @@ message(sprintf(
 if (isTRUE({{include_domestic_priors}})) {
   kernel_priors_pooled <- TaxaExpect::estimate_kernel_priors(
     std_occurrences,
+    habitat_tree = {{habitat_tree_used}},  # [habitat tree]
     site_lat     = {{lat}},
     site_lon     = {{lon}},
-    site_habitat = {{site_habitat}},
+    site_habitat = {{site_stratum}},
     lambda_km    = kernel_cal$best$lambda_km,
     site_id      = kernel_priors_fit$params$site_id
   )
