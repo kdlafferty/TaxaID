@@ -133,6 +133,11 @@ utils::globalVariables(c("taxon_name"))
 #'   \code{"main_habitat"}.
 #' @param verbose Logical. Report counts. Default \code{TRUE}.
 #'
+#' @param habitat_tree `NULL` (default) or a `TaxaHabitat::habitat_tree()`.
+#'   With a tree its nodes are the declared habitats (`habitat_levels` is not
+#'   used), `site_habitat` may be one or more node ids, and a taxon is resident
+#'   when it has a record at or under one of them (a `" > "` path is read by its
+#'   last node). Without a tree everything is unchanged.
 #' @return A data frame, one row per qualifying taxon, with the evidence
 #'   schema \code{\link{apply_undetected_evidence}} expects --
 #'   \code{taxon_name}, \code{weight}, \code{p_conc}, \code{source} (always
@@ -177,7 +182,8 @@ generate_uncertain_habitat_evidence <- function(occurrence_data,
                                                 lat_col = "decimalLatitude",
                                                 lon_col = "decimalLongitude",
                                                 habitat_col = "main_habitat",
-                                                verbose = TRUE) {
+                                                verbose = TRUE,
+                                                habitat_tree = NULL) {
   if (!is.data.frame(occurrence_data)) {
     stop("generate_uncertain_habitat_evidence: `occurrence_data` must be a data frame.", call. = FALSE)
   }
@@ -195,12 +201,22 @@ generate_uncertain_habitat_evidence <- function(occurrence_data,
       stop(sprintf("generate_uncertain_habitat_evidence: `%s` must be a single non-NA number.", nm), call. = FALSE)
     }
   }
-  if (!is.character(site_habitat) || length(site_habitat) != 1L || is.na(site_habitat)) {
+  if (!is.null(habitat_tree)) {
+    # a habitat tree: its nodes are the declared habitats; site_habitat may be several nodes; residents by ancestry
+    tr <- TaxaHabitat::as_habitat_tree(habitat_tree)
+    if (!is.character(site_habitat) || length(site_habitat) == 0L || anyNA(site_habitat)) {
+      stop("generate_uncertain_habitat_evidence: `site_habitat` must be one or more node ids of `habitat_tree`.", call. = FALSE)
+    }
+    unk <- setdiff(site_habitat, tr$node_id)
+    if (length(unk)) stop(sprintf("generate_uncertain_habitat_evidence: site_habitat node(s) not in `habitat_tree`: %s.",
+                                  paste(unk, collapse = ", ")), call. = FALSE)
+    habitat_levels <- tr$node_id
+  } else if (!is.character(site_habitat) || length(site_habitat) != 1L || is.na(site_habitat)) {
     stop("generate_uncertain_habitat_evidence: `site_habitat` must be a single non-NA habitat name.", call. = FALSE)
   }
-  if (missing(habitat_levels) || !is.character(habitat_levels) ||
+  if (is.null(habitat_tree) && (missing(habitat_levels) || !is.character(habitat_levels) ||
       length(habitat_levels) == 0L || anyNA(habitat_levels) ||
-      !all(nzchar(trimws(habitat_levels)))) {
+      !all(nzchar(trimws(habitat_levels))))) {
     stop(
       "generate_uncertain_habitat_evidence: `habitat_levels` must be the scheme's ",
       "real habitat names, e.g. simple_scheme$l1_name. It has no default on ",
@@ -209,7 +225,7 @@ generate_uncertain_habitat_evidence <- function(occurrence_data,
     )
   }
   habitat_levels <- unique(as.character(habitat_levels))
-  if (!site_habitat %in% habitat_levels) {
+  if (!all(site_habitat %in% habitat_levels)) {
     stop(sprintf(
       paste0(
         "generate_uncertain_habitat_evidence: `site_habitat` ('%s') is not one ",
@@ -257,6 +273,7 @@ generate_uncertain_habitat_evidence <- function(occurrence_data,
   # keep in step with whoever produced the column. NA and "" fall out for free
   # (`%in%` is FALSE for NA), and so does any sentinel invented later.
   hab_chr <- as.character(hab)
+  if (!is.null(habitat_tree)) hab_chr <- sub("^.* > ", "", hab_chr)   # a habitat_path's last node
   unassigned <- !(hab_chr %in% habitat_levels)
 
   # A label that is neither a declared habitat nor a recognisable "no verdict"
@@ -277,7 +294,8 @@ generate_uncertain_habitat_evidence <- function(occurrence_data,
     ), call. = FALSE)
   }
 
-  in_stratum <- usable & hab_chr == site_habitat & !is.na(hab_chr)
+  in_stratum <- usable & !is.na(hab_chr) &
+    (if (is.null(habitat_tree)) hab_chr == site_habitat else TaxaHabitat::habitat_matches(hab_chr, site_habitat))
   resident_taxa <- unique(tx[in_stratum])
 
   cand <- usable & unassigned & !(tx %in% resident_taxa)
@@ -291,7 +309,7 @@ generate_uncertain_habitat_evidence <- function(occurrence_data,
           "record(s) at unassigned-habitat points, all belonging to taxa ",
           "that already have '%s' records."
         ),
-        sum(usable & unassigned), site_habitat
+        sum(usable & unassigned), paste(site_habitat, collapse = "+")
       ))
     }
     return(.empty)

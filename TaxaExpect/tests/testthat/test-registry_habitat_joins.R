@@ -82,8 +82,11 @@ test_that("generate_undetected_diversity(registry =): a singleton mirror is plac
 
 test_that("apply_undetected_evidence / generate_domestic_food_priors: registry is the LAST formal; evidence rows placed on the tree", {
   .rg_skip(); reg <- .rg_registry()
-  for (f in list(apply_undetected_evidence, generate_domestic_food_priors)) {
-    expect_identical(utils::tail(names(formals(f)), 1L), "registry"); expect_null(formals(f)$registry)
+  # habitat_tree (habitat tree, step 8b) follows registry on apply_undetected_evidence (pinned in test-kernel_priors_tree.R)
+  tails <- list(list(apply_undetected_evidence, c("registry", "habitat_tree")), list(generate_domestic_food_priors, "registry"))
+  for (ft in tails) {
+    f <- ft[[1]]
+    expect_identical(utils::tail(names(formals(f)), length(ft[[2]])), ft[[2]]); expect_null(formals(f)$registry)
   }
   pri <- tibble::tibble(taxon_name = c(NA, NA, "Embiotoca jacksoni"), taxon_name_rank = c(NA, NA, "species"),
     grid_id = c(NA, "Grid_A", "Grid_A"), alpha = c(1, 0.05, 40), beta = c(999, 1.95, 60), theta_mean = c(0.001, 0.025, 0.4),

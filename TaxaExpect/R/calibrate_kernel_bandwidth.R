@@ -106,6 +106,18 @@
 #'   are the two reference rows (`regional`, `nearest_block`), so weighted
 #'   and unweighted runs are scored against the same target. `NULL`
 #'   reproduces the unweighted calibration exactly.
+#' @param site_mix `NULL` (default) or a habitat-tree site mix: a data frame
+#'   with `node_id` and `share` (>= 0, summing to 1). With `habitat_tree` and
+#'   `habitat_weights`, an unplaceable record weighs `sum(share * r)` over the
+#'   mix (the taxon's absolute node ratings) instead of the sum of its ratings
+#'   at the site nodes.
+#' @param habitat_tree `NULL` (default) or a `TaxaHabitat::habitat_tree()`.
+#'   With a tree, `site_habitat` may be one or more node ids; a record is in the
+#'   stratum when its habitat (a node id, or the last node of a `" > "` path)
+#'   lies at or under one of them; `habitat_levels` is not used (the tree's
+#'   nodes are the levels); and the priors' `main_habitat` is
+#'   [habitat_site_key()]`(site_habitat)`, the label a driver gives the site's
+#'   samples. Without a tree everything is unchanged.
 #' @return A list with \describe{
 #'   \item{results}{Data frame: one row per parameter combination plus the
 #'     `regional` and `nearest_block` references; columns `lambda_km`,
@@ -159,7 +171,9 @@ calibrate_kernel_bandwidth <- function(occurrence_data,
                                        habitat_col = "main_habitat",
                                        habitat_levels = NULL,
                                        habitat_weights = NULL,
-                                       site_weight_col = NULL) {
+                                       site_weight_col = NULL,
+                                       site_mix = NULL,
+                                       habitat_tree = NULL) {
   if (!is.data.frame(occurrence_data) || nrow(occurrence_data) == 0L) {
     stop("occurrence_data must be a non-empty data frame.")
   }
@@ -202,7 +216,8 @@ calibrate_kernel_bandwidth <- function(occurrence_data,
 
   hab <- occurrence_data[[habitat_col]]
   hw <- .habitat_record_weights(hab, occurrence_data[[taxon_col]], site_habitat,
-                                habitat_levels, habitat_weights, "calibrate_kernel_bandwidth")
+                                habitat_levels, habitat_weights, "calibrate_kernel_bandwidth",
+                                habitat_tree = habitat_tree, site_mix = site_mix)
   keep <- hw$keep & !is.na(occurrence_data[[taxon_col]]) &
     !is.na(occurrence_data[[lat_col]]) & !is.na(occurrence_data[[lon_col]])
   rec <- occurrence_data[keep, , drop = FALSE]

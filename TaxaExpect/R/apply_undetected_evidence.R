@@ -267,6 +267,12 @@
 #'   ancestors, so a name filed under a synonym is still placed. The rank
 #'   columns used are those of \code{taxonomy} when supplied, else genus to
 #'   phylum; \code{taxonomy}'s values are not read.
+#' @param habitat_tree \code{NULL} (default) or a \code{TaxaHabitat::habitat_tree()}.
+#'   With a tree the site's singleton rows are those whose \code{main_habitat}
+#'   key lies at or under the call's \code{main_habitat} key: every
+#'   \code{"+"}-joined node of the row's key (\code{\link{habitat_site_key}}) must lie
+#'   at or under one of the call's nodes. Without a tree the match is string
+#'   equality, as before.
 #' @return A tibble with one row per eligible taxon named in \code{evidence}:
 #'   \describe{
 #'     \item{taxon_name}{The real taxon name.}
@@ -354,7 +360,8 @@ apply_undetected_evidence <- function(
   group_fallback = c("pooled_qualifying", "error", "skip"),
   min_group_n_eff = 100,
   min_group_f1 = 1L,
-  registry = NULL
+  registry = NULL,
+  habitat_tree = NULL
 ) {
   pricing <- match.arg(pricing)
   group_fallback <- match.arg(group_fallback)
@@ -602,7 +609,12 @@ apply_undetected_evidence <- function(
       ]
       if (!is.null(habitat_col) && nrow(site_singletons) > 0L) {
         site_singletons <- site_singletons[
-          !is.na(site_singletons[[habitat_col]]) & site_singletons[[habitat_col]] == main_habitat, ,
+          !is.na(site_singletons[[habitat_col]]) & (if (is.null(habitat_tree)) {
+            site_singletons[[habitat_col]] == main_habitat
+          } else {
+            # a habitat tree: a row whose key's nodes ALL lie at or under one of the site key's nodes (habitat_site_key())
+            .key_under(site_singletons[[habitat_col]], main_habitat)
+          }), ,
           drop = FALSE
         ]
       }
@@ -951,6 +963,16 @@ apply_undetected_evidence <- function(
 
 #' Empty-schema result for apply_undetected_evidence(), matching its documented @return
 #' @noRd
+#' Do habitat keys lie under a site key? Each "+"-joined node of a row key must lie at or under one of the site key's nodes.
+#' @noRd
+.key_under <- function(keys, site_key) {
+  sn <- strsplit(site_key, "+", fixed = TRUE)[[1]]
+  vapply(as.character(keys), function(k) {
+    if (is.na(k)) return(FALSE)
+    all(TaxaHabitat::habitat_matches(strsplit(k, "+", fixed = TRUE)[[1]], sn))
+  }, NA, USE.NAMES = FALSE)
+}
+
 .empty_undetected_evidence_result <- function(habitat_col, pricing = "blend") {
   result <- tibble::tibble(
     taxon_name = character(0),

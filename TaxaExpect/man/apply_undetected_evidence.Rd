@@ -16,7 +16,8 @@ apply_undetected_evidence(
   group_fallback = c("pooled_qualifying", "error", "skip"),
   min_group_n_eff = 100,
   min_group_f1 = 1L,
-  registry = NULL
+  registry = NULL,
+  habitat_tree = NULL
 )
 }
 \arguments{
@@ -120,6 +121,13 @@ the rank columns are the registry's accepted names for that taxon's
 ancestors, so a name filed under a synonym is still placed. The rank
 columns used are those of \code{taxonomy} when supplied, else genus to
 phylum; \code{taxonomy}'s values are not read.}
+
+\item{habitat_tree}{\code{NULL} (default) or a \code{TaxaHabitat::habitat_tree()}.
+With a tree the site's singleton rows are those whose \code{main_habitat}
+key lies at or under the call's \code{main_habitat} key: every
+\code{"+"}-joined node of the row's key (\code{\link{habitat_site_key}}) must lie
+at or under one of the call's nodes. Without a tree the match is string
+equality, as before.}
 }
 \value{
 A tibble with one row per eligible taxon named in \code{evidence}:
