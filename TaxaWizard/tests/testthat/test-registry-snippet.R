@@ -194,7 +194,8 @@ test_that("lik_prior_to_post_multisite joins the kernel priors under the fit's o
   root <- .rs_inst(); skip_if(!nzchar(root), "TaxaWizard snippets not found")
   skip_if_not(requireNamespace("TaxaAssign", quietly = TRUE), "TaxaAssign not available")
   env <- .rs_gen_env(root)
-  over <- list(lat = "34.4", lon = "-119.8", main_habitat = '"Rocky"', backbone_id = "11", taxonomy_cache_dir = "NULL",
+  # site_key: the site's one habitat label (habitat tree, step 9b: the multisite snippet's main_habitat is {{site_key}})
+  over <- list(lat = "34.4", lon = "-119.8", main_habitat = '"Rocky"', site_key = '"Rocky"', backbone_id = "11", taxonomy_cache_dir = "NULL",
                use_taxon_registry = "FALSE", site_habitat_lookup = "NULL")
   sid <- .rs_kernel_site_id(root, env, over)
   snip <- paste(readLines(file.path(root, "graph", "snippets", "lik_prior_to_post_multisite.R"), warn = FALSE), collapse = "\n")
