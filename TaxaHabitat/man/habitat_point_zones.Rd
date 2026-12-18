@@ -12,7 +12,9 @@ habitat_point_zones(
   depth_neritic_m = 200,
   depth_oceanic_m = 4000,
   resolution = 4L,
-  verbose = TRUE
+  verbose = TRUE,
+  bathy = NULL,
+  bathy_cache_dir = NULL
 )
 }
 \arguments{
@@ -27,12 +29,24 @@ habitat_point_zones(
 \item{resolution}{GEBCO resolution, arc-minutes (default 4).}
 
 \item{verbose}{Print progress messages.}
+
+\item{bathy}{Optional bathymetry to use INSTEAD of the download: a
+one-layer longitude/latitude \code{terra} SpatRaster, or the path of a
+raster file (e.g. a GEBCO or ETOPO GeoTIFF), in metres (negative below sea
+level). No download is attempted; points outside its extent are
+\code{"marine_depth_unknown"} at sea.}
+
+\item{bathy_cache_dir}{Optional directory of downloaded bathymetry. A cached
+GeoTIFF (\code{bathy_r<resolution>_<box>.tif}) whose extent covers the
+points' box is used; otherwise the download is written there (atomically)
+for later calls. A failed download writes nothing.}
 }
 \value{
 One row per unique coordinate: \code{lon_col}, \code{lat_col},
 \code{in_land}, \code{in_coastal_buffer}, \code{dist_to_coast_km},
 \code{elevation_m}, \code{physical_zone}. Rows with a missing coordinate are
-dropped; none left stops.
+dropped; none left stops. Attribute \code{n_depth_unknown}: the number of
+sea points without a depth.
 }
 \description{
 Computes, once per unique coordinate, whether the point is on land, whether
@@ -41,8 +55,13 @@ it lies within \code{coast_buffer_m} of the coastline (Natural Earth, with the
 \code{physical_zone}: \code{"coastal"} (in the buffer, either side of the
 shore), \code{"inland"}, or at sea \code{"marine_shallow"} (to
 \code{depth_neritic_m}), \code{"marine_deep"} (to \code{depth_oceanic_m}) or
-\code{"marine_abyssal"}. A failed GEBCO download leaves \code{elevation_m}
-\code{NA} (with a warning) and sea points \code{"marine_shallow"}. This is the
+\code{"marine_abyssal"}. A sea point without a depth (a failed download, no
+raster value there, or outside a given \code{bathy}) is
+\code{"marine_depth_unknown"}, with \code{elevation_m} \code{NA}, a warning
+(failed download) and a count; it was \code{"marine_shallow"} before
+2026-12-18. The bathymetry comes from \code{bathy} when given, else from
+\code{bathy_cache_dir} (a raster covering the points' box at the same
+resolution), else from the NOAA download (marmap). This is the
 geography \code{\link{flag_habitat_inconsistencies}} uses; pass the result
 there as \code{zones} to compute it once.
 }

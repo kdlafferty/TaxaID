@@ -2,7 +2,7 @@
 
 .TREE_COLS <- c("node_id", "parent_id", "level", "label", "definition", "realm", "point_rule", "admissible_zones")
 # the physical zones habitat_point_zones() returns; admissible_zones names a subset of them
-.TREE_ZONES <- c("inland", "coastal", "marine_shallow", "marine_deep", "marine_abyssal")
+.TREE_ZONES <- c("inland", "coastal", "marine_shallow", "marine_deep", "marine_abyssal", "marine_depth_unknown")   # + depth_unknown 12-18
 .TREE_REALMS <- c("marine", "freshwater", "terrestrial")
 
 #' Build and validate a habitat tree

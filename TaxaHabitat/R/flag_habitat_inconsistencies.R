@@ -102,6 +102,12 @@
 #'   (coastal pelagic) node at a deep point is deliberately NOT flagged: pelagic fishes
 #'   range offshore. FRESHWATER IN WATER is report-only: a freshwater-realm point in an
 #'   ocean zone stays \code{"likely"} and is counted in the verification message.
+#'   At a \code{"marine_depth_unknown"} point (no bathymetry there) the depth check is
+#'   skipped and the skipped points are counted.
+#' @param bathy,bathy_cache_dir Optional local / cached bathymetry, passed to the
+#'   geography engine when the flagger computes the zones itself (see
+#'   \code{\link{habitat_point_zones}}). An error with \code{zones}: the zones
+#'   are then already computed.
 #'
 #' @return The input \code{occurrence_data} dataframe with six additional columns:
 #' \describe{
@@ -168,7 +174,9 @@ flag_habitat_inconsistencies <- function(
   verbose = TRUE,
   habitat_scheme = NULL,
   zones = NULL,
-  habitat_tree = NULL
+  habitat_tree = NULL,
+  bathy = NULL,
+  bathy_cache_dir = NULL
 ) {
   # --------------------------------------------------------------------------
   # 0. Validate inputs
@@ -258,8 +266,13 @@ flag_habitat_inconsistencies <- function(
   # --------------------------------------------------------------------------
   .zu <- unique(pts_unique[, c("lon", "lat")])
   if (is.null(zones)) {
-    .z <- .habitat_zones_compute(.zu, coast_buffer_m, depth_neritic_m, depth_oceanic_m, resolution, verbose)
+    .z <- .habitat_zones_compute(.zu, coast_buffer_m, depth_neritic_m, depth_oceanic_m, resolution, verbose,
+                                 bathy = bathy, bathy_cache_dir = bathy_cache_dir)
   } else {
+    if (!is.null(bathy) || !is.null(bathy_cache_dir)) {
+      stop("flag_habitat_inconsistencies: `bathy` / `bathy_cache_dir` cannot be used with `zones`: the zones are already computed ",
+           "(pass them to habitat_point_zones() instead).", call. = FALSE)
+    }
     .zneed <- c(lon_col, lat_col, "in_land", "in_coastal_buffer", "dist_to_coast_km", "elevation_m", "physical_zone")
     if (!is.data.frame(zones) || !all(.zneed %in% names(zones))) {
       stop("flag_habitat_inconsistencies: `zones` must be habitat_point_zones() output (columns ",
@@ -411,7 +424,9 @@ flag_habitat_inconsistencies <- function(
 
   # step 3 (tree path): freshwater in water is REPORT-ONLY -- counted and listed here, flag left "likely"
   if (!is.null(habitat_tree)) {
-    .fw_sea <- pts_unique$habitat_realm == "freshwater" & pts_unique$physical_zone %in% c("marine_shallow", "marine_deep", "marine_abyssal")
+    .dunk <- pts_unique$physical_zone == "marine_depth_unknown"   # bathy spec 12-18: no depth there, so the depth check is skipped
+    if (any(.dunk) && isTRUE(verbose)) message(sprintf("  depth check skipped at %d point(s) without a depth ('marine_depth_unknown').", sum(.dunk)))
+    .fw_sea <- pts_unique$habitat_realm == "freshwater" & pts_unique$physical_zone %in% c("marine_shallow", "marine_deep", "marine_abyssal", "marine_depth_unknown")
     if (any(.fw_sea) && isTRUE(verbose)) {
       .tf <- sort(table(pts_unique$habitat[.fw_sea]), decreasing = TRUE)
       message(sprintf("  %d freshwater point(s) lie in ocean zones (reported, not flagged): %s", sum(.fw_sea),
@@ -487,12 +502,12 @@ flag_habitat_inconsistencies <- function(
 
       # --- Terrestrial species ---
       if (realm == "terrestrial") {
-        if (zone %in% c("marine_shallow", "marine_deep", "marine_abyssal")) {
+        if (zone %in% c("marine_shallow", "marine_deep", "marine_abyssal", "marine_depth_unknown")) {
           return(list(
             flag = "unlikely",
             reason = sprintf(
-              "%s species located in ocean: depth %.0f m, %.2f km from coast",
-              hab, abs(elev), dist_km
+              "%s species located in ocean: depth %s, %.2f km from coast",
+              hab, if (is.na(elev)) "unknown" else sprintf("%.0f m", abs(elev)), dist_km
             )
           ))
         }

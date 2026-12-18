@@ -17,7 +17,9 @@ flag_habitat_inconsistencies(
   verbose = TRUE,
   habitat_scheme = NULL,
   zones = NULL,
-  habitat_tree = NULL
+  habitat_tree = NULL,
+  bathy = NULL,
+  bathy_cache_dir = NULL
 )
 }
 \arguments{
@@ -85,7 +87,14 @@ flag-only: a \code{marine.deep*} node at a coastal or shelf point, or a
 \code{"questionable"}, never \code{"unlikely"}. A \code{marine.shallow.water}
 (coastal pelagic) node at a deep point is deliberately NOT flagged: pelagic fishes
 range offshore. FRESHWATER IN WATER is report-only: a freshwater-realm point in an
-ocean zone stays \code{"likely"} and is counted in the verification message.}
+ocean zone stays \code{"likely"} and is counted in the verification message.
+At a \code{"marine_depth_unknown"} point (no bathymetry there) the depth check is
+skipped and the skipped points are counted.}
+
+\item{bathy, bathy_cache_dir}{Optional local / cached bathymetry, passed to the
+geography engine when the flagger computes the zones itself (see
+\code{\link{habitat_point_zones}}). An error with \code{zones}: the zones
+are then already computed.}
 }
 \value{
 The input \code{occurrence_data} dataframe with six additional columns:

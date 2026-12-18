@@ -25,6 +25,18 @@ in 1.0.0.
   distance to coast, GEBCO elevation, `physical_zone`), computed once per
   unique coordinate. The flagger now calls it, takes a precomputed table as
   `zones`, and returns `physical_zone` and `in_coastal_buffer`.
+* `habitat_point_zones()` and `flag_habitat_inconsistencies()` take
+  `bathy` (a one-layer longitude/latitude `terra` raster, or the path of a
+  raster file such as a GEBCO or ETOPO GeoTIFF, used instead of the NOAA
+  download) and `bathy_cache_dir` (a directory where a download is kept and
+  reused; a cached raster covering the points' box serves later calls). The
+  flagger refuses either together with `zones`.
+* A sea point without a depth (a failed download, no raster value there, or
+  outside the given raster) now has `physical_zone` `"marine_depth_unknown"`,
+  not `"marine_shallow"`, and `habitat_point_zones()` reports the count as
+  attribute `n_depth_unknown`. Without a tree no flag changes: no flag rule
+  reads the depth zone. With a tree, `"zone:marine_deep"` does not match such
+  a point, and the depth check skips it and counts it.
 * `build_habitat_prompt()` takes `habitat_tree`, `parent` and `r_min`. With a
   tree and no `parent` it builds the level-1 prompt; with `parent` it builds a
   conditional prompt ("Given that" the species occurs in the parent) over the

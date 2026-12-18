@@ -10,8 +10,13 @@
 #' \code{physical_zone}: \code{"coastal"} (in the buffer, either side of the
 #' shore), \code{"inland"}, or at sea \code{"marine_shallow"} (to
 #' \code{depth_neritic_m}), \code{"marine_deep"} (to \code{depth_oceanic_m}) or
-#' \code{"marine_abyssal"}. A failed GEBCO download leaves \code{elevation_m}
-#' \code{NA} (with a warning) and sea points \code{"marine_shallow"}. This is the
+#' \code{"marine_abyssal"}. A sea point without a depth (a failed download, no
+#' raster value there, or outside a given \code{bathy}) is
+#' \code{"marine_depth_unknown"}, with \code{elevation_m} \code{NA}, a warning
+#' (failed download) and a count; it was \code{"marine_shallow"} before
+#' 2026-12-18. The bathymetry comes from \code{bathy} when given, else from
+#' \code{bathy_cache_dir} (a raster covering the points' box at the same
+#' resolution), else from the NOAA download (marmap). This is the
 #' geography \code{\link{flag_habitat_inconsistencies}} uses; pass the result
 #' there as \code{zones} to compute it once.
 #'
@@ -21,10 +26,20 @@
 #' @param depth_neritic_m,depth_oceanic_m Depth cuts, metres (200, 4000).
 #' @param resolution GEBCO resolution, arc-minutes (default 4).
 #' @param verbose Print progress messages.
+#' @param bathy Optional bathymetry to use INSTEAD of the download: a
+#'   one-layer longitude/latitude \code{terra} SpatRaster, or the path of a
+#'   raster file (e.g. a GEBCO or ETOPO GeoTIFF), in metres (negative below sea
+#'   level). No download is attempted; points outside its extent are
+#'   \code{"marine_depth_unknown"} at sea.
+#' @param bathy_cache_dir Optional directory of downloaded bathymetry. A cached
+#'   GeoTIFF (\code{bathy_r<resolution>_<box>.tif}) whose extent covers the
+#'   points' box is used; otherwise the download is written there (atomically)
+#'   for later calls. A failed download writes nothing.
 #' @return One row per unique coordinate: \code{lon_col}, \code{lat_col},
 #'   \code{in_land}, \code{in_coastal_buffer}, \code{dist_to_coast_km},
 #'   \code{elevation_m}, \code{physical_zone}. Rows with a missing coordinate are
-#'   dropped; none left stops.
+#'   dropped; none left stops. Attribute \code{n_depth_unknown}: the number of
+#'   sea points without a depth.
 #' @seealso \code{\link{flag_habitat_inconsistencies}}
 #' @export
 habitat_point_zones <- function(occurrence_data,
@@ -34,7 +49,9 @@ habitat_point_zones <- function(occurrence_data,
                                 depth_neritic_m = 200,
                                 depth_oceanic_m = 4000,
                                 resolution = 4L,
-                                verbose = TRUE) {
+                                verbose = TRUE,
+                                bathy = NULL,
+                                bathy_cache_dir = NULL) {
   if (!is.data.frame(occurrence_data)) stop("habitat_point_zones: `occurrence_data` must be a data frame.", call. = FALSE)
   for (col in c(lat_col, lon_col)) {
     if (!col %in% names(occurrence_data)) stop(sprintf("habitat_point_zones: column '%s' not found in occurrence_data.", col), call. = FALSE)
@@ -46,18 +63,22 @@ habitat_point_zones <- function(occurrence_data,
   pts <- data.frame(lon = occurrence_data[[lon_col]], lat = occurrence_data[[lat_col]], stringsAsFactors = FALSE)
   pts <- unique(pts[!is.na(pts$lon) & !is.na(pts$lat), , drop = FALSE])
   if (!nrow(pts)) stop("habitat_point_zones: no complete (non-NA) point found.", call. = FALSE)
-  z <- .habitat_zones_compute(pts, coast_buffer_m, depth_neritic_m, depth_oceanic_m, resolution, verbose)
+  z <- .habitat_zones_compute(pts, coast_buffer_m, depth_neritic_m, depth_oceanic_m, resolution, verbose,
+                              bathy = bathy, bathy_cache_dir = bathy_cache_dir)
   out <- data.frame(z$lon, z$lat, in_land = z$on_land, in_coastal_buffer = z$in_coastal_buffer,
                     dist_to_coast_km = z$dist_to_coast_km, elevation_m = z$elevation_m, physical_zone = z$physical_zone,
                     stringsAsFactors = FALSE)
   names(out)[1:2] <- c(lon_col, lat_col)
   rownames(out) <- NULL
+  attr(out, "n_depth_unknown") <- sum(out$physical_zone == "marine_depth_unknown")
   out
 }
 
 # The engine: `pts_unique` has columns lon, lat (unique); returns it with on_land, in_coastal_buffer, dist_to_coast_km, elevation_m,
 # physical_zone. The body is flag_habitat_inconsistencies()'s sections 2-6 at a9881d36, moved unchanged (message prefixes renamed).
-.habitat_zones_compute <- function(pts_unique, coast_buffer_m, depth_neritic_m, depth_oceanic_m, resolution, verbose) {
+.habitat_zones_compute <- function(pts_unique, coast_buffer_m, depth_neritic_m, depth_oceanic_m, resolution, verbose,
+                                   bathy = NULL, bathy_cache_dir = NULL) {
+  r_given <- .bathy_raster(bathy)   # validates bathy first: a bad one stops before any geography work
   # Bounding box with margin
   margin <- 0.5
   xmin <- min(pts_unique$lon) - margin
@@ -211,49 +232,20 @@ habitat_point_zones <- function(occurrence_data,
   # 5. GEBCO bathymetry: depth for marine zone subdivision + elevation_m column
   # --------------------------------------------------------------------------
 
-  if (verbose) {
-    message(sprintf(
-      "  Downloading GEBCO bathymetry (resolution = %d arc-min)...", resolution
-    ))
+  r_elev <- if (!is.null(r_given)) {
+    if (verbose) message("  Bathymetry from `bathy` (no download).")
+    r_given
+  } else {
+    .bathy_cached_or_download(xmin, xmax, ymin, ymax, resolution, bathy_cache_dir, verbose)
   }
-
-  bathy_raw <- tryCatch(
-    marmap::getNOAA.bathy(
-      lon1 = xmin, lon2 = xmax,
-      lat1 = ymin, lat2 = ymax,
-      resolution = resolution,
-      keep = FALSE
-    ),
-    error = function(e) {
-      warning(sprintf(
-        paste0(
-          "habitat_point_zones: NOAA bathymetry download failed ",
-          "(%s). Ocean points will be classified as 'marine_shallow' ",
-          "rather than subdivided by depth. ",
-          "Re-run when the service is available for full depth classification."
-        ),
-        conditionMessage(e)
-      ), call. = FALSE)
-      NULL
-    }
-  )
-
-  if (!is.null(bathy_raw)) {
-    r_elev <- terra::rast(marmap::as.raster(bathy_raw))
+  if (!is.null(r_elev)) {
     names(r_elev) <- "elevation_m"
     elev_vals <- terra::extract(r_elev, terra::vect(pts_sf))
     pts_unique$elevation_m <- elev_vals$elevation_m
-    if (verbose) message("  Bathymetry download complete.")
   } else {
-    # Fallback: set elevation_m to NA for all points.
-    # Physical zone classification handles NA depth by defaulting to
-    # marine_shallow for confirmed ocean points (see section 6).
+    # no bathymetry: elevation NA everywhere; sea points become "marine_depth_unknown" (section 6)
     pts_unique$elevation_m <- NA_real_
-    if (verbose) {
-      message(
-        "  Bathymetry unavailable -- ocean points classified as 'marine_shallow'."
-      )
-    }
+    if (verbose) message("  Bathymetry unavailable -- sea points are 'marine_depth_unknown'.")
   }
 
   # --------------------------------------------------------------------------
@@ -271,9 +263,9 @@ habitat_point_zones <- function(occurrence_data,
       if (on_land) {
         return("inland")
       }
-      # Ocean: subdivide by depth
+      # Ocean: subdivide by depth; no depth -> "marine_depth_unknown" (bathy spec 2026-12-18; was "marine_shallow")
       if (is.na(elev)) {
-        return("marine_shallow")
+        return("marine_depth_unknown")
       }
       depth <- abs(elev)
       if (depth <= depth_neritic_m) {
@@ -288,5 +280,67 @@ habitat_point_zones <- function(occurrence_data,
     pts_unique$in_coastal_buffer,
     pts_unique$elevation_m
   )
+  n_unk <- sum(pts_unique$physical_zone == "marine_depth_unknown")
+  if (n_unk && verbose) message(sprintf("  %d sea point(s) without a depth: physical_zone 'marine_depth_unknown'.", n_unk))
   pts_unique
+}
+
+# `bathy` (SPEC_bathy_local_cache_v1): NULL, a SpatRaster, or a raster file path -> a one-layer lon/lat SpatRaster (or NULL)
+.bathy_raster <- function(bathy) {
+  if (is.null(bathy)) return(NULL)
+  r <- if (inherits(bathy, "SpatRaster")) bathy
+       else if (is.character(bathy) && length(bathy) == 1L && !is.na(bathy)) {
+         if (!file.exists(bathy)) stop(sprintf("habitat_point_zones: `bathy` file not found: %s", bathy), call. = FALSE)
+         terra::rast(bathy)
+       } else stop("habitat_point_zones: `bathy` must be a terra SpatRaster or a file path to a raster.", call. = FALSE)
+  if (terra::nlyr(r) != 1L) stop(sprintf("habitat_point_zones: `bathy` must have one layer (elevation, metres); it has %d.", terra::nlyr(r)),
+                                 call. = FALSE)
+  if (!isTRUE(terra::is.lonlat(r))) stop("habitat_point_zones: `bathy` must be in longitude/latitude (e.g. EPSG:4326).", call. = FALSE)
+  r
+}
+
+# the NOAA download (marmap), through `bathy_cache_dir` when set: a cached GeoTIFF named for this box (exact) or one whose extent
+# covers the box is used; else download, write atomically, use. A failed download warns, writes nothing, returns NULL.
+.bathy_cached_or_download <- function(xmin, xmax, ymin, ymax, resolution, cache_dir, verbose) {
+  key <- NULL
+  if (!is.null(cache_dir)) {
+    if (!is.character(cache_dir) || length(cache_dir) != 1L || is.na(cache_dir)) {
+      stop("habitat_point_zones: `bathy_cache_dir` must be one directory path.", call. = FALSE)
+    }
+    dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE)
+    f2 <- function(v, dirn) sprintf("%.2f", if (dirn < 0) floor(v * 100) / 100 else ceiling(v * 100) / 100)
+    key <- file.path(cache_dir, sprintf("bathy_r%d_%s_%s_%s_%s.tif", as.integer(resolution), f2(xmin, -1), f2(xmax, 1), f2(ymin, -1), f2(ymax, 1)))
+    hit <- if (file.exists(key)) key else {
+      cand <- list.files(cache_dir, pattern = sprintf("^bathy_r%d_.*[.]tif$", as.integer(resolution)), full.names = TRUE)
+      cov <- vapply(cand, function(f) {
+        e <- tryCatch(as.vector(terra::ext(terra::rast(f))), error = function(e) NULL)
+        !is.null(e) && e[["xmin"]] <= xmin && e[["xmax"]] >= xmax && e[["ymin"]] <= ymin && e[["ymax"]] >= ymax
+      }, logical(1))
+      if (any(cov)) cand[cov][1L] else NULL
+    }
+    if (!is.null(hit)) {
+      if (verbose) message("  Bathymetry from cache ", basename(hit), ".")
+      return(terra::rast(hit))
+    }
+  }
+  if (verbose) message(sprintf("  Downloading GEBCO bathymetry (resolution = %d arc-min)...", resolution))
+  bathy_raw <- tryCatch(
+    marmap::getNOAA.bathy(lon1 = xmin, lon2 = xmax, lat1 = ymin, lat2 = ymax, resolution = resolution, keep = FALSE),
+    error = function(e) {
+      warning(sprintf(paste0("habitat_point_zones: NOAA bathymetry download failed (%s). Sea points will be 'marine_depth_unknown' ",
+                             "rather than subdivided by depth. Pass `bathy` (a local raster) or re-run when the service is available."),
+                      conditionMessage(e)), call. = FALSE)
+      NULL
+    })
+  if (is.null(bathy_raw)) return(NULL)
+  r <- terra::rast(marmap::as.raster(bathy_raw))
+  if (verbose) message("  Bathymetry download complete.")
+  if (!is.null(key)) {
+    tmp <- file.path(cache_dir, sprintf(".tmp_%s_%s", Sys.getpid(), basename(key)))
+    terra::writeRaster(r, tmp, filetype = "GTiff", overwrite = TRUE)
+    if (!file.rename(tmp, key)) stop("habitat_point_zones: could not move the bathymetry into the cache: ", key, call. = FALSE)
+    if (verbose) message("  Bathymetry cached as ", basename(key), ".")
+    r <- terra::rast(key)
+  }
+  r
 }
