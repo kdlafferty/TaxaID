@@ -963,16 +963,6 @@ apply_undetected_evidence <- function(
 
 #' Empty-schema result for apply_undetected_evidence(), matching its documented @return
 #' @noRd
-#' Do habitat keys lie under a site key? Each "+"-joined node of a row key must lie at or under one of the site key's nodes.
-#' @noRd
-.key_under <- function(keys, site_key) {
-  sn <- strsplit(site_key, "+", fixed = TRUE)[[1]]
-  vapply(as.character(keys), function(k) {
-    if (is.na(k)) return(FALSE)
-    all(TaxaHabitat::habitat_matches(strsplit(k, "+", fixed = TRUE)[[1]], sn))
-  }, NA, USE.NAMES = FALSE)
-}
-
 .empty_undetected_evidence_result <- function(habitat_col, pricing = "blend") {
   result <- tibble::tibble(
     taxon_name = character(0),

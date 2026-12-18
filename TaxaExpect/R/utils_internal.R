@@ -186,6 +186,32 @@
   list(nodes = as.character(site_mix$node_id), share = sh)
 }
 
+#' The nodes a habitat label names: a node id; the last node of a " > " habitat_path; or each node of a "+"-joined site key
+#' (habitat_site_key()). NA -> character(0).
+#' @noRd
+.label_nodes <- function(label) {
+  if (is.na(label)) return(character(0))
+  strsplit(sub("^.* > ", "", label), "+", fixed = TRUE)[[1]]
+}
+
+#' THE tree stratum rule (one place): a label lies under the site when EVERY node it names lies at or under one of the site's
+#' nodes. `site` is a node vector or a "+" site key. Used by .habitat_record_weights_tree(), generate_uncertain_habitat_evidence()
+#' and apply_undetected_evidence().
+#' @noRd
+.key_under <- function(labels, site) {
+  sn <- unlist(strsplit(as.character(site), "+", fixed = TRUE))
+  vapply(as.character(labels), function(k) {
+    n <- .label_nodes(k)
+    length(n) > 0L && all(TaxaHabitat::habitat_matches(n, sn))
+  }, NA, USE.NAMES = FALSE)
+}
+
+#' A label is PLACED in a tree when every node it names is a node of the tree.
+#' @noRd
+.label_placed <- function(labels, tree_nodes) {
+  vapply(as.character(labels), function(k) { n <- .label_nodes(k); length(n) > 0L && all(n %in% tree_nodes) }, NA, USE.NAMES = FALSE)
+}
+
 #' .habitat_record_weights() with a habitat tree (SPEC_habitat_tree_v1.1 step 8a)
 #'
 #' In the stratum: the record's node (a node id, or the last node of a " > " habitat_path) lies at or under one of the
@@ -201,8 +227,7 @@
   unk <- setdiff(site_habitat, tr$node_id)
   if (length(unk)) stop(sprintf("%s: site_habitat node(s) not in `habitat_tree`: %s.", caller, paste(unk, collapse = ", ")), call. = FALSE)
   hab <- as.character(hab)
-  node <- sub("^.* > ", "", hab)
-  in_stratum <- TaxaHabitat::habitat_matches(node, site_habitat)
+  in_stratum <- .key_under(hab, site_habitat)   # node id, " > " path, or a "+" site key (step 8c)
   if (is.null(habitat_weights)) {
     return(list(keep = in_stratum, weight = as.numeric(in_stratum), lookup = NULL,
                 n_unplaceable = 0L, n_no_weight = 0L, n_taxa_no_weight = 0L,
@@ -230,7 +255,7 @@
   }
   lk <- data.frame(taxon_name = lk0$taxon_name, site_weight = hv, stringsAsFactors = FALSE)
   hab_key <- tolower(trimws(hab))
-  placed <- !is.na(hab) & node %in% tr$node_id
+  placed <- .label_placed(hab, tr$node_id)
   unplaceable <- (is.na(hab) | hab_key %in% c("uncertain", "unknown", "unassigned", "na", "")) & !placed
   odd <- unique(hab[!is.na(hab) & !unplaceable & !placed & hab_key != "other"])
   if (length(odd)) {

@@ -273,8 +273,8 @@ generate_uncertain_habitat_evidence <- function(occurrence_data,
   # keep in step with whoever produced the column. NA and "" fall out for free
   # (`%in%` is FALSE for NA), and so does any sentinel invented later.
   hab_chr <- as.character(hab)
-  if (!is.null(habitat_tree)) hab_chr <- sub("^.* > ", "", hab_chr)   # a habitat_path's last node
-  unassigned <- !(hab_chr %in% habitat_levels)
+  # with a tree: placed = every node the label names (node id, " > " path, "+" site key) is a tree node
+  unassigned <- if (is.null(habitat_tree)) !(hab_chr %in% habitat_levels) else !.label_placed(hab_chr, habitat_levels)
 
   # A label that is neither a declared habitat nor a recognisable "no verdict"
   # marker is almost always a typo or a scheme the caller forgot to widen --
@@ -295,7 +295,7 @@ generate_uncertain_habitat_evidence <- function(occurrence_data,
   }
 
   in_stratum <- usable & !is.na(hab_chr) &
-    (if (is.null(habitat_tree)) hab_chr == site_habitat else TaxaHabitat::habitat_matches(hab_chr, site_habitat))
+    (if (is.null(habitat_tree)) hab_chr == site_habitat else .key_under(hab_chr, site_habitat))
   resident_taxa <- unique(tx[in_stratum])
 
   cand <- usable & unassigned & !(tx %in% resident_taxa)
