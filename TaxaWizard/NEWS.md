@@ -1,3 +1,17 @@
+# TaxaWizard (development version)
+
+* The workflow template describes habitat with
+  `TaxaHabitat::default_habitat_tree` at the realm level by default
+  (`HABITAT_TREE`, `HABITAT_LEVEL = 1`: one level-1 prompt per chunk, as the
+  flat default). New knobs: `SITE_NODES` (the site's tree nodes, by default
+  `tolower(SITE_HABITAT)`, checked against the tree) and `SITE_MIX`
+  (habitat weighting of the prior; `NULL`, the default, leaves it off). The
+  habitat lookup, point assignment, calibration and kernel fits take the
+  tree, and the checklist and every posterior step label the site with
+  `SITE_KEY` (the `TaxaExpect::habitat_site_key()` label the kernel priors
+  carry). Setting `HABITAT_TREE <- NULL` gives the flat run of the previous
+  template exactly.
+
 # TaxaWizard 1.0.0
 
 * First public release.

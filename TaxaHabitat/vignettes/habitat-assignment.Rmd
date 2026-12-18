@@ -35,7 +35,9 @@ knitr::opts_chunk$set(
 TaxaHabitat assigns habitat types to species and occurrence records using LLM
 (Large Language Model) inference. It produces per-species habitat weight
 vectors and per-point habitat classifications that feed into TaxaExpect for
-biodiversity modelling.
+biodiversity modelling. Habitat can be a flat list of categories or a tree
+of nodes (realm, zone, substrate); the tree is described in "Habitat trees"
+below.
 
 Every code chunk below is illustrative and is not executed when the package
 is checked, since it calls live LLM services; a test in this package's own
@@ -118,6 +120,117 @@ occurrences <- flag_habitat_inconsistencies(occurrences)
 table(occurrences$spatial_flag)
 ```
 
+## Habitat trees: point habitat and site mix
+
+A habitat tree describes habitat as nested nodes: a realm at level 1, then a
+zone, then a substrate (`"marine"` -> `"marine.shallow"` ->
+`"marine.shallow.hard"`). Node ids are hierarchical, so the deepest node of a
+point names its whole path. A tree serves two separate objects:
+
+- **Point habitat.** Each occurrence point gets ONE node, the deepest level
+  its assemblage (and, where a rule applies, its geography) resolves. Point
+  habitat is used to find errant records (`flag_habitat_inconsistencies()`)
+  and to decide which records belong to a site (`habitat_matches()`).
+- **Site mix.** A site is described as a weighted mix of nodes (for example a
+  coastal site 70% `marine.shallow`, 30% `estuarine`). The mix weights
+  records by how well each species fits the site's habitats
+  (`habitat_site_weights()`, and the `site_mix` argument of TaxaExpect's
+  estimators); it never relabels points.
+
+Every tree argument defaults to `NULL`, and without a tree each function
+behaves as in the flat walkthrough above. The TaxaWizard workflow template
+uses the default tree at the realm level only, with site weighting off.
+
+### The tree
+
+```{r tree, eval = FALSE, purl = FALSE}
+tree <- TaxaHabitat::default_habitat_tree     # 4 realms, 22 tips
+TaxaHabitat::tree_tips(tree, "marine.shallow")
+TaxaHabitat::tree_ancestors(tree, "marine.shallow.hard")
+
+# Realm level only (one prompt per chunk, as the flat default)
+realm_tree <- TaxaHabitat::habitat_tree(tree[tree$level <= 1, ])
+```
+
+A custom tree is a data frame with `node_id`, `parent_id` (`NA` at level 1),
+`label`, `definition` and `realm`, and optionally `point_rule` and
+`admissible_zones`; `habitat_tree()` derives `level` and checks the rest. A flat scheme can be
+converted with `as_habitat_tree()`.
+
+### Rating species level by level
+
+```{r tree-lookup, eval = FALSE, purl = FALSE}
+habitats_tree <- TaxaHabitat::build_habitat_lookup(
+  species_list,
+  cache_dir          = "habitat_cache_tree",
+  geographic_context = "Southern California",
+  habitat_tree       = tree
+)
+table(habitats_tree$rated_at)
+```
+
+Every species is asked the level-1 (realm) prompt. Then, for each node with
+children, the species rated at least 0.10 there are asked a conditional
+prompt ("Given that" the species occurs in that node) over its children, and
+the answers are converted to absolute ratings. A species below 0.10 gets an
+equal split, recorded in `rated_at`. A deeper tree therefore costs more LLM
+calls than the realm level; the lookup's `cache_summary` attribute counts them
+by level. Use a separate cache directory for tree lookups: the tree cache key
+differs from the flat one, so a flat cache is never reused.
+
+### One node per point
+
+```{r tree-assign, eval = FALSE, purl = FALSE}
+zones <- TaxaHabitat::habitat_point_zones(occurrence_data)   # once per coordinate
+
+occurrences <- TaxaHabitat::assign_habitat_biological(
+  occurrence_data = occurrence_data,
+  habitats_df     = habitats_tree,
+  threshold       = 0.3,
+  habitat_tree    = tree,
+  zones           = zones
+)
+table(occurrences$main_habitat, occurrences$habitat_source)
+
+occurrences <- TaxaHabitat::flag_habitat_inconsistencies(
+  occurrences, zones = zones, habitat_tree = tree
+)
+
+# Records in the site's habitat (at or under the site's nodes)
+in_site <- TaxaHabitat::habitat_matches(occurrences$main_habitat,
+                                        c("marine.shallow", "estuarine"))
+```
+
+The realm is chosen first, among the realms the point's zone admits (marine
+nodes not inland; estuarine only in the coastal band). The point then goes
+one level deeper whenever a child reaches `threshold`, or a child's geography
+rule matches the point (deep water offshore); otherwise it stays at the
+coarser node. `habitat_level`, `habitat_source` and `n_species_at_point` say
+how each label was reached. With a tree the flagger takes each point's realm
+from the tree, flags depth mismatches only as `"questionable"`, and reports
+freshwater points at sea without flagging them `"unlikely"`.
+
+### A site as a mix of nodes
+
+```{r tree-mix, eval = FALSE, purl = FALSE}
+site_mix <- data.frame(node_id = c("marine.shallow", "estuarine"),
+                       share   = c(0.7, 0.3))
+w <- TaxaHabitat::habitat_site_weights(
+  occurrence_data = occurrences,
+  habitat_lookup  = habitats_tree,
+  site_parts      = NULL,
+  site_habitat    = site_mix$node_id,
+  site_mix        = site_mix
+)
+attr(w, "table")
+```
+
+Each species' site score is the share-weighted sum of its node ratings,
+floored so that no species is excluded outright. To weight the prior, store
+`w` as a column of the occurrence records, name that column in
+`TaxaExpect::estimate_kernel_priors()`'s `site_weight_col`, and pass it the
+same `site_mix` and `habitat_tree`.
+
 ## Key Parameters
 
 | Parameter | Default | When to change |
@@ -126,6 +239,10 @@ table(occurrences$spatial_flag)
 | `geographic_context` | NULL | Always supply for better ecoregion inference |
 | `threshold` | 0.3 | Lower for transitional habitats (estuaries) |
 | `chunk_size` | 60 | Reduce if LLM truncates responses |
+| `habitat_tree` | NULL (flat) | `default_habitat_tree`, or a level-1 cut of it, for point labels at the deepest resolved level |
+| `zones` | NULL | `habitat_point_zones()` output, computed once and passed to the assignment and the flagger |
+| `r_min` | 0.10 | Parent rating below which a species is not asked about that node's children |
+| `site_mix` | NULL (off) | Describe a site as several habitats with shares, to weight the prior |
 
 ## Common Pitfalls
 

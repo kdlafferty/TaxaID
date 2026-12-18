@@ -1,5 +1,20 @@
 # TaxaExpect (development version)
 
+* Habitat trees (`TaxaHabitat::habitat_tree()`): `estimate_kernel_priors()`,
+  `calibrate_kernel_bandwidth()` and `estimate_kernel_priors_from_counts()`
+  take `site_mix` and `habitat_tree`; `condition_evidence_on_habitat()` takes
+  `site_mix`; `generate_uncertain_habitat_evidence()` and
+  `apply_undetected_evidence()` take `habitat_tree`. All are new last
+  arguments defaulting to `NULL`, which reproduces the flat behaviour. With a
+  tree, `site_habitat` may name several nodes, and a record is in the site's
+  stratum when every node its label names lies at or under a site node
+  (node ids, `" > "` paths and `"+"` site keys are all read). A record with
+  no usable habitat weighs the share-weighted sum of the taxon's ratings when
+  a `site_mix` is given.
+* New `habitat_site_key()`: one label for a site described by several tree
+  nodes (the top-most nodes, sorted, joined by `"+"`), used to label the
+  priors and the samples of that site alike.
+
 * `estimate_kernel_priors()` and `calibrate_kernel_bandwidth()` take
   `site_weight_col`, a per-record site weight in [0, 1] (for example from
   `TaxaHabitat::habitat_site_weights()`). `NULL`, the default, gives the

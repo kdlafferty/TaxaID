@@ -259,7 +259,10 @@ reference state a call used.
 5.  TaxaHabitat classifies taxa into habitat categories using LLM-based
     biological consensus, from which it assigns a habitat to each
     sampling event. It also helps the user flag errors in occurrence
-    records.
+    records. Habitat can be a flat list of categories or a tree of
+    nodes (realm, then zone, then substrate). With a tree, each point
+    takes the deepest node its evidence resolves, and a site can be
+    described as a weighted mix of habitats to weight the prior.
 6.  TaxaExpect builds spatially explicit Bayesian priors by modeling
     expected species composition (each taxon's relative share of the
     detections at a site) from fetched occurrence records, incorporating

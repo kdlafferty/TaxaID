@@ -1,5 +1,80 @@
 # TaxaHabitat (development version)
 
+## Habitat trees
+
+Habitat can now be described by a tree of nodes (realm, then zone, then
+substrate) instead of a flat list of categories. Every new argument comes
+last and defaults to `NULL`; without a tree every function behaves exactly as
+in 1.0.0.
+
+* New `habitat_tree()` and `as_habitat_tree()` (converts a flat scheme), with
+  helpers `tree_tips()`, `tree_ancestors()` and `habitat_matches()`. Node ids
+  are hierarchical (`"marine"` -> `"marine.shallow"` ->
+  `"marine.shallow.hard"`), so a point's deepest node names its whole path,
+  and `habitat_matches(path, nodes)` is TRUE when a point lies at or under one
+  of `nodes` (it also reads `" > "` paths). A coarser node, `"Uncertain"` and
+  `NA` do not match.
+* New `default_habitat_tree`: four realms at level 1 (marine, estuarine,
+  freshwater, terrestrial; estuarine nodes carry realm marine), marine and
+  estuarine zones and substrates, lotic and lentic freshwater, and the eight
+  IUCN level-1 terrestrial habitats (22 tips). Only `marine.deep` carries a
+  geography rule (`"zone:marine_deep"`), and `estuarine` is admissible only
+  in the coastal band.
+* New `habitat_point_zones()`: the per-point geography that
+  `flag_habitat_inconsistencies()` used internally (land, coastal band,
+  distance to coast, GEBCO elevation, `physical_zone`), computed once per
+  unique coordinate. The flagger now calls it, takes a precomputed table as
+  `zones`, and returns `physical_zone` and `in_coastal_buffer`.
+* `build_habitat_prompt()` takes `habitat_tree`, `parent` and `r_min`. With a
+  tree and no `parent` it builds the level-1 prompt; with `parent` it builds a
+  conditional prompt ("Given that" the species occurs in the parent) over the
+  parent's children only, with no `Other_weight`. The flat prompt is
+  unchanged. `parse_hierarchical_habitat_response()` takes `parent_rating`
+  and turns conditional answers into absolute weights.
+* `build_habitat_lookup(habitat_tree =)` rates level by level: every taxon is
+  asked the level-1 prompt, then, for each internal node, the taxa rated at
+  least `r_min` (0.10) there are asked the conditional prompt over its
+  children. A taxon below `r_min` gets an equal split of the parent's
+  rating. The result has one column per node and `rated_at` (`"model"`,
+  `"other_only"` or the `"uniform:<node>"` entries). The cache key carries
+  `"v3"` and the parent, so a flat cache in the same directory is never read
+  as a tree cache, and a changed parent rating rescales a cached answer
+  without a new call.
+* `assign_habitat_biological()` and `consensus_habitat()` take `habitat_tree`
+  and `zones`. With a tree each point gets the DEEPEST node its assemblage
+  resolves, with one `threshold` at every level: the realm first, restricted
+  to the realms the point's zone admits (an inadmissible realm keeps its share
+  in the denominator, so a minority never labels a point); then a child taken
+  by geography where its rule names the point's zone, else the child whose
+  conditional share reaches `threshold`, else the point stops at the parent.
+  Below `threshold` at level 1 the point is `"Uncertain"`. New columns:
+  `habitat_path`, `habitat_level`, `habitat_source` (`"geography"`,
+  `"consensus"`, `"single_species"` or `"single_species+geography"`),
+  `habitat_conflict` and `n_species_at_point`.
+* `flag_habitat_inconsistencies(habitat_tree =)` takes each point's realm from
+  the tree (no name matching). Two conservative checks are added: a depth
+  check that only ever flags `"questionable"` (a deep-water node at a coastal
+  or shelf point, or an intertidal or estuarine node at a deep point), and a
+  report of freshwater points in ocean zones in the verification message,
+  flagged `"likely"`.
+* `resolve_habitat_by_geography(habitat_tree =)` returns its input unchanged,
+  with a message: with a tree, `assign_habitat_biological()` already applies
+  geography.
+* `habitat_site_weights()` takes `site_mix`, a data frame of tree nodes and
+  shares summing to 1: the site score is the share-weighted sum of the
+  taxon's absolute node ratings, and `site_habitat` may name several nodes.
+  An internal node with share 1 gives exactly the old sum over its tips.
+  `apply_habitat_overrides()` on a tree lookup overrides tips only and
+  re-derives every ancestor as the sum of its tips.
+
+## Bug fixes
+
+* `flag_habitat_inconsistencies()` joins its flags back to the records by
+  longitude, latitude and habitat. A location carrying two habitat labels
+  used to multiply rows and could give a record the other label's flag.
+
+## Other changes
+
 * New `habitat_site_weights()`: per-record weights for a site prior, a taxon's
   summed score over the site's habitat parts, floored at
   `min(0.05, smallest positive score)`, with the median used for a taxon the
