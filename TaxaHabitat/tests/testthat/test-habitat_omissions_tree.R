@@ -110,3 +110,23 @@ test_that("parse_hierarchical_habitat_response(): match_variants is the LAST for
   fm <- formals(parse_hierarchical_habitat_response)
   expect_identical(utils::tail(names(fm), 1L), "match_variants"); expect_false(fm$match_variants)
 })
+
+test_that("T8 a FAILED re-ask (NA response, or an unparseable one) caches NO no_answer; rated_at stays as today; the next run asks again", {
+  for (bad in list(NA_character_, "this is not a table")) {
+    cd <- withr::local_tempdir()
+    mk <- function(log) { inner <- .mock6(log, drop_chunk = "Taxon x")
+      function(p, ...) { out <- inner(p, ...); if (isTRUE(log$calls[[length(log$calls)]]$single)) bad else out } }
+    log <- .newlog(); w <- character(0)
+    out <- withCallingHandlers(suppressMessages(build_habitat_lookup(c("Taxon x", "Taxon y"), llm_fn = mk(log), cache_dir = cd,
+                                                                     pause_seconds = 0, verbose = FALSE, habitat_tree = .tr6())),
+                               warning = function(c) { w <<- c(w, conditionMessage(c)); invokeRestart("muffleWarning") })
+    i <- match("Taxon x", out$taxon_name)
+    expect_true(is.na(out$land[i])); expect_true(is.na(out$rated_at[i]))                   # today's NA, no no_answer tag
+    ents <- lapply(list.files(cd, pattern = "_habitat\\.rds$", full.names = TRUE), readRDS)
+    expect_false(any(vapply(ents, function(e) isTRUE(e$no_answer), NA)))
+    log2 <- .newlog()
+    suppressWarnings(suppressMessages(build_habitat_lookup(c("Taxon x", "Taxon y"), llm_fn = mk(log2), cache_dir = cd,
+                                                           pause_seconds = 0, verbose = FALSE, habitat_tree = .tr6())))
+    expect_true(any(vapply(log2$calls, function(z) "Taxon x" %in% z$taxa, NA)))           # asked again next run
+  }
+})

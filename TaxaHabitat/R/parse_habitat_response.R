@@ -49,6 +49,12 @@
 #'   given) are multiplied by the taxon's rating, so the children's absolute weights
 #'   sum to the parent's. Every taxon in \code{taxon_list} needs a value. Default
 #'   \code{NULL}.
+#' @param match_variants Logical. \code{TRUE} recovers a returned name that is a
+#'   variant of exactly one requested taxon (case, spacing, an author or year in
+#'   parentheses or after the name), when no returned row already holds that
+#'   taxon. Ambiguous variants are not recovered, and returned names that match no
+#'   requested taxon are named in the missing-taxa warning. Default \code{FALSE}
+#'   (exact match, as before); the habitat-tree lookup passes \code{TRUE}.
 #'
 #' @return A data.frame with one row per species and the following columns:
 #' \describe{
@@ -161,7 +167,8 @@ parse_hierarchical_habitat_response <- function(raw_text,
                                                 taxon_list,
                                                 habitat_scheme = NULL,
                                                 extra_covariates = NULL,
-                                                parent_rating = NULL) {
+                                                parent_rating = NULL,
+                                                match_variants = FALSE) {
   # ---------------------------------------------------------------------------
   # Argument checks
   # ---------------------------------------------------------------------------
@@ -322,6 +329,15 @@ parse_hierarchical_habitat_response <- function(raw_text,
   parsed <- parsed[!is.na(parsed$taxon_name) & nzchar(parsed$taxon_name), ,
     drop = FALSE
   ]
+  # match_variants (SPEC_habitat_omissions_v1, 12-18): a returned name that is not requested is renamed to a requested name only when
+  # its normalised key equals the key of EXACTLY ONE requested taxon that no returned row already holds; the rest are kept aside
+  # as "unrequested" (named in the missing-taxa warning, names only).
+  unrequested <- character(0)
+  if (isTRUE(match_variants)) {
+    rv <- .recover_variant_names(parsed$taxon_name, taxon_list)
+    parsed$taxon_name <- rv$names
+    unrequested <- rv$unrequested
+  }
 
   # ---------------------------------------------------------------------------
   # Separate text columns before numeric detection
@@ -500,7 +516,8 @@ parse_hierarchical_habitat_response <- function(raw_text,
   # ---------------------------------------------------------------------------
   parsed <- .warn_missing_taxa(
     parsed, taxon_list,
-    "parse_hierarchical_habitat_response"
+    "parse_hierarchical_habitat_response",
+    unrequested = unrequested
   )
 
   # ---------------------------------------------------------------------------
@@ -762,13 +779,15 @@ parse_hierarchical_habitat_response <- function(raw_text,
 #' Warn about taxa in taxon_list absent from the parsed response.
 #' Returns parsed unchanged (for call-chain compatibility).
 #' @noRd
-.warn_missing_taxa <- function(parsed, taxon_list, fn_name) {
+.warn_missing_taxa <- function(parsed, taxon_list, fn_name, unrequested = character(0)) {
   returned <- trimws(parsed[["taxon_name"]])
   missing <- setdiff(taxon_list, returned)
   if (length(missing) > 0L) {
     warning(sprintf(
-      "%s: %d taxon/taxa missing from response: %s",
-      fn_name, length(missing), paste(head(missing, 5), collapse = ", ")
+      "%s: %d taxon/taxa missing from response: %s%s",
+      fn_name, length(missing), paste(head(missing, 5), collapse = ", "),
+      if (length(unrequested)) sprintf("; the response also named %d taxon/taxa not requested: %s", length(unrequested),
+                                       paste(head(unrequested, 5), collapse = ", ")) else ""
     ), call. = FALSE)
   }
   parsed
@@ -776,3 +795,33 @@ parse_hierarchical_habitat_response <- function(raw_text,
 
 
 #' Null-coalescing operator (local copy for this file)
+
+
+#' Normalised key of a taxon name for variant matching: lower case; everything from the first "(" dropped; a trailing author/year
+#' dropped; quotes and periods removed; whitespace collapsed; the first 2-3 words kept.
+#' @noRd
+.taxon_variant_key <- function(x) {
+  k <- tolower(as.character(x))
+  k <- sub("\\(.*$", "", k)
+  k <- sub("[[:space:],]+[a-z][a-z'-]+,?[[:space:]]*[0-9]{4}[[:space:]]*$", "", k)
+  k <- gsub("[\"'.]", " ", k)
+  k <- gsub("[[:space:]]+", " ", trimws(k))
+  vapply(strsplit(k, " ", fixed = TRUE), function(w) paste(utils::head(w, 3L), collapse = " "), character(1))
+}
+
+#' Rename returned names that are unrequested variants of exactly one requested taxon (SPEC_habitat_omissions_v1 (b)).
+#' Returns list(names = the renamed vector, unrequested = returned names left unmatched).
+#' @noRd
+.recover_variant_names <- function(returned, requested) {
+  out <- returned
+  unreq <- which(!returned %in% requested)
+  if (!length(unreq)) return(list(names = out, unrequested = character(0)))
+  rk <- .taxon_variant_key(requested)
+  held <- intersect(requested, returned)
+  left <- character(0)
+  for (i in unreq) {
+    hit <- requested[rk == .taxon_variant_key(returned[i])]
+    if (length(hit) == 1L && !hit %in% held) { out[i] <- hit; held <- c(held, hit) } else left <- c(left, returned[i])
+  }
+  list(names = out, unrequested = left)
+}

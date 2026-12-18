@@ -43,6 +43,19 @@ in 1.0.0.
   parent's children only, with no `Other_weight`. The flat prompt is
   unchanged. `parse_hierarchical_habitat_response()` takes `parent_rating`
   and turns conditional answers into absolute weights.
+* With a tree, `build_habitat_lookup()` handles taxa the model leaves out.
+  A returned name that is a variant of exactly one requested taxon (case,
+  spacing, an author or year) is recovered
+  (`parse_hierarchical_habitat_response(match_variants = TRUE)`, default
+  `FALSE`); other unrequested names are named in the warning. A taxon still
+  missing is asked once more on its own, through the same `llm_fn`. If it is
+  still missing from a valid answer, it is cached as `"no_answer"` with the
+  model and the date (a failed or unreadable re-ask caches nothing, so the
+  taxon is asked again next run)
+  (the same model is not asked again; another model is), its ratings stay `NA`
+  as before, and `rated_at` records `"no_answer:<level1 or parent>"`. A
+  level-1 answer that matches no requested taxon no longer stops the lookup.
+  The flat path is unchanged.
 * `build_habitat_lookup(habitat_tree =)` rates level by level: every taxon is
   asked the level-1 prompt, then, for each internal node, the taxa rated at
   least `r_min` (0.10) there are asked the conditional prompt over its

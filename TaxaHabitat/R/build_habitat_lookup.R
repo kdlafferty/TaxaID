@@ -524,6 +524,17 @@ taxahabitat_clear_cache <- function(cache_dir = tools::R_user_dir("TaxaHabitat",
   invisible(NULL)
 }
 
+#' A "no_answer" entry (SPEC_habitat_omissions_v1 (d)): the model omitted the taxon twice (its chunk, then alone). Served only to
+#' the SAME model id; another model (or an unknown id) asks again.
+#' @noRd
+.habitat_cache_write_no_answer <- function(path, key, taxon, model = NA_character_) {
+  tryCatch(saveRDS(list(key = key, row = data.frame(taxon_name = taxon, stringsAsFactors = FALSE), model = model,
+                        no_answer = TRUE, date = format(Sys.Date())), path),
+    error = function(e) invisible(NULL)
+  )
+  invisible(NULL)
+}
+
 
 # ==============================================================================
 # Habitat tree lookup (SPEC_habitat_tree_v1.1 step 5) -- internal
@@ -539,7 +550,7 @@ taxahabitat_clear_cache <- function(cache_dir = tools::R_user_dir("TaxaHabitat",
                                                  geographic_context = geographic_context, habitat_tree = tr, parent = parent))
   shared_key <- paste(c("v3", cache_tag, parent %||% "<level1>", paste(probe$habitat_cols, collapse = "|"),
                         paste(sort(ec), collapse = "|"), geographic_context %||% ""), collapse = "")
-  hits <- NULL; hit_models <- character(0); to_call <- taxa; keys <- paths <- NULL
+  hits <- NULL; hit_models <- character(0); to_call <- taxa; keys <- paths <- NULL; no_answer <- character(0)
   if (!is.null(cache_dir)) {
     if (!dir.exists(cache_dir)) dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE)
     keys <- paste(shared_key, taxa, sep = "")
@@ -547,12 +558,17 @@ taxahabitat_clear_cache <- function(cache_dir = tools::R_user_dir("TaxaHabitat",
     hit_list <- list(); hit_idx <- integer(0)
     for (i in seq_along(paths)) {
       ent <- .habitat_cache_read(paths[i], keys[i])
+      if (!is.null(ent) && isTRUE(ent$no_answer)) {
+        # a no_answer entry is a hit only for the same, known model id; otherwise the taxon is asked again
+        if (!is.na(model_id) && identical(ent$model, model_id)) { hit_idx <- c(hit_idx, i); no_answer <- c(no_answer, taxa[i]) }
+        next
+      }
       if (!is.null(ent)) {
         hit_idx <- c(hit_idx, i); hit_list[[length(hit_list) + 1L]] <- ent$row
         hit_models <- c(hit_models, ent$model %||% NA_character_)
       }
     }
-    if (length(hit_idx)) { hits <- dplyr::bind_rows(hit_list); to_call <- taxa[-hit_idx] }
+    if (length(hit_idx)) { if (length(hit_list)) hits <- dplyr::bind_rows(hit_list); to_call <- taxa[-hit_idx] }
   }
   parsed <- NULL; n_calls <- 0L; n_new <- 0L; model_recorded <- model_id
   if (length(to_call)) {
@@ -567,11 +583,47 @@ taxahabitat_clear_cache <- function(cache_dir = tools::R_user_dir("TaxaHabitat",
       parsed <- parse_hierarchical_habitat_response(
         raw, taxon_list = prompt$taxa, habitat_scheme = prompt,
         extra_covariates = if (length(ec)) ec else NULL,
-        parent_rating = if (is.null(parent)) NULL else stats::setNames(rep(1, length(prompt$taxa)), prompt$taxa))
+        parent_rating = if (is.null(parent)) NULL else stats::setNames(rep(1, length(prompt$taxa)), prompt$taxa),
+        match_variants = TRUE)
     } else {
       warning(sprintf("build_habitat_lookup: the LLM returned nothing usable for %s.",
                       if (is.null(parent)) "level 1" else sprintf("the children of '%s'", parent)), call. = FALSE)
     }
+    # (c) SPEC_habitat_omissions_v1: each asked taxon still without an answer is asked ONCE more, alone (through the caller's
+    # llm_fn, so an LLM guard counts it); (d) still missing -> a no_answer cache entry (model + date) and today's NA.
+    ok_rows <- if (is.null(parsed) || !nrow(parsed)) character(0) else
+      if ("Habitat" %in% names(parsed)) parsed$taxon_name[!is.na(parsed[["Habitat"]])] else parsed$taxon_name
+    miss <- setdiff(to_call, ok_rows); failed <- character(0)
+    for (m in miss) {
+      p1 <- suppressMessages(build_habitat_prompt(m, extra_covariates = ec, chunk_size = chunk_size,
+                                                  geographic_context = geographic_context, habitat_tree = tr, parent = parent))
+      raw1 <- TaxaTools::prompt_api(p1, llm_fn = llm_fn, pause_seconds = pause_seconds, verbose = verbose)
+      n_calls <- n_calls + 1L
+      got1 <- NULL
+      if (is.character(raw1) && length(raw1) == 1L && !is.na(raw1) && nzchar(trimws(raw1))) {
+        got1 <- tryCatch(suppressWarnings(parse_hierarchical_habitat_response(
+          raw1, taxon_list = to_call, habitat_scheme = p1, extra_covariates = if (length(ec)) ec else NULL,
+          parent_rating = if (is.null(parent)) NULL else stats::setNames(rep(1, length(to_call)), to_call), match_variants = TRUE)),
+          error = function(e) NULL)
+      }
+      # no_answer ONLY on a VALID, PARSED response that omits the taxon (coordinator 12-18): a failed call (NA / empty raw) or an
+      # unparseable response leaves the taxon unanswered and UNCACHED, so a transient error never blacklists it for this model
+      rows_m <- if (is.null(got1)) NULL else got1[got1$taxon_name %in% m, , drop = FALSE]
+      ok_m <- if (is.null(rows_m) || !nrow(rows_m)) logical(0) else
+        if ("Habitat" %in% names(rows_m)) !is.na(rows_m[["Habitat"]]) else rep(TRUE, nrow(rows_m))
+      if (any(ok_m)) {
+        parsed <- dplyr::bind_rows(parsed, rows_m[which(ok_m)[1L], , drop = FALSE])          # answered on the re-ask
+      } else if (!is.null(got1) && !nrow(rows_m)) {
+        no_answer <- c(no_answer, m)                                                        # a valid response that omits it
+        if (!is.null(cache_dir)) { j <- match(m, taxa); .habitat_cache_write_no_answer(paths[j], keys[j], m, model_id) }
+      } else {
+        failed <- c(failed, m)                         # no response, unparseable, or its row unusable: uncached, asked again
+      }
+    }
+    if (length(miss)) message(sprintf("build_habitat_lookup: %d omitted taxon/taxa re-asked alone at %s; %d omitted again (no_answer)%s; %d re-ask(s) failed (no response or unparseable; not cached, asked again next run)%s.",
+                                      length(miss), if (is.null(parent)) "level 1" else sprintf("'%s'", parent), length(no_answer),
+                                      if (length(no_answer)) paste0(" [", paste(utils::head(no_answer, 10), collapse = ", "), "]") else "",
+                                      length(failed), if (length(failed)) paste0(" [", paste(utils::head(failed, 10), collapse = ", "), "]") else ""))
     if (!is.null(cache_dir) && !is.null(parsed) && nrow(parsed)) {
       pos <- match(parsed$taxon_name, taxa)
       for (k in which(!is.na(parsed[["Habitat"]]) & !is.na(pos))) {
@@ -583,6 +635,7 @@ taxahabitat_clear_cache <- function(cache_dir = tools::R_user_dir("TaxaHabitat",
   rows <- dplyr::bind_rows(hits, parsed)
   if (!is.null(rows) && nrow(rows)) rows <- rows[rows$taxon_name %in% taxa & !duplicated(rows$taxon_name), , drop = FALSE]
   list(rows = rows, cols = probe$habitat_cols, n_calls = n_calls, n_from_cache = if (is.null(hits)) 0L else nrow(hits),
+       no_answer = unique(no_answer),
        n_new = n_new, models = unique(c(hit_models[!is.na(hit_models)], if (!is.null(parsed) && nrow(parsed)) model_recorded)),
        n_model_unknown = sum(is.na(hit_models)), model = model_recorded)
 }
@@ -612,7 +665,7 @@ taxahabitat_clear_cache <- function(cache_dir = tools::R_user_dir("TaxaHabitat",
   no_l1 <- taxon_list[is.na(i1)]
   if (length(no_l1)) warning(sprintf("build_habitat_lookup: no level-1 answer for %d taxon(s): %s; their ratings are NA.",
                                      length(no_l1), paste(utils::head(no_l1, 10), collapse = ", ")), call. = FALSE)
-  for (k in r1$cols) A[, k] <- l1[[k]][i1]
+  for (k in r1$cols) A[, k] <- if (k %in% names(l1)) l1[[k]][i1] else NA_real_   # an all-omitted level 1 has no rating columns
   other_only <- !is.na(i1) & unname(rowSums(A[, r1$cols, drop = FALSE], na.rm = TRUE)) == 0
 
   # deeper levels: each internal node in tree order, parents before children
@@ -627,6 +680,7 @@ taxahabitat_clear_cache <- function(cache_dir = tools::R_user_dir("TaxaHabitat",
       calls[[lev]] <- calls[[lev]] + rk$n_calls
       models <- c(models, rk$models); n_unknown <- n_unknown + rk$n_model_unknown; n_new <- n_new + rk$n_new
       got <- rk$rows
+      for (t in rk$no_answer) rated[[t]] <- c(rated[[t]], paste0("no_answer:", pid))
     }
     answered <- if (is.null(got) || !nrow(got)) character(0) else intersect(asked, got$taxon_name)
     missed <- setdiff(asked, answered)
@@ -649,6 +703,7 @@ taxahabitat_clear_cache <- function(cache_dir = tools::R_user_dir("TaxaHabitat",
   out$rated_at <- ifelse(other_only, "other_only",
                          unname(vapply(rated, function(x) if (length(x)) paste(x, collapse = "; ") else "model", character(1))))
   out$rated_at[is.na(i1)] <- NA_character_
+  out$rated_at[taxon_list %in% r1$no_answer] <- "no_answer:level1"   # SPEC_habitat_omissions_v1 (d): ratings stay NA, as before
 
   models <- unique(models[!is.na(models)])
   if (length(models) > 1L) {

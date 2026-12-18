@@ -109,7 +109,8 @@ test_that("an asked taxon the model leaves out -> uniform within that parent, a 
   expect_true(any(grepl("Taxon c", w) & grepl("no answer", w)))
   i <- match("Taxon c", out$taxon_name)
   expect_equal(c(out$sea.reef[i], out$sea.open[i]), c(0.25, 0.25))
-  expect_identical(out$rated_at[i], "uniform:sea")
+  expect_identical(out$rated_at[i], "no_answer:sea; uniform:sea")   # 12-18 omission rule: re-asked once alone, still omitted
+  expect_identical(sum(vapply(log$calls, function(z) identical(z$taxa, "Taxon c"), NA)), 1L)
 })
 
 test_that("habitat_tree is the LAST formal; compound_rule is ignored with a message; no tree -> no rated_at (flat path unchanged)", {
