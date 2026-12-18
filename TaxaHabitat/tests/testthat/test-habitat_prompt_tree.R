@@ -63,7 +63,7 @@ test_that("parser, conditional: absolute = conditional x parent rating per taxon
   expect_equal(out[["marine.shallow.water"]][m], c(0.09, 0.30, 0.06))
   expect_equal(unname(rowSums(out[m, p$habitat_cols])), unname(r))   # rowSums carries the row names
   expect_true(all(out$Other_weight %in% 0))
-  expect_identical(utils::tail(names(formals(parse_hierarchical_habitat_response)), 1L), "parent_rating")
+  expect_identical(utils::tail(names(formals(parse_hierarchical_habitat_response)), 2L), c("parent_rating", "match_variants"))   # + match_variants (omissions, 12-18)
 })
 
 test_that("parser, conditional: a missing child column -> 0 with a warning; an off-sum row warns; parent_rating required and complete", {

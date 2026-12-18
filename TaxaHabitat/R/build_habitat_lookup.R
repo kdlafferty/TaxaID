@@ -524,6 +524,15 @@ taxahabitat_clear_cache <- function(cache_dir = tools::R_user_dir("TaxaHabitat",
   invisible(NULL)
 }
 
+#' TRUE when `raw` is a response table with a header line (naming taxon_name) and no data row: a valid answer that lists nothing.
+#' @noRd
+.habitat_header_only <- function(raw) {
+  if (!is.character(raw) || length(raw) != 1L || is.na(raw)) return(FALSE)
+  l <- trimws(strsplit(gsub("```[a-zA-Z]*", "", raw), "\n", fixed = FALSE)[[1]])
+  l <- l[nzchar(l)]
+  length(l) == 1L && grepl("taxon_name", l[1L], ignore.case = TRUE) && grepl(",", l[1L], fixed = TRUE)
+}
+
 #' A "no_answer" entry (SPEC_habitat_omissions_v1 (d)): the model omitted the taxon twice (its chunk, then alone). Served only to
 #' the SAME model id; another model (or an unknown id) asks again.
 #' @noRd
@@ -608,6 +617,8 @@ taxahabitat_clear_cache <- function(cache_dir = tools::R_user_dir("TaxaHabitat",
       }
       # no_answer ONLY on a VALID, PARSED response that omits the taxon (coordinator 12-18): a failed call (NA / empty raw) or an
       # unparseable response leaves the taxon unanswered and UNCACHED, so a transient error never blacklists it for this model
+      # a header-only table is a VALID answer that omits the taxon (the parser stops on a table without rows)
+      if (is.null(got1) && .habitat_header_only(raw1)) got1 <- data.frame(taxon_name = character(0), stringsAsFactors = FALSE)
       rows_m <- if (is.null(got1)) NULL else got1[got1$taxon_name %in% m, , drop = FALSE]
       ok_m <- if (is.null(rows_m) || !nrow(rows_m)) logical(0) else
         if ("Habitat" %in% names(rows_m)) !is.na(rows_m[["Habitat"]]) else rep(TRUE, nrow(rows_m))

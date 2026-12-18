@@ -124,9 +124,21 @@ test_that("T8 a FAILED re-ask (NA response, or an unparseable one) caches NO no_
     expect_true(is.na(out$land[i])); expect_true(is.na(out$rated_at[i]))                   # today's NA, no no_answer tag
     ents <- lapply(list.files(cd, pattern = "_habitat\\.rds$", full.names = TRUE), readRDS)
     expect_false(any(vapply(ents, function(e) isTRUE(e$no_answer), NA)))
-    log2 <- .newlog()
-    suppressWarnings(suppressMessages(build_habitat_lookup(c("Taxon x", "Taxon y"), llm_fn = mk(log2), cache_dir = cd,
+    log2 <- .newlog()   # the next run (a healthy model): X is not served from cache, so it is asked
+    suppressWarnings(suppressMessages(build_habitat_lookup(c("Taxon x", "Taxon y"), llm_fn = .mock6(log2), cache_dir = cd,
                                                            pause_seconds = 0, verbose = FALSE, habitat_tree = .tr6())))
     expect_true(any(vapply(log2$calls, function(z) "Taxon x" %in% z$taxa, NA)))           # asked again next run
   }
+})
+
+test_that("T4b a header-only answer inside a ``` fence (trailing blank line) is a valid omission: no_answer", {
+  cd <- withr::local_tempdir()
+  mk <- function(log) { inner <- .mock6(log, drop_always = "Taxon x")
+    function(p, ...) { out <- inner(p, ...); if (isTRUE(log$calls[[length(log$calls)]]$single)) paste0("```csv\n", out, "\n```\n\n") else out } }
+  log <- .newlog()
+  out <- suppressWarnings(suppressMessages(build_habitat_lookup(c("Taxon x", "Taxon y"), llm_fn = mk(log), cache_dir = cd,
+                                                                pause_seconds = 0, verbose = FALSE, habitat_tree = .tr6())))
+  expect_match(out$rated_at[match("Taxon x", out$taxon_name)], "^no_answer")
+  ents <- lapply(list.files(cd, pattern = "_habitat\\.rds$", full.names = TRUE), readRDS)
+  expect_true(any(vapply(ents, function(e) isTRUE(e$no_answer), NA)))
 })
