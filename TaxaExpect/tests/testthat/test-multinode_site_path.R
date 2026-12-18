@@ -60,10 +60,14 @@ test_that("a FLAT fit with habitat_levels + habitat_weights: kernel_budget_sensi
   expect_true(isTRUE(s$reproduces_fit))
 })
 
-test_that("plot_theta_surface() on a 2-node tree fit uses the fit's tree (no error)", {
+test_that("plot_theta_surface() on a 2-node tree fit uses the fit's tree stratum (all 15 records weigh in)", {
   testthat::skip_if_not_installed("ggplot2")
   kp <- .mn_fit()
-  expect_no_error(suppressWarnings(suppressMessages(plot_theta_surface(kp, .mn_occ(), taxon = "A", n_grid = 8L))))
+  s <- suppressWarnings(suppressMessages(plot_theta_surface(kp, .mn_occ(), taxon = "A", n_grid = 8L)))
+  # every one of the 15 records lies at or under marine.shallow / estuarine and within ~2 km of each other (lambda 50 km), so the
+  # total kernel weight at the best lattice cell is ~15; a flat, element-wise match of the node vector keeps only a few records
+  # (r1 of this test only checked "no error" and passed on 81178eaf: a test that could not fail)
+  expect_gt(max(s$surface$W, na.rm = TRUE), 12)
 })
 
 test_that("print() names a multi-node fit by its site key", {
