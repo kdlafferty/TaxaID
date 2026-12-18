@@ -524,6 +524,12 @@ taxahabitat_clear_cache <- function(cache_dir = tools::R_user_dir("TaxaHabitat",
   invisible(NULL)
 }
 
+#' At most this many single-taxon re-asks per lookup step (SPEC_habitat_omissions_v1 (c); coordinator 12-18 cost guard): a header-only
+#' answer to a full 60-taxon chunk would otherwise cost 60 calls. Omitted taxa beyond it are left unanswered and uncached (asked again
+#' next run), with a warning naming the count.
+#' @noRd
+.HABITAT_REASK_MAX <- 5L
+
 #' TRUE when `raw` is a response table with a header line (naming taxon_name) and no data row: a valid answer that lists nothing.
 #' @noRd
 .habitat_header_only <- function(raw) {
@@ -588,7 +594,11 @@ taxahabitat_clear_cache <- function(cache_dir = tools::R_user_dir("TaxaHabitat",
     .answered <- attr(raw, "model", exact = TRUE)
     .answered <- .answered[!is.na(.answered) & nzchar(.answered)]
     if (length(.answered)) model_recorded <- paste(sort(unique(.answered)), collapse = "; ")
-    if (is.character(raw) && length(raw) == 1L && !is.na(raw) && nzchar(trimws(raw))) {
+    if (.habitat_header_only(raw)) {
+      # the whole chunk omitted (a header-only table): every asked taxon goes to the single re-ask below (12-18; the parser stops
+      # on a table without rows, which crashed a lookup whose only uncached taxon the model skipped)
+      parsed <- NULL
+    } else if (is.character(raw) && length(raw) == 1L && !is.na(raw) && nzchar(trimws(raw))) {
       parsed <- parse_hierarchical_habitat_response(
         raw, taxon_list = prompt$taxa, habitat_scheme = prompt,
         extra_covariates = if (length(ec)) ec else NULL,
@@ -603,6 +613,13 @@ taxahabitat_clear_cache <- function(cache_dir = tools::R_user_dir("TaxaHabitat",
     ok_rows <- if (is.null(parsed) || !nrow(parsed)) character(0) else
       if ("Habitat" %in% names(parsed)) parsed$taxon_name[!is.na(parsed[["Habitat"]])] else parsed$taxon_name
     miss <- setdiff(to_call, ok_rows); failed <- character(0)
+    if (length(miss) > .HABITAT_REASK_MAX) {
+      over <- miss[-seq_len(.HABITAT_REASK_MAX)]; miss <- miss[seq_len(.HABITAT_REASK_MAX)]; failed <- over
+      warning(sprintf(paste0("build_habitat_lookup: %d taxa omitted at %s; only the first %d are re-asked alone (cost cap); %d are left ",
+                             "unanswered and uncached, to be asked again next run: %s"),
+                      length(miss) + length(over), if (is.null(parent)) "level 1" else sprintf("'%s'", parent), .HABITAT_REASK_MAX,
+                      length(over), paste(utils::head(over, 10), collapse = ", ")), call. = FALSE)
+    }
     for (m in miss) {
       p1 <- suppressMessages(build_habitat_prompt(m, extra_covariates = ec, chunk_size = chunk_size,
                                                   geographic_context = geographic_context, habitat_tree = tr, parent = parent))

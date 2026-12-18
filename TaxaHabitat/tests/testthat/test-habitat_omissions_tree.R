@@ -142,3 +142,21 @@ test_that("T4b a header-only answer inside a ``` fence (trailing blank line) is 
   ents <- lapply(list.files(cd, pattern = "_habitat\\.rds$", full.names = TRUE), readRDS)
   expect_true(any(vapply(ents, function(e) isTRUE(e$no_answer), NA)))
 })
+
+test_that("T9 cost cap: a header-only answer to a 12-taxon chunk -> exactly 5 single re-asks; the other 7 failed (uncached), with a warning", {
+  cd <- withr::local_tempdir()
+  tx <- sprintf("Taxon %02d", 1:12)
+  log <- .newlog(); w <- character(0)
+  out <- withCallingHandlers(suppressMessages(build_habitat_lookup(tx, llm_fn = .mock6(log, drop_always = tx), cache_dir = cd,
+                                                                   pause_seconds = 0, verbose = FALSE, habitat_tree = .tr6())),
+                             warning = function(c) { w <<- c(w, conditionMessage(c)); invokeRestart("muffleWarning") })
+  single <- vapply(log$calls, `[[`, NA, "single")
+  expect_identical(sum(single), 5L)
+  reasked <- unlist(lapply(log$calls[single], `[[`, "taxa"))
+  ents <- lapply(list.files(cd, pattern = "_habitat\\.rds$", full.names = TRUE), readRDS)
+  na_taxa <- unlist(lapply(Filter(function(e) isTRUE(e$no_answer), ents), function(e) as.character(e$row$taxon_name)))
+  expect_setequal(na_taxa, reasked)                                           # the 5 re-asked: no_answer
+  expect_length(intersect(na_taxa, setdiff(tx, reasked)), 0L)                 # the 7 others: no entry
+  expect_true(all(is.na(out$rated_at[match(setdiff(tx, reasked), out$taxon_name)])))
+  expect_true(any(grepl("cost cap", w) & grepl("7 are left", w)))
+})
