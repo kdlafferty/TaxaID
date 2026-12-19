@@ -98,3 +98,39 @@ test_that("bathy and bathy_cache_dir are the LAST formals of both functions", {
   expect_identical(utils::tail(names(formals(habitat_point_zones)), 2L), c("bathy", "bathy_cache_dir"))
   expect_identical(utils::tail(names(formals(flag_habitat_inconsistencies)), 4L), c("zones", "habitat_tree", "bathy", "bathy_cache_dir"))
 })
+
+# --- Cache covering with NOAA's cell snapping (defect 12-18: gate T1 r1 re-downloaded twice for a box its cached tile was named for).
+# NOAA snaps the returned raster to its cell grid, sometimes INWARD by < 1 cell, so "raster extent covers the request" fails for a tile
+# requested for that very box. Covering is: the box in the cached FILE NAME covers the request, OR (any cached file) the raster extent
+# covers it within one cell. The request box for .zfix_points() is lon -140.00..-137.40, lat 20.00..21.00 (point range +/- 0.5 deg).
+.bz_cache_tile <- function(d, name_box, ext_box) {   # write a fixture tile cropped to ext_box (lon/lat), named bathy_r4_<name_box>.tif
+  dir.create(d, recursive = TRUE, showWarnings = FALSE)
+  r <- terra::crop(.bz_raster(), terra::ext(ext_box))
+  f <- file.path(d, if (is.character(name_box)) name_box else sprintf("bathy_r4_%.2f_%.2f_%.2f_%.2f.tif", name_box[1], name_box[2], name_box[3], name_box[4]))
+  terra::writeRaster(r, f); f
+}
+test_that("T-g a cached tile NAMED for a covering box but snapped inward by half a cell is a cache HIT (no download)", {
+  .zfix_mock(); .bz_dead_download()
+  d <- file.path(tempfile(), "bathy_cache")
+  # named for lat 20.00..21.01 (not the exact key ...21.00, so the exact-name shortcut cannot hit); raster ymin = 20.025 (0.5 cell inward)
+  f <- .bz_cache_tile(d, c(-140, -137.4, 20, 21.01), c(-140.025, -137.375, 20.025, 21.025))
+  expect_gt(as.vector(terra::ext(terra::rast(f)))[["ymin"]], 20)                        # the fixture really is snapped inward
+  expect_message(z <- habitat_point_zones(.zfix_points(), verbose = TRUE, bathy_cache_dir = d), "from cache")
+  expect_identical(.bz_sea(z)$physical_zone, c("marine_shallow", "marine_deep", "marine_abyssal"))
+  expect_length(list.files(d, pattern = "[.]tif$"), 1L)                     # nothing new written
+})
+test_that("T-g2 a cached tile with a non-standard name, snapped inward by half a cell, is a HIT within one cell (no download)", {
+  .zfix_mock(); .bz_dead_download()
+  d <- file.path(tempfile(), "bathy_cache")
+  .bz_cache_tile(d, "bathy_r4_userfile.tif", c(-140.025, -137.375, 20.025, 21.025))
+  expect_message(habitat_point_zones(.zfix_points(), verbose = TRUE, bathy_cache_dir = d), "from cache")
+})
+test_that("T-h a cached tile short by 2 cells (name AND extent) is a MISS: the download is called", {
+  .zfix_mock()
+  n <- 0L
+  local_mocked_bindings(getNOAA.bathy = function(...) { n <<- n + 1L; .zfix_bathy() }, .package = "marmap")
+  d <- file.path(tempfile(), "bathy_cache")
+  .bz_cache_tile(d, c(-140, -137.4, 20.1, 21.01), c(-140.025, -137.375, 20.1, 21.025))
+  habitat_point_zones(.zfix_points(), verbose = FALSE, bathy_cache_dir = d)
+  expect_identical(n, 1L)
+})
