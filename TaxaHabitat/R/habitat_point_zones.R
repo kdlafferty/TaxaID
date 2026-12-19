@@ -299,8 +299,11 @@ habitat_point_zones <- function(occurrence_data,
   r
 }
 
-# the NOAA download (marmap), through `bathy_cache_dir` when set: a cached GeoTIFF named for this box (exact) or one whose extent
-# covers the box is used; else download, write atomically, use. A failed download warns, writes nothing, returns NULL.
+# the NOAA download (marmap), through `bathy_cache_dir` when set: a cached GeoTIFF named for this box (exact), else one that COVERS
+# the box, is used; else download, write atomically, use. A failed download warns, writes nothing, returns NULL.
+# Covering (12-18 defect fix): NOAA snaps the returned raster to its cell grid, sometimes INWARD by < 1 cell, so a raster's extent
+# can fall short of the box it was requested for. A cached file covers the box when the box in its NAME
+# (bathy_r<res>_<xmin>_<xmax>_<ymin>_<ymax>.tif, the request it answers) covers it, OR its raster extent covers it within one cell.
 .bathy_cached_or_download <- function(xmin, xmax, ymin, ymax, resolution, cache_dir, verbose) {
   key <- NULL
   if (!is.null(cache_dir)) {
@@ -312,9 +315,17 @@ habitat_point_zones <- function(occurrence_data,
     key <- file.path(cache_dir, sprintf("bathy_r%d_%s_%s_%s_%s.tif", as.integer(resolution), f2(xmin, -1), f2(xmax, 1), f2(ymin, -1), f2(ymax, 1)))
     hit <- if (file.exists(key)) key else {
       cand <- list.files(cache_dir, pattern = sprintf("^bathy_r%d_.*[.]tif$", as.integer(resolution)), full.names = TRUE)
+      nb_re <- sprintf("^bathy_r%d_(-?[0-9.]+)_(-?[0-9.]+)_(-?[0-9.]+)_(-?[0-9.]+)[.]tif$", as.integer(resolution))
       cov <- vapply(cand, function(f) {
-        e <- tryCatch(as.vector(terra::ext(terra::rast(f))), error = function(e) NULL)
-        !is.null(e) && e[["xmin"]] <= xmin && e[["xmax"]] >= xmax && e[["ymin"]] <= ymin && e[["ymax"]] >= ymax
+        b <- basename(f)
+        if (grepl(nb_re, b)) {   # the requested box in the file name
+          nb <- suppressWarnings(as.numeric(regmatches(b, regexec(nb_re, b))[[1]][2:5]))
+          if (!anyNA(nb) && nb[1] <= xmin && nb[2] >= xmax && nb[3] <= ymin && nb[4] >= ymax) return(TRUE)
+        }
+        r <- tryCatch(terra::rast(f), error = function(e) NULL)
+        if (is.null(r)) return(FALSE)
+        e <- as.vector(terra::ext(r)); tol <- terra::res(r)   # within one cell (x, y)
+        e[["xmin"]] <= xmin + tol[1] && e[["xmax"]] >= xmax - tol[1] && e[["ymin"]] <= ymin + tol[2] && e[["ymax"]] >= ymax - tol[2]
       }, logical(1))
       if (any(cov)) cand[cov][1L] else NULL
     }
