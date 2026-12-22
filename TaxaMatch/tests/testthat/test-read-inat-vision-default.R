@@ -20,7 +20,13 @@
 }
 
 # The reader names the taxon column `species` (read_image_classifiers.R:636-645).
-.score_of <- function(out, sp) out$score[out$species %in% sp]
+.score_of <- function(out, sp) {
+  # Guard: a renamed column or an empty selection must FAIL, not compare numeric(0).
+  testthat::expect_true("species" %in% names(out))
+  sel <- out$score[out$species %in% sp]
+  testthat::expect_gt(length(sel), 0L)
+  sel
+}
 
 test_that("T1.3 default reads vision_score from a v1 response", {
   skip_if_not_installed("jsonlite")
