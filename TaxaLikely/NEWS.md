@@ -52,6 +52,19 @@
 
 ## Changes since the first 1.0.0 build (19 November 2026)
 
+* `assign_scores()` gains `unreferenced_evidence` (default `"median"`, which
+  is unchanged). On the `"probability"` and `"similarity_softmax"` paths an
+  unreferenced species or genus gets the median likelihood ratio of its listed
+  relatives, so evidence could at most tie it with a listed taxon, and the
+  classifier's absolute confidence was discarded. `"residual"`
+  (`score_type = "probability"` only) keeps the listed taxa's raw scores and
+  gives every unreferenced row the classifier's mass on unlisted taxa,
+  `1 - sum(p)`, so a low-confidence image or recording backs off to a coarser
+  call. It assumes softmax shares over one full label set, which the user
+  asserts: the function rejects scores above 1 or summing above 1, but not
+  per-class scores (such as BirdNET's, which are not a softmax over one label
+  set) that sum below 1; those must use `"median"`.
+
 * New `reference_fetch_scope()`: the taxa a reference fetch covers.
   `scope = "hits"` (default) is the genera or families the matches hit, the
   list the workflow template has always fetched. `scope = "pool"` adds the

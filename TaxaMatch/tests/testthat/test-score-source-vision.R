@@ -97,6 +97,19 @@ test_that("T1.5 EMPTY-ish: a missing vision_score gives NA (no fallback) and a m
   expect_true(is.na(r$out$score_original[r$out$taxon_name == "Urocyon cinereoargenteus"]))
 })
 
+test_that("EMPTY: .apply_score_source keeps score_original when the score column is absent", {
+  odd <- tibble::tibble(taxon_name = c("A b", "C d"), combined_score = c(1, 2))
+  out_v <- suppressMessages(.apply_score_source(odd, "vision"))
+  expect_true("score_original" %in% names(out_v))
+  expect_true(all(is.na(out_v$score_original)))
+  out_c <- .apply_score_source(odd[, "taxon_name"], "combined")
+  expect_true("score_original" %in% names(out_c))
+  expect_true(all(is.na(out_c$score_original)))
+  zero <- .apply_score_source(odd[0, "taxon_name"], "vision")
+  expect_true("score_original" %in% names(zero))
+  expect_equal(nrow(zero), 0L)
+})
+
 test_that("score_source is the LAST formal", {
   f <- names(formals(score_image_inat))
   expect_identical(f[length(f)], "score_source")

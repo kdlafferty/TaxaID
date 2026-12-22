@@ -120,6 +120,17 @@ test_that("residual records the rule in score_method", {
   expect_true(all(grepl("\\+residual$", res$score_method)))
 })
 
+test_that("residual labels only observations it scored (planted mixed case)", {
+  with_unref <- .make_residual_hyp(c(0.04, 0.03), obs = "IMG_A")
+  without <- .make_residual_hyp(c(0.04, 0.03), obs = "IMG_B", with_h2 = FALSE, with_h3 = FALSE)
+  res <- assign_scores(rbind(with_unref, without), score_type = "probability",
+                       unreferenced_evidence = "residual")
+  expect_true(all(res$score_method[res$observation_id == "IMG_A"] == "probability+residual"))
+  expect_true(all(res$score_method[res$observation_id == "IMG_B"] == "probability"))
+  # IMG_B is scored by the median rule: best listed taxon = 1
+  expect_equal(max(res$score_likelihood[res$observation_id == "IMG_B"]), 1)
+})
+
 test_that("unreferenced_evidence is the LAST formal", {
   f <- names(formals(assign_scores))
   expect_identical(f[length(f)], "unreferenced_evidence")
