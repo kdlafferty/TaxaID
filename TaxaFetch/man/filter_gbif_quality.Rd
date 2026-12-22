@@ -39,9 +39,13 @@ unknown sources.}
 removed. Set to \code{FALSE} if your workflow specifically targets
 eDNA data. This option is sequence-specific by design: it removes GBIF
 records that are themselves eDNA detections so an eDNA study's priors
-are not built from other eDNA detections, and it has no image/acoustic
-counterpart because none is needed -- GBIF does not carry a comparably
-reliable self-labeling signal for those modalities.}
+are not built from other eDNA detections. It has no image/acoustic
+keyword counterpart. For an acoustic or image study, the nearest signal
+is \code{basisOfRecord}: GBIF's \code{MACHINE_OBSERVATION} covers
+records produced by a machine, which \code{basis_keep} retains by
+default. To keep priors from being built partly from other classifiers'
+output, pass \code{basis_keep = c("HUMAN_OBSERVATION",
+"LIVING_SPECIMEN", "PRESERVED_SPECIMEN")}.}
 
 \item{exclude_absent}{Logical. If \code{TRUE} (default), records where
 \code{occurrenceStatus} is \code{"ABSENT"} (case-insensitive) are
