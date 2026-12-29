@@ -220,3 +220,86 @@ test_that("T0: a default-trained sequence model has no Confusion_Lookup slot and
   expect_null(m$Confusion_Lookup)
   expect_identical(m, .rc_train(.rc_raw_df(), expected_confusion = "phylogeny"))
 })
+
+# ---- evaluate_likelihoods(confusion_profile =): r2 2.5 b, opt-in -------------------------------
+# eDNA fixture (Path S shape, from TaxaAssign's test-f5_end_to_end.R): a trained-model stub and one read.
+.ev_params <- function() {
+  nm <- c("score_logit", "gap_logit")
+  sig <- matrix(c(2.0, 0.2, 0.2, 1.0), 2L, dimnames = list(nm, nm))
+  h2s <- diag(c(1.0, 1.0)); dimnames(h2s) <- list(nm, nm)
+  h3s <- diag(c(1.5, 1.0)); dimnames(h3s) <- list(nm, nm)
+  structure(list(
+    H1_Lookup = data.frame(lookup_key = "Hypsoblennius sordidus", rank = "species", mu_score = 3.9, mu_gap = 2.0,
+                           sigma_score = 2.0, n_obs_species = 5L, stringsAsFactors = FALSE),
+    H1_Global_Mu = c(score_logit = 3.5, gap_logit = 1.5), H1_Sigma = sig,
+    H2 = list(delta = 3.0, sigma = h2s), H3 = list(delta = 5.0, sigma = h3s),
+    Stats = list(n_species = 1L, n_singletons = 0L), Score_Transform = "logit"), class = "taxa_model_params")
+}
+.ev_match <- function() data.frame(
+  observation_id = c("O1", "O1", "O1", "O2"),
+  taxon_name = c("Hypsoblennius sordidus", "Hypsoblennius hentz", "Parablennius sanguinolentus", "Hypsoblennius sordidus"),
+  score = c(86.08, 86.08, 84.81, 99.0), taxon_name_rank = "species", family = "Blenniidae",
+  genus = c("Hypsoblennius", "Hypsoblennius", "Parablennius", "Hypsoblennius"),
+  species = c("Hypsoblennius sordidus", "Hypsoblennius hentz", "Parablennius sanguinolentus", "Hypsoblennius sordidus"),
+  is_restored = c(FALSE, TRUE, FALSE, FALSE), stringsAsFactors = FALSE)
+.ev_rs <- c("family", "genus", "species")
+.ev_run <- function(f, ...) {
+  set.seed(1L)
+  suppressWarnings(suppressMessages(f(.ev_match(), .ev_params(), rank_system = .ev_rs, ...)))
+}
+
+test_that("confusion_profile is the LAST formal of evaluate_likelihoods() and defaults to FALSE", {
+  f <- formals(evaluate_likelihoods)
+  expect_identical(utils::tail(names(f), 1L), "confusion_profile")
+  expect_false(f$confusion_profile)
+})
+
+test_that("eDNA pin: with confusion_profile at its default the output is the 1.0 function's, byte for byte", {
+  v10 <- .v10_env("evaluate.R")
+  for (ns in c(0L, 200L)) {
+    old <- .ev_run(v10$evaluate_likelihoods, n_sims = ns)
+    expect_identical(.ev_run(evaluate_likelihoods, n_sims = ns), old)
+    expect_identical(.ev_run(evaluate_likelihoods, n_sims = ns, confusion_profile = FALSE), old)
+  }
+})
+
+test_that("planted: confusion_profile = TRUE aborts on a model without the classifier mark, and on one without a lookup", {
+  expect_error(.ev_run(evaluate_likelihoods, confusion_profile = TRUE), "Evidence_Type")
+  p <- .ev_params()
+  p$Evidence_Type <- "classifier"
+  expect_error(
+    suppressMessages(evaluate_likelihoods(.ev_match(), p, rank_system = .ev_rs, confusion_profile = TRUE)),
+    "Confusion_Lookup"
+  )
+})
+
+test_that("confusion_profile = TRUE adds the mimic, valued from its measured profile, only where its partner label is a candidate", {
+  set.seed(42L)
+  m <- suppressWarnings(suppressMessages(train_likelihood_model(
+    .ec_raw(), .ec_rs, score_transform = "logit", expected_confusion = "phylogeny_or_profile"
+  )))
+  expect_identical(m$Evidence_Type, "classifier")
+  q <- data.frame(
+    observation_id = c("Q1", "Q1", "Q2", "Q2", "Q3"),
+    taxon_name = c("Vespula alpha", "Vespula beta", "Vespula alpha", "Syrphus mimicus", "Syrphus alpha"),
+    taxon_name_rank = "species",
+    family = c("Vespidae", "Vespidae", "Vespidae", "Syrphidae", "Syrphidae"),
+    genus = c("Vespula", "Vespula", "Vespula", "Syrphus", "Syrphus"),
+    species = c("Vespula alpha", "Vespula beta", "Vespula alpha", "Syrphus mimicus", "Syrphus alpha"),
+    p_match = c(0.67, 0.08, 0.66, 0.2, 0.9), stringsAsFactors = FALSE
+  )
+  off <- suppressWarnings(suppressMessages(evaluate_likelihoods(q, m, rank_system = .ec_rs)))$likelihoods
+  on <- suppressWarnings(suppressMessages(evaluate_likelihoods(q, m, rank_system = .ec_rs, confusion_profile = TRUE)))$likelihoods
+  added <- on[on$evidence_source %in% "confusion_profile", ]
+  # Q1: the mimic X is not a candidate and its measured partner is -> one row
+  expect_identical(added$observation_id, "Q1")
+  expect_identical(added$taxon_name, "Syrphus mimicus")
+  expect_identical(added$hypothesis_type, "specific_candidate")
+  expect_true(added$confusion_partner %in% c("Vespula alpha", "Vespula beta"))
+  expect_true(is.finite(added$score_likelihood) && added$score_likelihood > 0 && added$score_likelihood <= 1)
+  # Q2 already holds X; Q3 holds no partner label: nothing added there
+  expect_false(any(added$observation_id %in% c("Q2", "Q3")))
+  # every row the default gives is still there, and the default has no profile columns
+  expect_false(any(c("evidence_source", "confusion_partner") %in% names(off)))
+  expect_equal(nrow(on), nrow(off) + 1L)
+})

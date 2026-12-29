@@ -38,6 +38,13 @@
 #' they do not (counted in a message; fill them with
 #' `TaxaTools::fill_higher_ranks()` before calling).
 #'
+#' @section Names:
+#' Pairs are matched to candidates by name (case and surrounding blanks
+#' ignored). Synonym matching (a partner listed under another name than the
+#' match data uses) is deferred to the separate name-links work, which will
+#' own it for every input; until then list pairs under the names your match
+#' data carry.
+#'
 #' @param match_obj Data frame: candidates, one row per `observation_id` x
 #'   taxon (before [unreferenced_candidates()] / [assign_scores()] or
 #'   [evaluate_likelihoods()]). Must contain `observation_id_col` and

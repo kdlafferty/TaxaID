@@ -273,6 +273,11 @@ test_that("T-fallback: under residual every ring, coarse ones included, gets 1 -
   )
 }
 
+# Excluded from the T7 comparison, and nothing else: the column `rings_mode` and the attributes
+# `referenced_names` and `referenced_names_source` (all three new). Also new, but NOT reached by
+# these fixtures (they carry no is_restored column): ring rows get is_restored = FALSE and NA
+# restoration_basis / restored_score_source / mimic_of / mimic_source when the input has them
+# (tested in "ring rows are never restored candidates" below).
 test_that("T7: rings = anchor equals the 1.0 function byte for byte (rings_mode and the new attributes aside)", {
   v10 <- .v10_env("unreferenced_candidates.R")
   fx <- list(

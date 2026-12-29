@@ -922,7 +922,9 @@ utils::globalVariables(c(
 #' `L` counts as agreeing with an item of species `X` when at least
 #' `min_independent_partners` (the screen's default, 3) independent OTHER
 #' items of `X` hold `L` in their top `top_n` labels. (c) Those (X, L) pairs
-#' are returned as `result$Confusion_Lookup`, a `TaxaMatch` confusion-pairs
+#' are returned as `result$Confusion_Lookup` (and a model trained on a
+#' classifier table carries `result$Evidence_Type = "classifier"`; both are
+#' what `evaluate_likelihoods(confusion_profile = TRUE)` reads), a `TaxaMatch` confusion-pairs
 #' table (`source = "measured"`, `n_items`, Jeffreys `share`, and the mean
 #' and variance of X's transformed score on L), which
 #' `TaxaMatch::write_confusion_pairs()` can store and
@@ -2037,6 +2039,9 @@ train_likelihood_model <- function(raw_df,
     ),
     class = "taxa_model_params"
   )
+  # Only classifier tables carry the mark (sequence models are unchanged); it is
+  # what evaluate_likelihoods(confusion_profile = TRUE) requires.
+  if (is_classifier) model$Evidence_Type <- "classifier"
   if (expected_confusion == "phylogeny_or_profile") {
     model$Confusion_Lookup <- if (is.null(confusion_lookup)) TaxaMatch::as_confusion_pairs(
       data.frame(taxon_a = character(0), taxon_b = character(0)), source = "measured"

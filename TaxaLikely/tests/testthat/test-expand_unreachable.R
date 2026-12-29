@@ -38,6 +38,7 @@
   )
 }
 
+# Excluded from the T4 comparison, and nothing else: the attribute `unreferenced_unreachable` (new).
 test_that("T4 pin: on Path S shapes the result is the 1.0 function's, plus only unreferenced_unreachable", {
   v10 <- .v10_env("expand_unreferenced.R")
   cases <- list(
