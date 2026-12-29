@@ -109,7 +109,9 @@ classifier_validation_to_raw_df <- function(validation_df,
   grp <- grp[keep]
 
   out <- data.frame(
-    id_x = item, id_y = paste0("label:", label), p_match = score, coverage = rep(1, length(item)),
+    # paste0() on a zero-length vector returns "label:" (length 1); guard the empty table
+    id_x = item, id_y = if (length(label)) paste0("label:", label) else character(0),
+    p_match = score, coverage = rep(1, length(item)),
     independence_group = grp, stringsAsFactors = FALSE
   )
   coarser <- setdiff(rank_system, "species")

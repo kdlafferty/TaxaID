@@ -77,6 +77,12 @@ test_that("the helper refuses percentage scores and missing columns, and handles
   expect_error(classifier_validation_to_raw_df(.ec_items(), item_col = "nope"), "missing column")
   expect_message(e <- classifier_validation_to_raw_df(.ec_items()[0, ], taxonomy = .ec_tax), "no usable rows")
   expect_equal(nrow(e), 0L)
+  expect_identical(names(e), c("id_x", "id_y", "p_match", "coverage", "independence_group",
+                               "family.x", "family.y", "genus.x", "genus.y", "species.x", "species.y"))
+  expect_identical(vapply(e[c("id_x", "id_y", "independence_group", "family.x", "species.y")], class, ""),
+                   c(id_x = "character", id_y = "character", independence_group = "character",
+                     family.x = "character", species.y = "character"))
+  expect_identical(class(e$p_match), "numeric")
   expect_identical(attr(e, "evidence_type"), "classifier")
 })
 
