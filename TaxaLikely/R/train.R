@@ -819,6 +819,18 @@ utils::globalVariables(c(
 #'   evaluation. `FALSE` attaches the table as a report only and fits on all
 #'   of `raw_df`. See
 #'   `@section Reference-consistency table`.
+#' @param expected_confusion `"phylogeny"` (default) or
+#'   `"phylogeny_or_profile"`. What the reference-consistency screen expects
+#'   a correctly labelled reference to score as. `"phylogeny"` is the
+#'   sequence rule, unchanged: a hit sharing no rank at or finer than family
+#'   with the label counts against it. `"phylogeny_or_profile"` is for a
+#'   classifier validation table only ([classifier_validation_to_raw_df()],
+#'   which marks its output `attr(, "evidence_type") = "classifier"`; any
+#'   other table aborts): a label `L` that several independent OTHER items of
+#'   the same species also score as is that species' measured confusion
+#'   partner and counts FOR the label. A hoverfly whose images regularly
+#'   score as a wasp is then in profile, not a mislabel. See
+#'   `@section Expected confusion (classifier tables)`.
 #'
 #' @section Alignment-coverage floor on pair selection:
 #' The H1 gap feature is `score - max_foreign_score`, and `max_foreign_score`
@@ -887,6 +899,38 @@ utils::globalVariables(c(
 #' filter that also reaches references never matched by a query. When
 #' `raw_df` lacks `coverage` or a family/species column the table has no
 #' rows and its `"status"` attribute says why.
+#'
+#' The table's expectation is phylogenetic, a sequence rule: do not pass an
+#' image or sound classifier table with the default `expected_confusion`
+#' (see `@section Expected confusion (classifier tables)`).
+#'
+#' @section Expected confusion (classifier tables):
+#' The reference-consistency screen's expectation is phylogenetic, and it is
+#' built for sequences, where similarity follows relatedness and a reference
+#' whose closest independent matches lie outside its family is most likely
+#' mislabelled. Image and sound classifiers break that premise (mimics,
+#' convergent calls), so a classifier table must NOT be passed with the
+#' default `expected_confusion = "phylogeny"`: every hoverfly image that
+#' scores as a wasp would be marked `suspect` and, by default, dropped. A
+#' table marked `evidence_type = "classifier"` passed with the default gets a
+#' message saying so.
+#'
+#' Under `"phylogeny_or_profile"` the screen's vote, thresholds and verdict
+#' arithmetic are unchanged; three things differ. (a) Independence is the
+#' table's own `independence_group` column (an observation, photographer- or
+#' recording-session id), not the GenBank submission-batch rule. (b) A label
+#' `L` counts as agreeing with an item of species `X` when at least
+#' `min_independent_partners` (the screen's default, 3) independent OTHER
+#' items of `X` hold `L` in their top `top_n` labels. (c) Those (X, L) pairs
+#' are returned as `result$Confusion_Lookup`, a `TaxaMatch` confusion-pairs
+#' table (`source = "measured"`, `n_items`, Jeffreys `share`, and the mean
+#' and variance of X's transformed score on L), which
+#' `TaxaMatch::write_confusion_pairs()` can store and
+#' [add_mimic_candidates()] can read. A species with fewer than
+#' `min_independent_partners` independent items can declare neither a pair
+#' nor an error: its items read `"insufficient_independent_evidence"` and are
+#' never suspects. A single item of `X` that scores as something none of
+#' `X`'s other items do stays out of profile and is flagged as before.
 #'
 #' @return A named list (class `"taxa_model_params"`) with slots:
 #'   \describe{
@@ -1104,9 +1148,27 @@ train_likelihood_model <- function(raw_df,
                                    score_transform = "sqrt_mismatch",
                                    min_pair_coverage = 0.8,
                                    shrinkage = c("empirical_bayes", "fixed"),
-                                   exclude_reference_suspects = TRUE) {
+                                   exclude_reference_suspects = TRUE,
+                                   expected_confusion = c("phylogeny", "phylogeny_or_profile")) {
   score_transform <- match.arg(score_transform, c("logit", "sqrt_mismatch"))
   shrinkage <- match.arg(shrinkage)
+  expected_confusion <- match.arg(expected_confusion)
+  is_classifier <- identical(attr(raw_df, "evidence_type"), "classifier")
+  if (expected_confusion == "phylogeny_or_profile" && !is_classifier) {
+    stop(paste0(
+      "expected_confusion = \"phylogeny_or_profile\" is for classifier validation tables only, ",
+      "and raw_df is not marked as one (attr(raw_df, \"evidence_type\") is not \"classifier\"). ",
+      "For sequences a profile would excuse a shared mislabel; build classifier tables with ",
+      "classifier_validation_to_raw_df()."
+    ), call. = FALSE)
+  }
+  if (expected_confusion == "phylogeny" && is_classifier) {
+    message(
+      "train_likelihood_model: raw_df is a classifier table but expected_confusion = \"phylogeny\": ",
+      "the reference screen will read expected resemblance (mimics, shared calls) as mislabels. ",
+      "Pass expected_confusion = \"phylogeny_or_profile\"."
+    )
+  }
   if (!is.null(min_pair_coverage) &&
     (!is.numeric(min_pair_coverage) || length(min_pair_coverage) != 1L ||
       is.na(min_pair_coverage) || min_pair_coverage <= 0 || min_pair_coverage > 1)) {
@@ -1187,7 +1249,16 @@ train_likelihood_model <- function(raw_df,
   # always computed on the full raw_df. By default (exclude_reference_suspects
   # = TRUE) every pair involving a suspect is dropped (dplyr::filter keeps
   # raw_df's attributes); FALSE trains on raw_df as-is (report only).
-  ref_consistency <- .reference_consistency(raw_df, rank_system)
+  ref_consistency <- if (expected_confusion == "phylogeny") {
+    .reference_consistency(raw_df, rank_system)
+  } else {
+    .reference_consistency(raw_df, rank_system,
+      expected_confusion = expected_confusion,
+      score_transform = score_transform
+    )
+  }
+  confusion_lookup <- attr(ref_consistency, "confusion_lookup")
+  attr(ref_consistency, "confusion_lookup") <- NULL
   raw_clean <- raw_df
   if (exclude_reference_suspects && nrow(ref_consistency) > 0L && any(ref_consistency$suspect)) {
     drop_ids <- ref_consistency$accession[ref_consistency$suspect]
@@ -1966,6 +2037,11 @@ train_likelihood_model <- function(raw_df,
     ),
     class = "taxa_model_params"
   )
+  if (expected_confusion == "phylogeny_or_profile") {
+    model$Confusion_Lookup <- if (is.null(confusion_lookup)) TaxaMatch::as_confusion_pairs(
+      data.frame(taxon_a = character(0), taxon_b = character(0)), source = "measured"
+    ) else confusion_lookup
+  }
   attr(model, "reference_consistency") <- ref_consistency
   model
 }

@@ -309,6 +309,8 @@ assign_scores <- function(hypotheses_df,
   # ---- "probability" and "similarity_softmax": per-observation processing ----
   obs_ids <- unique(hypotheses_df$observation_id[!is.na(hypotheses_df$observation_id)])
   result_list <- vector("list", length(obs_ids))
+  n_dropped <- 0L
+  dropped_types <- character(0)
 
   for (oi in seq_along(obs_ids)) {
     sid <- obs_ids[oi]
@@ -330,10 +332,16 @@ assign_scores <- function(hypotheses_df,
     h1_mask <- obs_rows$hypothesis_type %in% "specific_candidate"
     h2_mask <- obs_rows$hypothesis_type %in% "unreferenced_species"
     h3_mask <- obs_rows$hypothesis_type %in% "unreferenced_genus"
+    # Rings at any coarser rank (rings = "all_ranks" in unreferenced_candidates(),
+    # or a caller's own): carried and valued from their own clade, never dropped.
+    hx_mask <- !h1_mask & !h2_mask & !h3_mask &
+      startsWith(ifelse(is.na(obs_rows$hypothesis_type), "", obs_rows$hypothesis_type), "unreferenced_")
+    drop_mask <- !h1_mask & !h2_mask & !h3_mask & !hx_mask
 
     h1_rows <- obs_rows[h1_mask, , drop = FALSE]
     h2_rows <- obs_rows[h2_mask, , drop = FALSE]
     h3_rows <- obs_rows[h3_mask, , drop = FALSE]
+    hx_rows <- obs_rows[hx_mask, , drop = FALSE]
 
     if (nrow(h1_rows) == 0L) {
       # No H1 -- pass through unchanged (will have NA score_likelihood).
@@ -345,6 +353,10 @@ assign_scores <- function(hypotheses_df,
       obs_rows$score_method <- score_type
       result_list[[oi]] <- obs_rows
       next
+    }
+    if (any(drop_mask)) {
+      n_dropped <- n_dropped + sum(drop_mask)
+      dropped_types <- c(dropped_types, as.character(obs_rows$hypothesis_type[drop_mask]))
     }
 
     # ---- aggregate H1 by taxon_name (median score across accessions) ----------
@@ -366,7 +378,7 @@ assign_scores <- function(hypotheses_df,
     sc <- h1_agg[[score_col]]
 
     # "residual" applies only where there is an unreferenced row to score.
-    residual_here <- use_residual && (nrow(h2_rows) > 0L || nrow(h3_rows) > 0L)
+    residual_here <- use_residual && (nrow(h2_rows) > 0L || nrow(h3_rows) > 0L || nrow(hx_rows) > 0L)
     if (residual_here) {
       sum_sc <- sum(sc, na.rm = TRUE)
       if (sum_sc > 1 + 1e-6) {
@@ -465,6 +477,31 @@ assign_scores <- function(hypotheses_df,
       }
     }
 
+    # ---- coarser rings: median of the candidates sharing the ring's own value --
+    # The ring's rank is its taxon_name_rank (the finest rank it carries); the
+    # per-clade rule the genus and family rings follow, applied at that rank.
+    if (nrow(hx_rows) > 0L) {
+      hx_rows$score_likelihood <- NA_real_
+      hx_rows$score_likelihood_mean <- NA_real_
+      hx_rows$score_likelihood_sd <- 0.0
+      hx_rows$score_method <- score_type
+      for (ri in seq_len(nrow(hx_rows))) {
+        rk <- tolower(as.character(hx_rows$taxon_name_rank[ri]))
+        val <- if (!is.na(rk) && rk %in% names(hx_rows)) as.character(hx_rows[[rk]][ri]) else NA_character_
+        anchor <- stats::median(h1_lik_vec, na.rm = TRUE)
+        if (!is.na(val) && rk %in% names(h1_agg)) {
+          cl_idx <- !is.na(h1_agg[[rk]]) & tolower(h1_agg[[rk]]) == tolower(val)
+          if (any(cl_idx)) anchor <- stats::median(h1_lik_vec[cl_idx], na.rm = TRUE)
+        }
+        hx_rows$score_likelihood[ri] <- anchor
+        hx_rows$score_likelihood_mean[ri] <- anchor
+      }
+      if (score_type == "similarity_softmax") {
+        hx_rows$score_norm <- NA_real_
+        hx_rows$score_softmax <- NA_real_
+      }
+    }
+
     if (residual_here) {
       # Every unreferenced row gets the classifier's mass on unlisted taxa.
       if (nrow(h2_rows) > 0L) {
@@ -475,14 +512,43 @@ assign_scores <- function(hypotheses_df,
         h3_rows$score_likelihood <- residual_r
         h3_rows$score_likelihood_mean <- residual_r
       }
+      if (nrow(hx_rows) > 0L) {
+        hx_rows$score_likelihood <- residual_r
+        hx_rows$score_likelihood_mean <- residual_r
+      }
     }
 
-    obs_out <- dplyr::bind_rows(h1_agg, h2_rows, h3_rows)
+    # A ring is not a restored candidate: fill a missing marker with FALSE so
+    # posterior_consensus(bar_restored_species = TRUE) sees no NA on it.
+    if ("is_restored" %in% names(obs_rows)) {
+      for (nm in c("h2_rows", "h3_rows", "hx_rows")) {
+        rr <- get(nm)
+        if (nrow(rr) > 0L && anyNA(rr$is_restored)) {
+          rr$is_restored[is.na(rr$is_restored)] <- FALSE
+          assign(nm, rr)
+        }
+      }
+    }
+
+    obs_out <- if (nrow(hx_rows) > 0L) {
+      dplyr::bind_rows(h1_agg, h2_rows, h3_rows, hx_rows)
+    } else {
+      dplyr::bind_rows(h1_agg, h2_rows, h3_rows)
+    }
     # Label only observations actually scored by the residual rule; one with no
     # H2/H3 rows is scored by the median rule and keeps score_method = score_type.
     if (residual_here) obs_out$score_method <- paste0(score_type, "+residual")
     result_list[[oi]] <- obs_out
   }
 
+  if (n_dropped > 0L) {
+    message(sprintf(
+      paste0(
+        "assign_scores: %d row(s) of hypothesis_type %s dropped: neither a ",
+        "specific_candidate nor an unreferenced_<rank> ring."
+      ),
+      n_dropped, paste(sort(unique(ifelse(is.na(dropped_types), "NA", dropped_types))), collapse = ", ")
+    ))
+  }
   dplyr::bind_rows(result_list)
 }

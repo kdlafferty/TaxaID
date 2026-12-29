@@ -720,6 +720,16 @@
 #'       occurrence prior broke a tie among candidates the sequence scores
 #'       identically, which is WEAKER, not stronger. `NA` when the call did
 #'       not land on a named unreferenced row.}
+#'     \item{`rings_mode`, `fallback_ring_call`}{Present only when
+#'       `posterior_df` carries `rings_mode` (written by
+#'       `TaxaLikely::unreferenced_candidates()`). `rings_mode` is the
+#'       observation's ring mode (`"per_clade"`, `"anchor"`, `"all_ranks"`).
+#'       `fallback_ring_call` is `TRUE` when the mode is `"all_ranks"` (the
+#'       fallback used when no label set is available) and the call landed on
+#'       a ring at order or coarser: such a ring is valued at its clade's
+#'       median and wins on prior mass, so the prior decided the call. A
+#'       message counts them, and `attr(result, "rings_fallback")` holds
+#'       `n_calls`, `n_all_ranks` and `n_fallback_ring_calls`.}
 #'     \item{`winner_rank_expanded`}{Logical. `TRUE` when the winning
 #'       hypothesis was manufactured by `join_priors()`'s coarse-rank
 #'       expansion (`.expand_coarse_rank_rows()`) rather than resolved from a
@@ -1395,6 +1405,11 @@ posterior_consensus <- function(posterior_df,
   # Keyed on the FINAL consensus_taxon, so it must run after downranking, the
   # cross-phylum amendment and anything else that can move the call.
   result <- .add_consensus_row_provenance(result, posterior_df)
+  # Only when the likelihoods came from TaxaLikely::unreferenced_candidates(),
+  # which writes rings_mode; a table without it is returned exactly as before.
+  if ("rings_mode" %in% names(posterior_df)) {
+    result <- .add_rings_mode(result, posterior_df, rank_system_eff)
+  }
 
   if (bar_restored_species) {
     result$restored_call_barred <- if (".restored_call_barred" %in% names(result)) {
@@ -1816,6 +1831,44 @@ posterior_consensus <- function(posterior_df,
       is.na(own) | is.na(tax_r) | on_ring, NA_integer_, cnt
     )
   }
+  result
+}
+
+# Ring mode of each call, and the calls that land on a FALLBACK ring.
+#
+# TaxaLikely::unreferenced_candidates(rings = "all_ranks") is the fallback for
+# data without a label set: it builds a ring at every rank, and a ring at order
+# or coarser, valued at its clade's median, competes on prior mass alone, so the
+# prior decides such a call. Every row carries rings_mode; this copies it onto
+# the consensus row (the observation's modes, "|"-joined when mixed) and marks
+# `fallback_ring_call`: rings_mode includes "all_ranks" and the call landed on an
+# unreferenced row whose ring sits above family. The count is a message and
+# attr(result, "rings_fallback").
+.add_rings_mode <- function(result, posterior_df, rank_system) {
+  oid_p <- as.character(posterior_df$observation_id)
+  rm <- as.character(posterior_df$rings_mode)
+  modes <- tapply(rm, oid_p, function(v) {
+    v <- sort(unique(v[!is.na(v)]))
+    if (length(v)) paste(v, collapse = "|") else NA_character_
+  })
+  result$rings_mode <- as.character(unname(modes[as.character(result$observation_id)]))
+  ht <- if ("consensus_hypothesis_type" %in% names(result)) as.character(result$consensus_hypothesis_type) else rep(NA_character_, nrow(result))
+  ladder <- .rank_order(rank_system)
+  ring_rank <- .unreferenced_ring_rank(ht, rank_system)
+  above_family <- !is.na(ring_rank) & match(ring_rank, ladder) < match("family", ladder)
+  is_all <- !is.na(result$rings_mode) & grepl("(^|\\|)all_ranks($|\\|)", result$rings_mode)
+  result$fallback_ring_call <- is_all & above_family
+  n_fb <- sum(result$fallback_ring_call)
+  n_called <- sum(!is.na(result$consensus_taxon))
+  if (n_fb > 0L) {
+    message(sprintf(
+      "posterior_consensus: %d of %d calls land on a fallback ring at rank order or coarser (rings_mode = \"all_ranks\"); the prior decided these.",
+      n_fb, n_called
+    ))
+  }
+  attr(result, "rings_fallback") <- list(
+    n_calls = n_called, n_all_ranks = sum(is_all), n_fallback_ring_calls = n_fb
+  )
   result
 }
 

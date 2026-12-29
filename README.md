@@ -602,7 +602,7 @@ process.
 
 | Tool | Taxa scope | Score output | Spatial priors | Unreferenced taxa | R access |
 |------------|------------|------------|------------|------------|------------|
-| TaxaID (image path) | Any (classifier-agnostic) | Likelihoods calibrated on reference comparisons → Bayesian posteriors, relative to the hypotheses offered | Yes (GBIF + habitat) | Yes (coverage audit) | Native |
+| TaxaID (image path) | Any (classifier-agnostic) | Likelihoods calibrated when a labelled validation set scored by the classifier is supplied; otherwise classifier scores read as likelihood ratios → Bayesian posteriors, relative to the hypotheses offered | Yes (GBIF + habitat) | Yes (coverage audit; per-clade genus and family rings; user confusion pairs) | Native |
 | animl / SpeciesNet (Tabak et al. 2019; Wildlife Insights\*) | Camera trap mammals | Confidence (0--1), top-5; rollup ensemble | No | No | `animl` R package |
 | iNaturalist computer vision | General wildlife (108,000+ taxa) | Softmax (0--1), top-10; genus/family fallback | Limited (app UI only) | No | `rinat` (indirect) |
 | InsectNet (Chiranjeevi et al. 2025) | Insects (2,526 spp, 17 orders) | Conformal prediction sets; OOD energy score | No | Limited (OOD flag) | Web app only |
@@ -615,9 +615,11 @@ Smithsonian Institution and others.
 
 TaxaID sits downstream of these classifiers. Their confidence scores are
 uncalibrated softmax outputs, so a 90% score does not mean a 90% chance
-the identification is correct; TaxaLikely fits a generative model to a
-labelled reference set to learn the score distributions for correct
-matches, wrong-species matches and absent species. `animl` output is
+the identification is correct. Given a labelled validation set scored by
+the classifier (reshaped by `classifier_validation_to_raw_df()`),
+TaxaLikely fits a generative model to learn the score distributions for
+correct matches, wrong-species matches and absent species; without one,
+the scores are read as likelihood ratios and are not calibrated. `animl` output is
 read by `TaxaMatch::read_animl_output()`, iNaturalist computer-vision
 JSON by `read_inaturalist_cv_output()`, and SpeciesNet batch predictions
 by `read_speciesnet_output()`; TaxaMatch standardizes each to
