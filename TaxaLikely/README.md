@@ -798,9 +798,15 @@ birdnet_df <- data.frame(
   score_original  = c(0.87, 0.09, 0.04)   # BirdNET confidence scores
 )
 
-# Step 1: add H2/H3 placeholder rows
+# Step 1: add H2/H3 placeholder rows: one genus ring per matched genus and one
+# family ring per matched family. BirdNET's label set is published
+# (BirdNET_GLOBAL_6K_V2.4_Labels.txt, "Scientific_Common" per line); passing it
+# makes rings = "auto" resolve to "per_clade". Without it the call falls back to
+# rings = "all_ranks" and prints why.
+birdnet_labels <- sub("_.*$", "", readLines("BirdNET_GLOBAL_6K_V2.4_Labels.txt"))
 hyp_df <- unreferenced_candidates(birdnet_df,
-            rank_system = c("family", "genus", "species"))
+            rank_system = c("family", "genus", "species"),
+            reference_species = birdnet_labels)
 
 # Step 2: ratio-normalise; top candidate = 1.0, lower ones proportionally less
 likelihoods <- assign_scores(hyp_df, score_type = "probability")
@@ -882,7 +888,9 @@ consensus_df <- data.frame(
   species         = c("Salmo salar", NA_character_, "Cyprinus carpio")
 )
 
-# Step 1: add H2/H3 placeholder rows
+# Step 1: add H2/H3 placeholder rows. Expert IDs have no label set, so
+# rings = "auto" falls back to "all_ranks" (and says so); on this
+# family/genus/species system that is the same genus and family rings.
 hyp_df <- unreferenced_candidates(
   match_df    = consensus_df,
   rank_system = c("family", "genus", "species")

@@ -122,13 +122,13 @@ utils::globalVariables(c(
 #'
 #' @examples
 #' \dontrun{
-#' # No-score pathway (morphology IDs)
+#' # No-score pathway (morphology IDs: no label set, so rings fall back to all_ranks)
 #' hyp_df <- unreferenced_candidates(match_df)
 #' liks <- assign_scores(hyp_df, score_type = "none")
 #' # head(liks[, c("observation_id", "taxon_name", "score_likelihood")])
 #'
-#' # Probability pathway (BirdNET multi-candidate)
-#' hyp_df <- unreferenced_candidates(match_df)
+#' # Probability pathway (BirdNET multi-candidate; the label list makes rings per_clade)
+#' hyp_df <- unreferenced_candidates(match_df, reference_species = birdnet_labels)
 #' liks <- assign_scores(hyp_df, score_type = "probability")
 #' }
 #'
