@@ -166,7 +166,7 @@ add_mimic_candidates <- function(match_obj,
         same_genus <- !is.na(g_to) && !is.na(g_from) && tolower(g_to) == tolower(g_from)
         if ("genus" %in% rank_cols) nr$genus <- g_to
         for (rc in setdiff(finer_than_genus, "species")) nr[[rc]] <- NA_character_
-        if (!same_genus) {
+        if (!same_genus && length(coarser_than_genus) > 0L) {
           for (rc in coarser_than_genus) nr[[rc]] <- NA_character_
           n_no_lineage <- n_no_lineage + 1L
         }

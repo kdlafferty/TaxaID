@@ -7,11 +7,13 @@
   m
 }
 
-test_that("exclude_reference_suspects is the LAST formal of train_likelihood_model() and defaults to TRUE", {
-  # default flipped to TRUE on 2026-11-15 (maintainer decision after held-out non-inferiority)
+test_that("exclude_reference_suspects is the second-last formal of train_likelihood_model() and defaults to TRUE", {
+  # default flipped to TRUE on 2026-11-15 (maintainer decision after held-out non-inferiority);
+  # expected_confusion (default "phylogeny", today's screen) was added after it, LAST.
   f <- formals(train_likelihood_model)
-  expect_identical(utils::tail(names(f), 1L), "exclude_reference_suspects")
+  expect_identical(utils::tail(names(f), 2L), c("exclude_reference_suspects", "expected_confusion"))
   expect_identical(f$exclude_reference_suspects, TRUE)
+  expect_identical(eval(f$expected_confusion)[1L], "phylogeny")
 })
 
 test_that("the default excludes the suspects: omitting the argument is exclude_reference_suspects = TRUE", {
