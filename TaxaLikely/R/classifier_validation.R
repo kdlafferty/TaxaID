@@ -109,7 +109,7 @@ classifier_validation_to_raw_df <- function(validation_df,
   grp <- grp[keep]
 
   out <- data.frame(
-    id_x = item, id_y = paste0("label:", label), p_match = score, coverage = 1,
+    id_x = item, id_y = paste0("label:", label), p_match = score, coverage = rep(1, length(item)),
     independence_group = grp, stringsAsFactors = FALSE
   )
   coarser <- setdiff(rank_system, "species")

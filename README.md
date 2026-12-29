@@ -1091,14 +1091,14 @@ describe each in full.
 | TaxaTools   | 65                 | 39         | Yes      |
 | TaxaFetch   | 33                 | 30         | Yes      |
 | TaxaHabitat | 15                 | 13         | Yes      |
-| TaxaMatch   | 30                 | 24         | Yes      |
-| TaxaLikely  | 34                 | 54         | Yes      |
+| TaxaMatch   | 35                 | 29         | Yes      |
+| TaxaLikely  | 36                 | 60         | Yes      |
 | TaxaExpect  | 17                 | 20         | Yes      |
-| TaxaAssign  | 14                 | 39         | Yes      |
+| TaxaAssign  | 14                 | 41         | Yes      |
 | TaxaFlag    | 17                 | 25         | Yes      |
 | TaxaWizard  | 9                  | 14         | No       |
 
-**Export surface: 234 = 229 functions + 5 data objects.** The per-package counts
+**Export surface: 241 = 236 functions + 5 data objects.** The per-package counts
 above are checked against the packages themselves whenever the test suite is run
 from a repository checkout, so this table and the code do not drift apart
 silently.

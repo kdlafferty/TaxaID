@@ -113,6 +113,12 @@ test_that("expand_unreferenced_hypotheses: empty unreferenced_df keeps the gener
     family = character(), stringsAsFactors = FALSE
   )
   out <- suppressMessages(expand_unreferenced_hypotheses(.make_expand_lik(), empty))
+  # The rows are returned unchanged; since 29 Dec (SPEC_unref_similarity r2 2.4) an
+  # empty unreferenced_df also attaches a 0-row unreferenced_unreachable table.
+  un <- attr(out, "unreferenced_unreachable")
+  expect_s3_class(un, "data.frame")
+  expect_equal(nrow(un), 0L)
+  attr(out, "unreferenced_unreachable") <- NULL
   expect_equal(out, .make_expand_lik())
 })
 

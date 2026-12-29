@@ -93,6 +93,8 @@ test_that("a referenced specific_candidate row is passed through untouched", {
   h1_in <- lik[lik$hypothesis_type == "specific_candidate", ]
   h1_out <- out[out$hypothesis_type == "specific_candidate", ]
   attr(h1_out, "unreferenced_withheld") <- NULL
+  # new attribute (29 Dec, SPEC_unref_similarity r2 2.4); the rows are what is compared
+  attr(h1_out, "unreferenced_unreachable") <- NULL
   rownames(h1_in) <- NULL
   rownames(h1_out) <- NULL
   expect_identical(as.data.frame(h1_out), h1_in)

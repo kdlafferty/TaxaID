@@ -1406,7 +1406,7 @@ posterior_consensus <- function(posterior_df,
   # cross-phylum amendment and anything else that can move the call.
   result <- .add_consensus_row_provenance(result, posterior_df)
   # Only when the likelihoods came from TaxaLikely::unreferenced_candidates(),
-  # which writes rings_mode; a table without it is returned exactly as before.
+  # which writes rings_mode; a table without it gets no new column or attribute.
   if ("rings_mode" %in% names(posterior_df)) {
     result <- .add_rings_mode(result, posterior_df, rank_system_eff)
   }
