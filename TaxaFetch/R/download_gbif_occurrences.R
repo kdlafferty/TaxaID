@@ -963,7 +963,7 @@ download_gbif_occurrences <- function(
             rgbif::occ_download_get(dl_key, path = dest_dir, overwrite = TRUE)
             TRUE
           },
-          error = function(e) e
+          error = function(e) .redact_gbif_condition(e, list(gbif_user, gbif_pwd, gbif_email))
         )
         if (inherits(.got, "error")) {
           .chk <- list(ok = FALSE, reason = paste(
@@ -1920,6 +1920,32 @@ download_gbif_occurrences <- function(
 # Download-request submission with retry
 # ------------------------------------------------------------------------------
 
+#' Redact GBIF credentials from text that is shown or stored (1.0 security hardening, fix 4)
+#'
+#' Replaces every occurrence of the values of GBIF_PWD, GBIF_USER and GBIF_EMAIL (as set in the environment) and of
+#' `extra` (credentials passed as arguments) with ***REDACTED***, the TaxaTools::call_api() pattern. Each value is also
+#' matched URL-encoded and with its whitespace collapsed (the form these messages are printed in). An empty or NA value is
+#' never used as a pattern (it would match everywhere). Longest values first, so a user name inside an email address does
+#' not leave the rest of the address behind.
+#' @noRd
+.redact_gbif_secrets <- function(msg, extra = character(0)) {
+  vals <- c(unname(Sys.getenv(c("GBIF_PWD", "GBIF_USER", "GBIF_EMAIL"), unset = "")), as.character(unlist(extra)))
+  vals <- vals[!is.na(vals) & nzchar(vals)]
+  if (!length(vals) || !length(msg)) return(msg)
+  vals <- c(vals, gsub("\\s+", " ", vals), vapply(vals, utils::URLencode, "", reserved = TRUE, USE.NAMES = FALSE))
+  vals <- unique(vals[nzchar(vals)])
+  for (v in vals[order(-nchar(vals))]) msg <- gsub(v, "***REDACTED***", msg, fixed = TRUE)
+  msg
+}
+
+#' The same condition with its message redacted (.redact_gbif_secrets): a plain error, so no parent or body field of an
+#' rlang/cli condition can carry the original text on
+#' @noRd
+.redact_gbif_condition <- function(e, extra = character(0)) {
+  msg <- .redact_gbif_secrets(conditionMessage(e), extra)
+  structure(class = c("taxaid_gbif_error", "error", "condition"), list(message = msg, call = NULL))
+}
+
 #' Is this error message a transient GBIF/network failure worth retrying?
 #' @noRd
 .gbif_transient_error <- function(msg) {
@@ -1943,7 +1969,8 @@ download_gbif_occurrences <- function(
   attempts <- 0L
   for (i in seq_len(max_attempts)) {
     attempts <- i
-    res <- tryCatch(do.call(rgbif::occ_download, c(preds, args)), error = function(e) e)
+    res <- tryCatch(do.call(rgbif::occ_download, c(preds, args)),
+                    error = function(e) .redact_gbif_condition(e, args[c("user", "pwd", "email")]))
     if (!inherits(res, "error")) {
       return(res)
     }
@@ -1997,7 +2024,7 @@ download_gbif_occurrences <- function(
         rgbif::occ_download_wait(dl_key, status_ping = status_ping)
         TRUE
       },
-      error = function(e) e
+      error = function(e) .redact_gbif_condition(e)
     )
     if (!inherits(res, "error")) {
       return(TRUE)

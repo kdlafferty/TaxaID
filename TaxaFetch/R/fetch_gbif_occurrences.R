@@ -535,12 +535,12 @@ fetch_gbif_occurrences <- function(keys,
         } else {
           sprintf(
             "key %s failed after all retries -- %s",
-            key, conditionMessage(resp)
+            key, .redact_gbif_secrets(conditionMessage(resp))
           )
         }
         warning(sprintf(
           "fetch_gbif_occurrences: key %s failed -- %s",
-          key, conditionMessage(resp)
+          key, .redact_gbif_secrets(conditionMessage(resp))
         ), call. = FALSE)
         message(
           "\n  fetch_gbif_occurrences: ", reason,

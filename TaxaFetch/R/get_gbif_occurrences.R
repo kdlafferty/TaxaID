@@ -363,7 +363,7 @@ get_gbif_occurrences <- function(
               "Set GBIF_USER/GBIF_PWD/GBIF_EMAIL, or re-run with limit = NULL."
             ),
             if (inherits(.esc, "try-error")) {
-              trimws(conditionMessage(attr(.esc, "condition")))
+              trimws(.redact_gbif_secrets(conditionMessage(attr(.esc, "condition")), list(gbif_user, gbif_pwd, gbif_email)))
             } else {
               "no records"
             }

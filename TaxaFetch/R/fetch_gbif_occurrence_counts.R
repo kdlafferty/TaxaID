@@ -256,7 +256,7 @@ fetch_gbif_occurrence_counts <- function(keys,
   lapply(seq_along(resps), function(i) {
     r <- resps[[i]]
     if (!inherits(r, "httr2_response")) {
-      stop(sprintf("GBIF request failed (%s): %s", conditionMessage(r), substr(urls[i], 1, 200)))
+      stop(sprintf("GBIF request failed (%s): %s", .redact_gbif_secrets(conditionMessage(r)), substr(urls[i], 1, 200)))
     }
     httr2::resp_body_json(r)
   })

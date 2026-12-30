@@ -278,7 +278,7 @@ check_pool_family_coverage <- function(pool_keys, requested_keys, geometry = NUL
   for (attempt in 1:4) {   # v4: an HTTP 429 is retried (Retry-After, else 5/15/45 s); a 4th failure stops; any other error is not retried
     res <- tryCatch(.gbif_search_get(url), taxaid_gbif_http_429 = function(e) e)
     if (!inherits(res, "taxaid_gbif_http_429")) break
-    if (attempt == 4L) stop(sprintf("%s: GBIF kept rate-limiting the count for genus %s (key %s) after 4 attempts: %s", what, genus, key, conditionMessage(res)), call. = FALSE)
+    if (attempt == 4L) stop(sprintf("%s: GBIF kept rate-limiting the count for genus %s (key %s) after 4 attempts: %s", what, genus, key, .redact_gbif_secrets(conditionMessage(res))), call. = FALSE)
     w <- if (is.finite(res$retry_after %||% NA_real_)) res$retry_after else waits[attempt]
     if (w > 120) { message(sprintf("%s: GBIF asked to wait %g s (Retry-After); capped at 120 s.", what, w)); w <- 120 }
     .pool_sleep(w)

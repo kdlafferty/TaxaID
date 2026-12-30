@@ -349,7 +349,7 @@ get_keys_from_context <- function(hierarchy_df, return_keys = FALSE, cache_dir =
       if (inherits(e, "taxaid_gbif_key_not_backbone")) stop(e)
       warning(sprintf(
         "get_keys_from_context: API call failed for '%s' -- %s",
-        target_name, conditionMessage(e)
+        target_name, .redact_gbif_secrets(conditionMessage(e))
       ), call. = FALSE)
       data.frame(
         usageKey = NA_character_,
@@ -477,7 +477,7 @@ get_keys_from_context <- function(hierarchy_df, return_keys = FALSE, cache_dir =
     error = function(e) {
       warning(sprintf(
         "get_keys_from_context: name_lookup recovery failed for '%s' -- %s",
-        target_name, conditionMessage(e)
+        target_name, .redact_gbif_secrets(conditionMessage(e))
       ), call. = FALSE)
       # the HIGHERRANK row is still returned, but marked: a failed recovery is not an answer, so it is never cached
       attr(result, "recovery_failed") <- TRUE
