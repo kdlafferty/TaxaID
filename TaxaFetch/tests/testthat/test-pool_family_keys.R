@@ -47,7 +47,8 @@ test_that("COL: Epinephelus is requested by Epinephelidae (D56XK), the family GB
   expect_true(all(grepl("/v2/species/match", seen$urls, fixed = TRUE)))
   expect_true(all(grepl(paste0("checklistKey=", COL), seen$urls, fixed = TRUE)))
   expect_true(all(grepl("phylum=Chordata", seen$urls, fixed = TRUE)) && all(grepl("kingdom=Animalia", seen$urls, fixed = TRUE)))
-  expect_true(all(grepl("rank=GENUS", seen$urls, fixed = TRUE)))
+  expect_true(all(grepl("taxonRank=GENUS", seen$urls, fixed = TRUE)))   # col-pool-context: v2 reads taxonRank, not rank
+  expect_false(any(grepl("[?&]rank=", seen$urls)))
 })
 
 test_that("COL: the FAMILY entry of the classification is used (a genus in a subfamily is requested by its family, never the subfamily)", {
@@ -65,19 +66,19 @@ test_that("COL: a synonym genus takes the ACCEPTED usage's key and family", {
   expect_identical(out$genus_key, "9ZZA"); expect_identical(out$family_key, "D53Q4"); expect_identical(out$family, "Alosidae")
 })
 
-test_that("(b) a genus with no match, a HIGHERRANK match, or no FAMILY in its classification: classed warning, row KEPT and reported", {
+test_that("(b) a genus with no match or a HIGHERRANK match: classed warning, row KEPT and reported; no FAMILY entry -> its own genus key (col-pool-context)", {
   op <- options(TaxaID.gbif_taxonomy = COL); on.exit(options(op), add = TRUE)
   local_mocked_bindings(.gbif_match_get = .fake_v2())
   w <- NULL
   out <- withCallingHandlers(pool_family_keys(.genera(c("Mugil", "Nomatchia", "Higheria", "Nofamilia"))),
                              taxaid_pool_family_unresolved = function(c) { w <<- c; invokeRestart("muffleWarning") })
   expect_s3_class(w, "taxaid_pool_family_unresolved")
-  expect_match(conditionMessage(w), "Nomatchia"); expect_match(conditionMessage(w), "Higheria"); expect_match(conditionMessage(w), "Nofamilia")
+  expect_match(conditionMessage(w), "Nomatchia"); expect_match(conditionMessage(w), "Higheria"); expect_false(grepl("Nofamilia", conditionMessage(w), fixed = TRUE))
   expect_identical(nrow(out), 4L)                                              # never silently dropped
   expect_identical(out$genus, c("Mugil", "Nomatchia", "Higheria", "Nofamilia"))
-  expect_identical(out$family_key, c("KVH3R", NA, NA, NA))
+  expect_identical(out$family_key, c("KVH3R", NA, NA, "QQ1"))                  # Nofamilia: requested by its genus key
   expect_identical(out$genus_key[3], NA_character_)                            # a HIGHERRANK key (the phylum) is never used as the genus key
-  expect_identical(out$pool_family_status, c("ok", "no_match", "higher_rank", "no_family"))
+  expect_identical(out$pool_family_status, c("ok", "no_match", "higher_rank", "ok_genus_key"))
 })
 
 test_that("(b) PLANTED: the warning fires on its own (not only alongside other output) and a fully resolved set raises none", {
