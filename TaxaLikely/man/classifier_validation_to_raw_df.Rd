@@ -74,11 +74,12 @@ label set behave as unreferenced species.
 }
 \details{
 Nothing in training or evaluation changes for such a table, except the
-reference screen: pass \code{expected_confusion = "phylogeny_or_profile"} to
-\code{\link[=train_likelihood_model]{train_likelihood_model()}}, because the screen's default expectation is
-phylogenetic (a sequence rule) and would read expected resemblance
-(mimics, shared calls) as mislabelling. The output carries
-\code{attr(, "evidence_type") = "classifier"}, which that option requires.
+reference screen: \code{\link[=train_likelihood_model]{train_likelihood_model()}} must use
+\code{expected_confusion = "phylogeny_or_profile"} (its default \code{"auto"} picks
+it for this table), because the screen's sequence rule (\code{"phylogeny"})
+would read expected resemblance (mimics, shared calls) as mislabelling.
+The output carries \code{attr(, "evidence_type") = "classifier"}, which that
+option requires and \code{"auto"} reads.
 \code{score_transform = "logit"} is the expected setting for softmax-like
 scores.
 }

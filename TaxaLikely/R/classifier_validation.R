@@ -17,11 +17,12 @@
 #' label set behave as unreferenced species.
 #'
 #' Nothing in training or evaluation changes for such a table, except the
-#' reference screen: pass `expected_confusion = "phylogeny_or_profile"` to
-#' [train_likelihood_model()], because the screen's default expectation is
-#' phylogenetic (a sequence rule) and would read expected resemblance
-#' (mimics, shared calls) as mislabelling. The output carries
-#' `attr(, "evidence_type") = "classifier"`, which that option requires.
+#' reference screen: [train_likelihood_model()] must use
+#' `expected_confusion = "phylogeny_or_profile"` (its default `"auto"` picks
+#' it for this table), because the screen's sequence rule (`"phylogeny"`)
+#' would read expected resemblance (mimics, shared calls) as mislabelling.
+#' The output carries `attr(, "evidence_type") = "classifier"`, which that
+#' option requires and `"auto"` reads.
 #' `score_transform = "logit"` is the expected setting for softmax-like
 #' scores.
 #'
