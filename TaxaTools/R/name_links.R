@@ -1389,11 +1389,15 @@ taxaid_link_names <- function(x, links, name_col = "taxon_name", level = c("grou
 #'   `attr(, "name_link_split")` lists every cell x group (`k`, rule, pooled
 #'   mass). Stops (class `taxaid_name_links_mass_not_share`) where a pooled
 #'   share reaches 1. A row whose `alpha`/`beta` give no share (`NA`, not
-#'   finite, negative, or both 0) is not pooled or split: it passes through
-#'   unchanged with `prior_mass` `NA`, as does every row of its group in that
-#'   cell (`name_split = "not pooled: invalid alpha/beta"`); the rows are
+#'   finite, negative, or both 0), whose name is `NA` or blank, or whose cell
+#'   has an `NA` in a `by` column is not pooled or split: it passes through
+#'   unchanged (`prior_mass` `NA` where there is no share), as does every row
+#'   of its group in that cell (`name_split = "not pooled: invalid
+#'   alpha/beta"`, `"not pooled: NA name"` or `"not pooled: NA cell"`); the
+#'   rows are
 #'   listed in `attr(, "invalid_prior_rows")` (`row`, `cause`, `name`) and
 #'   counted by cause in a warning of class `taxaid_name_links_prior_not_pooled`.
+#'   A tibble `prior` comes back as a tibble.
 #' @seealso [taxaid_name_links()]
 #' @export
 taxaid_split_prior_mass <- function(prior, links, name_col = "taxon_name", by = c("grid_id", "main_habitat"),
@@ -1405,6 +1409,9 @@ taxaid_split_prior_mass <- function(prior, links, name_col = "taxon_name", by = 
   vcol <- paste0(name_col, "_verbatim")
   empty_log <- data.frame(cell = character(0), group = character(0), k = integer(0), rule = character(0),
                           pooled = numeric(0), stringsAsFactors = FALSE)
+  # worked on as a plain data frame (a tibble accepts a 0-row row where a data frame stops), returned in its own class
+  was_tbl <- inherits(prior, "tbl_df")
+  prior <- as.data.frame(prior, stringsAsFactors = FALSE)
   n <- nrow(prior)
   if (!n) {
     prior$name_group <- character(0)
@@ -1413,6 +1420,7 @@ taxaid_split_prior_mass <- function(prior, links, name_col = "taxon_name", by = 
     prior$prior_mass_before <- numeric(0)
     prior$prior_mass <- numeric(0)
     if (is.null(prior[[vcol]])) prior[[vcol]] <- character(0)
+    if (was_tbl) prior <- tibble::as_tibble(prior)
     attr(prior, "name_link_split") <- empty_log
     attr(prior, "invalid_prior_rows") <- data.frame(row = integer(0), cause = character(0), name = character(0),
                                                      stringsAsFactors = FALSE)
@@ -1426,9 +1434,16 @@ taxaid_split_prior_mass <- function(prior, links, name_col = "taxon_name", by = 
   cause <- ifelse(is.na(a) | is.na(b), "NA",
                   ifelse(!is.finite(a) | !is.finite(b), "not finite",
                          ifelse(a < 0 | b < 0, "negative", ifelse(s <= 0, "both 0", NA_character_))))
-  invalid <- !is.na(cause)
-  mass <- ifelse(invalid, NA_real_, a / s)
+  mass <- ifelse(is.na(cause), a / s, NA_real_)
+  # a row with no name (its group key would be NA, shared by every unnamed row of the cell) or no cell (an NA in a
+  # `by` column) is never pooled or split either: comparison r2 12-30 pooled CI's unnamed rows into one share of 1.2
   v <- as.character(prior[[name_col]])
+  na_name <- is.na(v) | !nzchar(trimws(v))
+  na_cell <- if (length(by)) Reduce(`|`, lapply(prior[by], is.na)) else rep(FALSE, n)
+  cause[is.na(cause) & na_name] <- "NA name"
+  cause[is.na(cause) & na_cell] <- "NA cell"
+  invalid <- !is.na(cause)
+  why <- ifelse(cause %in% c("NA name", "NA cell"), cause, "invalid alpha/beta")
   grp <- taxaid_name_label(v, tbl, "group")
   cnd <- taxaid_name_label(v, tbl, "candidate")
   gk <- .nl_key(grp)
@@ -1451,7 +1466,9 @@ taxaid_split_prior_mass <- function(prior, links, name_col = "taxon_name", by = 
   pass[[name_col]] <- ifelse(bad_key[simple], v[simple], cnd[simple])
   pass$name_group <- grp[simple]
   pass$name_group_k <- ifelse(bad_key[simple], kk_row[simple], 1L)
-  pass$name_split <- ifelse(bad_key[simple], "not pooled: invalid alpha/beta", NA_character_)
+  first_bad <- which(invalid)[!duplicated(key[invalid])]
+  key_why <- stats::setNames(why[first_bad], key[first_bad]) # a plain named vector (absent name -> NA)
+  pass$name_split <- ifelse(bad_key[simple], paste0("not pooled: ", unname(key_why[key[simple]])), NA_character_)
   pass$prior_mass_before <- mass[simple]
   pass$prior_mass <- mass[simple]
   if (is.null(prior[[vcol]])) pass[[vcol]] <- v[simple]
@@ -1484,6 +1501,10 @@ taxaid_split_prior_mass <- function(prior, links, name_col = "taxon_name", by = 
     for (m in seq_len(kk)) {
       own <- idx[.nl_key(cnd[idx]) == .nl_key(cl[m])]
       tmpl <- if (length(own)) own[which.max(mass[own])] else idx[which.max(mass[idx])]
+      if (length(tmpl) != 1L || is.na(tmpl)) {
+        .nl_stop("taxaid_name_links_internal", sprintf(
+          "taxaid_split_prior_mass: no template row for candidate \"%s\" (internal; please report).", cl[m]))
+      }
       mnew <- pooled * w[m]
       if (mnew >= 1) {
         .nl_stop("taxaid_name_links_mass_not_share", sprintf(
@@ -1508,7 +1529,7 @@ taxaid_split_prior_mass <- function(prior, links, name_col = "taxon_name", by = 
       out_j[[m]] <- r
     }
     pieces[[j]] <- do.call(rbind, out_j)
-    first <- c(first, rep(min(idx), kk))
+    first <- c(first, rep(min(idx), nrow(pieces[[j]])))
     log[[j]] <- data.frame(cell = cell[idx[1L]], group = grp[idx[1L]], k = kk, rule = rule, pooled = pooled, stringsAsFactors = FALSE)
   }
   out <- do.call(rbind, c(list(pass), pieces))
@@ -1516,6 +1537,7 @@ taxaid_split_prior_mass <- function(prior, links, name_col = "taxon_name", by = 
   o <- order(c(which(simple), first), c(rep(0L, sum(simple)), sequence(vapply(pieces, nrow, integer(1)))))
   out <- out[o, , drop = FALSE]
   rownames(out) <- NULL
+  if (was_tbl) out <- tibble::as_tibble(out)
   attr(out, "name_link_split") <- do.call(rbind, c(list(empty_log, pass_log), log))
   inv <- data.frame(row = which(invalid), cause = cause[invalid], name = v[invalid], stringsAsFactors = FALSE)
   attr(out, "invalid_prior_rows") <- inv
@@ -1524,8 +1546,8 @@ taxaid_split_prior_mass <- function(prior, links, name_col = "taxon_name", by = 
     pooled_lost <- length(unique(key[bad_key])) - length(unique(key[bad_key & kk_row == 1L & n_key == 1L]))
     warning(structure(class = c("taxaid_name_links_prior_not_pooled", "warning", "condition"), list(
       message = sprintf(paste0(
-        "taxaid_split_prior_mass: %d prior row(s) have no share in `%s`/`%s` (%s); they pass through unchanged ",
-        "(prior_mass NA), and %d cell x group(s) holding them were not pooled. See attr(, \"invalid_prior_rows\")."),
+        "taxaid_split_prior_mass: %d prior row(s) cannot be pooled (no share in `%s`/`%s`, no name, or an NA cell: %s); ",
+        "they pass through unchanged, and %d cell x group(s) holding them were not pooled. See attr(, \"invalid_prior_rows\")."),
         nrow(inv), alpha_col, beta_col, paste(sprintf("%s %d", names(tab), as.integer(tab)), collapse = ", "), pooled_lost),
       call = NULL, rows = inv)))
   }
