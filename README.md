@@ -1102,11 +1102,11 @@ describe each in full.
 | TaxaMatch   | 30                 | 27         | Yes      |
 | TaxaLikely  | 34                 | 55         | Yes      |
 | TaxaExpect  | 19                 | 29         | Yes      |
-| TaxaAssign  | 14                 | 43         | Yes      |
+| TaxaAssign  | 13                 | 43         | Yes      |
 | TaxaFlag    | 17                 | 29         | Yes      |
 | TaxaWizard  | 9                  | 17         | No       |
 
-**Export surface: 258 = 252 functions + 6 data objects.** The per-package counts
+**Export surface: 257 = 251 functions + 6 data objects.** The per-package counts
 above are checked against the packages themselves whenever the test suite is run
 from a repository checkout, so this table and the code do not drift apart
 silently.
