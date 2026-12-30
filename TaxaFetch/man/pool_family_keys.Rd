@@ -10,23 +10,38 @@ pool_family_keys(genus_df, cache_dir = NULL)
 \item{genus_df}{Data frame with a \code{genus} column; optional context columns
 \code{kingdom}, \code{phylum}, \code{class}, \code{order} (strongly recommended
 under the Catalogue of Life, which holds cross-phylum homonyms).
-An optional \code{species} column (one matched binomial per genus) is used only
-when the genus itself gets no genus-rank match: the binomial is matched in the
-session taxonomy with the same context and, when that match is EXACT and resolves
+An optional \code{lineage_family} column (the family the match lineage gives the
+genus) is used only to RETRY a genus whose first match is HIGHERRANK -- a homonym
+inside the given kingdom/phylum (Grateloupia: several accepted genera of that name
+in Rhodophyta under COL): the match is asked once more with \code{family} added to
+the context, and an EXACT genus answer is kept (reported in a message). It is never
+used on the first pass, because a lineage family name can be one the taxonomy no
+longer uses for the genus. The column is returned unchanged.
+An optional \code{species} column (up to 3 matched binomials of the genus,
+separated by \code{";"}, tried in the order given; later ones are ignored) is used only
+when the genus itself gets no genus-rank match: each binomial is matched in the
+session taxonomy with the same context until one is placed; when that match is EXACT and resolves
 to a SPECIES, the GENUS and FAMILY entries of its classification are taken --
 status \code{"ok_via_species"}, or \code{"ok_via_species_genus_changed"} when the
 taxonomy files the species under another genus (a rename; the new genus's key is
 returned). Both are reported in a message. Otherwise \code{"species_unresolved"}.}
 
 \item{cache_dir}{Optional directory; each answered genus is cached there (keyed by
-the taxonomy, the genus and its context), so a rerun asks GBIF only for new genera.}
+the taxonomy, the genus and its context, under the corrected \code{taxonRank} request:
+cache key v2), so a rerun asks GBIF only for new genera. A cached genus answer is
+reused only when it was an EXACT or FUZZY match at GENUS rank; anything else is asked
+again.}
 }
 \value{
 \code{genus_df} (as a data frame) with columns \code{genus_key},
 \code{family}, \code{family_key} (character) and \code{pool_family_status}
-(\code{"ok"}, \code{"ok_via_species"}, \code{"ok_via_species_genus_changed"},
-\code{"no_match"}, \code{"higher_rank"}, \code{"no_family"} or
-\code{"species_unresolved"}) appended.
+(\code{"ok"}, \code{"ok_genus_key"}, \code{"ok_via_species"},
+\code{"ok_via_species_genus_changed"}, \code{"no_match"}, \code{"higher_rank"},
+\code{"no_family"} (Backbone only: a matched genus with no \code{familyKey}) or
+\code{"species_unresolved"}) appended. Every status starting \code{"ok"} is placed:
+request its \code{family_key}. Attribute \code{pool_family_unresolved}: the FULL
+list of unplaced genera (columns \code{genus}, \code{pool_family_status}; 0 rows when
+none); the warning names at most 10 of them and gives the count.
 }
 \description{
 For each genus, asks GBIF's name match for the genus in the session taxonomy
@@ -41,15 +56,23 @@ missed. Then run \code{\link{check_pool_family_coverage}} on the result.
 }
 \details{
 Under the Catalogue of Life the match is GBIF's v2 species match (one request per
-genus, \code{checklistKey} = the session checklist, \code{rank=GENUS}); the family
+genus, \code{checklistKey} = the session checklist, \code{taxonRank=GENUS}: v2's rank
+parameter -- it does not read \code{rank}, and without the rank some genera match only
+HIGHERRANK, e.g. Epiactis); the family
 is the FAMILY entry of the returned classification (never a subfamily), and a
 synonym genus is replaced by its accepted usage. Under the GBIF Backbone the
 match is \code{rgbif::name_backbone()} and the family is its \code{familyKey}.
 
-A genus GBIF cannot place -- no match, a match above genus rank (HIGHERRANK), or
-no family in its classification -- is KEPT, with \code{family_key = NA} and its
-reason in \code{pool_family_status}, and reported in one warning of class
-\code{taxaid_pool_family_unresolved}. It is never dropped silently.
+A genus matched EXACT whose classification has no FAMILY entry (the Catalogue of
+Life files some genera under a subfamily only, e.g. Amphisamytha, Albinaria) is
+requested by its OWN genus key: \code{family_key} = the genus key, \code{family = NA},
+status \code{"ok_genus_key"}, reported in a message (an occurrence request by taxon
+key is hierarchical, so the genus's records are covered; its siblings are not).
+
+A genus GBIF cannot place -- no match or a match above genus rank (HIGHERRANK) -- is
+KEPT, with \code{family_key = NA} and its reason in \code{pool_family_status}, and
+reported in one warning of class \code{taxaid_pool_family_unresolved}. It is never
+dropped silently.
 }
 \seealso{
 \code{\link{check_pool_family_coverage}}
