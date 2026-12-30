@@ -254,9 +254,9 @@ test_that("T0: a default-trained sequence model has no Confusion_Lookup slot and
   suppressWarnings(suppressMessages(f(.ev_match(), .ev_params(), rank_system = .ev_rs, ...)))
 }
 
-test_that("confusion_profile is the LAST formal of evaluate_likelihoods() and defaults to FALSE", {
+test_that("confusion_profile is the second-last formal of evaluate_likelihoods() (name_groups, 30 Dec, is LAST) and defaults to FALSE", {
   f <- formals(evaluate_likelihoods)
-  expect_identical(utils::tail(names(f), 1L), "confusion_profile")
+  expect_identical(utils::tail(names(f), 2L), c("confusion_profile", "name_groups"))
   expect_false(f$confusion_profile)
 })
 

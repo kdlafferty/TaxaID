@@ -21,10 +21,10 @@
 test_that("posterior_consensus() attaches its own settings and .consensus_settings_of() returns them", {
   cons <- suppressMessages(posterior_consensus(.cu_posterior(), cumulative_threshold = 0.8, min_posterior = 0.05))
   cs <- TaxaAssign:::.consensus_settings_of(cons)
-  # bar_restored_species is recorded only when TRUE, so at the default it is absent
+  # bar_restored_species is recorded only when TRUE, name_groups only when given, so at the defaults both are absent
   expect_identical(
     sort(names(cs)),
-    sort(setdiff(names(formals(posterior_consensus)), c("posterior_df", "bar_restored_species")))
+    sort(setdiff(names(formals(posterior_consensus)), c("posterior_df", "bar_restored_species", "name_groups")))
   )
   expect_identical(cs$cumulative_threshold, 0.8)
   expect_identical(cs$consensus_method, "credible_node") # match.arg()'d, as the call used it

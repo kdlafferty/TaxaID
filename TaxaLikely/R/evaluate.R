@@ -1445,6 +1445,13 @@ utils::globalVariables(c(
 #'   (the model carries `Evidence_Type = "classifier"` and
 #'   `Confusion_Lookup`); any other model aborts. See
 #'   `@section Measured confusion profiles (opt-in)`.
+#' @param name_groups `NULL` (default) or the run's name groups
+#'   ([TaxaTools::taxaid_name_links()], or a data frame with `name` and
+#'   `candidate`). Read only with `confusion_profile = TRUE`: the lookup's
+#'   `taxon_a`/`taxon_b` meet the candidates by their candidate label
+#'   ([TaxaTools::taxaid_name_label()]), so a partner held under a synonym
+#'   gets its profile row (with `confusion_partner` the candidate's own name)
+#'   and a mimic present under a synonym is not added a second time.
 #'
 #' @section Measured confusion profiles (opt-in):
 #' With `confusion_profile = TRUE`, M's row is valued at the density of L's
@@ -1459,9 +1466,10 @@ utils::globalVariables(c(
 #' (both columns are added to every row only when the option is on); an
 #' observation whose ratios then exceed 1 is renormalised to its maximum.
 #' Sequence models never carry a lookup, and with the default `FALSE` the
-#' output is unchanged. Matching is by name; synonym matching (a mimic
-#' listed under another name) belongs to the separate name-links work and is
-#' not done here.
+#' output is unchanged. Matching is by name (case ignored), or through
+#' `name_groups` when given; a message counts the lookup partners that match
+#' no candidate in any observation, the sign of a partner listed under
+#' another name than the candidates carry.
 #'
 #' @return A named list with two components:
 #'   \describe{
@@ -1791,7 +1799,8 @@ evaluate_likelihoods <- function(match_df,
                                  evidence_max_ratio = 1,
                                  verbose = FALSE,
                                  h1_clamp = TRUE,
-                                 confusion_profile = FALSE) {
+                                 confusion_profile = FALSE,
+                                 name_groups = NULL) {
   if (!is.data.frame(match_df)) {
     stop("match_df must be a data frame")
   }
@@ -1819,6 +1828,7 @@ evaluate_likelihoods <- function(match_df,
       ), call. = FALSE)
     }
   }
+  if (!is.null(name_groups)) TaxaTools::taxaid_name_label(character(0), name_groups) # validates the groups
 
   # These two schema checks are repeated (rather than left solely to
   # .evaluate_one_query()) because the per-query loop below wraps each
@@ -2232,7 +2242,7 @@ evaluate_likelihoods <- function(match_df,
 
   if (confusion_profile) {
     likelihoods <- .add_confusion_profile_rows(likelihoods, match_df, model_params,
-      score_bounds = score_bounds, logit_epsilon = logit_epsilon
+      score_bounds = score_bounds, logit_epsilon = logit_epsilon, name_groups = name_groups
     )
   }
 
@@ -2489,7 +2499,10 @@ filter_top_hypotheses <- function(likelihood_df, rank_system = NULL) {
 # renormalised to its maximum when a profile row exceeds 1. Adds
 # evidence_source ("model" / "confusion_profile") and confusion_partner.
 .add_confusion_profile_rows <- function(likelihoods, match_df, model_params,
-                                        score_bounds = NULL, logit_epsilon = 1e-4) {
+                                        score_bounds = NULL, logit_epsilon = 1e-4, name_groups = NULL) {
+  # name_groups: lookup names meet candidate names by their candidate label (TaxaTools::taxaid_name_label),
+  # so a synonym split neither drops a profile row nor adds a mimic already present; NULL compares names as given
+  lab <- if (is.null(name_groups)) identity else function(x) TaxaTools::taxaid_name_label(x, name_groups)
   likelihoods$evidence_source <- rep("model", nrow(likelihoods))
   likelihoods$confusion_partner <- rep(NA_character_, nrow(likelihoods))
   lk <- model_params$Confusion_Lookup
@@ -2506,6 +2519,18 @@ filter_top_hypotheses <- function(likelihood_df, rank_system = NULL) {
     message("evaluate_likelihoods: confusion_profile = TRUE but match_df has no score column; no rows added.")
     return(likelihoods)
   }
+  # partners that meet no candidate anywhere: a partner listed under another name than the candidates gets no row
+  is_c <- likelihoods$hypothesis_type %in% "specific_candidate"
+  all_c <- unique(lab(likelihoods$taxon_name[is_c]))
+  ub <- unique(lk$taxon_b)
+  n_un <- sum(!lab(ub) %in% all_c)
+  if (n_un > 0L) {
+    message(sprintf(paste0(
+      "evaluate_likelihoods: confusion_profile: %d of %d Confusion_Lookup partner name(s) (taxon_b) match no candidate ",
+      "in any observation%s; a partner held there under another name gets no profile row%s."),
+      n_un, length(ub), if (is.null(name_groups)) "" else " after name_groups",
+      if (is.null(name_groups)) " (pass name_groups from TaxaTools::taxaid_name_links() to join synonyms)" else ""))
+  }
   added <- list()
   for (sid in unique(likelihoods$observation_id)) {
     q <- match_df[match_df$observation_id == sid & !is.na(match_df$taxon_name), , drop = FALSE]
@@ -2514,15 +2539,18 @@ filter_top_hypotheses <- function(likelihood_df, rank_system = NULL) {
     p_med <- tapply(p_norm, q$taxon_name, stats::median, na.rm = TRUE)
     here <- likelihoods[likelihoods$observation_id == sid, , drop = FALSE]
     cands <- here$taxon_name[here$hypothesis_type %in% "specific_candidate"]
-    rows <- lk[lk$taxon_b %in% cands & !lk$taxon_a %in% here$taxon_name, , drop = FALSE]
+    cand_lab <- lab(cands)
+    rows <- lk[lab(lk$taxon_b) %in% cand_lab & !lab(lk$taxon_a) %in% lab(here$taxon_name), , drop = FALSE]
     if (nrow(rows) == 0L) next
     best <- list()
     for (j in seq_len(nrow(rows))) {
       M <- rows$taxon_a[j]
-      L <- rows$taxon_b[j]
+      # L: the candidate's own name (the lookup's partner name, or its synonym in this observation)
+      L <- cands[match(lab(rows$taxon_b[j]), cand_lab)]
       if (!L %in% names(p_med)) next
       sL <- .transform_p(p_med[[L]], tr, logit_epsilon)
       k <- match(L, model_params$H1_Lookup$lookup_key)
+      if (is.na(k)) k <- match(rows$taxon_b[j], model_params$H1_Lookup$lookup_key)
       mu_L <- if (!is.na(k)) model_params$H1_Lookup$mu_score[k] else g_mu
       var_L <- max(if (!is.na(k)) model_params$H1_Lookup$sigma_score[k] else g_var, g_var)
       var_M <- if (is.finite(rows$var_score[j]) && rows$var_score[j] > 0) rows$var_score[j] else g_var
@@ -2530,15 +2558,16 @@ filter_top_hypotheses <- function(likelihood_df, rank_system = NULL) {
       Lrow <- here[here$taxon_name == L & here$hypothesis_type %in% "specific_candidate", , drop = FALSE][1L, ]
       val <- Lrow$score_likelihood * ratio
       if (!is.finite(val)) next
-      if (is.null(best[[M]]) || val > best[[M]]$val) {
-        best[[M]] <- list(val = val, L = L, raw = Lrow$raw_likelihood * ratio)
+      km <- lab(M) # one row per mimic taxon, whichever of its names the lookup lists
+      if (is.null(best[[km]]) || val > best[[km]]$val) {
+        best[[km]] <- list(val = val, L = L, raw = Lrow$raw_likelihood * ratio, M = M)
       }
     }
-    for (M in names(best)) {
-      b <- best[[M]]
+    for (km in names(best)) {
+      b <- best[[km]]
       nr <- here[0L, , drop = FALSE][NA_integer_, , drop = FALSE]
       nr$observation_id <- sid
-      nr$taxon_name <- M
+      nr$taxon_name <- b$M
       nr$taxon_name_rank <- "species"
       nr$hypothesis_type <- "specific_candidate"
       nr$raw_likelihood <- b$raw

@@ -25,7 +25,8 @@ posterior_consensus(
   cross_phylum_eps = 0,
   reference_snapshot = NULL,
   registry = NULL,
-  bar_restored_species = FALSE
+  bar_restored_species = FALSE,
+  name_groups = NULL
 )
 }
 \arguments{
@@ -399,6 +400,13 @@ reporting only and is not read here. Nothing may find restored rows by
 A call the reference would narrow back onto a barred taxon (see
 \code{species_reference}) keeps its coarser node. Adds the column
 \code{restored_call_barred}.}
+
+\item{name_groups}{\code{NULL} (default) or the run's name groups
+(\code{\link[TaxaTools:taxaid_name_links]{TaxaTools::taxaid_name_links()}}, or a data frame with \code{name} and
+\code{group}). Given, \code{consensus_scope_n_named} counts the named rows of one
+name group in one scope once (\code{\link[TaxaTools:taxaid_name_label]{TaxaTools::taxaid_name_label()}},
+\code{level = "group"}): two names of one taxon are one candidate the records
+offered. Recorded in \code{attr(, "consensus_settings")} only when given.}
 }
 \value{
 A dataframe with one row per \code{observation_id}:

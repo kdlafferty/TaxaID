@@ -10,7 +10,8 @@ add_mimic_candidates(
   score_col = "score_original",
   observation_id_col = "observation_id",
   data_type = NULL,
-  verbose = TRUE
+  verbose = TRUE,
+  name_groups = NULL
 )
 }
 \arguments{
@@ -34,6 +35,10 @@ taxon (before \code{\link[=unreferenced_candidates]{unreferenced_candidates()}} 
 \code{data_type} is set and differs are ignored, with a count message.}
 
 \item{verbose}{Logical (default \code{TRUE}).}
+
+\item{name_groups}{\code{NULL} (default: names as given, case ignored) or the
+run's name groups (\code{\link[TaxaTools:taxaid_name_links]{TaxaTools::taxaid_name_links()}}, or a data frame with
+\code{name} and \code{candidate}); see \verb{@section Names}.}
 }
 \value{
 \code{match_obj} with the partner rows appended and the restore
@@ -84,10 +89,10 @@ they do not (counted in a message; fill them with
 \section{Names}{
 
 Pairs are matched to candidates by name (case and surrounding blanks
-ignored). Synonym matching (a partner listed under another name than the
-match data uses) is deferred to the separate name-links work, which will
-own it for every input; until then list pairs under the names your match
-data carry.
+ignored). With \code{name_groups} they are matched by candidate label
+(\code{\link[TaxaTools:taxaid_name_label]{TaxaTools::taxaid_name_label()}}), so a pair listed under a synonym of a
+candidate's name meets it, and a partner already present under a synonym
+is not added again. The added row keeps the pair's name for the partner.
 }
 
 \examples{

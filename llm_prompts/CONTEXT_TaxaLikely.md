@@ -8,7 +8,7 @@ Version 1.0.0. 36 exported function(s).
 
 ## Functions
 
-### add_mimic_candidates(match_obj, mimic_pairs, score_col = "score_original", observation_id_col = "observation_id", data_type = NULL, verbose = TRUE)
+### add_mimic_candidates(match_obj, mimic_pairs, score_col = "score_original", observation_id_col = "observation_id", data_type = NULL, verbose = TRUE, name_groups = NULL)
 
 Add the listed look-alikes of each candidate as restored candidate rows
 
@@ -22,6 +22,7 @@ The fallback for a known resemblance across clades, which no relatedness ring ca
 | observation_id_col | no | "observation_id" | Character. Default "observation_id". |
 | data_type | no | NULL | NULL (default: use every row) or the run's data type ("sequence", "image", "acoustic"): rows of mimic_pairs whose data_type is set and differs are ignored, with a count message. |
 | verbose | no | TRUE | Logical (default TRUE). |
+| name_groups | no | NULL | NULL (default: names as given, case ignored) or the run's name groups (TaxaTools::taxaid_name_links(), or a data frame with name and candidate); see @section Names. |
 
 **Value:** 'match_obj' with the partner rows appended and the restore columns described above. 'attr(result, "n_mimic_rows_added")' counts them. With no pair or no row to act on, 'match_obj' is returned unchanged (identical), with a message.
 
@@ -39,7 +40,7 @@ B's rank columns are taken from a row where B is itself a candidate anywhere in 
 
 #### Names
 
-Pairs are matched to candidates by name (case and surrounding blanks ignored). Synonym matching (a partner listed under another name than the match data uses) is deferred to the separate name-links work, which will own it for every input; until then list pairs under the names your match data carry.
+Pairs are matched to candidates by name (case and surrounding blanks ignored). With name_groups they are matched by candidate label (TaxaTools::taxaid_name_label()), so a pair listed under a synonym of a candidate's name meets it, and a partner already present under a synonym is not added again. The added row keeps the pair's name for the partner.
 
 ### annotate_reference_support(x, model, taxon_col = "consensus_taxon", rank_col = "consensus_rank", hypothesis_type_col = NULL, platform_col = NULL, lineage_cols = NULL, prefix = "winner")
 
@@ -411,7 +412,7 @@ How Much Does the Random Cross-Genus Draw Move the Estimate?
 
 Each replicate re-runs the FULL by_genus = TRUE pipeline (including the within-genus alignments, not just the cheap cross-genus step) -- simpler and safer than threading a special reduced-recompute path through build_sequence_matrix()'s internals, at the cost of some real redundant work. Because by_genus = TRUE already made the whole pipeline substantially cheaper than one whole-set alignment (see build_sequence_matrix()'s own @section Per-genus alignment), n_replicates repeats of it can still cost meaningfully LESS than a single whole-set run would have -- but this is still real, additive NCBI-free compute cost, not free; run it once when adopting by_genus = TRUE for a new marker, not on every training run.
 
-### classifier_validation_to_raw_df(validation_df, item_col = "item_id", truth_col = "true_species", label_col = "label", score_col = "score", independence_col = NULL, taxonomy = NULL, rank_system = c("family", "genus", "species"), data_type = c("image", "acoustic"))
+### classifier_validation_to_raw_df(validation_df, item_col = "item_id", truth_col = "true_species", label_col = "label", score_col = "score", independence_col = NULL, taxonomy = NULL, rank_system = c("family", "genus", "species"), data_type = c("image", "acoustic"), name_groups = NULL)
 
 Reshape a classifier-scored labelled validation set into training pairs
 
@@ -428,6 +429,7 @@ Turns a validation set of images or recordings of KNOWN species, each scored by 
 | taxonomy | no | NULL | Data frame or NULL (default). One row per species name (column species, matching both the true species and the labels) with a column for each coarser rank of rank_system. Names missing from it get their genus from the binomial and NA above. NULL uses the binomial genus only, so no family or coarser rank is available (the reference screen then reports "not computed", and only genus-level structure can be fitted). |
 | rank_system | no | c("family", "genus", "species") | Character vector, coarse to fine, ending in "species". Default c("family", "genus", "species"). |
 | data_type | no | c("image", "acoustic") | "image" (default) or "acoustic"; recorded as attr(, "data_type"). |
+| name_groups | no | NULL | NULL (default: names compared as strings, case ignored) or the run's name groups (TaxaTools::taxaid_name_links(), or a data frame with name and candidate). Given, the true species, the returned labels and taxonomy$species are compared by their candidate label (TaxaTools::taxaid_name_label()): a truth held under a synonym of its label is a conspecific pair and finds its ranks in taxonomy, and species.x/species.y hold the label. id_y keeps the classifier's own label string. |
 
 **Value:** A data frame with 'id_x', 'id_y' ('"label:<name>"'), 'p_match', 'coverage' (1: classifier scores have no alignment coverage), 'independence_group', and <rank>.x/<rank>.y for every rank, with attributes 'evidence_type = "classifier"' and 'data_type'. Zero rows (a message) for an empty input.
 
@@ -514,7 +516,7 @@ The pair structure above is exact. What is estimated is the fraction of those pa
 
 The peak through training (the table plus the working copies train_likelihood_model() makes, together about peak_multiple times the table plus 0.3 GB) is R's own memory, measured with gc() on real COI builds. The operating system can report less, because macOS compresses idle memory; a run can therefore survive a gb_peak above the memory available, slowly and on compressed memory, but not above R's own vector limit. Treat gb_peak as a guide to the right order of magnitude with a margin, not as a guarantee: other objects in the session also need memory, which is why only memory_budget_fraction of the available memory is counted as usable.
 
-### evaluate_likelihoods(match_df, model_params, rank_system = NULL, ratio_threshold = 0, min_match_threshold = 0.5, alpha = 0.001, n_sims = 0L, score_bounds = NULL, logit_epsilon = 1e-04, max_gap_ceiling = NULL, min_coverage = NULL, evidence_col = NULL, evidence_max_ratio = 1, verbose = FALSE, h1_clamp = TRUE, confusion_profile = FALSE)
+### evaluate_likelihoods(match_df, model_params, rank_system = NULL, ratio_threshold = 0, min_match_threshold = 0.5, alpha = 0.001, n_sims = 0L, score_bounds = NULL, logit_epsilon = 1e-04, max_gap_ceiling = NULL, min_coverage = NULL, evidence_col = NULL, evidence_max_ratio = 1, verbose = FALSE, h1_clamp = TRUE, confusion_profile = FALSE, name_groups = NULL)
 
 Convert match scores to likelihoods for all queries
 
@@ -538,6 +540,7 @@ Applies the trained likelihood model to every 'observation_id' in the match obje
 | verbose | no | FALSE | Logical (default FALSE). When TRUE, prints a message each time a species falls back to global parameters (no species-specific lookup entry found). |
 | h1_clamp | no | TRUE | Logical (default TRUE). When TRUE, the H1 (species) density's score term is evaluated at min(score, mu_score): a score above the taxon's trained H1 mean is scored as if it sat at the mean, so H1 never decreases as the match improves. The gap term, the low-side outlier test (alpha) and the unreferenced rings (H2/H3) use the raw score. The clamp acts at evaluation time on any trained model; no retraining is needed. It matters where a taxon's H1 mean sits well below a true match, typically a species trained on very few divergent reference pairs (for example one mislabelled reference), where the unclamped bivariate normal ranks a 100% match below a much weaker match to a congener. FALSE reproduces the unclamped density exactly. |
 | confusion_profile | no | FALSE | Logical (default FALSE, off). Image and sound only, opt-in. TRUE adds, for each observation, one row per species M of the model's measured Confusion_Lookup whose partner label L is a candidate of the observation and which is not itself a candidate (a mimic the classifier scores as its model). Requires a model trained on a classifier validation table with train_likelihood_model(expected_confusion = "phylogeny_or_profile") (the model carries Evidence_Type = "classifier" and Confusion_Lookup); any other model aborts. See @section Measured confusion profiles (opt-in). |
+| name_groups | no | NULL | NULL (default) or the run's name groups (TaxaTools::taxaid_name_links(), or a data frame with name and candidate). Read only with confusion_profile = TRUE: the lookup's taxon_a/taxon_b meet the candidates by their candidate label (TaxaTools::taxaid_name_label()), so a partner held under a synonym gets its profile row (with confusion_partner the candidate's own name) and a mimic present under a synonym is not added a second time. |
 
 **Value:** A named list with two components: $likelihoods Data frame with one row per 'observation_id' x taxon hypothesis, suitable for input to 'TaxaAssign::compute_posterior()': 'observation_id', 'taxon_name', 'taxon_name_rank', 'hypothesis_type' ('"specific_candidate"', '"unreferenced_species"', or '"unreferenced_genus"'), 'raw_likelihood', 'raw_likelihood_cov', 'raw_likelihood_evidence' (the bivariate-normal density - 'mvtnorm::dmvnorm()' over (score_logit, gap_logit) jointly - BEFORE ratio-normalization against the best candidate in the same observation; 'score_likelihood' etc. below are each 'raw_likelihood / max(raw_likelihood)' within that observation. Because 'score_likelihood' is always exactly 1.0 for a candidate with no real competitor, it cannot say whether a "winning" match is actually a good absolute fit - 'raw_likelihood' can, and is comparable across observations within one trained model/marker in a way the ratio never was; not calibration-free in an absolute sense (still evaluated against 'H1_Lookup''s calibrated or uncalibrated mu/sigma), but a within-marker relative comparison such as "above or below this marker's own median" sidesteps that), 'score_likelihood', 'score_likelihood_mean', 'score_likelihood_sd', 'score_likelihood_cov', 'score_likelihood_evidence', 'h2_delta_source' ('"genus_specific"' or '"global_fallback"' for 'unreferenced_species'/'unreferenced_genus' rows; 'NA' for 'specific_candidate' rows), plus the *_confusion_risk columns described under *Confusion risk* below, plus the unit-level 'best_identity' (numeric, percent), 'best_identity_rank' (character) and 'poor_absolute_fit' (logical) flag columns described under *Absolute fit*. The thresholds used are in attr($likelihoods, "rank_thresholds_used") (named numeric). $unresolved Rows from 'match_df' for any 'observation_id' that produced no usable likelihoods (empty data frame if none). Pass to a second call of 'evaluate_likelihoods()' with a coarser 'rank_system' to recover these queries.
 
@@ -583,7 +586,7 @@ Monte Carlo uncertainty (score_likelihood_mean/score_likelihood_sd): Represents 
 
 #### Measured confusion profiles (opt-in)
 
-With confusion_profile = TRUE, M's row is valued at the density of L's observed transformed score under M's measured profile on L (the mean and variance of M's validation items' scores on L), in place of L's own H1 score density: score_likelihood(M) = score_likelihood(L) * N(s_L; mu_ML, var_ML) / N(s_L; mu_L, var_L), with mu_L/var_L L's trained H1 score mean and variance (floored at the global variance, as H1 is). M is then a referenced species in evidence space: its reference is its validation items. Its row is hypothesis_type = "specific_candidate" with evidence_source = "confusion_profile" and confusion_partner = L (both columns are added to every row only when the option is on); an observation whose ratios then exceed 1 is renormalised to its maximum. Sequence models never carry a lookup, and with the default FALSE the output is unchanged. Matching is by name; synonym matching (a mimic listed under another name) belongs to the separate name-links work and is not done here.
+With confusion_profile = TRUE, M's row is valued at the density of L's observed transformed score under M's measured profile on L (the mean and variance of M's validation items' scores on L), in place of L's own H1 score density: score_likelihood(M) = score_likelihood(L) * N(s_L; mu_ML, var_ML) / N(s_L; mu_L, var_L), with mu_L/var_L L's trained H1 score mean and variance (floored at the global variance, as H1 is). M is then a referenced species in evidence space: its reference is its validation items. Its row is hypothesis_type = "specific_candidate" with evidence_source = "confusion_profile" and confusion_partner = L (both columns are added to every row only when the option is on); an observation whose ratios then exceed 1 is renormalised to its maximum. Sequence models never carry a lookup, and with the default FALSE the output is unchanged. Matching is by name (case ignored), or through name_groups when given; a message counts the lookup partners that match no candidate in any observation, the sign of a partner listed under another name than the candidates carry.
 
 #### Confusion risk
 
