@@ -1089,17 +1089,17 @@ describe each in full.
 
 | Package     | Exported Functions | Test Files | Vignette |
 |-------------|--------------------|------------|----------|
-| TaxaTools   | 65                 | 39         | Yes      |
-| TaxaFetch   | 33                 | 30         | Yes      |
-| TaxaHabitat | 15                 | 13         | Yes      |
-| TaxaMatch   | 30                 | 24         | Yes      |
-| TaxaLikely  | 34                 | 54         | Yes      |
-| TaxaExpect  | 17                 | 20         | Yes      |
-| TaxaAssign  | 14                 | 39         | Yes      |
-| TaxaFlag    | 17                 | 25         | Yes      |
-| TaxaWizard  | 9                  | 14         | No       |
+| TaxaTools   | 74                 | 51         | Yes      |
+| TaxaFetch   | 37                 | 54         | Yes      |
+| TaxaHabitat | 24                 | 28         | Yes      |
+| TaxaMatch   | 30                 | 27         | Yes      |
+| TaxaLikely  | 34                 | 55         | Yes      |
+| TaxaExpect  | 19                 | 29         | Yes      |
+| TaxaAssign  | 14                 | 43         | Yes      |
+| TaxaFlag    | 17                 | 29         | Yes      |
+| TaxaWizard  | 9                  | 17         | No       |
 
-**Export surface: 234 = 229 functions + 5 data objects.** The per-package counts
+**Export surface: 258 = 252 functions + 6 data objects.** The per-package counts
 above are checked against the packages themselves whenever the test suite is run
 from a repository checkout, so this table and the code do not drift apart
 silently.
