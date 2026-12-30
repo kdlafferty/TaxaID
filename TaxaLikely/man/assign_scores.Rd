@@ -8,7 +8,8 @@ assign_scores(
   hypotheses_df,
   score_type,
   score_col = "score_original",
-  score_sharpness = 0.1
+  score_sharpness = 0.1,
+  unreferenced_evidence = c("median", "residual")
 )
 }
 \arguments{
@@ -29,6 +30,32 @@ column named by \code{score_col} for \code{"specific_candidate"} rows.}
 scaling factor for \code{score_type = "similarity_softmax"} only.
 Larger values create sharper discrimination between candidates; smaller
 values produce more uniform likelihoods.}
+
+\item{unreferenced_evidence}{\code{"median"} (default) or \code{"residual"}.
+How unreferenced hypotheses (H2, \code{"unreferenced_species"}; H3,
+\code{"unreferenced_genus"}) are scored on the \code{"probability"} and
+\code{"similarity_softmax"} paths. \code{"median"}: each gets the median
+likelihood ratio of its listed relatives (same genus for H2, same family
+for H3; the observation median as fallback), as described above. Evidence
+can then at most tie an unreferenced taxon with a listed one, and the
+classifier's absolute confidence is not used.
+\code{"residual"} (\code{score_type = "probability"} only): listed taxa
+keep their raw scores, and every H2 and H3 row of an observation gets
+\eqn{r = 1 - \sum p}, the classifier's own probability that the answer
+is not on its list. A low-confidence observation then moves posterior
+mass to unreferenced and coarser hypotheses, and a confident one does not.
+An observation with no H2 or H3 rows is scored exactly as under
+\code{"median"}.
+\strong{\code{"residual"} assumes the scores are softmax shares over ONE
+full label set, returned truncated. That is your assertion:} the function
+only checks that no score exceeds 1 and that an observation's scores sum
+to at most 1. Per-class scores (BirdNET and other multi-label detectors,
+whose scores are not a softmax over one label set) that happen to sum
+below 1 are NOT caught and give wrong posteriors; such outputs must use
+\code{"median"}. iNaturalist
+\code{vision_score / 100} is believed to qualify, but this is unverified
+(iNaturalist does not document it). Do not use \code{"residual"} on
+\code{combined_score}, which is geography-weighted and unbounded.}
 }
 \value{
 For \code{score_type = "similarity"}: the input data frame with
@@ -60,12 +87,15 @@ Posteriors are proportional to priors.}
 \code{score_likelihood = 1.0}.  Intended for use after
 \code{\link[=restore_suppressed_candidates]{restore_suppressed_candidates()}}, which pre-imputes scores for
 restored rows.  No per-observation aggregation is performed.}
-\item{\code{"probability"}}{Neural-net softmax outputs (e.g., BirdNET
-multi-candidate output, iNaturalist CV scores) already on a 0-1 scale.
+\item{\code{"probability"}}{Neural-net scores already on a 0-1 scale
+(e.g., BirdNET confidences, which are per-class scores, not a softmax
+over one label set; iNaturalist CV scores divided by 100).
 H1 scores are ratio-normalized (\eqn{/} max) so the best candidate
 always receives \code{score_likelihood = 1.0}.  H2/H3 receive the
 median H1 \code{score_likelihood} among same-genus (H2) or same-family
-(H3) candidates; overall median as fallback.}
+(H3) candidates; overall median as fallback. With
+\code{unreferenced_evidence = "residual"}, H1 keeps its raw score and
+H2/H3 get the classifier's residual mass instead (see that argument).}
 \item{\code{"similarity_softmax"}}{Similarity scores (0-100 or 0-1) with
 no trained statistical model available.  Scores are normalized to (0,1)
 via \code{.normalize_scores()}, exponentiated

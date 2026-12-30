@@ -98,12 +98,14 @@ TARGET_ICONIC_TAXA <- "Mammalia"
 OVERRIDE_SITE_LATLNG <- TRUE
 
 # Real camera location (Central California coastal scrub habitat) -- only
-# used when OVERRIDE_SITE_LATLNG is TRUE. CONFIRMED BY ACTUALLY RUNNING THIS
-# SCRIPT: supplying the true lat/lng measurably changed results (iNat's
-# combined_score blends vision confidence with local occurrence frequency) --
-# 2 of 6 photos flipped from wrong to correct once the real location was
-# supplied instead of leaving lat/lng NULL (which would fall back to EXIF,
-# absent on these trail-camera files, or no geographic prior at all).
+# used when OVERRIDE_SITE_LATLNG is TRUE. Under score_image_inat()'s default
+# score_source = "vision", the location is returned in the output (for
+# TaxaExpect) but NOT sent to iNaturalist, so it does not change the scores:
+# the geographic prior belongs to TaxaExpect, not to the likelihood.
+# With score_source = "combined" it is sent: an earlier run of this script
+# found 2 of 6 photos flipped from wrong to correct once the real location was
+# sent (iNat's combined_score blends vision confidence with its geomodel). That
+# gain is iNaturalist's prior, which TaxaExpect replaces downstream.
 SITE_LAT <- 34.41
 SITE_LNG <- -119.86
 
@@ -274,7 +276,7 @@ if (length(.orphaned) > 0L) {
 # near-miss. Not yet re-confirmed on the expanded 52-photo/8-species set --
 # the number below reflects whatever this run actually returns.
 .top1 <- taxamatch_image_match_obj[order(
-  taxamatch_image_match_obj$observation_id, -taxamatch_image_match_obj$combined_score
+  taxamatch_image_match_obj$observation_id, -taxamatch_image_match_obj$score_original
 ), ]
 .top1 <- .top1[!duplicated(.top1$observation_id), ]
 message(sprintf(
@@ -388,11 +390,13 @@ message(
 #                         generated sequence numbers, not species identifiers
 #   taxon_name         -- character; candidate species binomial
 #   taxon_name_rank    -- character; "species" for every row (CV model output)
-#   score_original     -- numeric; = combined_score (see below); UNBOUNDED,
-#                         NOT a 0-100 percentage despite superficially looking
-#                         like one for most rows. Pass score_type =
-#                         "similarity_softmax" (NOT "probability", which
-#                         errors/warns above 1.0) to TaxaLikely::assign_scores().
+#   score_original     -- numeric; = vision_score (score_source = "vision",
+#                         the default), on iNaturalist's 0-100 scale. The
+#                         TaxaLikely image workflow divides it by 100 and uses
+#                         score_type = "probability" with
+#                         unreferenced_evidence = "residual". (combined_score,
+#                         used with score_source = "combined", is UNBOUNDED;
+#                         pass it with score_type = "similarity_softmax".)
 #   genus              -- character; from the CV response (or filled)
 #   family             -- character; ADDED in Step 2, was absent from
 #                         score_image_inat()'s raw output

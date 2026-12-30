@@ -19,6 +19,24 @@
 
 ## Changes since the first 1.0.0 build (19 November 2026)
 
+* Image likelihoods no longer carry iNaturalist's geographic prior by
+  default. `score_image_inat()` gains `score_source` (default `"vision"`):
+  `score_original` is iNaturalist's image-only `vision_score`, and the image is
+  sent without location, so iNaturalist neither weights nor chooses the
+  candidates by place. Location (arguments or EXIF) is still returned in the
+  output for TaxaExpect. Previously `score_original` was `combined_score`,
+  which already includes iNaturalist's geographic prior and its geography-based
+  choice of candidates, so joining a TaxaExpect prior counted geography twice.
+  `score_source = "combined"` gives the old behaviour; use it only when no
+  TaxaExpect prior is joined.
+* `read_inaturalist_cv_output()`: `score_type` now defaults to `"vision"`
+  (`vision_score`, or `score` in older responses; never `combined_score`), with
+  `"combined"` as the alternative. The former values `"score"` and
+  `"combined_score"` are still accepted, with a message. The previous default
+  read `combined_score`, and the live v1 endpoint returns no `score` field. A
+  file with no score of the chosen kind now gives a warning naming it instead
+  of silently returning no rows. Save iNaturalist responses without location.
+
 * `trim_query_to_amplicon()` counts only primer hits that lie wholly inside
   the sequence. With `max.mismatch > 0`, `Biostrings::matchPattern()` also
   reports partial sites that overhang a sequence end; such a hit could

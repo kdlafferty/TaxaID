@@ -343,15 +343,15 @@ match_df <- score_image_inat(
 )
 ```
 
-Scores that already contain a prior: `combined_score` (the
-`score_original` that `score_image_inat()` returns, and the default
-`score_type` of `read_inaturalist_cv_output()`) is the vision score
+Scores that already contain a prior: `combined_score` is the vision score
 weighted by iNaturalist's geomodel, so it already carries a geographic
-prior. If TaxaExpect priors are joined downstream, geography is counted
-twice. In that case use the vision score as the likelihood input:
-`match_df$score_original <- match_df$vision_score` after
-`score_image_inat()`, or `score_type = "score"` in
-`read_inaturalist_cv_output()`. Keep `combined_score` only when no
+prior, and when location is sent iNaturalist also chooses which candidates
+to return by it. If TaxaExpect priors are joined downstream, geography would
+be counted twice. So both iNaturalist functions use the image-only vision
+score by default: `score_image_inat(score_source = "vision")` sends the image
+without location (the location is still returned for TaxaExpect), and
+`read_inaturalist_cv_output(score_type = "vision")` reads `vision_score`
+(save those responses without location too). Use `"combined"` only when no
 TaxaExpect prior is used. The same applies to any classifier run with
 its own location or species-list filter: run it without the filter, or
 treat its candidate list as already screened by its own range model.
@@ -359,8 +359,9 @@ treat its candidate list as already screened by its own range model.
 geofencing, so it needs no change.
 
 iNaturalist computer vision (saved JSON): returns a ranked list of up to
-10 candidate taxa (species, genus, or family) with softmax confidence
-scores (0--1) via the public API (`https://api.inaturalist.org/v2/`).
+10 candidate taxa (species, genus, or family) with confidence scores on a
+0--100 scale via the public API (the v1 `computervision/score_image`
+endpoint that `score_image_inat()` also calls).
 Its 108,000+ taxon training set covers general wildlife globally. Use
 `read_inaturalist_cv_output()` on saved JSON response files:
 
@@ -368,8 +369,8 @@ Its 108,000+ taxon training set covers general wildlife globally. Use
 # Save API response as JSON (one file per image), then:
 inat_df <- read_inaturalist_cv_output(
   "inat_results/",        # directory of per-image JSON files
-  score_type     = "combined_score",
-  min_confidence = 0.05,
+  score_type     = "vision",   # the default; image-only score
+  min_confidence = 5,          # scores are on the 0--100 scale
   top_n          = 5L
 ) |> subset(taxon_rank == "species")
 ```
@@ -405,7 +406,7 @@ public API exists at time of writing.
 |------------------|------------------|------------------|------------------|
 | Animl / SpeciesNet | `read_animl_output()` | Confidence 0--1 | `animl` (CRAN) |
 | iNaturalist CV (direct) | `score_image_inat()` | Softmax 0--100 | Free API (token required) |
-| iNaturalist CV (saved JSON) | `read_inaturalist_cv_output()` | Softmax 0--1 | `rinat` (indirect) |
+| iNaturalist CV (saved JSON) | `read_inaturalist_cv_output()` | Softmax 0--100 | `rinat` (indirect) |
 | SpeciesNet (`google/cameratrapai`) | `read_speciesnet_output()` | Confidence 0--1 | Python `speciesnet` |
 | InsectNet | (not yet compatible) | Conformal sets | Web app only |
 

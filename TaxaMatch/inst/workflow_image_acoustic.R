@@ -63,13 +63,14 @@ print(head(match_raw[, c(
 
 # ---- A2. Inspect score columns ----------------------------------------------
 # Scores are in iNat's 0-100 softmax convention (sum ≈ 100 per image).
-# vision_score  = CNN output (no location)
-# combined_score = vision × geomodel prior (used as score_original)
+# vision_score  = CNN output (no location); score_original by default
+# combined_score = vision × geomodel prior
 # geo_prior_weight = combined / vision  (>1 → boosted by location; <1 → suppressed)
-# combined_score already contains iNaturalist's geographic prior. If you join
-# TaxaExpect priors downstream (A5), use the vision score instead so that
-# geography is not counted twice:
-#   match_raw$score_original <- match_raw$vision_score
+# score_image_inat(score_source = "vision"), the default, sends no location to
+# iNaturalist and uses vision_score, so TaxaExpect priors joined downstream
+# (A5) do not count geography twice; combined_score then equals vision_score.
+# score_source = "combined" sends the location and uses combined_score; use it
+# only when no TaxaExpect prior is joined.
 
 cat("\nScore range:\n")
 print(summary(match_raw[, c(

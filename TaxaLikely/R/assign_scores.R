@@ -26,12 +26,15 @@ utils::globalVariables(c(
 #'     \code{score_likelihood = 1.0}.  Intended for use after
 #'     [restore_suppressed_candidates()], which pre-imputes scores for
 #'     restored rows.  No per-observation aggregation is performed.}
-#'   \item{\code{"probability"}}{Neural-net softmax outputs (e.g., BirdNET
-#'     multi-candidate output, iNaturalist CV scores) already on a 0-1 scale.
+#'   \item{\code{"probability"}}{Neural-net scores already on a 0-1 scale
+#'     (e.g., BirdNET confidences, which are per-class scores, not a softmax
+#'     over one label set; iNaturalist CV scores divided by 100).
 #'     H1 scores are ratio-normalized (\eqn{/} max) so the best candidate
 #'     always receives \code{score_likelihood = 1.0}.  H2/H3 receive the
 #'     median H1 \code{score_likelihood} among same-genus (H2) or same-family
-#'     (H3) candidates; overall median as fallback.}
+#'     (H3) candidates; overall median as fallback. With
+#'     \code{unreferenced_evidence = "residual"}, H1 keeps its raw score and
+#'     H2/H3 get the classifier's residual mass instead (see that argument).}
 #'   \item{\code{"similarity_softmax"}}{Similarity scores (0-100 or 0-1) with
 #'     no trained statistical model available.  Scores are normalized to (0,1)
 #'     via \code{.normalize_scores()}, exponentiated
@@ -73,6 +76,31 @@ utils::globalVariables(c(
 #'   scaling factor for \code{score_type = "similarity_softmax"} only.
 #'   Larger values create sharper discrimination between candidates; smaller
 #'   values produce more uniform likelihoods.
+#' @param unreferenced_evidence \code{"median"} (default) or \code{"residual"}.
+#'   How unreferenced hypotheses (H2, \code{"unreferenced_species"}; H3,
+#'   \code{"unreferenced_genus"}) are scored on the \code{"probability"} and
+#'   \code{"similarity_softmax"} paths. \code{"median"}: each gets the median
+#'   likelihood ratio of its listed relatives (same genus for H2, same family
+#'   for H3; the observation median as fallback), as described above. Evidence
+#'   can then at most tie an unreferenced taxon with a listed one, and the
+#'   classifier's absolute confidence is not used.
+#'   \code{"residual"} (\code{score_type = "probability"} only): listed taxa
+#'   keep their raw scores, and every H2 and H3 row of an observation gets
+#'   \eqn{r = 1 - \sum p}, the classifier's own probability that the answer
+#'   is not on its list. A low-confidence observation then moves posterior
+#'   mass to unreferenced and coarser hypotheses, and a confident one does not.
+#'   An observation with no H2 or H3 rows is scored exactly as under
+#'   \code{"median"}.
+#'   \strong{\code{"residual"} assumes the scores are softmax shares over ONE
+#'   full label set, returned truncated. That is your assertion:} the function
+#'   only checks that no score exceeds 1 and that an observation's scores sum
+#'   to at most 1. Per-class scores (BirdNET and other multi-label detectors,
+#'   whose scores are not a softmax over one label set) that happen to sum
+#'   below 1 are NOT caught and give wrong posteriors; such outputs must use
+#'   \code{"median"}. iNaturalist
+#'   \code{vision_score / 100} is believed to qualify, but this is unverified
+#'   (iNaturalist does not document it). Do not use \code{"residual"} on
+#'   \code{combined_score}, which is geography-weighted and unbounded.
 #'
 #' @return For \code{score_type = "similarity"}: the input data frame with
 #'   \code{score_norm} (H1 rows only) and \code{score_method = "similarity"}
@@ -110,7 +138,8 @@ utils::globalVariables(c(
 assign_scores <- function(hypotheses_df,
                           score_type,
                           score_col = "score_original",
-                          score_sharpness = 0.1) {
+                          score_sharpness = 0.1,
+                          unreferenced_evidence = c("median", "residual")) {
   # ---- validate ---------------------------------------------------------------
   if (!is.data.frame(hypotheses_df)) {
     stop("`hypotheses_df` must be a data frame.", call. = FALSE)
@@ -126,6 +155,15 @@ assign_scores <- function(hypotheses_df,
   if (!is.numeric(score_sharpness) || length(score_sharpness) != 1L ||
     is.na(score_sharpness) || score_sharpness <= 0) {
     stop("`score_sharpness` must be a single positive number.", call. = FALSE)
+  }
+  unreferenced_evidence <- match.arg(unreferenced_evidence)
+  use_residual <- identical(unreferenced_evidence, "residual")
+  if (use_residual && !identical(score_type, "probability")) {
+    stop(
+      "`unreferenced_evidence = \"residual\"` needs score_type = \"probability\" ",
+      "(scores that are softmax shares over one label set); use \"median\".",
+      call. = FALSE
+    )
   }
 
   names(hypotheses_df) <- tolower(names(hypotheses_df))
@@ -241,6 +279,13 @@ assign_scores <- function(hypotheses_df,
   }
 
   if (score_type == "probability") {
+    if (use_residual && any(h1_scores > 1, na.rm = TRUE)) {
+      stop(
+        "assign_scores: unreferenced_evidence = 'residual' needs scores in [0, 1] ",
+        "(softmax shares; divide percentages by 100).",
+        call. = FALSE
+      )
+    }
     if (any(h1_scores > 1, na.rm = TRUE)) {
       warning(
         "assign_scores: score_type = 'probability' but some scores > 1. ",
@@ -320,7 +365,26 @@ assign_scores <- function(hypotheses_df,
     # ---- compute H1 score_likelihood -------------------------------------------
     sc <- h1_agg[[score_col]]
 
-    if (score_type == "probability") {
+    # "residual" applies only where there is an unreferenced row to score.
+    residual_here <- use_residual && (nrow(h2_rows) > 0L || nrow(h3_rows) > 0L)
+    if (residual_here) {
+      sum_sc <- sum(sc, na.rm = TRUE)
+      if (sum_sc > 1 + 1e-6) {
+        stop(sprintf(
+          paste0(
+            "assign_scores: observation '%s' has scores summing to %.4f > 1. ",
+            "unreferenced_evidence = 'residual' needs softmax scores over one label set; use 'median'."
+          ),
+          sid, sum_sc
+        ), call. = FALSE)
+      }
+      residual_r <- max(0, 1 - sum_sc)
+    }
+
+    if (score_type == "probability" && residual_here) {
+      # Raw scores, on the same scale as the residual r given to H2/H3 below.
+      h1_agg$score_likelihood <- sc
+    } else if (score_type == "probability") {
       max_sc <- max(sc, na.rm = TRUE)
       if (is.na(max_sc) || max_sc == 0) max_sc <- 1
       h1_agg$score_likelihood <- sc / max_sc
@@ -401,7 +465,23 @@ assign_scores <- function(hypotheses_df,
       }
     }
 
-    result_list[[oi]] <- dplyr::bind_rows(h1_agg, h2_rows, h3_rows)
+    if (residual_here) {
+      # Every unreferenced row gets the classifier's mass on unlisted taxa.
+      if (nrow(h2_rows) > 0L) {
+        h2_rows$score_likelihood <- residual_r
+        h2_rows$score_likelihood_mean <- residual_r
+      }
+      if (nrow(h3_rows) > 0L) {
+        h3_rows$score_likelihood <- residual_r
+        h3_rows$score_likelihood_mean <- residual_r
+      }
+    }
+
+    obs_out <- dplyr::bind_rows(h1_agg, h2_rows, h3_rows)
+    # Label only observations actually scored by the residual rule; one with no
+    # H2/H3 rows is scored by the median rule and keeps score_method = score_type.
+    if (residual_here) obs_out$score_method <- paste0(score_type, "+residual")
+    result_list[[oi]] <- obs_out
   }
 
   dplyr::bind_rows(result_list)
