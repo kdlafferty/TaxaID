@@ -1196,3 +1196,56 @@ test_that("LAST test: the file-level count mocks are still active at the end of 
 })
 
 options(.op_bb) # S6b 6.5: restore (see the top of this file)
+
+# ---- 1.0 security hardening, fix 4 (Kevin 12-29 "2a"): GBIF credentials never pass through in error text ----------------
+# Before: rgbif's error text was passed on (messages, warnings, stop(), stored failure objects) unredacted, so a password
+# echoed by rgbif or curl would be shown. Now the values of GBIF_PWD, GBIF_USER and GBIF_EMAIL (and the credentials passed
+# as arguments) are replaced by ***REDACTED*** (the TaxaTools::call_api() pattern); an EMPTY value is never used as a pattern.
+.gbif_env_keep <- function() {
+  old <- Sys.getenv(c("GBIF_PWD", "GBIF_USER", "GBIF_EMAIL"), unset = NA)
+  function() for (k in names(old)) if (is.na(old[[k]])) Sys.unsetenv(k) else do.call(Sys.setenv, stats::setNames(list(old[[k]]), k))
+}
+PLANT_MSG <- "401 Unauthorized https://planted_user:Pl4nted pw!@api.gbif.org/v1/occurrence/download/request for planted@example.org"
+
+test_that("PLANTED sec-4: a planted GBIF password, user and email come out redacted (raw, URL-encoded, whitespace-collapsed)", {
+  restore <- .gbif_env_keep(); on.exit(restore(), add = TRUE)
+  Sys.setenv(GBIF_PWD = "Pl4nted pw!", GBIF_USER = "planted_user", GBIF_EMAIL = "planted@example.org")
+  out <- TaxaFetch:::.redact_gbif_secrets(PLANT_MSG)
+  for (s in c("Pl4nted pw!", "planted_user", "planted@example.org")) expect_false(grepl(s, out, fixed = TRUE))
+  expect_match(out, "api.gbif.org/v1/occurrence/download/request", fixed = TRUE)
+  expect_match(out, "***REDACTED***", fixed = TRUE)
+  expect_false(grepl("Pl4nted", TaxaFetch:::.redact_gbif_secrets("url ...Pl4nted%20pw%21@api..."), fixed = TRUE))
+  expect_false(grepl("Pl4nted", TaxaFetch:::.redact_gbif_secrets("collapsed Pl4nted  pw! text"), fixed = TRUE))
+  # credentials passed as arguments, not in the environment
+  expect_identical(TaxaFetch:::.redact_gbif_secrets("x arg_only_pw y", c("arg_only_pw", NA)), "x ***REDACTED*** y")
+})
+
+test_that("PLANTED sec-4: EMPTY credential values redact nothing (an empty pattern would match everywhere)", {
+  restore <- .gbif_env_keep(); on.exit(restore(), add = TRUE)
+  Sys.setenv(GBIF_PWD = "", GBIF_USER = "", GBIF_EMAIL = "")
+  expect_identical(TaxaFetch:::.redact_gbif_secrets(PLANT_MSG), PLANT_MSG)
+  expect_identical(TaxaFetch:::.redact_gbif_secrets(PLANT_MSG, c("", NA_character_)), PLANT_MSG)
+  Sys.unsetenv(c("GBIF_PWD", "GBIF_USER", "GBIF_EMAIL"))
+  expect_identical(TaxaFetch:::.redact_gbif_secrets(PLANT_MSG), PLANT_MSG)
+})
+
+test_that("PLANTED sec-4: a rejected download request, a dead poll and a retried request never echo the password", {
+  restore <- .gbif_env_keep(); on.exit(restore(), add = TRUE)
+  Sys.setenv(GBIF_PWD = "env_pw_PLANT", GBIF_USER = "", GBIF_EMAIL = "")
+  local_mocked_bindings(occ_download = function(...) stop("401 Unauthorized for user u with password arg_pw_PLANT and env_pw_PLANT"),
+                        occ_download_wait = function(...) stop("killed: request by env_pw_PLANT"), .package = "rgbif")
+  e <- expect_error(TaxaFetch:::.gbif_submit_with_retry(list(), list(user = "u_arg", pwd = "arg_pw_PLANT", email = "e@x.org"),
+                                                        max_attempts = 1L), "GBIF rejected the download request")
+  expect_false(grepl("PLANT", conditionMessage(e)))
+  w <- TaxaFetch:::.gbif_wait_with_retry("KEY", status_ping = 1L, max_attempts = 1L)
+  expect_s3_class(w, "gbif_poll_dead")
+  expect_false(grepl("PLANT", conditionMessage(w$error)))       # the STORED failure object is redacted too
+  # a transient failure: the retry message is redacted, and so is the returned failure
+  local_mocked_bindings(occ_download = function(...) stop("503 Service Unavailable; pwd=arg_pw_PLANT"), .package = "rgbif")
+  local_mocked_bindings(Sys.sleep = function(...) NULL, .package = "base")
+  msgs <- capture_messages(f <- TaxaFetch:::.gbif_submit_with_retry(list(), list(pwd = "arg_pw_PLANT"), max_attempts = 2L, waits = 0))
+  expect_true(any(grepl("attempt 1 of 2", msgs)))
+  expect_false(any(grepl("PLANT", msgs)))
+  expect_s3_class(f, "gbif_submit_failure")
+  expect_false(grepl("PLANT", conditionMessage(f$error)))
+})
