@@ -11,7 +11,7 @@ BBOX <- c(-125, -117, 32, 42)
 # answers a Range request for the fish table (206 = honours it, 200 = ignores it and the stream stops at the cap), with
 # the first HEAD_BYTES bytes of the real fish slice.
 HEAD_BYTES <- 20000
-.api <- function(data = TRUE, log = NULL, head_status = 206L) function(url, follow = TRUE, timeout = 60, range = NULL) {
+.api <- function(data = TRUE, log = NULL, head_status = 206L) function(url, follow = TRUE, timeout = 60, range = NULL, ...) {
   if (!is.null(log)) assign("u", c(get0("u", log, ifnotfound = character(0)), url), log)
   if (grepl("cn.dataone.org/cn/v2/object/", url, fixed = TRUE)) return(list(status = 200L, body = .fx("pisco_eml_trimmed.xml")))
   if (grepl("cn.dataone.org/cn/v2/node$", url)) return(list(status = 200L, body = .fx("cn_nodes_subset.xml")))
@@ -147,7 +147,7 @@ test_that("PLANTED 206 and 200-at-cap heads are cut to whole lines; a 200 under 
     expect_identical(unname(unlist(h$df[h$n_rows, kc])), unname(unlist(fish[h$n_rows, kc])))   # last kept row is whole
   }
   .reset()
-  local_mocked_bindings(.d1_get = function(url, follow = TRUE, timeout = 60, range = NULL) {
+  local_mocked_bindings(.d1_get = function(url, follow = TRUE, timeout = 60, range = NULL, ...) {
     if (grepl("resolve", url)) return(list(status = 303L, body = .fx("pisco_fish_resolve.xml")))
     if (grepl("/node$", url)) return(list(status = 200L, body = .fx("cn_nodes_subset.xml")))
     list(status = 200L, body = paste0(.fx("pisco_fish_head.csv"), "\n"), truncated = FALSE, total = NA_real_) })
