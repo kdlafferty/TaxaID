@@ -125,8 +125,11 @@ test_that("new formals LAST; without a tree the output is identical() to the pre
   for (nm in names(pin$calls)) {
     a <- pin$calls[[nm]]
     got <- suppressMessages(suppressWarnings(do.call(assign_habitat_biological, c(list(pin$occ, pin$hab), a))))
-    expect_identical(got, pin$out[[nm]], info = nm)
+    # identical() except double values, which agree to 1e-12 (helper-portable_pins.R): the pin was written on arm64
+    # macOS and differs from x86_64 Linux in the last ulp (CI PR #107)
+    expect_same_output(got, pin$out[[nm]], info = nm)
   }
+  expect_pin_comparison_not_blind(pin$out[[1L]])
 })
 
 test_that("(7) ESTUARINE at an OCEAN point (admissible_zones = coastal): NO renormalisation -> Uncertain + habitat_conflict, never estuarine", {
