@@ -1,0 +1,513 @@
+# SPEC name_links r1 (29 Dec 2026; Kevin "1y" 12-29, Fable review 12-29 adopted): one taxon name across the
+# references, the occurrence pool and surveys. No test reaches the network. Every source is a supplied lookup
+# (`lookups =`), and the parser tests read REAL answers saved 30 Dec 2026 (fixtures/name_links/: ChecklistBank COL XR
+# search and dataset match, NCBI esearch; scrutinizer names removed, no e-mail addresses). The Littler fixture
+# (littler_pairs.tsv) is the 12-28/29 link evidence (~/taxaid_specs/littler_names/col_test/sources_link_r1.tsv): one
+# row per old/current pair with the NCBI taxid each name got (NA: none or ambiguous).
+
+.nlf <- function(f) testthat::test_path("fixtures", "name_links", f)
+.nlj <- function(f) jsonlite::fromJSON(.nlf(f), simplifyVector = FALSE)
+
+# one answer row in the schema every lookup returns
+.ans <- function(query, source, role, status = "accepted", accepted = query, id = NA, family = NA, author = "Auth.",
+                 match_type = "exact", rank = NA, sector = NA, n_syn = NA, lineage = NA, found = TRUE,
+                 accepted_rank = NA) {
+  .nl_answer(query, source, role, "v1", found = found, match_type = match_type, status = status,
+             usage_name = query, usage_author = author, rank = rank, taxon_id = id, accepted_name = accepted,
+             accepted_author = author, accepted_rank = accepted_rank, family = family, lineage = lineage,
+             sector = sector, n_synonyms = n_syn)
+}
+.rows <- function(...) do.call(rbind, list(...))
+# a supplied lookup answering from a table; `log` (an environment) records the names it was asked
+.lk <- function(tab, version = "v1", log = NULL) {
+  f <- function(names) {
+    if (!is.null(log)) assign("asked", c(get("asked", envir = log), names), envir = log)
+    tab[tolower(tab$query) %in% tolower(names), , drop = FALSE]
+  }
+  attr(f, "version") <- version
+  f
+}
+.links <- function(names, col = NULL, ref = NULL, worms = NULL, ..., reference_authority = "ncbi",
+                   specialist_sources = taxaid_specialist_sources()) {
+  lk <- list()
+  if (!is.null(col)) lk$col <- if (is.function(col)) col else .lk(col)
+  if (!is.null(ref)) lk$reference <- if (is.function(ref)) ref else .lk(ref)
+  if (!is.null(worms)) lk$worms <- if (is.function(worms)) worms else .lk(worms)
+  suppressMessages(taxaid_name_links(names, reference_authority = reference_authority,
+                                     specialist_sources = specialist_sources, lookups = lk, offline = TRUE, ...))
+}
+.grp <- function(x, nm) x$names$group[match(tolower(nm), tolower(x$names$name))]
+.same <- function(x, a, b) identical(.grp(x, a), .grp(x, b)) && !is.na(.grp(x, a))
+
+# ---- parsers on real answers ------------------------------------------------------------------------------------
+
+test_that("parser: COL XR search answers (real, 30 Dec): synonym -> accepted with id, sector and family", {
+  a <- .nl_parse_col_search(.nlj("col_oceanodroma_leucorhoa.json"), "Oceanodroma leucorhoa", "COLtest")
+  expect_identical(nrow(a), 1L)
+  expect_identical(a$status, "synonym")
+  expect_identical(a$accepted_name, "Hydrobates leucorhous")
+  expect_identical(a$taxon_id, "D5KF8")
+  expect_identical(a$sector, "2144")
+  expect_identical(a$family, "Hydrobatidae")
+  g <- .nl_parse_col_search(.nlj("col_apollonia_melanostoma.json"), "Apollonia melanostoma", "COLtest")
+  expect_identical(g$status, "synonym")
+  expect_identical(g$accepted_name, "Neogobius melanostomus")
+  expect_identical(g$family, "Gobiidae")
+  # a bare name: accepted with no author (the case that triggers a specialist lookup)
+  s <- .nl_parse_col_search(.nlj("col_codium_simulans.json"), "Codium simulans", "COLtest")
+  expect_identical(s$status, "accepted")
+  expect_true(is.na(s$usage_author))
+  expect_identical(s$sector, "2144")
+})
+
+test_that("parser: one name under two COL usages pointing at ONE taxon is two followable rows, not a homonym", {
+  p <- .nl_parse_col_search(.nlj("col_pterocladia_capillacea.json"), "Pterocladia capillacea", "COLtest")
+  expect_identical(nrow(p), 2L)
+  expect_setequal(p$status, c("accepted", "synonym"))
+  expect_identical(unique(p$taxon_id), "SJ474")
+  # Pterocladiella capillacea is (30 Dec) a COL synonym of Pterocladia capillacea
+  q <- .nl_parse_col_search(.nlj("col_pterocladiella_capillacea.json"), "Pterocladiella capillacea", "COLtest")
+  expect_identical(q$accepted_name, "Pterocladia capillacea")
+})
+
+test_that("PLANTED: one name under usages of two taxa in two families is a homonym, and an empty search is 'not found'", {
+  one <- function(id, fam, st = "accepted") list(
+    usage = list(id = id, status = st, name = list(scientificName = "Aus bus", authorship = "X", rank = "species")),
+    classification = list(list(rank = "family", name = fam)), sectorDatasetKey = 1L)
+  h <- .nl_parse_col_search(list(result = list(one("A1", "Fucaceae"), one("B2", "Spongiidae"))), "Aus bus", "COLtest")
+  expect_true(all(h$status == "homonym"))
+  e <- .nl_parse_col_search(list(result = list()), "Aus bus", "COLtest")
+  expect_false(e$found)
+  expect_identical(nrow(e), 1L)
+})
+
+test_that("parser: ChecklistBank match (real Clements and iNat answers): synonym's accepted is the parent in its classification", {
+  cl <- .nl_parse_clb_match(.nlj("clements_oceanodroma_leucorhoa.json"), "Oceanodroma leucorhoa", "clements", "reference", "Clements 2025")
+  expect_identical(cl$status, "synonym")
+  expect_identical(cl$match_type, "variant")
+  expect_identical(cl$accepted_name, "Hydrobates leucorhous")
+  expect_identical(cl$taxon_id, "lcspet")
+  expect_identical(cl$family, "Hydrobatidae")
+  i0 <- .nl_parse_clb_match(.nlj("inat_oceanodroma_leucorhoa.json"), "Oceanodroma leucorhoa", "inaturalist", "reference", "iNat")
+  expect_false(i0$found)
+  i1 <- .nl_parse_clb_match(.nlj("inat_hydrobates_leucorhous.json"), "Hydrobates leucorhous", "inaturalist", "reference", "iNat")
+  expect_identical(i1$status, "accepted")
+  expect_identical(i1$taxon_id, "https://www.inaturalist.org/taxa/1289622")
+  expect_identical(i1$family, "Hydrobatidae")
+  amb <- .nl_parse_clb_match(list(type = "ambiguous", usage = list(id = "x", name = "Aus", status = "accepted", rank = "genus")),
+                             "Aus", "clb:1", "specialist", "v")
+  expect_identical(amb$status, "homonym")
+})
+
+# ---- the rule: links, labels, groups ----------------------------------------------------------------------------
+
+test_that("Codium simulans + C. cuneatum: linked by WoRMS synonymy; label is COL's accepted name WITH an author", {
+  col <- .rows(.nl_parse_col_search(.nlj("col_codium_cuneatum.json"), "Codium cuneatum", "COLtest"),
+               .nl_parse_col_search(.nlj("col_codium_simulans.json"), "Codium simulans", "COLtest"))
+  worms <- .rows(.ans("Codium cuneatum", "worms", "specialist", "synonym", "Codium simulans", id = "211", family = "Codiaceae"),
+                 .ans("Codium simulans", "worms", "specialist", "accepted", id = "211", family = "Codiaceae"))
+  x <- .links(c("Codium cuneatum", "Codium simulans"), col = col, worms = worms)
+  expect_true(.same(x, "Codium cuneatum", "Codium simulans"))
+  g <- x$groups[x$groups$n_members == 2L, ]
+  expect_identical(nrow(g), 1L)
+  # C. simulans is a bare name in COL (no author), so the label is C. cuneatum, COL-accepted with an author
+  expect_identical(g$group, "Codium cuneatum")
+  expect_identical(g$label_source, "COL")
+  e <- x$edges[x$edges$followed, ]
+  expect_identical(e$source, "worms")
+  expect_true(all(!is.na(x$edges$source) & !is.na(x$edges$source_version)))
+})
+
+test_that("Littler: the old/current pairs are linked except reference conflicts and slash names; decided lumps link", {
+  lp <- utils::read.delim(.nlf("littler_pairs.tsv"), colClasses = "character")
+  expect_identical(nrow(lp), 42L)
+  sp <- lp[lp$slash == "FALSE", ]
+  nm <- unique(c(lp$old_name, lp$current_name))
+  rk <- function(n) ifelse(grepl(" ", n), "species", NA)
+  col <- do.call(rbind, lapply(nm, function(n) .ans(n, "col", "col", "accepted", rank = rk(n), sector = if (n %in% lp$old_name) "2144" else "1130", n_syn = 1L)))
+  col$rank[col$query == "Microcladia"] <- "genus"
+  col$rank[col$query == "Florideophyceae"] <- "class"
+  col$rank[col$query == "Dictyotaceae"] <- "family"
+  worms <- do.call(rbind, lapply(seq_len(nrow(sp)), function(i) .rows(
+    .ans(sp$old_name[i], "worms", "specialist", "synonym", sp$current_name[i], rank = rk(sp$old_name[i])),
+    .ans(sp$current_name[i], "worms", "specialist", "accepted", rank = "species"))))
+  worms$rank[worms$query == "Microcladia"] <- "genus"
+  worms <- worms[!duplicated(paste(worms$query, worms$accepted_name)), ]
+  ids <- unique(rbind(data.frame(n = lp$old_name, id = lp$ncbi_old), data.frame(n = lp$current_name, id = lp$ncbi_current)))
+  ids <- ids[ids$id != "NA" & !is.na(ids$id), ]
+  ref <- do.call(rbind, lapply(seq_len(nrow(ids)), function(i) .ans(ids$n[i], "ncbi", "reference", "accepted", id = ids$id[i], rank = rk(ids$n[i]))))
+  dec <- data.frame(name_a = c("Pelvetia fastigiata", "Cystoseira neglecta"), name_b = c("Silvetia compressa", "Stephanocystis neglecta"),
+                    action = "lump", split = "even", reason = "Kevin 12-29: one taxon", stringsAsFactors = FALSE)
+  x <- .links(nm, col = col, ref = ref, worms = worms, decisions = dec, max_group = 5L)
+  linked <- vapply(seq_len(nrow(sp)), function(i) .same(x, sp$old_name[i], sp$current_name[i]), logical(1))
+  expect_gte(sum(linked), 34L)
+  conflict_pairs <- c("Ulva lobata", "Amphiroa zonata", "Ulva angusta", "Bangia fusco-purpurea")
+  expect_false(any(linked[sp$old_name %in% conflict_pairs]))
+  expect_true(all(linked[sp$old_name %in% c("Pelvetia fastigiata", "Cystoseira neglecta")]))
+  # every other species pair links
+  other <- !sp$old_name %in% c(conflict_pairs, "Pelvetia fastigiata", "Cystoseira neglecta", "Microcladia")
+  expect_true(all(linked[other]))
+  # the reference-authority conflicts are reported; the decided ones say so
+  cf <- x$conflicts
+  expect_true(all(c(conflict_pairs, "Pelvetia fastigiata", "Cystoseira neglecta") %in% c(cf$name_a, cf$name_b)))
+  expect_identical(unique(cf$decided[cf$name_a %in% c("Pelvetia fastigiata", "Cystoseira neglecta") |
+                                       cf$name_b %in% c("Pelvetia fastigiata", "Cystoseira neglecta")]), "lump")
+  expect_true(all(is.na(cf$decided[cf$name_a %in% conflict_pairs | cf$name_b %in% conflict_pairs])))
+  # the genus row (Microcladia -> a species) is not followed: rank differs
+  mic <- x$edges[x$edges$from == "Microcladia", ]
+  expect_false(any(mic$followed))
+  expect_match(mic$reason, "rank")
+  # the 2 slash rows are not linked
+  expect_false(.same(x, "Florideophyceae", "Dictyotaceae"))
+  expect_identical(x$names$k[match("Pelvetia fastigiata", x$names$name)], 2L)
+})
+
+test_that("COL-linked Littler names stay linked: verbatim names COL itself resolves as synonyms", {
+  pairs <- data.frame(
+    v = c("Axocielita originalis", "Plocamia karykina", "Ophlitaspongia pennata", "Leptoclathria asodes", "Plocamilla illgi",
+          "Microciona microjoanna", "Mitra lowei", "Ophidocladus simpliciusculus"),
+    c = c("Clathria originalis", "Antho karykina", "Clathria pennata", "Clathria asodes", "Antho illgi", "Clathria microjoanna",
+          "Neotiara crenata", "Ophiocladus simpliciusculus"), stringsAsFactors = FALSE)
+  col <- do.call(rbind, lapply(seq_len(nrow(pairs)), function(i) .rows(
+    .ans(pairs$v[i], "col", "col", "synonym", pairs$c[i], n_syn = 1L, sector = "1130"),
+    .ans(pairs$c[i], "col", "col", "accepted", n_syn = 1L, sector = "1130"))))
+  x <- .links(c(pairs$v, pairs$c), col = col)
+  expect_true(all(vapply(seq_len(nrow(pairs)), function(i) .same(x, pairs$v[i], pairs$c[i]), logical(1))))
+  expect_true(all(x$edges$source[x$edges$followed] == "col"))
+})
+
+test_that("subgenus in a name is not part of the binomial: 'Clathria (Thalysias) originalis' is Clathria originalis", {
+  expect_identical(.nl_norm("Clathria (Thalysias)  originalis "), "Clathria originalis")
+  expect_identical(.nl_norm("Codium cuneatum"), "Codium cuneatum")
+})
+
+test_that("Great Lakes fish (non-marine, NCBI + COL; real answers): round goby links, tubenose gobies stay apart", {
+  ncbi_id <- function(f) unlist(.nlj(f)$esearchresult$idlist)
+  col <- .rows(.nl_parse_col_search(.nlj("col_apollonia_melanostoma.json"), "Apollonia melanostoma", "COLtest"),
+               .nl_parse_col_search(.nlj("col_neogobius_melanostomus.json"), "Neogobius melanostomus", "COLtest"),
+               .nl_parse_col_search(.nlj("col_proterorhinus_semilunaris.json"), "Proterorhinus semilunaris", "COLtest"),
+               .nl_parse_col_search(.nlj("col_proterorhinus_marmoratus.json"), "Proterorhinus marmoratus", "COLtest"))
+  col$n_synonyms <- 1L
+  ref <- .rows(.ans("Apollonia melanostoma", "ncbi", "reference", "synonym", "Neogobius melanostomus", id = ncbi_id("ncbi_apollonia_melanostoma.json")),
+               .ans("Neogobius melanostomus", "ncbi", "reference", "accepted", id = ncbi_id("ncbi_neogobius_melanostomus.json")),
+               .ans("Proterorhinus semilunaris", "ncbi", "reference", "accepted", id = ncbi_id("ncbi_proterorhinus_semilunaris.json")),
+               .ans("Proterorhinus marmoratus", "ncbi", "reference", "accepted", id = ncbi_id("ncbi_proterorhinus_marmoratus.json")))
+  expect_identical(ref$taxon_id[1:2], c("47308", "47308"))
+  x <- .links(c("Apollonia melanostoma", "Neogobius melanostomus", "Proterorhinus semilunaris", "Proterorhinus marmoratus"),
+              col = col, ref = ref, specialist_sources = taxaid_specialist_sources()[0, ])
+  expect_true(.same(x, "Apollonia melanostoma", "Neogobius melanostomus"))
+  expect_identical(.grp(x, "Apollonia melanostoma"), "Neogobius melanostomus")
+  expect_false(.same(x, "Proterorhinus semilunaris", "Proterorhinus marmoratus"))
+  expect_identical(nrow(x$conflicts), 0L)
+  # the output carries the reference authority's name and id for every name
+  expect_identical(x$names$reference_id[match("Apollonia melanostoma", x$names$name)], "47308")
+  expect_identical(x$names$reference_name[match("Apollonia melanostoma", x$names$name)], "Neogobius melanostomus")
+})
+
+test_that("image case through iNat taxonomy (real answers): COL links the old name; the reference is iNat's, no NCBI call", {
+  col <- .rows(.nl_parse_col_search(.nlj("col_oceanodroma_leucorhoa.json"), "Oceanodroma leucorhoa", "COLtest"),
+               .nl_parse_col_search(.nlj("col_hydrobates_leucorhous.json"), "Hydrobates leucorhous", "COLtest"))
+  col$n_synonyms <- 1L
+  inat <- function(names) do.call(rbind, lapply(names, function(n) .nl_parse_clb_match(
+    .nlj(paste0("inat_", gsub(" ", "_", tolower(n)), ".json")), n, "inaturalist", "reference", "iNat 2026-12-01")))
+  attr(inat, "version") <- "iNat 2026-12-01"
+  x <- .links(c("Oceanodroma leucorhoa", "Hydrobates leucorhous"), col = col, ref = inat, reference_authority = "inaturalist")
+  expect_true(.same(x, "Oceanodroma leucorhoa", "Hydrobates leucorhous"))
+  expect_identical(.grp(x, "Oceanodroma leucorhoa"), "Hydrobates leucorhous")
+  expect_identical(x$names$reference_id[match("Hydrobates leucorhous", x$names$name)], "https://www.inaturalist.org/taxa/1289622")
+  expect_false("ncbi" %in% x$report$sources$source)
+  expect_true("inaturalist" %in% x$report$sources$source)
+})
+
+test_that("bird case through eBird/Clements (real answers): the reference authority's own synonymy links the pair", {
+  clem <- function(names) do.call(rbind, lapply(names, function(n) .nl_parse_clb_match(
+    .nlj(paste0("clements_", gsub(" ", "_", tolower(n)), ".json")), n, "clements", "reference", "Clements 2025")))
+  attr(clem, "version") <- "Clements 2025"
+  x <- .links(c("Oceanodroma leucorhoa", "Hydrobates leucorhous"), ref = clem, reference_authority = "clements",
+              specialist_sources = taxaid_specialist_sources()[0, ])
+  expect_true(.same(x, "Oceanodroma leucorhoa", "Hydrobates leucorhous"))
+  expect_true(all(x$edges$source[x$edges$followed] == "clements"))
+  expect_identical(x$names$reference_id[match("Oceanodroma leucorhoa", x$names$name)], "lcspet")
+})
+
+test_that("a user crosswalk is a reference authority: names sharing a taxon_id are one taxon, with no network", {
+  cw <- data.frame(name = c("Aus bus", "Aus bus-old", "Cus dus"), taxon_id = c("t1", "t1", "t2"), stringsAsFactors = FALSE)
+  x <- suppressMessages(taxaid_name_links(c("Aus bus", "Aus bus-old", "Cus dus"), reference_authority = "crosswalk",
+                                          crosswalk = cw, specialist_sources = taxaid_specialist_sources()[0, ], offline = TRUE))
+  expect_true(.same(x, "Aus bus", "Aus bus-old"))
+  expect_false(.same(x, "Aus bus", "Cus dus"))
+  expect_identical(x$names$reference_id[match("Aus bus-old", x$names$name)], "t1")
+  # PLANTED: one name under two ids in the crosswalk stops
+  bad <- rbind(cw, data.frame(name = "Aus bus", taxon_id = "t9"))
+  expect_error(taxaid_name_links("Aus bus", reference_authority = "crosswalk", crosswalk = bad, offline = TRUE),
+               class = "taxaid_name_links_bad_crosswalk")
+  expect_error(taxaid_name_links("Aus bus", reference_authority = "crosswalk", offline = TRUE), "crosswalk")
+})
+
+# ---- decisions and the prior split ------------------------------------------------------------------------------
+
+.nucella <- function(split = "even") {
+  col <- .rows(.ans("Nucella emarginata", "col", "col", n_syn = 2L, sector = "1130", family = "Muricidae"),
+               .ans("Nucella ostrina", "col", "col", n_syn = 2L, sector = "1130", family = "Muricidae"))
+  ref <- .rows(.ans("Nucella emarginata", "ncbi", "reference", id = "1"), .ans("Nucella ostrina", "ncbi", "reference", id = "2"))
+  dec <- data.frame(name_a = "Nucella emarginata", name_b = "Nucella ostrina", action = "lump", split = split,
+                    reason = "Kevin 12-28: cryptic pair, Freed 2003", stringsAsFactors = FALSE)
+  .links(c("Nucella emarginata", "Nucella ostrina"), col = col, ref = ref, decisions = dec)
+}
+.prior <- function(nm, a, b, rec = NULL) {
+  p <- data.frame(taxon_name = nm, grid_id = "g1", main_habitat = "rocky", alpha = a, beta = b, genus = sub(" .*", "", nm),
+                  stringsAsFactors = FALSE)
+  if (!is.null(rec)) p$n_records <- rec
+  p
+}
+
+test_that("Nucella decision row: one group, two candidates (references separate them), even split of the pooled mass", {
+  x <- .nucella()
+  expect_true(.same(x, "Nucella emarginata", "Nucella ostrina"))
+  g <- x$groups[x$groups$n_members == 2L, ]
+  expect_identical(g$k, 2L)
+  expect_identical(g$split, "even")
+  expect_match(g$split_reason, "Freed 2003")
+  expect_identical(taxaid_name_label(c("Nucella ostrina", "Nucella emarginata"), x, "candidate"),
+                   c("Nucella ostrina", "Nucella emarginata"))
+  pr <- .prior(c("Nucella emarginata", "Nucella ostrina"), c(30, 10), c(70, 90))
+  sp <- taxaid_split_prior_mass(pr, x)
+  expect_identical(nrow(sp), 2L)
+  expect_equal(sp$prior_mass, c(0.2, 0.2))
+  expect_equal(sum(sp$prior_mass), sum(sp$prior_mass_before))
+  expect_identical(unique(sp$name_group_k), 2L)
+  # alpha/beta keep each row's concentration
+  expect_equal(sp$alpha + sp$beta, c(100, 100))
+})
+
+test_that("PLANTED own_records decision: the pooled mass follows the members' records; without records_col it stops", {
+  x <- .nucella("own_records")
+  pr <- .prior(c("Nucella emarginata", "Nucella ostrina"), c(30, 10), c(70, 90), rec = c(3, 1))
+  sp <- taxaid_split_prior_mass(pr, x, records_col = "n_records")
+  expect_equal(sp$prior_mass[match("Nucella emarginata", sp$taxon_name)], 0.3)
+  expect_equal(sp$prior_mass[match("Nucella ostrina", sp$taxon_name)], 0.1)
+  expect_identical(unique(sp$name_split), "own_records")
+  expect_error(taxaid_split_prior_mass(pr, x), class = "taxaid_name_links_records_needed")
+})
+
+test_that("prior split: a synonym group (one candidate) pools its rows; other rows pass unchanged; empty prior; planted mass >= 1", {
+  x <- .links(c("Neogobius melanostomus", "Apollonia melanostoma", "Aus bus"),
+              col = .rows(.ans("Apollonia melanostoma", "col", "col", "synonym", "Neogobius melanostomus", n_syn = 1L),
+                          .ans("Neogobius melanostomus", "col", "col", n_syn = 1L), .ans("Aus bus", "col", "col", n_syn = 1L)),
+              specialist_sources = taxaid_specialist_sources()[0, ])
+  pr <- .prior(c("Apollonia melanostoma", "Neogobius melanostomus", "Aus bus"), c(5, 15, 1), c(95, 85, 99))
+  sp <- taxaid_split_prior_mass(pr, x)
+  expect_identical(nrow(sp), 2L)
+  expect_equal(sp$prior_mass[sp$taxon_name == "Neogobius melanostomus"], 0.2)
+  expect_identical(sp$taxon_name_verbatim[sp$taxon_name == "Neogobius melanostomus"], "Apollonia melanostoma|Neogobius melanostomus")
+  expect_equal(sp$alpha[sp$taxon_name == "Aus bus"], 1)
+  expect_equal(sum(sp$prior_mass), sum(pr$alpha / (pr$alpha + pr$beta)))
+  e <- taxaid_split_prior_mass(pr[0, ], x)
+  expect_identical(nrow(e), 0L)
+  expect_true(all(c("name_group", "name_group_k", "prior_mass", "prior_mass_before") %in% names(e)))
+  big <- .prior(c("Apollonia melanostoma", "Neogobius melanostomus"), c(60, 60), c(40, 40))
+  expect_error(taxaid_split_prior_mass(big, x), class = "taxaid_name_links_mass_not_share")
+})
+
+test_that("taxaid_link_names relabels a table's names, keeps the verbatim name and the reference name and id", {
+  x <- .nucella()
+  occ <- data.frame(taxon_name = c("Nucella ostrina", "Other name"), n = 1:2, stringsAsFactors = FALSE)
+  out <- taxaid_link_names(occ, x, level = "group")
+  expect_identical(out$taxon_name_verbatim, c("Nucella ostrina", "Other name"))
+  expect_identical(out$taxon_name[2], "Other name")
+  expect_identical(out$name_group[1], .grp(x, "Nucella ostrina"))
+  expect_identical(out$reference_id, c("2", NA))
+  # labels on an empty or 0-row links table are the identity
+  expect_identical(taxaid_name_label(c("A b", NA), data.frame(name = character(0), candidate = character(0))), c("A b", NA))
+})
+
+# ---- guards: each one planted to fail, each with an empty case ------------------------------------------------
+
+test_that("PLANTED cross-family edge STOPS; the same edge within one family passes; empty input passes", {
+  col <- .rows(.ans("Aus bus", "col", "col", family = "Fucaceae", n_syn = 1L), .ans("Cus dus", "col", "col", family = "Ulvaceae", n_syn = 1L))
+  worms <- .rows(.ans("Aus bus", "worms", "specialist", "synonym", "Cus dus"))
+  col$sector <- "2144"
+  expect_error(.links(c("Aus bus", "Cus dus"), col = col, worms = worms), class = "taxaid_name_links_cross_family")
+  col$family <- "Fucaceae"
+  expect_true(.same(.links(c("Aus bus", "Cus dus"), col = col, worms = worms), "Aus bus", "Cus dus"))
+  e <- .links(character(0))
+  expect_identical(nrow(e$groups), 0L)
+  expect_identical(nrow(e$edges), 0L)
+  expect_identical(nrow(e$conflicts), 0L)
+  expect_true(is.character(e$report$links_line))
+})
+
+test_that("PLANTED 6-name chain STOPS at max_group = 5; a 5-name chain passes", {
+  nm <- paste("Aus", letters[1:6])
+  chain <- function(n) do.call(rbind, lapply(seq_len(n - 1L), function(i) .ans(nm[i], "col", "col", "synonym", nm[i + 1L], n_syn = 1L)))
+  expect_error(.links(nm, col = chain(6L)), class = "taxaid_name_links_group_too_large")
+  ok <- .links(nm[1:5], col = chain(5L))
+  expect_identical(max(ok$groups$n_members), 5L)
+})
+
+test_that("CONFLICT guard (Ulva lobata / U. lactuca): an edge joining two reference taxa is not followed; decisions resolve it", {
+  col <- .rows(.ans("Ulva lobata", "col", "col", sector = "2144", n_syn = 1L), .ans("Ulva lactuca", "col", "col", n_syn = 1L))
+  worms <- .ans("Ulva lobata", "worms", "specialist", "synonym", "Ulva lactuca")
+  ref <- .rows(.ans("Ulva lobata", "ncbi", "reference", id = "236204"), .ans("Ulva lactuca", "ncbi", "reference", id = "63410"))
+  x <- .links(c("Ulva lobata", "Ulva lactuca"), col = col, ref = ref, worms = worms)
+  expect_false(.same(x, "Ulva lobata", "Ulva lactuca"))
+  expect_identical(nrow(x$conflicts), 1L)
+  expect_true(is.na(x$conflicts$decided))
+  expect_identical(x$conflicts$reference_id_a, "236204")
+  expect_match(x$edges$reason[x$edges$source == "worms"], "conflict")
+  sep <- data.frame(name_a = "Ulva lobata", name_b = "Ulva lactuca", action = "separate", split = NA, reason = "Kevin 12-29: keep apart")
+  y <- .links(c("Ulva lobata", "Ulva lactuca"), col = col, ref = ref, worms = worms, decisions = sep)
+  expect_false(.same(y, "Ulva lobata", "Ulva lactuca"))
+  expect_identical(y$conflicts$decided, "separate")
+  lump <- sep; lump$action <- "lump"; lump$split <- "even"
+  z <- .links(c("Ulva lobata", "Ulva lactuca"), col = col, ref = ref, worms = worms, decisions = lump)
+  expect_true(.same(z, "Ulva lobata", "Ulva lactuca"))
+  expect_identical(z$groups$k[z$groups$n_members == 2L], 2L)
+  # empty case: no conflict gives a 0-row table with its columns; a 0-row decisions table is accepted
+  w <- .links(c("Ulva lobata"), col = col[1, ], decisions = sep[0, ])
+  expect_identical(nrow(w$conflicts), 0L)
+  expect_true(all(c("name_a", "name_b", "source", "reference_id_a", "reference_id_b", "decided") %in% names(w$conflicts)))
+})
+
+test_that("PLANTED: a chain through an unreferenced name joining two reference taxa STOPS (conflict chain)", {
+  col <- .rows(.ans("Aus bus", "col", "col", "synonym", "Aus mid", n_syn = 1L), .ans("Aus mid", "col", "col", n_syn = 1L),
+               .ans("Aus cus", "col", "col", sector = "2144", n_syn = 1L))
+  worms <- .ans("Aus cus", "worms", "specialist", "synonym", "Aus mid")
+  ref <- .rows(.ans("Aus bus", "ncbi", "reference", id = "1"), .ans("Aus cus", "ncbi", "reference", id = "2"))
+  expect_error(.links(c("Aus bus", "Aus cus"), col = col, ref = ref, worms = worms), class = "taxaid_name_links_conflict_chain")
+})
+
+test_that("PLANTED: a 'separate' decision whose names stay connected through other edges STOPS", {
+  col <- .rows(.ans("Aus bus", "col", "col", "synonym", "Aus mid", n_syn = 1L), .ans("Aus mid", "col", "col", n_syn = 1L),
+               .ans("Aus cus", "col", "col", "synonym", "Aus mid", n_syn = 1L))
+  sep <- data.frame(name_a = "Aus bus", name_b = "Aus cus", action = "separate", split = NA, reason = "test")
+  expect_error(.links(c("Aus bus", "Aus cus"), col = col, decisions = sep), class = "taxaid_name_links_separate_violated")
+})
+
+test_that("STATUS rule: misapplied, pro parte (ambiguous synonym) and the 3 planted WoRMS homonym hits are not followed, and reported", {
+  col <- do.call(rbind, lapply(c("Laminaria", "Chondria", "Ficus", "Aus bus", "Aus cus", "Aus dus"), function(n)
+    .ans(n, "col", "col", sector = "2144", n_syn = 1L)))
+  worms <- .rows(.ans("Laminaria", "worms", "specialist", "homonym", "Laminaria x"),
+                 .ans("Chondria", "worms", "specialist", "homonym", "Chondria x"),
+                 .ans("Ficus", "worms", "specialist", "homonym", "Ficus x"),
+                 .ans("Aus bus", "worms", "specialist", "misapplied", "Aus zus"),
+                 .ans("Aus cus", "worms", "specialist", "ambiguous synonym", "Aus zus"),
+                 .ans("Aus dus", "worms", "specialist", "synonym", "Aus zus"))
+  x <- .links(c("Laminaria", "Chondria", "Ficus", "Aus bus", "Aus cus", "Aus dus"), col = col, worms = worms)
+  nf <- x$edges[!x$edges$followed, ]
+  expect_setequal(nf$from, c("Laminaria", "Chondria", "Ficus", "Aus bus", "Aus cus"))
+  expect_true(all(grepl("status", nf$reason)))
+  expect_identical(sum(x$report$statuses_not_followed$n[x$report$statuses_not_followed$status == "homonym"]), 3L)
+  expect_true(.same(x, "Aus dus", "Aus zus"))
+  expect_false(.same(x, "Aus bus", "Aus zus"))
+})
+
+test_that("SPECIALIST trigger: asked when COL's source is general, the name has no author, no synonyms, or no COL match", {
+  e <- new.env(); assign("asked", character(0), envir = e)
+  col <- .rows(.ans("Aa one", "col", "col", sector = "1130", n_syn = 2L),               # none holds: not asked
+               .ans("Aa two", "col", "col", sector = "1130", n_syn = 0L),               # no synonyms
+               .ans("Aa three", "col", "col", sector = "1130", n_syn = 2L, author = NA), # no author
+               .ans("Aa four", "col", "col", found = FALSE, match_type = "none", status = "none", accepted = NA),
+               .ans("Aa five", "col", "col", sector = "2144", n_syn = 2L),             # general catalogue (ITIS)
+               .ans("Aa six", "col", "col", match_type = "higherrank", rank = "genus", accepted = "Aa", n_syn = 2L))
+  x <- .links(paste("Aa", c("one", "two", "three", "four", "five", "six")), col = col,
+              worms = .lk(.ans("Aa two", "worms", "specialist")[0, ], log = e))
+  expect_setequal(get("asked", envir = e), paste("Aa", c("two", "three", "four", "five", "six")))
+  tr <- x$report$triggers
+  expect_identical(tr$trigger[match("Aa five", tr$name)], "col_general_source")
+  expect_identical(tr$trigger[match("Aa two", tr$name)], "col_no_synonyms")
+  expect_true(is.na(tr$trigger[match("Aa one", tr$name)]))
+})
+
+test_that("specialist lists are chosen by higher taxon: Fungi -> Species Fungorum, Aves -> Clements, any -> WoRMS", {
+  s <- taxaid_specialist_sources()
+  expect_identical(s$source, c("clb:1028", "clb:2013", "worms"))
+  e1 <- new.env(); assign("asked", character(0), envir = e1)
+  e2 <- new.env(); assign("asked", character(0), envir = e2)
+  col <- .rows(.ans("Bird one", "col", "col", sector = "2144", n_syn = 1L, lineage = "kingdom:Animalia|class:Aves|family:Laridae"),
+               .ans("Alga one", "col", "col", sector = "2144", n_syn = 1L, lineage = "kingdom:Plantae|family:Ulvaceae"))
+  lk <- list(col = .lk(col), worms = .lk(col[0, ], log = e1), `clb:2013` = .lk(col[0, ], log = e2))
+  suppressMessages(taxaid_name_links(c("Bird one", "Alga one"), lookups = lk, offline = TRUE))
+  expect_setequal(get("asked", envir = e1), c("Bird one", "Alga one"))
+  expect_identical(get("asked", envir = e2), "Bird one")
+  expect_error(taxaid_name_links("Aus bus", specialist_sources = data.frame(rank = "any", taxon = "*", source = "nope"), offline = TRUE),
+               class = "taxaid_name_links_bad_specialists")
+})
+
+# ---- offline, caches, reporting ---------------------------------------------------------------------------------
+
+test_that("offline: COL edges only, and the run says so (links: COL only) and names the missing sources", {
+  col <- .rows(.ans("Apollonia melanostoma", "col", "col", "synonym", "Neogobius melanostomus", n_syn = 1L, sector = "2144"),
+               .ans("Neogobius melanostomus", "col", "col", n_syn = 1L))
+  expect_message(x <- taxaid_name_links(c("Apollonia melanostoma", "Neogobius melanostomus"), lookups = list(col = .lk(col)), offline = TRUE),
+                 "links: COL only")
+  expect_match(x$report$links_line, "^links: COL only")
+  expect_match(x$report$links_line, "missing: .*NCBI")
+  expect_true(.same(x, "Apollonia melanostoma", "Neogobius melanostomus"))
+  s <- x$report$sources
+  expect_identical(s$state[s$source == "ncbi"], "down")
+  # nothing at all: the line says none
+  y <- suppressMessages(taxaid_name_links("Aus bus", offline = TRUE))
+  expect_match(y$report$links_line, "^links: none")
+})
+
+test_that("caches record the source version: a re-run is a cache hit, a version change is a miss, mixed answers are reported", {
+  td <- withr::local_tempdir()
+  e <- new.env(); assign("asked", character(0), envir = e)
+  col <- .rows(.ans("Aus bus", "col", "col", n_syn = 1L), .ans("Aus cus", "col", "col", n_syn = 1L), .ans("Aus dus", "col", "col", n_syn = 1L))
+  run <- function(nm, v) suppressMessages(taxaid_name_links(nm, lookups = list(col = .lk(col, version = v, log = e)),
+                                                           specialist_sources = taxaid_specialist_sources()[0, ],
+                                                           cache_dir = td, offline = TRUE))
+  a <- run(c("Aus bus", "Aus cus"), "v1")
+  expect_setequal(get("asked", envir = e), c("Aus bus", "Aus cus"))
+  assign("asked", character(0), envir = e)
+  b <- run(c("Aus bus", "Aus cus"), "v1")
+  expect_identical(get("asked", envir = e), character(0))
+  expect_identical(b$report$sources$state[b$report$sources$source == "col"], "cached")
+  c2 <- run(c("Aus bus", "Aus cus", "Aus dus"), "v1")
+  expect_identical(get("asked", envir = e), "Aus dus")
+  expect_identical(c2$report$sources$state[c2$report$sources$source == "col"], "cached+live")
+  assign("asked", character(0), envir = e)
+  d <- run(c("Aus bus", "Aus cus"), "v2")
+  expect_setequal(get("asked", envir = e), c("Aus bus", "Aus cus"))
+  expect_identical(d$report$sources$version[d$report$sources$source == "col"], "v2")
+  expect_true(length(list.files(td, "_name_link\\.rds$")) > 0L)
+})
+
+test_that("PLANTED: a lookup that returns the wrong shape is refused; a failed name is reported, not silently 'not found'", {
+  bad <- function(names) data.frame(query = names)
+  expect_error(taxaid_name_links("Aus bus", lookups = list(col = bad), offline = TRUE), class = "taxaid_name_links_bad_lookup")
+  half <- function(names) structure(.ans("Aus bus", "col", "col", n_syn = 1L), failed = "Aus cus")
+  attr(half, "version") <- "v1"
+  x <- suppressMessages(taxaid_name_links(c("Aus bus", "Aus cus"), lookups = list(col = half), offline = TRUE,
+                                          specialist_sources = taxaid_specialist_sources()[0, ]))
+  expect_identical(x$report$sources$n_failed[x$report$sources$source == "col"], 1L)
+  expect_match(x$report$links_line, "COL \\(1 name")
+})
+
+test_that("two COL-accepted names with authors in one group are allowed and listed", {
+  x <- .nucella()
+  ma <- x$report$multi_accepted
+  expect_identical(nrow(ma), 1L)
+  expect_match(ma$col_accepted, "Nucella emarginata")
+  expect_match(ma$col_accepted, "Nucella ostrina")
+})
+
+# ---- split detector (option 3, report only) ---------------------------------------------------------------------
+
+test_that("split detector: a referenced name with no occurrences beside an occurrence-only name in its family is listed", {
+  d <- data.frame(name = c("Aus bus", "Aus cus", "Bus dus", "Bus eus"), family = c("Fa", "Fa", "Fb", "Fb"),
+                  has_references = c(TRUE, FALSE, TRUE, TRUE), has_occurrences = c(FALSE, TRUE, TRUE, FALSE))
+  s <- suppressMessages(taxaid_split_detector(d))
+  expect_identical(s$name_with_references, "Aus bus")
+  expect_identical(s$names_with_occurrences_only, "Aus cus")
+  expect_identical(nrow(suppressMessages(taxaid_split_detector(d[0, ]))), 0L)
+  expect_error(taxaid_split_detector(d[, 1:2]), "has_references")
+})
+
+test_that("taxatools_clear_cache knows the name-links cache files", {
+  td <- withr::local_tempdir()
+  saveRDS(list(key = 1, value = 1), file.path(td, "abc_name_link.rds"))
+  inv <- suppressMessages(taxatools_clear_cache(td, dry_run = TRUE))
+  expect_identical(nrow(inv), 1L)
+})
