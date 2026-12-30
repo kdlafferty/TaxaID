@@ -83,7 +83,13 @@ invisibly if no records survive all filters. Column order:
 \code{scientificName}, \code{genus}, \code{family},
 \code{specificEpithet}, \code{vernacularName}, \code{individualCount},
 \code{recordedBy}, \code{locality}, \code{habitat};
-followed by any unmapped source columns.
+followed by any unmapped source columns. The result carries attribute
+\code{"skipped_too_large"}: a data frame (\code{dataset_id}, \code{entity},
+\code{url}, \code{bytes}, \code{cap}) with one row per table refused as
+larger than the download cap (option \code{TaxaFetch.d1_max_bytes}, default
+1 GiB), 0 rows when none. Each such table also raises a warning of class
+\code{taxaid_dataone_table_too_large} and a message, and the run ends with a
+summary line naming them.
 }
 \description{
 Given a vector of EDI PASTA dataset identifiers (from
