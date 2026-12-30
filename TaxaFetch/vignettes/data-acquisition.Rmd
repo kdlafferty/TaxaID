@@ -82,6 +82,64 @@ combined <- stack_occurrences(gbif_occurrences, local_survey_data)
 combined <- dedupe_occurrences(combined)
 ```
 
+### Adding verified records to the prior
+
+The occurrence table is the route by which new evidence raises a species'
+prior. Only records that are both **verified** (someone competent confirmed
+the identification, for example an expert who judged a photo or recording
+directly) and **independent** (the confirmation does not rest on the
+classifier whose calls the prior will support) belong in it:
+
+- a GBIF record, a specimen, or a netted fish: yes;
+- a photo or recording identified directly by an expert: yes, as one more
+  record (at distance zero if it was taken at the site);
+- a photo or recording identified only by a classifier: no;
+- an eDNA match, from the study's own samples or any other: no. A sample must
+  not raise its own prior.
+
+A plausibility review by a language model is not verification.
+`stack_occurrences()` does not filter, so run the new records through
+`filter_gbif_quality()` first. Its defaults remove `MACHINE_OBSERVATION`
+records, the other bases it does not keep (an eDNA record in GBIF is usually
+`MATERIAL_SAMPLE`), and records whose `samplingProtocol`, `occurrenceRemarks`
+or `preparations` name eDNA or metabarcoding. Then stack, dedupe, and
+re-estimate the priors:
+
+```{r verified-records, eval = FALSE, purl = FALSE}
+verified <- data.frame(
+  scientificName = "Girella nigricans",
+  taxon_name = "Girella nigricans",
+  decimalLatitude = 34.1132, decimalLongitude = -119.0820,
+  eventDate = "2026-06-01",
+  basisOfRecord = "HUMAN_OBSERVATION",
+  identifiedBy = "name of the expert who judged the photo",
+  identificationVerificationStatus = "verified from photo by expert",
+  main_habitat = "Marine"
+)
+verified <- filter_gbif_quality(verified)
+occ <- dedupe_occurrences(stack_occurrences(occurrences, verified))
+priors <- TaxaExpect::estimate_kernel_priors(
+  occ,
+  site_lat = 34.1132, site_lon = -119.0820, site_habitat = "Marine",
+  lambda_km = 50
+)
+```
+
+`dedupe_occurrences()` keeps one row per taxon, date and place (coordinates
+rounded to about 100 m), so repeat reports of one occasion, by several
+observers or platforms, count once. Its date key is the `eventDate` text as
+written; cut date-times to the day first if same-day reports should collapse.
+Give each new row the habitat label of the site's stratum (here
+`main_habitat`); a row without one is left out or counted as a fraction of a
+record (see `TaxaExpect::estimate_kernel_priors()`).
+
+Two cautions. People tend to check surprising calls, so verified records
+added this way show that a species is present, not its share of detections.
+And many GBIF `HUMAN_OBSERVATION` records (for example iNaturalist research
+grade) were identified with computer-vision suggestions; `basisOfRecord`
+cannot separate them from identifications made without such help. TaxaID
+1.0 excludes only `MACHINE_OBSERVATION` by default.
+
 ### DataONE
 
 ```{r dataone, eval = FALSE, purl = FALSE}

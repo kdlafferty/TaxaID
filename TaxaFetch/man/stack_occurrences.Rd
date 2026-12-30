@@ -62,6 +62,34 @@ date columns align correctly across sources.
 \strong{point_id:} If a \code{point_id} column already exists in any input
 frame it will be overwritten in the combined output so that all rows use a
 consistent format.
+
+\strong{Adding verified records to the prior:} the occurrence table is the
+route by which new evidence raises a species' prior. Stack the new records
+onto the filtered pool here, collapse repeat reports with
+\code{\link{dedupe_occurrences}}, and re-estimate the priors
+(\code{TaxaExpect::estimate_kernel_priors()}). A record at the site enters
+as one more record at distance zero. Only records that are both verified
+(someone competent confirmed the identification, for example an expert who
+judged the photo, recording or specimen directly) and independent (the
+confirmation does not rest on the classifier whose calls the prior will
+support) belong here. A plausibility review by a language model is not
+verification. A photo or recording identified only by a classifier is not
+independent, and neither is an eDNA match, from the study's own samples or
+any other: a sample must not raise its own prior. This function does not
+filter. Run new records through \code{\link{filter_gbif_quality}} first:
+its defaults remove \code{MACHINE_OBSERVATION} and the other bases it does
+not keep (an eDNA record in GBIF is usually \code{MATERIAL_SAMPLE}), and
+records whose \code{samplingProtocol}, \code{occurrenceRemarks} or
+\code{preparations} name eDNA or metabarcoding. Give each new row a
+\code{basisOfRecord} of \code{HUMAN_OBSERVATION} (or a specimen basis) and
+record who verified it (Darwin Core \code{identifiedBy},
+\code{identificationVerificationStatus}); TaxaID does not read those two
+columns, so they are for the reader. People tend to check surprising calls,
+so verified records added this way show that a species is present, not its
+share of detections. Many GBIF \code{HUMAN_OBSERVATION} records (for
+example iNaturalist research grade) were identified with computer-vision
+suggestions, and \code{basisOfRecord} cannot separate them from
+identifications made without such help.
 }
 \examples{
 \dontrun{

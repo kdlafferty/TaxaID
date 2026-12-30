@@ -1,6 +1,13 @@
 # TaxaFetch 1.0.0
 
 * First public release.
+* Documented (no code change): how verified, independent records raise a prior. `stack_occurrences()` and the vignette
+  ("Adding verified records to the prior") say which records belong (expert-verified, not classifier-only, not eDNA, not
+  an LLM plausibility review), that new records go through `filter_gbif_quality()` first because stacking does not
+  filter, and the cautions (verified records show presence, not share; computer-vision-assisted `HUMAN_OBSERVATION`
+  records cannot be separated). `dedupe_occurrences()` states what one record is: taxon x date x place to
+  `coord_precision`, presence and absence apart; the date key is `eventDate` as written, so same-day date-times stay
+  separate.
 * GBIF `MACHINE_OBSERVATION` records are excluded from the occurrence pool by default (PI decision 12-29): a record
   identified only by a machine (an acoustic classifier, a camera-trap model) is not verified independent evidence and must
   not raise a species' prior. `filter_gbif_quality()`'s default `basis_keep` is now `HUMAN_OBSERVATION`,

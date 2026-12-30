@@ -125,6 +125,20 @@ unlikely to be genuinely independent occasions. Set
 instead (e.g. if you deliberately want observer-effort/reporting-volume as
 your own signal, rather than TaxaExpect's one-record-per-occasion framing).
 
+\strong{What one record is:} after this function, one row is one detection
+occasion: one taxon (\code{taxon_col}, case-insensitive) on one date at one
+place (coordinates rounded to \code{coord_precision} decimals, about 100 m
+at the default), with presence and absence kept apart. Observer, platform,
+\code{basisOfRecord} and \code{gbifID} are not in the key, so several people
+reporting one individual count once, while two dates, or two places more
+than about 100 m apart, count twice. The date key is \code{date_col} as
+written: a value carrying a time of day or a date range is matched as that
+whole string, so two same-day reports with different times stay separate
+unless \code{date_col} is first cut to the day (for example
+\code{substr(x, 1, 10)} on ISO 8601 dates). Verified records added through
+\code{\link{stack_occurrences}} are counted in this unit; see that
+function's Details for which records belong in a prior.
+
 \strong{Missing columns:} \code{occurrence_data} is a data table, and a
 missing key column is a data problem, not something to silently paper
 over. The two checks differ in what counts as "missing":

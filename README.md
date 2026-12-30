@@ -203,6 +203,14 @@ match, from the same sample or any other. To
 add such records, stack them onto the occurrence table
 (`TaxaFetch::stack_occurrences()`), run `TaxaFetch::dedupe_occurrences()`,
 and re-estimate the priors (`TaxaExpect::estimate_kernel_priors()`).
+Run new records through `TaxaFetch::filter_gbif_quality()` first, since
+`stack_occurrences()` does not filter. A plausibility review by a language
+model is not verification. Repeat reports of one occasion (one species, date
+and place, to about 100 m) count once. People tend to check surprising calls,
+so such records show that a species is present, not its share of detections.
+Many GBIF `HUMAN_OBSERVATION` records were identified with computer-vision
+help, and `basisOfRecord` cannot separate them. See the TaxaFetch vignette,
+"Adding verified records to the prior".
 Development versions had a second pass (`update_prior_from_consensus()`)
 that raised a species' prior from TaxaID's own calls in the same sample. It
 was removed before 1.0, because those calls are not independent evidence:
