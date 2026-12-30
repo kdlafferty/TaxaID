@@ -1683,6 +1683,7 @@ str_trunc_safe <- function(x, width) {
 #' url (as before). `trust` is an argument only so the registry read itself can use the fixed PASTA + CN set.
 #' @noRd
 .d1_get <- function(url, follow = TRUE, timeout = 60, range = NULL, trust = .is_trusted_d1_url) {
+  cap <- if (is.null(range)) .d1_max_bytes() else NA_real_
   cur <- url
   for (hop in 0:.D1_MAX_HOPS) {
     req <- httr2::request(cur) |> httr2::req_timeout(timeout) |> httr2::req_error(is_error = function(r) FALSE) |>
@@ -1695,7 +1696,15 @@ str_trunc_safe <- function(x, width) {
       resp <- tryCatch(httr2::req_perform_stream(req, col$cb, buffer_kb = 64L),
                        error = function(e) { message("    HTTP error: ", conditionMessage(e)); NULL })
     } else {
-      resp <- tryCatch(httr2::req_perform(req), error = function(e) { message("    HTTP error: ", conditionMessage(e)); NULL })
+      # 1.0 security hardening, fix 2: curl is told the byte cap, so a real transfer over it stops (and one whose
+      # Content-Length is over it never starts); its error is reported as the cap
+      req <- httr2::req_options(req, maxfilesize_large = cap)
+      resp <- tryCatch(httr2::req_perform(req), error = function(e) {
+        m <- conditionMessage(e)
+        if (grepl("Maximum file size exceeded|maxfilesize", m, ignore.case = TRUE)) .d1_cap_message(cur, cap, "curl stopped the transfer")
+        else message("    HTTP error: ", m)
+        NULL
+      })
     }
     if (is.null(resp)) return(NULL)
     status <- as.integer(httr2::resp_status(resp))
@@ -1721,8 +1730,33 @@ str_trunc_safe <- function(x, width) {
     }
     # decoded from RAW (S7 encoding fix): httr2::resp_body_string() returns NA, without an error, for a body that is not valid
     # UTF-8 under a charset-less text/csv (PISCO's swath/upc/fish tables), and NA then failed silently downstream
-    return(list(status = status, body = .d1_decode_body(httr2::resp_body_raw(resp))))
+    # 1.0 security hardening, fix 2: the cap is checked again on the Content-Length header and on the bytes received
+    cl <- suppressWarnings(as.numeric(httr2::resp_header(resp, "content-length") %||% NA_character_))
+    raw <- if (httr2::resp_has_body(resp)) httr2::resp_body_raw(resp) else raw(0)
+    if (isTRUE(cl > cap) || length(raw) > cap) {
+      .d1_cap_message(cur, cap, if (isTRUE(cl > cap)) sprintf("Content-Length %.0f bytes", cl) else sprintf("%.0f bytes received", length(raw)))
+      return(NULL)
+    }
+    return(list(status = status, body = .d1_decode_body(raw)))
   }
+}
+
+#' The byte cap on one non-Range DataONE response (a full table, EML, a resolve or registry answer): option
+#' `TaxaFetch.d1_max_bytes`, default 1 GiB (1.0 security hardening, fix 2). A table near 1 GiB would need several GB of
+#' memory to decode and parse, so the default bounds memory without refusing any table TaxaID is used on.
+#' @noRd
+.D1_MAX_BYTES_DEFAULT <- 1024^3
+.d1_max_bytes <- function() {
+  v <- getOption("TaxaFetch.d1_max_bytes", .D1_MAX_BYTES_DEFAULT)
+  if (is.null(v)) v <- .D1_MAX_BYTES_DEFAULT
+  if (!is.numeric(v) || length(v) != 1L || is.na(v) || v <= 0) {
+    stop("option TaxaFetch.d1_max_bytes must be one positive number of bytes (default 1 GiB = 1073741824).", call. = FALSE)
+  }
+  as.numeric(v)
+}
+.d1_cap_message <- function(url, cap, what) {
+  message(sprintf(paste0("    Refused: %s is larger than the download cap of %.0f bytes (%.1f MB; %s). Set ",
+                         "options(TaxaFetch.d1_max_bytes = <bytes>) to raise it."), str_trunc_safe(url, 80), cap, cap / 1024^2, what))
 }
 
 #' Redirect statuses .d1_get() follows by hand, and the most hops it follows
