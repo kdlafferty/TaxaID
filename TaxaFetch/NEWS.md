@@ -22,6 +22,15 @@
   tables carry Windows-1252 bytes in free-text fields, served as charset-less text/csv) previously came back as NA and was
   left out silently; such lines are now decoded as Windows-1252, with a message. A relational fetch reads only the tables it
   needs (the observation tables asked for, plus the location and code tables).
+* Security hardening of DataONE reads: a redirect is followed only to an https URL on a trusted host (PASTA, the
+  coordinating node, or a node in its registry), checked on every hop, at most 5 hops; any other redirect is refused with
+  a message and the host is never requested. The preview reader and the PASTA catalog, search and EML reads check the
+  final URL the same way. A full response is capped at 1 GiB (option `TaxaFetch.d1_max_bytes`; curl stops the transfer,
+  and the Content-Length and the bytes received are checked); a larger table is skipped with a message. A one-line table
+  body is parsed as data, never read as a local file path.
+* GBIF credentials are redacted from error text that TaxaFetch shows or stores: the values of `GBIF_PWD`, `GBIF_USER` and
+  `GBIF_EMAIL` (and the credentials passed as arguments) become `***REDACTED***` in messages, warnings and errors from
+  the download, poll and fetch steps and the other GBIF requests. An empty value redacts nothing.
 * Under the Catalogue of Life (or any non-Backbone session taxonomy), the per-key occurrence fetch
   (`fetch_gbif_occurrences()`, and `get_gbif_occurrences()` for key sets below `key_threshold`) reads GBIF's
   occurrence-search JSON itself and takes keys AND names from the session checklist's classification. GBIF's search
