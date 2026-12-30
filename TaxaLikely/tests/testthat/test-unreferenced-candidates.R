@@ -45,13 +45,23 @@ test_that("adds unreferenced_species and unreferenced_genus rows", {
   expect_true("unreferenced_genus" %in% out$hypothesis_type)
 })
 
-test_that("one H2 and one H3 per observation when no H4", {
+test_that("rings = anchor: one H2 and one H3 per observation when no H4", {
   out <- unreferenced_candidates(.make_uc_match(),
-    rank_system = c("family", "genus", "species")
+    rank_system = c("family", "genus", "species"), rings = "anchor"
   )
   n_obs <- length(unique(.make_uc_match()$observation_id))
   expect_equal(sum(out$hypothesis_type == "unreferenced_species"), n_obs)
   expect_equal(sum(out$hypothesis_type == "unreferenced_genus"), n_obs)
+})
+
+test_that("per-clade rings (the default with a label set): one H2 per genus and one H3 per family per observation", {
+  out <- suppressMessages(unreferenced_candidates(.make_uc_match(),
+    rank_system = c("family", "genus", "species"),
+    reference_species = .make_uc_match()$species
+  ))
+  # ESV_001: three Leuciscidae genera; ESV_002: one Cottidae genus
+  expect_equal(sum(out$hypothesis_type == "unreferenced_species"), 4L)
+  expect_equal(sum(out$hypothesis_type == "unreferenced_genus"), 2L)
 })
 
 test_that("added rows have score_original = NA", {
@@ -78,9 +88,9 @@ test_that("no catch-all unreferenced_family row is added", {
 
 # ---- anchor selection -------------------------------------------------------
 
-test_that("H2 anchor uses best-scoring candidate's genus", {
+test_that("H2 anchor uses best-scoring candidate's genus (rings = anchor)", {
   out <- unreferenced_candidates(.make_uc_match(),
-    rank_system = c("family", "genus", "species")
+    rank_system = c("family", "genus", "species"), rings = "anchor"
   )
   h2_obs1 <- out[out$hypothesis_type == "unreferenced_species" &
     out$observation_id == "ESV_001", ]

@@ -65,11 +65,19 @@ message(
 # ==============================================================================
 # rank_system supplied explicitly (family, genus, species) rather than relying
 # on auto-detection -- TaxaMatch's script already populated exactly these
-# three columns in Step 2 for this purpose. This tutorial does not continue to
-# TaxaAssign/join_priors(), so there is no occurrence-based prior to cover
-# unrepresented families; adding
-# an unreferenced_family catch-all here would have nothing downstream to
-# absorb its posterior mass meaningfully.
+# three columns in Step 2 for this purpose.
+#
+# Rings and the label set: with the classifier's label set (reference_species)
+# the default rings = "auto" builds one genus ring per matched genus and one
+# family ring per matched family ("per_clade"), none above family. The
+# iNaturalist vision model's label set is NOT available locally (it is not
+# published as a list), so this section passes no reference_species and "auto"
+# falls back to rings = "all_ranks", printing why: rings at every rank of
+# rank_system, with the labels returned as candidates taken as a lower bound on
+# the label set. On this three-rank system that is the same genus and family
+# rings; with an order (or coarser) column it would add order rings, whose
+# calls the prior decides (posterior_consensus() counts them). If you hold a
+# label list for your classifier, pass it as reference_species.
 # ==============================================================================
 
 message("\n--- Step 1b: unreferenced_candidates() ---")
@@ -77,6 +85,7 @@ message("\n--- Step 1b: unreferenced_candidates() ---")
 taxalikely_image_hyp <- TaxaLikely::unreferenced_candidates(
   taxamatch_image_match_obj,
   rank_system = c("family", "genus", "species")
+  # reference_species = <your classifier's label list>, when you have one
 )
 
 message("  hypothesis_type distribution:")
@@ -244,16 +253,30 @@ message(sprintf(
 # ==============================================================================
 # 2b. unreferenced_candidates()
 # ==============================================================================
-# Identical call shape to Section 1 (IMAGE) -- rank_system explicit, same
-# three columns TaxaMatch's script populated. This is the exact "acoustic and
-# image use the same pathway" property.
+# Same call shape as Section 1 (IMAGE) -- rank_system explicit, same three
+# columns TaxaMatch's script populated -- plus BirdNET's label set, which IS
+# published: the BirdNET_GLOBAL_6K_V2.4_Labels.txt file shipped with BirdNET,
+# one "Scientific name_Common name" per line. With it, rings = "auto" resolves
+# to "per_clade" (genus and family rings of every matched clade, none above
+# family). Set BIRDNET_LABELS_PATH to your copy; without the file the call
+# falls back to rings = "all_ranks" and prints why.
 # ==============================================================================
 
 message("\n--- Step 2b: unreferenced_candidates() ---")
 
+BIRDNET_LABELS_PATH <- "BirdNET_GLOBAL_6K_V2.4_Labels.txt"
+birdnet_label_set <- if (file.exists(BIRDNET_LABELS_PATH)) {
+  sub("_.*$", "", readLines(BIRDNET_LABELS_PATH, warn = FALSE))
+} else {
+  message("  BirdNET label file not found at ", BIRDNET_LABELS_PATH,
+          "; the label set is unknown here, so rings fall back to all_ranks.")
+  NULL
+}
+
 taxalikely_acoustic_hyp <- TaxaLikely::unreferenced_candidates(
   taxamatch_acoustic_match_obj,
-  rank_system = c("family", "genus", "species")
+  rank_system = c("family", "genus", "species"),
+  reference_species = birdnet_label_set
 )
 
 message("  hypothesis_type distribution:")

@@ -148,6 +148,18 @@ when the genus has none. The data frame is present, possibly empty, on
 every return.
 }
 
+\section{Unreachable species}{
+
+\code{attr(result, "unreferenced_unreachable")} lists the rows of
+\code{unreferenced_df} that no ring of any observation can stand for
+(\code{species}, \code{genus}, \code{family}, \code{n_observations_considered}): their
+genus, their family and (when \code{unreferenced_df} has the column) their
+clade at each coarser ring's rank match no ring of an observation they
+apply to. Such a species is not a hypothesis anywhere. A message prints
+the reach (how many have a ring). The data frame is present, possibly
+empty, on every return, including an empty \code{unreferenced_df}.
+}
+
 \examples{
 \dontrun{
 expanded <- expand_unreferenced_hypotheses(

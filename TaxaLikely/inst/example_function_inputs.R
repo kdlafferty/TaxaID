@@ -330,7 +330,11 @@ make_uc_match <- function() {
     stringsAsFactors = FALSE
   )
 }
-hyp_df <- unreferenced_candidates(make_uc_match(), rank_system = c("family", "genus", "species"))
+# The label set (reference_species) makes rings = "auto" per-clade; here the
+# fixture's own species stand in for it. Without it the call falls back to
+# rings = "all_ranks" and prints why.
+hyp_df <- unreferenced_candidates(make_uc_match(), rank_system = c("family", "genus", "species"),
+  reference_species = make_uc_match()$species)
 table(hyp_df$hypothesis_type)
 
 ## ---- assign_scores() ---- OFFLINE --------------------------------------------
@@ -347,7 +351,8 @@ range(liks_none$score_likelihood)
 # convention tests/testthat/test-assign-scores.R's own fixture uses.
 match_01 <- make_uc_match()
 match_01$score_original <- match_01$score_original / 100
-hyp_df_01 <- unreferenced_candidates(match_01, rank_system = c("family", "genus", "species"))
+hyp_df_01 <- unreferenced_candidates(match_01, rank_system = c("family", "genus", "species"),
+  reference_species = match_01$species)
 liks_prob <- assign_scores(hyp_df_01, score_type = "probability")
 liks_prob[
   liks_prob$observation_id == "ESV_001",
