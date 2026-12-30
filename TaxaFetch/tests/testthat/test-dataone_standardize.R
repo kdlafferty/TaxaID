@@ -767,3 +767,29 @@ test_that(".extract_eml_sites() extracts the site code across an embedded newlin
   expect_equal(nrow(sites), 1L)
   expect_equal(sites$site_code[[1L]], "ABUR")
 })
+
+# ---- 1.0 security hardening, fix 3 (Kevin 12-29 "1a"): a one-line body is DATA, never a local file path ------------------
+# Before: .download_data_table() gave the body to readr::read_delim() bare, and readr reads a string with no newline as a
+# PATH, so a trusted host answering with one line naming a local file made TaxaID read that file. Now the body goes in I().
+test_that("PLANTED sec-3: a one-line body naming a local file is parsed as a header, the file is never read", {
+  f <- tempfile("sec3_", fileext = ".csv"); writeLines(c("secret_col", "LEAKED_LOCAL_VALUE"), f); on.exit(unlink(f), add = TRUE)
+  expect_false(grepl("[,\t\n]", f))
+  local_mocked_bindings(.d1_data_urls = function(url) url, .is_trusted_d1_url = function(url) TRUE,
+                        .d1_get = function(url, ...) list(status = 200L, body = f), .package = "TaxaFetch")
+  d <- suppressMessages(TaxaFetch:::.download_data_table("https://data.piscoweb.org/one-line",
+                                                         col_types = readr::cols(.default = readr::col_character())))
+  expect_false(is.null(d))
+  expect_identical(names(d), f)
+  expect_identical(nrow(d), 0L)
+  expect_false("secret_col" %in% names(d))
+})
+
+test_that("sec-3: a one-line header-only body gives its columns and no rows; a normal body is unchanged", {
+  local_mocked_bindings(.d1_data_urls = function(url) url, .is_trusted_d1_url = function(url) TRUE,
+                        .d1_get = function(url, ...) list(status = 200L, body = if (grepl("hdr", url)) "a,b" else "a,b\n1,2\n"),
+                        .package = "TaxaFetch")
+  h <- suppressMessages(TaxaFetch:::.download_data_table("https://data.piscoweb.org/hdr"))
+  expect_identical(names(h), c("a", "b")); expect_identical(nrow(h), 0L)
+  d <- suppressMessages(TaxaFetch:::.download_data_table("https://data.piscoweb.org/full"))
+  expect_identical(nrow(d), 1L)
+})
