@@ -748,5 +748,47 @@
     "code": "for (t in answered) A[t, kids] <- unlist(got[match(t, got$taxon_name), kids]) * r[[t]]",
     "verdict": "reviewed",
     "reason": "habitat-tree level loop: names the LLM echoed (variants recovered to requested names; cache rows keyed by the asked name) matched to the names it was asked: within call"
+  },
+  {
+    "file": "TaxaLikely/R/mimic_candidates.R",
+    "code": "finer_than_genus <- if (\"genus\" %in% rank_cols) rank_cols[seq_along(rank_cols) > match(\"genus\", rank_cols)] else character(0)",
+    "verdict": "fp",
+    "reason": "mimic imputation: is \"genus\" among the match object's rank COLUMNS, and which rank columns lie finer/coarser than genus in TaxaTools::extended_ranks; no taxon name is matched or joined"
+  },
+  {
+    "file": "TaxaLikely/R/mimic_candidates.R",
+    "code": "coarser_than_genus <- if (\"genus\" %in% rank_cols) rank_cols[seq_along(rank_cols) < match(\"genus\", rank_cols)] else rank_cols",
+    "verdict": "fp",
+    "reason": "mimic imputation: is \"genus\" among the match object's rank COLUMNS, and which rank columns lie finer/coarser than genus in TaxaTools::extended_ranks; no taxon name is matched or joined"
+  },
+  {
+    "file": "TaxaLikely/R/mimic_candidates.R",
+    "code": "if (\"taxon_name_rank\" %in% names(nr)) nr$taxon_name_rank <- \"species\"",
+    "verdict": "fp",
+    "reason": "column check: does the imputed partner row have a taxon_name_rank / species COLUMN, then assigns it; no taxon name is matched or joined"
+  },
+  {
+    "file": "TaxaLikely/R/mimic_candidates.R",
+    "code": "if (\"species\" %in% names(nr)) nr$species <- edges$to[e]",
+    "verdict": "fp",
+    "reason": "column check: does the imputed partner row have a taxon_name_rank / species COLUMN, then assigns it; no taxon name is matched or joined"
+  },
+  {
+    "file": "TaxaLikely/R/mimic_candidates.R",
+    "code": "g_from <- if (\"genus\" %in% rank_cols) as.character(nr$genus) else NA_character_",
+    "verdict": "fp",
+    "reason": "column check: is genus a rank column of the match object (read A's genus / write B's binomial genus); no taxon name is matched or joined"
+  },
+  {
+    "file": "TaxaLikely/R/mimic_candidates.R",
+    "code": "if (\"genus\" %in% rank_cols) nr$genus <- g_to",
+    "verdict": "fp",
+    "reason": "column check: is genus a rank column of the match object (read A's genus / write B's binomial genus); no taxon name is matched or joined"
+  },
+  {
+    "file": "TaxaAssign/R/posterior_consensus.R",
+    "code": "above_family <- !is.na(ring_rank) & match(ring_rank, ladder) < match(\"family\", ladder)",
+    "verdict": "fp",
+    "reason": "rank-ladder position: match() of a RANK label (ring_rank, \"family\") in .rank_order(rank_system); no taxon name is matched or joined"
   }
 ]
