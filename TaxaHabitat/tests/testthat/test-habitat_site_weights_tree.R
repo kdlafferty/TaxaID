@@ -35,11 +35,13 @@ test_that("an internal node in site_mix (share 1) = the old site_parts sum over 
   expect_equal(attr(a, "median"), 0.46)                                   # scored in-stratum (under "sea"): A 0.9, C 0.02
 })
 
-test_that("p_site = sum(share x rating) over the mix; weights = max(p_site, f)", {
+test_that("p_site = sum(share x rating) over the mix; weights = min(max(p_site / max_share, f), 1)", {
+  # Updated for SPEC_floor_f_r4 s.1 (Kevin 12-26 "1y"): with a mix the weight is normalised by max_share (here 0.5), so
+  # A 0.35 -> 0.7 and B, C 0.5 -> 1; p_site in the table stays raw. Was max(p_site, f) = 0.35, 0.5, 0.5.
   w <- .sw(.occ7(), .lk7(), NULL, c("sea.reef", "land"), site_mix = .mix(c("sea.reef", "land"), c(0.5, 0.5)))
   tb <- attr(w, "table")
   expect_equal(tb$p_site[match(c("A", "B", "C"), tb$taxon_name)], c(0.35, 0.5, 0.5))
-  expect_equal(as.numeric(w)[1:3], c(0.35, 0.5, 0.5))
+  expect_equal(as.numeric(w)[1:3], c(0.7, 1, 1))
 })
 
 test_that("site_habitat by ANCESTRY: a record at a descendant node is in-stratum; a record at an ancestor is not", {
