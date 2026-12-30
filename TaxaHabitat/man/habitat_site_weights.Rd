@@ -15,7 +15,8 @@ habitat_site_weights(
   habitat_col = "main_habitat",
   local_radius_km = NULL,
   site_coords = NULL,
-  site_mix = NULL
+  site_mix = NULL,
+  declared_mix = NULL
 )
 }
 \arguments{
@@ -27,12 +28,14 @@ after \code{\link[=apply_habitat_overrides]{apply_habitat_overrides()}}), one ro
 and the \code{site_parts} columns.}
 
 \item{site_parts}{Character. The lookup columns that make up the site's
-habitat (for example an estuary site's lagoon and stream-mouth parts).}
+habitat (for example an estuary site's lagoon and stream-mouth parts), or
+\code{NULL} with a mix or for the local default mix.}
 
 \item{site_habitat}{Character. The site stratum label in \code{habitat_col},
 used only to choose the taxa the median is taken over.}
 
-\item{floor}{\code{NULL} (default: derived as above) or a number in \verb{[0, 1]}.}
+\item{floor}{\code{NULL} (default: derived as above) or a number in \verb{[0, 1]},
+the user's floor, which overrides the derived one.}
 
 \item{missing}{\code{"median"} (default) or \code{"one"}: the weight of a taxon with
 no score.}
@@ -52,55 +55,100 @@ with a message).}
 
 \item{site_mix}{\code{NULL} (default) or a data frame with columns \code{node_id}
 (habitat tree nodes, internal nodes allowed) and \code{share} (>= 0, summing to
-1). With a mix, pass \code{site_parts = NULL}: \code{p_site} is the share-weighted sum
-of the taxon's ABSOLUTE node ratings (a \code{\link[=build_habitat_lookup]{build_habitat_lookup()}} table built
-with \code{habitat_tree}), and \code{site_habitat} may be several nodes, a record being
-in the stratum when its \code{habitat_col} node lies at or under one of them
+1): the user's or a declared mix, used as given. With a mix, pass
+\code{site_parts = NULL}: \code{p_site} is the share-weighted sum of the taxon's
+ABSOLUTE node ratings (a \code{\link[=build_habitat_lookup]{build_habitat_lookup()}} table built with
+\code{habitat_tree}), and \code{site_habitat} may be several nodes, a record being in
+the stratum when its \code{habitat_col} node lies at or under one of them
 (\code{\link[=habitat_matches]{habitat_matches()}}). An internal node with share 1 gives exactly the old
-sum over its tips. The floor, median and local rules are unchanged.}
+sum over its tips.}
+
+\item{declared_mix}{\code{NULL} (default) or a mix in the same form as
+\code{site_mix}: used only with \code{site_parts = NULL} and \code{site_mix = NULL}, when
+the local default mix has fewer than 20 species.}
 }
 \value{
 A numeric vector, one weight per row of \code{occurrence_data}, with
-attributes \code{f} (the floor used), \code{median}, \code{taxa_no_score} (occurring
-taxa with no score) and \code{table} (per occurring taxon: \code{p_site}, \code{weight}
-and the \code{rule} that set it: \code{"score"}, \code{"floor"}, \code{"missing_median"} or
-\code{"missing_one"}). With the local rule, \code{table} gains \code{n_local} (each
-taxon's local records) and the vector gains attribute \code{local} (one
-logical per record).
+attributes \code{f} (the floor used; \code{NA} without weighting), \code{median},
+\code{taxa_no_score} (occurring taxa with no score), \code{table} (per occurring
+taxon: \code{p_site}, \code{weight} and the \code{rule} that set it: \code{"score"},
+\code{"floor"}, \code{"missing_median"}, \code{"missing_one"} or \code{"no_mix"}; with a mix
+also \code{h = p_site / max_share}), \code{mix} (the mix used, or \code{NULL}) and
+\code{floor}, a one-row data frame: \code{f}, \code{f_how} (\code{"site q05"}, \code{"cap 0.30"},
+\code{"fallback 0.30 (n < 50)"}, \code{"user"}, \code{"old rule (no mix)"} or
+\code{"none (weight 1)"}), \code{q05}, \code{mix_source} (\code{"site_parts"}, \code{"user"},
+\code{"local"}, \code{"declared"} or \code{"realm stratum at weight 1"}), \code{n_records},
+\code{n_excluded} and \code{n_species} (the local records q05 is taken over),
+\code{n_mix_species} (the species the local default mix counted),
+\code{max_share} and \verb{f_eff = f x max_share}. With the local rule, \code{table}
+gains \code{n_local} (each taxon's local records) and the vector gains
+attribute \code{local} (one logical per record).
 }
 \description{
 The weight a taxon's occurrence records carry in a site prior: its
-affinity for the site's own habitat parts. For each taxon, \code{p_site} is the
-sum of its \code{site_parts} scores in \code{habitat_lookup}, and the weight is
-\code{max(p_site, f)}. The floor \code{f} is \code{floor} when given, else
-\verb{min(0.05, smallest positive p_site in the lookup)}, so a taxon scored 0 at
-the site's parts keeps a small weight rather than none. A taxon with no
-score -- no lookup row, or a missing value in any of its site parts -- gets
-the median \code{p_site} over the scored taxa that have a record in
-\code{site_habitat} (\code{missing = "median"}), or 1 (\code{missing = "one"}, kept for
-sensitivity analysis).
+affinity for the site's own habitat. Three ways to give the site's habitat:
 }
 \details{
+\itemize{
+\item \strong{\code{site_parts}} (flat lookup): \code{p_site} is the sum of the taxon's
+\code{site_parts} scores in \code{habitat_lookup}, and the weight is
+\code{max(p_site, f)}. The floor \code{f} is \code{floor} when given, else
+\verb{min(0.05, smallest positive p_site in the lookup)}.
+\item \strong{\code{site_mix}} (tree lookup; a user or declared mix): \code{p_site} is the
+share-weighted sum of the taxon's absolute node ratings, and the weight is
+normalised by the mix's largest share: \code{min(max(p_site / max_share, f), 1)}.
+\code{p_site / max_share} means the same thing under every mix, so one \code{f}
+does too; a one-node mix has \code{max_share} 1 and keeps the old weight.
+\item \strong{Neither} (\code{site_parts = NULL}, \code{site_mix = NULL}): the smoothed local
+default mix. Each species with at least one local record (see below)
+counts once; its tip vector is normalised to 1, and a tip's share is
+\verb{(sum v + 1/K) / (n + 1)}, K the lookup's tips and n the local species
+with a usable vector. With n >= 20 that mix is used; else \code{declared_mix}
+when given; else no habitat weighting (every record at weight 1). The
+weight is then as for \code{site_mix}.
+}
+
+\strong{The floor with a mix.} \code{f} is \code{floor} when given ("user"). Otherwise it
+is the site's own: q05 is the 5th percentile (type 7), over the LOCAL
+records, of each record's species score \code{p_site / max_share} under the mix
+applied (records whose species has no usable score are excluded and
+counted). With at least 50 such records, \code{f = min(q05, 0.30)} ("site q05" or
+"cap 0.30"); with fewer, or without the local rule's arguments,
+\code{f = 0.30} ("fallback 0.30 (n < 50)"). A taxon fully rated to one habitat
+scores that habitat's share relative to the largest, so q05 is the weight
+below which only 5\% of the real local records fall: a habitat not recorded
+locally gets about the benefit of the doubt the rarest recorded habitats get,
+and one vagrant record does not set it. Limits: q05 is relative to the
+lookup's tip split; the cap 0.30 and the fallback come from two fish eDNA
+datasets; with the smoothed local mix the floor usually reaches the cap.
+
+A taxon with no score -- no lookup row, or a missing value in any of its
+site parts or mix nodes -- gets the median score (on the same scale as the
+weight) over the scored taxa that have a record in \code{site_habitat}
+(\code{missing = "median"}; floored and capped at 1 with a mix), or 1
+(\code{missing = "one"}, kept for sensitivity analysis).
+
 Pass the result as a column of \code{occurrence_data} to
 \code{TaxaExpect::estimate_kernel_priors()} and
 \code{TaxaExpect::calibrate_kernel_bandwidth()} through their \code{site_weight_col}.
 
-\strong{Inputs; behaviour without them.} Needs a habitat lookup with part
-columns and the names of the site's parts. Without them no weights are
-computed and the prior is unweighted. Any dataset that supplies a lookup
-is weighted: a taxon with partial affinity for the site's parts has its
-in-stratum records down-weighted. Cost: one pass over the records.
+\strong{Inputs; behaviour without them.} Needs a habitat lookup and the site's
+parts, or a mix, or (for the local default) a tree lookup with the local
+rule's arguments. Without a lookup no weights are computed and the prior is
+unweighted. The local default and the site floor need only habitat-tagged
+occurrence records with coordinates; no sequences. Cost: one pass over the
+records, plus one distance per record and site location with the local rule.
 
 \strong{Local records.} With \code{local_radius_km} and \code{site_coords}, a record
 within \code{local_radius_km} of ANY site location keeps weight 1 whatever its
 taxon's score: a species recorded at the site is local by definition, and
-short-distance bleed from adjacent habitat is kept. Pass every sample
-location of the run; with none, the study centroid as a one-row data frame.
-Distance is equirectangular, in km. A record counts as local only when its
+short-distance bleed from adjacent habitat is kept. The same records make
+the local default mix and the site floor. Pass every sample location of the
+run; with none, the study centroid as a one-row data frame. Distance is
+equirectangular, in km. A record counts as local only when its
 \code{coordinateUncertaintyInMeters} is at most \code{1000 * local_radius_km} or
 missing; a record with no coordinates is not local. Without these
-arguments the weights do not depend on coordinates. Cost: one distance per
-record and site location.
+arguments the weights do not depend on coordinates.
 }
 \examples{
 lk <- data.frame(taxon_name = c("a", "b"), Estuary = c(0.6, 0), Reef = c(0.4, 1))

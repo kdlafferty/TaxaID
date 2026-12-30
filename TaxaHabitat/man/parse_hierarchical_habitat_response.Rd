@@ -9,7 +9,8 @@ parse_hierarchical_habitat_response(
   taxon_list,
   habitat_scheme = NULL,
   extra_covariates = NULL,
-  parent_rating = NULL
+  parent_rating = NULL,
+  match_variants = FALSE
 )
 }
 \arguments{
@@ -39,6 +40,13 @@ and an error otherwise. The conditional weights (checked for summing to 1 as
 given) are multiplied by the taxon's rating, so the children's absolute weights
 sum to the parent's. Every taxon in \code{taxon_list} needs a value. Default
 \code{NULL}.}
+
+\item{match_variants}{Logical. \code{TRUE} recovers a returned name that is a
+variant of exactly one requested taxon (case, spacing, an author or year in
+parentheses or after the name), when no returned row already holds that
+taxon. Ambiguous variants are not recovered, and returned names that match no
+requested taxon are named in the missing-taxa warning. Default \code{FALSE}
+(exact match, as before); the habitat-tree lookup passes \code{TRUE}.}
 }
 \value{
 A data.frame with one row per species and the following columns:
