@@ -464,7 +464,7 @@ that in its own products.
 In writing the code: the TaxaID source code was written with the
 assistance of generative AI tools: Anthropic Claude large language
 models, used through Claude Code (Anthropic PBC, San Francisco,
-California; versions 2.1.276 to 2.1.330 in the session records, which
+California; versions 2.1.276 to 2.1.346 in the session records, which
 are kept from 20 September 2026), from 20 May 2026 to 30 December 2026.
 The models, with the dates each was used, were:
 
@@ -474,7 +474,7 @@ The models, with the dates each was used, were:
 - Claude Fable 5, 26 August-2 September 2026;
 - Claude Opus 5 (`claude-opus-5`), 2 September-16 November 2026;
 - Claude Fable 5.1 (`claude-fable-5-1`), 3 September-14 December 2026;
-- Claude Opus 5.5 (`claude-opus-5-5`), 24 September-16 December and 30 December 2026;
+- Claude Opus 5.5 (`claude-opus-5-5`), 24 September-30 December 2026;
 - Claude Sonnet 5.5 (`claude-sonnet-5-5`), 2 October-14 December 2026,
   for review sub-sessions and to draft one workflow script
   (`TaxaMatch/inst/workflows/capture_contigs_workflow.R`, reviewed with
