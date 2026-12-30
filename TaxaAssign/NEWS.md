@@ -23,8 +23,16 @@
   `join_priors()` output, before `compute_posterior()`.
 * `join_priors(taxonomy_cache_dir = )` passes a name cache to the taxonomy
   fallback's lookups, so a rerun with a filled cache makes no name requests.
-* Provides empirical Bayes prior refinement and a score-based consensus for
-  comparison, and generates a report of the assignment run.
+* Provides a score-based consensus for comparison, and generates a report of
+  the assignment run.
+* `update_prior_from_consensus()`, the second pass of development versions,
+  is removed. It raised a species' prior from TaxaAssign's own calls,
+  including calls on other sequences of the same marker, and those calls are
+  not independent evidence. Only verified, independent records should raise a
+  prior. To use such records, add them to the occurrence table with
+  `TaxaFetch::stack_occurrences()`, run `TaxaFetch::dedupe_occurrences()`, and
+  re-estimate the priors. Linking markers within one water sample is planned
+  as a separate, optional step.
 * With a frozen taxon registry, `join_priors()`, `add_unreferenced_prior_mass()`
   and `posterior_consensus()` (`registry =`, off by default) match taxa by
   registry identifier instead of by name: a call under a synonym finds the
