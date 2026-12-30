@@ -335,6 +335,7 @@ screen_eml_columns <- function(ids,
       stop(sprintf("revision fetch failed for '%s': %s", id, conditionMessage(e)))
     }
   )
+  .d1_final_url_ok(url, resp, what = ".resolve_pasta_id", stop_on_refusal = TRUE)   # 1.0 security hardening, fix 1
 
   body <- trimws(httr2::resp_body_string(resp))
   revs <- strsplit(body, "\n")[[1L]]

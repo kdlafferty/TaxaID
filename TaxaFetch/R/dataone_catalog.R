@@ -261,6 +261,7 @@ harvest_dataone_catalog <- function(cache_file = "pasta_catalog.rds",
   }
 
   resp <- req |> httr2::req_perform()
+  .d1_final_url_ok(req$url, resp, what = "harvest_dataone_catalog", stop_on_refusal = TRUE)   # 1.0 security hardening, fix 1
   xml_doc <- xml2::read_xml(httr2::resp_body_string(resp))
 
   # <resultset numFound='N' ...>

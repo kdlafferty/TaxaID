@@ -217,6 +217,7 @@ search_dataone <- function(bbox,
     }
   )
 
+  .d1_final_url_ok(req$url, resp, what = "search_dataone", stop_on_refusal = TRUE)   # 1.0 security hardening, fix 1
   raw_xml <- httr2::resp_body_string(resp)
 
   # -- Parse response --------------------------------------------------------
@@ -365,6 +366,7 @@ fetch_dataone_eml <- function(dataset_id) {
       stop("fetch_dataone_eml: request failed -- ", conditionMessage(e))
     }
   )
+  .d1_final_url_ok(url, resp, what = "fetch_dataone_eml", stop_on_refusal = TRUE)   # 1.0 security hardening, fix 1
   httr2::resp_body_string(resp)
 }
 

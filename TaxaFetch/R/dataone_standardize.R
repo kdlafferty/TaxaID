@@ -1673,31 +1673,75 @@ str_trunc_safe <- function(x, width) {
 .D1_CN <- "https://cn.dataone.org/cn/v2"
 .d1_state <- new.env(parent = emptyenv())
 
-#' The ONE DataONE/PASTA request (mocked in tests): list(status, body) or NULL on a transport failure. `follow = FALSE`
-#' reads a CN resolve answer (303 + objectLocationList) instead of following it.
+#' The ONE DataONE/PASTA request (mocked in tests): list(status, body) or NULL on a transport failure or a refused redirect.
+#' `follow = FALSE` reads a CN resolve answer (303 + objectLocationList) instead of following it.
+#'
+#' Redirects (1.0 security hardening, fix 1): curl never follows a redirect itself (`followlocation = 0`). With
+#' `follow = TRUE` each Location is resolved against the current URL and followed by hand only if `trust()` accepts it
+#' (default `.is_trusted_d1_url`: https on PASTA, the CN or a node in the CN registry), at most `.D1_MAX_HOPS` hops; any
+#' other redirect is refused with a message and nothing is requested from that host. The caller still checks the FIRST
+#' url (as before). `trust` is an argument only so the registry read itself can use the fixed PASTA + CN set.
 #' @noRd
-.d1_get <- function(url, follow = TRUE, timeout = 60, range = NULL) {
-  req <- httr2::request(url) |> httr2::req_timeout(timeout) |> httr2::req_error(is_error = function(r) FALSE) |>
-    httr2::req_user_agent("TaxaID (https://github.com/DOI-USGS/TaxaID)")
-  if (!follow) req <- httr2::req_options(req, followlocation = 0L)
-  if (!is.null(range)) {
-    # S7 head read: ask for the first `range` bytes; a server that ignores Range (200) is read only up to the same cap.
-    # Returns list(status, body, truncated, total): total from Content-Range (NA if absent).
-    req <- httr2::req_headers(req, Range = sprintf("bytes=0-%.0f", range - 1))
-    col <- .d1_head_collector(range)
-    resp <- tryCatch(httr2::req_perform_stream(req, col$cb, buffer_kb = 64L),
-                     error = function(e) { message("    HTTP error: ", conditionMessage(e)); NULL })
+.d1_get <- function(url, follow = TRUE, timeout = 60, range = NULL, trust = .is_trusted_d1_url) {
+  cur <- url
+  for (hop in 0:.D1_MAX_HOPS) {
+    req <- httr2::request(cur) |> httr2::req_timeout(timeout) |> httr2::req_error(is_error = function(r) FALSE) |>
+      httr2::req_user_agent("TaxaID (https://github.com/DOI-USGS/TaxaID)") |> httr2::req_options(followlocation = 0L)
+    if (!is.null(range)) {
+      # S7 head read: ask for the first `range` bytes; a server that ignores Range (200) is read only up to the same cap.
+      # Returns list(status, body, truncated, total): total from Content-Range (NA if absent).
+      req <- httr2::req_headers(req, Range = sprintf("bytes=0-%.0f", range - 1))
+      col <- .d1_head_collector(range)
+      resp <- tryCatch(httr2::req_perform_stream(req, col$cb, buffer_kb = 64L),
+                       error = function(e) { message("    HTTP error: ", conditionMessage(e)); NULL })
+    } else {
+      resp <- tryCatch(httr2::req_perform(req), error = function(e) { message("    HTTP error: ", conditionMessage(e)); NULL })
+    }
     if (is.null(resp)) return(NULL)
-    cr <- httr2::resp_header(resp, "content-range")
-    total <- if (is.null(cr)) NA_real_ else suppressWarnings(as.numeric(sub(".*/", "", cr)))
-    return(list(status = as.integer(httr2::resp_status(resp)), body = .d1_decode_body(col$bytes()), truncated = col$truncated(),
-                total = total))
+    status <- as.integer(httr2::resp_status(resp))
+    if (follow && status %in% .D1_REDIRECT_STATUS) {
+      if (hop == .D1_MAX_HOPS) {
+        message(sprintf("    Refused: more than %d redirects from %s.", .D1_MAX_HOPS, str_trunc_safe(url, 80)))
+        return(NULL)
+      }
+      loc <- httr2::resp_header(resp, "location")
+      nxt <- if (is.null(loc) || !nzchar(loc)) NA_character_ else tryCatch(xml2::url_absolute(loc, cur), error = function(e) NA_character_)
+      if (is.na(nxt) || !isTRUE(trust(nxt))) {
+        message(sprintf("    Refused: %s redirected to %s, which is not https on a trusted DataONE/PASTA host.",
+                        str_trunc_safe(cur, 80), if (is.na(nxt)) "an unreadable Location" else str_trunc_safe(nxt, 80)))
+        return(NULL)
+      }
+      cur <- nxt
+      next
+    }
+    if (!is.null(range)) {
+      cr <- httr2::resp_header(resp, "content-range")
+      total <- if (is.null(cr)) NA_real_ else suppressWarnings(as.numeric(sub(".*/", "", cr)))
+      return(list(status = status, body = .d1_decode_body(col$bytes()), truncated = col$truncated(), total = total))
+    }
+    # decoded from RAW (S7 encoding fix): httr2::resp_body_string() returns NA, without an error, for a body that is not valid
+    # UTF-8 under a charset-less text/csv (PISCO's swath/upc/fish tables), and NA then failed silently downstream
+    return(list(status = status, body = .d1_decode_body(httr2::resp_body_raw(resp))))
   }
-  resp <- tryCatch(httr2::req_perform(req), error = function(e) { message("    HTTP error: ", conditionMessage(e)); NULL })
-  if (is.null(resp)) return(NULL)
-  # decoded from RAW (S7 encoding fix): httr2::resp_body_string() returns NA, without an error, for a body that is not valid
-  # UTF-8 under a charset-less text/csv (PISCO's swath/upc/fish tables), and NA then failed silently downstream
-  list(status = as.integer(httr2::resp_status(resp)), body = .d1_decode_body(httr2::resp_body_raw(resp)))
+}
+
+#' Redirect statuses .d1_get() follows by hand, and the most hops it follows
+#' @noRd
+.D1_REDIRECT_STATUS <- c(301L, 302L, 303L, 307L, 308L)
+.D1_MAX_HOPS <- 5L
+
+#' For requests whose redirects curl follows (the preview stream and HEAD, the fixed-PASTA reads): TRUE if the response came
+#' from the URL asked for (no redirect; the caller checked it) or its FINAL url passes .is_trusted_d1_url. Otherwise FALSE,
+#' with a message (or an error when `stop_on_refusal`), and the caller must not use the body. (1.0 security hardening, fix 1)
+#' @noRd
+.d1_final_url_ok <- function(requested, resp, what = "    Refused", stop_on_refusal = FALSE) {
+  fin <- tryCatch(httr2::resp_url(resp), error = function(e) NA_character_)
+  if (identical(fin, requested) || (!is.na(fin) && isTRUE(.is_trusted_d1_url(fin)))) return(TRUE)
+  txt <- sprintf("%s: %s redirected to %s, which is not https on a trusted DataONE/PASTA host.", what,
+                 str_trunc_safe(requested, 80), str_trunc_safe(fin %||% NA_character_, 80))
+  if (stop_on_refusal) stop(txt, call. = FALSE)
+  message(txt)
+  FALSE
 }
 
 #' A response body as one UTF-8 string, never NA: valid UTF-8 is returned as is; otherwise only the LINES that are not valid
@@ -1742,7 +1786,11 @@ str_trunc_safe <- function(x, width) {
 .d1_trusted_hosts <- function() {
   if (!is.null(.d1_state$hosts)) return(.d1_state$hosts)
   base <- c(.pasta_trusted_hosts, "cn.dataone.org")
-  r <- .d1_get(paste0(.D1_CN, "/node"), timeout = 60)
+  # the registry read cannot use the registry to judge its own redirects: PASTA + CN only
+  r <- .d1_get(paste0(.D1_CN, "/node"), timeout = 60, trust = function(u) {
+    p <- tryCatch(httr2::url_parse(u), error = function(e) NULL)
+    !is.null(p) && identical(tolower(p$scheme %||% ""), "https") && tolower(p$hostname %||% "") %in% base
+  })
   nodes <- if (!is.null(r) && identical(r$status, 200L)) tryCatch({
     x <- xml2::read_xml(r$body); xml2::xml_ns_strip(x)
     vapply(xml2::xml_find_all(x, ".//node/baseURL"), function(n) tolower(httr2::url_parse(xml2::xml_text(n))$hostname), "")

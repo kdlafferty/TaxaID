@@ -384,6 +384,10 @@ print.dataone_preview <- function(x, ...) {
   if (is.null(resp)) {
     return(NA_real_)
   }
+  # 1.0 security hardening, fix 1: a size from a redirect target that is not a trusted host is not used
+  if (!.d1_final_url_ok(url, resp)) {
+    return(NA_real_)
+  }
   cl <- httr2::resp_header(resp, "content-length")
   if (is.null(cl) || is.na(cl) || !nzchar(cl)) {
     return(NA_real_)
@@ -423,12 +427,16 @@ print.dataone_preview <- function(x, ...) {
     TRUE
   }
 
-  tryCatch(
+  resp <- tryCatch(
     httr2::request(url) |>
       httr2::req_timeout(30L) |>
       httr2::req_perform_stream(callback, buffer_kb = 32L),
     error = function(e) NULL
   )
+  # 1.0 security hardening, fix 1: rows streamed from a redirect target that is not a trusted host are dropped unread
+  if (!is.null(resp) && !.d1_final_url_ok(url, resp)) {
+    complete_lines <- character(0)
+  }
 
   list(
     lines   = head(complete_lines, n + 1L),
