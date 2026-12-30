@@ -119,8 +119,8 @@ testthat::test_that("a registry value is never truncated: no cap marker, and lon
   # The two cases that prompted removing the cap. posterior_consensus()
   # documents its load-bearing consensus_settings attribute in the last
   # ~300 characters of a ~16,000-character block, so no cap worth setting
-  # reached it; update_prior_from_consensus() ABORTS when it is missing,
-  # which made this the one omission a caller could not work around.
+  # reached it, and generate_report() reads consensus_method from it, so
+  # this was the one omission a caller could not work around.
   pc <- find_fn("TaxaAssign", "posterior_consensus")
   if (!is.null(pc) && !is.null(pc$value)) {
     testthat::expect_true(grepl("consensus_settings", pc$value, fixed = TRUE))

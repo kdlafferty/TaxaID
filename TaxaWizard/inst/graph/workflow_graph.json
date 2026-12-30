@@ -611,13 +611,12 @@
       ],
       "to": "consensus",
       "label": "Posterior consensus via LCA",
-      "description": "Select most probable taxon per sample using cumulative threshold, then refine via empirical Bayes update. Optionally computes group-level occurrence priors (compute_group_priors(), 2026-07-30) so consensus_prior reflects a real group-level sum instead of a candidate-scoped max. Optionally downranks a coarse LCA to a species via a clamp-excluded species_reference (2026-09-12/13), then derives consensus_OTU/primary_taxon via add_slash_taxon().",
+      "description": "Select most probable taxon per sample using cumulative threshold. Optionally computes group-level occurrence priors (compute_group_priors(), 2026-07-30) so consensus_prior reflects a real group-level sum instead of a candidate-scoped max. Optionally downranks a coarse LCA to a species via a clamp-excluded species_reference (2026-09-12/13), then derives consensus_OTU/primary_taxon via add_slash_taxon().",
       "packages": [
         "TaxaAssign"
       ],
       "functions": [
         "posterior_consensus",
-        "update_prior_from_consensus",
         "compute_group_priors",
         "add_slash_taxon"
       ],
@@ -655,7 +654,7 @@
       ],
       "to": "consensus",
       "label": "Full Bayesian consensus -- trained likelihood model combined with occurrence-based priors",
-      "description": "Use this when the user wants the full Bayesian pipeline -- a trained likelihood model combined with spatially explicit occurrence priors -- rather than a simple score rule. Needs model_params and priors already built. Evaluates likelihoods, joins priors, computes posteriors, then runs two consensus rounds with a confirmation update between them. Requires pre-trained model and priors. Use when standard defaults are acceptable. Auto-creates taxon_name column if missing. IMPORTANT: this edge does NOT call combine_multisite_priors() -- if observations span multiple distinct sites, use the manual lik_prior_to_post_multisite path instead (via post_to_consensus), or duplicate per-site candidate rows will reach compute_posterior() uncombined.",
+      "description": "Use this when the user wants the full Bayesian pipeline -- a trained likelihood model combined with spatially explicit occurrence priors -- rather than a simple score rule. Needs model_params and priors already built. Evaluates likelihoods, joins priors, computes posteriors, then runs the consensus. Requires pre-trained model and priors. Use when standard defaults are acceptable. Auto-creates taxon_name column if missing. IMPORTANT: this edge does NOT call combine_multisite_priors() -- if observations span multiple distinct sites, use the manual lik_prior_to_post_multisite path instead (via post_to_consensus), or duplicate per-site candidate rows will reach compute_posterior() uncombined.",
       "packages": [
         "TaxaAssign",
         "TaxaLikely",
@@ -668,8 +667,7 @@
         "filter_top_hypotheses",
         "join_priors",
         "compute_posterior",
-        "posterior_consensus",
-        "update_prior_from_consensus"
+        "posterior_consensus"
       ],
       "wrapper": false,
       "snippet": "match_to_consensus_bayes.R",

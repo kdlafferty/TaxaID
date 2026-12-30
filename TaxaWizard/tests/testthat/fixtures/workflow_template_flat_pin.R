@@ -1134,7 +1134,7 @@ posteriors <- posteriors
 
 # Checked first, before any consensus is computed: the end of this step gives every observation in
 # lik_unresolved (from the likelihood step) a no-call row, so a session without it stops here rather than after
-# both consensus rounds.
+# the consensus is computed.
 if (!exists("lik_unresolved") || !is.data.frame(lik_unresolved)) {
   stop(errorCondition(paste0(
     "post_to_consensus: no lik_unresolved data frame in the session. The likelihood step (model_match_to_lik) ",
@@ -1218,7 +1218,6 @@ species_reference_df <- if (isTRUE(INCLUDE_DOWNRANKING)) {
 # also the package defaults; this template passes them explicitly so the
 # choice is visible rather than inherited. Pass consensus_method = "lca" for
 # the lowest common taxon of the smallest top set reaching the threshold.
-# Use the same three arguments in both calls below.
 #
 # The posterior table's pooled_n / pooled_prior_mass / pooled_taxa columns
 # (see lik_prior_to_post) stay on the table: a ring row stands for the named
@@ -1246,28 +1245,7 @@ consensus <- TaxaAssign::posterior_consensus(
   registry                = if (exists("taxon_registry")) taxon_registry else NULL
 )
 
-# Optional: empirical Bayes refinement. n_sims defaults to 1000, which
-# propagates uncertainty through the re-run as the production workflows do;
-# pass n_sims = 0 for point estimates only if the refinement is being tried
-# out rather than reported.
-posteriors_updated <- TaxaAssign::update_prior_from_consensus(posteriors, consensus)
-consensus_final <- TaxaAssign::posterior_consensus(
-  posteriors_updated,
-  cumulative_threshold   = CUMULATIVE_THRESHOLD,
-  min_posterior           = 0.05,
-  posterior_col           = "posterior_point_est",
-  lookup_missing_taxonomy = TRUE,
-  backbone_id             = 4,
-  rank_system             = RANK_SYSTEM,
-  species_reference       = species_reference_df,
-  group_priors            = group_priors_obj,
-  consensus_method        = "credible_node",
-  robust_prior_s          = 0,
-  cross_phylum_eps        = 0,
-  taxonomy_cache_dir      = TAXONOMY_CACHE_DIR,
-  # the run's taxon registry when the posterior step built one: lineage from its tree, no name lookups
-  registry                = if (exists("taxon_registry")) taxon_registry else NULL
-) |> TaxaAssign::add_slash_taxon()
+consensus_final <- consensus |> TaxaAssign::add_slash_taxon()
 # add_slash_taxon() derives consensus_OTU + primary_taxon (present whenever
 # consensus_taxon is in consensus_final).
 

@@ -87,7 +87,6 @@ test_that("post_to_consensus gives an observation with no usable likelihood a no
   run$lik_unresolved <- .nu_unresolved()
   testthat::local_mocked_bindings(
     posterior_consensus = .nu_consensus_mock,
-    update_prior_from_consensus = function(posterior_df, ...) posterior_df,
     add_slash_taxon = function(consensus_df, ...) consensus_df,
     .package = "TaxaAssign")
   suppressMessages(eval(parse(text = code), envir = run))
@@ -115,7 +114,6 @@ test_that("match_to_consensus_bayes gives an observation with no usable likeliho
     join_priors = function(likelihoods, ...) likelihoods,
     compute_posterior = function(x, ...) x,
     posterior_consensus = .nu_consensus_mock,
-    update_prior_from_consensus = function(posterior_df, ...) posterior_df,
     .package = "TaxaAssign")
   suppressMessages(eval(parse(text = code), envir = run))
   .nu_check(run$consensus)
@@ -133,7 +131,6 @@ test_that("post_to_consensus stops, with a named condition, when the likelihood 
   run$taxonomy_map <- NULL
   testthat::local_mocked_bindings(
     posterior_consensus = .nu_consensus_mock,
-    update_prior_from_consensus = function(posterior_df, ...) posterior_df,
     add_slash_taxon = function(consensus_df, ...) consensus_df,
     .package = "TaxaAssign")
   expect_false(exists("lik_unresolved", envir = globalenv()))
@@ -154,7 +151,6 @@ test_that("no-call rows take the consensus table's id type: integer ids in match
   root <- .nu_skip(); code <- .nu_post_code(root)
   testthat::local_mocked_bindings(
     posterior_consensus = .nu_consensus_mock,
-    update_prior_from_consensus = function(posterior_df, ...) posterior_df,
     add_slash_taxon = function(consensus_df, ...) consensus_df,
     .package = "TaxaAssign")
   unres <- .nu_unresolved(); unres$observation_id <- rep(c(2L, 3L), each = 2)
@@ -176,7 +172,6 @@ test_that("a session with no lik_unresolved stops BEFORE any consensus is comput
   calls <- 0L
   testthat::local_mocked_bindings(
     posterior_consensus = function(...) { calls <<- calls + 1L; .nu_consensus_mock(...) },
-    update_prior_from_consensus = function(posterior_df, ...) posterior_df,
     add_slash_taxon = function(consensus_df, ...) consensus_df,
     .package = "TaxaAssign")
   run <- new.env(parent = globalenv())
@@ -201,7 +196,7 @@ test_that("the likelihood snippets evaluate on the model's own rank system, not 
     .package = "TaxaLikely")
   testthat::local_mocked_bindings(
     join_priors = function(likelihoods, ...) likelihoods, compute_posterior = function(x, ...) x,
-    posterior_consensus = .nu_consensus_mock, update_prior_from_consensus = function(posterior_df, ...) posterior_df,
+    posterior_consensus = .nu_consensus_mock,
     .package = "TaxaAssign")
   md <- data.frame(observation_id = c("esv_ok", "esv_euk"), score_original = c(99, 91), kingdom = "Eukaryota",
                    phylum = c("Chordata", NA), class = c("Actinopteri", NA), order = c("Perciformes", NA),
