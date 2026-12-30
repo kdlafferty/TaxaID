@@ -13,7 +13,8 @@ classifier_validation_to_raw_df(
   independence_col = NULL,
   taxonomy = NULL,
   rank_system = c("family", "genus", "species"),
-  data_type = c("image", "acoustic")
+  data_type = c("image", "acoustic"),
+  name_groups = NULL
 )
 }
 \arguments{
@@ -41,6 +42,15 @@ structure can be fitted).}
 
 \item{data_type}{\code{"image"} (default) or \code{"acoustic"}; recorded as
 \code{attr(, "data_type")}.}
+
+\item{name_groups}{\code{NULL} (default: names compared as strings, case
+ignored) or the run's name groups (\code{\link[TaxaTools:taxaid_name_links]{TaxaTools::taxaid_name_links()}}, or a
+data frame with \code{name} and \code{candidate}). Given, the true species, the
+returned labels and \code{taxonomy$species} are compared by their candidate
+label (\code{\link[TaxaTools:taxaid_name_label]{TaxaTools::taxaid_name_label()}}): a truth held under a synonym of
+its label is a conspecific pair and finds its ranks in \code{taxonomy}, and
+\code{species.x}/\code{species.y} hold the label. \code{id_y} keeps the classifier's own
+label string.}
 }
 \value{
 A data frame with \code{id_x}, \code{id_y} (\code{"label:<name>"}), \code{p_match},

@@ -20,7 +20,8 @@ evaluate_likelihoods(
   evidence_max_ratio = 1,
   verbose = FALSE,
   h1_clamp = TRUE,
-  confusion_profile = FALSE
+  confusion_profile = FALSE,
+  name_groups = NULL
 )
 }
 \arguments{
@@ -160,6 +161,14 @@ a classifier validation table with
 (the model carries \code{Evidence_Type = "classifier"} and
 \code{Confusion_Lookup}); any other model aborts. See
 \verb{@section Measured confusion profiles (opt-in)}.}
+
+\item{name_groups}{\code{NULL} (default) or the run's name groups
+(\code{\link[TaxaTools:taxaid_name_links]{TaxaTools::taxaid_name_links()}}, or a data frame with \code{name} and
+\code{candidate}). Read only with \code{confusion_profile = TRUE}: the lookup's
+\code{taxon_a}/\code{taxon_b} meet the candidates by their candidate label
+(\code{\link[TaxaTools:taxaid_name_label]{TaxaTools::taxaid_name_label()}}), so a partner held under a synonym
+gets its profile row (with \code{confusion_partner} the candidate's own name)
+and a mimic present under a synonym is not added a second time.}
 }
 \value{
 A named list with two components:
@@ -392,9 +401,10 @@ with \code{evidence_source = "confusion_profile"} and \code{confusion_partner = 
 (both columns are added to every row only when the option is on); an
 observation whose ratios then exceed 1 is renormalised to its maximum.
 Sequence models never carry a lookup, and with the default \code{FALSE} the
-output is unchanged. Matching is by name; synonym matching (a mimic
-listed under another name) belongs to the separate name-links work and is
-not done here.
+output is unchanged. Matching is by name (case ignored), or through
+\code{name_groups} when given; a message counts the lookup partners that match
+no candidate in any observation, the sign of a partner listed under
+another name than the candidates carry.
 }
 
 \section{Confusion risk}{

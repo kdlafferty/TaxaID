@@ -4,7 +4,7 @@
 
 Provides helper functions for cleaning, verifying, and standardizing taxonomic names across multiple backbones. Capabilities include spell-checking and correcting species names, translating names between taxonomic backbones (e.g., GBIF, NCBI, WoRMS), retrieving classification hierarchies via API, and creating standardized taxon labels at any rank. Also provides LLM provider functions for calling Anthropic, OpenAI, Gemini, and Ollama APIs, and LLM-assisted text generation for drafting methods and results sections. Part of the TaxaID ecosystem.
 
-Version 1.0.0. 70 exported function(s).
+Version 1.0.0. 76 exported function(s).
 
 ## Functions
 
@@ -1497,6 +1497,73 @@ A GBIF taxon key means something only together with the taxonomy (checklist) it 
 
 Keys typed by hand are not checked against any record: under the Catalogue of Life a hand-typed key is the user's own assertion that it is a Catalogue of Life id. Only their shape is checked.
 
+### taxaid_link_names(x, links, name_col = "taxon_name", level = c("group", "candidate"))
+
+Relabel a table's names to their name groups
+
+For the occurrence pool, survey names and any table whose names should meet the run's other tables: the name column takes its label ('taxaid_name_label()'), the name as it arrived is kept in <name_col>_verbatim (an existing one is kept), and the group label and the reference authority's name and id are added, so every row can be traced.
+
+| Param | Required | Default | Doc |
+|---|---|---|---|
+| x | yes |  | Data frame. |
+| links | yes |  | A taxaid_name_links() result (or a names table). |
+| name_col | no | "taxon_name" | Character. The name column. Default "taxon_name". |
+| level | no | c("group", "candidate") | "group" (default: pool a group's rows under one label) or "candidate". |
+
+**Value:** 'x' with 'name_col' relabelled and <name_col>_verbatim, 'name_group', 'reference_name' and 'reference_id' added; 'attr(, "name_links_relabelled")' counts the rows whose name changed.
+
+### taxaid_name_label(x, links, level = c("candidate", "group"))
+
+The label each name takes under a run's name groups
+
+Routes a name join through the groups of 'taxaid_name_links()': compare 'taxaid_name_label(a, links)' with 'taxaid_name_label(b, links)' instead of 'a' with 'b'. A name in no group comes back unchanged ('NA' stays 'NA'), so with no groups ('NULL' handled by the caller, or a 0-row table) a join is exactly the plain name join.
+
+| Param | Required | Default | Doc |
+|---|---|---|---|
+| x | yes |  | Character vector of names. |
+| links | yes |  | A taxaid_name_links() result, or a data frame with name and candidate and/or group. |
+| level | no | c("candidate", "group") | "candidate" (default): names that are one taxon to the references (synonyms) share a label, members of a decided lump keep their own; "group": every name of a group shares its label (for pooling occurrences and counting a group once). |
+
+**Value:** Character vector, one label per element of 'x'.
+
+### taxaid_name_links(names, reference_authority = c("ncbi", "inaturalist", "clements", "crosswalk", "none"), specialist_sources = taxaid_specialist_sources(), decisions = NULL, crosswalk = NULL, general_sources = c(ITIS = "2144"), max_group = 5L, cache_dir = NULL, offline = FALSE, lookups = NULL, verbose = TRUE)
+
+Link taxon names that name one taxon across sources
+
+Within one run, two names are one taxon when any configured link source lists them as the same taxon. The groups are the connected components of a name graph whose edges come from: (1) the Catalogue of Life release GBIF serves (synonym -> accepted); (2) the reference library's own taxonomy, the "reference authority" ('reference_authority': NCBI for sequences, iNaturalist for images, eBird/Clements for birdsong, or a user 'crosswalk' for any other library), where names filed under one taxon id are one taxon; (3) specialist checklists ('specialist_sources'), asked for a name only when the ...
+
+| Param | Required | Default | Doc |
+|---|---|---|---|
+| names | yes |  | Character vector of names (any rank). Blanks and NA are dropped; case and a subgenus in parentheses are ignored when names are compared. |
+| reference_authority | no | c("ncbi", "inaturalist", "clements", "crosswalk", "none") | The reference library's own taxonomy: "ncbi" (default; sequences), "inaturalist" (ChecklistBank 139831), "clements" (eBird/Clements, ChecklistBank 2013), "crosswalk" (the crosswalk table) or "none". |
+| specialist_sources | no | taxaid_specialist_sources() | Data frame of specialist lists by higher taxon; default taxaid_specialist_sources(); NULL or 0 rows for none. |
+| decisions | no | NULL | NULL or a data frame with name_a, name_b, action ("lump" or "separate"), reason (required; it goes into the output) and optionally split ("even", the default, or "own_records", for a lump whose labels you judge reliable). |
+| crosswalk | no | NULL | NULL or, with reference_authority = "crosswalk", a data frame with name, taxon_id and optionally family: names sharing a taxon_id are linked; the first name listed for an id is its name. |
+| general_sources | no | c(ITIS = "2144") | ChecklistBank keys of general catalogues whose entries in the Catalogue of Life trigger a specialist lookup. Default c(ITIS = "2144"). |
+| max_group | no | 5L | Integer, default 5. A group with more names stops the run. |
+| cache_dir | no | NULL | NULL (no cache) or a directory for one small .rds per name per source (*_name_link.rds, managed by taxatools_clear_cache()). Keys hold the source version (the Catalogue of Life release, the ChecklistBank dataset version, NCBI Taxonomy's last-update date), so a new version is a cache miss. |
+| offline | no | FALSE | Logical, default FALSE. TRUE makes no network request: cached answers (of each source's last version) and supplied lookups only. |
+| lookups | no | NULL | NULL or a named list of functions function(names) replacing a source's network lookup (names "col", "reference" or the reference source's id, "worms", "clb:<key>"), each returning answer rows (see Value, answers) and optionally attr(, "failed"); the version is attr(<function>, "version"). For recorded answers and tests. |
+| verbose | no | TRUE | Logical, default TRUE: one message with the links line. |
+
+**Value:** An object of class 'taxaid_name_links', a list: 'names' One row per name (asked or reached): 'name', 'asked', 'group' (its group's label), 'group_label_source', 'group_col_key', 'candidate' (its candidate's label), 'k' (candidates in its group), 'n_members', 'reference_name', 'reference_id' (the reference authority's name and id), 'family', 'split', 'split_reason'. 'groups' One row per group: 'group', 'label_source', 'col_key', 'n_members', 'members', 'k', 'candidates', 'col_accepted', 'split', 'split_reason'. 'edges' Every candidate edge: 'from', 'to', 'source', 'role', 'source_version', 'kind', 'from_status', 'match_type', 'followed', 'reason' (why not followed). 'conflicts' Edges not followed because the reference authority holds the two names as distinct taxa ('kind = "reference"') or because they join two families ('kind = "cross_family"'): 'name_a', 'name_b', 'source', 'reference_id_a', 'reference_id_b', 'decided' ('NA', '"lump"' or '"separate"'), 'kind', 'detail'. 'answers' Every answer from every source (columns 'query', 'source', 'role', 'source_version', 'found', 'match_type', 'status', 'usage_name', 'usage_author', 'rank', 'taxon_id', 'accepted_name', 'accepted_author', 'accepted_rank', 'family', 'lineage', 'sector', 'n_synonyms'). 'decisions' The decisions used. 'report' 'links_line' (e.g. '"links: COL only [live]; missing: NCBI (12 names)"'), 'sources' (per source: version, names asked, cached, live, failed, 'state', 'oldest_retrieved': the retrieval date of the oldest answer used, which is what ages for an unversioned source such as the WoRMS REST API; no TTL), 'multi_accepted', 'not_looked_up' (names reached after the last lookup round), 'triggers', 'statuses_not_followed', 'reference_authority'.
+
+#### Details
+
+Specialist trigger. A name is looked up in the specialist lists set for its higher taxon when ANY of these holds: the Catalogue of Life's source for it is a general catalogue (general_sources, default ITIS, ChecklistBank 2144); the Catalogue of Life has it accepted with no author; it has it accepted with no synonyms; it matches only a higher rank or nothing; or the Catalogue of Life could not be asked.
+
+Label. The Catalogue of Life's accepted name (with or without an author), if the group has one; otherwise the specialist list's current name; otherwise the reference authority's name; otherwise the first name alphabetically. Among several candidates the one most answers point to wins, then the first alphabetically; groups holding two or more Catalogue of Life accepted names with authors are allowed and listed in report$multi_accepted.
+
+Candidates. Names linked through a decision row (a lump of taxa the references keep apart, e.g. a cryptic pair) stay separate candidates in one group: k counts them, and taxaid_split_prior_mass() gives each 1/k of the group's pooled prior (or a share by records, split = "own_records").
+
+Guards. An edge needs an accepted or synonym status at its source and an exact (or variant) match; misapplied names, pro parte (ambiguous) synonyms, homonym hits and fuzzy matches are not followed and are reported. An edge joining names of different rank levels (species and genus) is not followed. An edge joining two names the reference authority holds as DISTINCT taxa is not followed: it is listed in conflicts and needs a decision row. An edge between two families (by the Catalogue of Life's classification, else the edge source's own; e.g. a genus moved across families) is not followed either: the names stay separate, the pair is listed in conflicts (kind = "cross_family") and an undecided pair raises a warning of class taxaid_cross_family_link; a "lump" decision row links them. These stop the run (classed errors): a group of more than max_group names (taxaid_name_links_group_too_large: a long chain usually means a bad edge); a chain joining two reference taxa through other names (taxaid_name_links_conflict_chain); a "separate" decision whose names stay connected (taxaid_name_links_separate_violated). The fix for each is a decision row.
+
+Inputs: the names only; the reference authority and the specialist table have defaults. Without network, or with a source down, the run uses what it can (cached answers of the source's last version) and says which sources were missing; it never fails silently and never mixes cached and live answers without saying so (report$sources$state). Non-sequence data use the same code with another reference authority; no NCBI request is made unless reference_authority = "ncbi". Cost: one cached lookup per name per source (the Catalogue of Life: one search, plus one synonym count for accepted names from a non-general source), three lookup rounds at most (names reached through an edge are looked up in the next round); re-runs are cache hits. No paid service is called. Network: api.checklistbank.org, api.gbif.org, doi.org, eutils.ncbi.nlm.nih.gov, marinespecies.org (public, no key).
+
+#### Disclaimer
+
+Any use of trade, firm, or product names is for descriptive purposes only and does not imply endorsement by the U.S. Government. The Catalogue of Life, ChecklistBank, NCBI Taxonomy, WoRMS, iNaturalist and eBird/Clements are named as data sources.
+
 ### taxaid_read_keys(path)
 
 GBIF taxon-key provenance: record, check, save and read keys
@@ -1530,11 +1597,63 @@ A GBIF taxon key means something only together with the taxonomy (checklist) it 
 
 Keys typed by hand are not checked against any record: under the Catalogue of Life a hand-typed key is the user's own assertion that it is a Catalogue of Life id. Only their shape is checked.
 
+### taxaid_specialist_sources()
+
+The default specialist checklists, chosen per name by its higher taxon
+
+A specialist list is asked for a name only when the Catalogue of Life's answer for it is weak (see 'taxaid_name_links()'). Each row names a higher taxon ('rank', 'taxon'; 'rank = "any"' with 'taxon = "*"' applies to every name) and the list asked for names under it: '"worms"' (the World Register of Marine Species REST API, through 'fetch_worms_attributes()') or '"clb:<key>"' (a ChecklistBank dataset). Edit the table to add or replace lists; nothing here is tied to a dataset.
+
+(no parameters)
+
+**Value:** A data frame with 'rank', 'taxon', 'source' and 'label': Fungi -> Species Fungorum (ChecklistBank 1028); Aves -> eBird/Clements (ChecklistBank 2013); any name -> WoRMS.
+
+#### Details
+
+WoRMS is read from its own REST API, not from ChecklistBank: the ChecklistBank copy of WoRMS (dataset 2011, version 2026-12-01) holds algal genera but not algal species (checked 30 Dec 2026: Ulva lactuca, Silvetia compressa, Pterocladiella capillacea and Codium simulans all match only at genus), so it cannot link the seaweed names this exists for. AlgaeBase is on ChecklistBank only as a 2021 copy (304756) and is not used.
+
+#### Disclaimer
+
+Any use of trade, firm, or product names is for descriptive purposes only and does not imply endorsement by the U.S. Government. The checklists are named as data sources.
+
+### taxaid_split_detector(x, name_col = "name", family_col = "family", references_col = "has_references", occurrences_col = "has_occurrences")
+
+Report names that may be one taxon split between references and occurrences
+
+Lists every name that has references but no occurrences in a family where another name has occurrences but no references. This catches splits that no link source records (option 3 of SPEC name_links r1). Report only: nothing is linked. Needs no network.
+
+| Param | Required | Default | Doc |
+|---|---|---|---|
+| x | yes |  | Data frame, one row per name. |
+| name_col | no | "name" | Column names: the name, its family, and logical columns (does the name have references / occurrences). Defaults "name", "family", "has_references", "has_occurrences". |
+| family_col | no | "family" | Column names: the name, its family, and logical columns (does the name have references / occurrences). Defaults "name", "family", "has_references", "has_occurrences". |
+| references_col | no | "has_references" | Column names: the name, its family, and logical columns (does the name have references / occurrences). Defaults "name", "family", "has_references", "has_occurrences". |
+| occurrences_col | no | "has_occurrences" | Column names: the name, its family, and logical columns (does the name have references / occurrences). Defaults "name", "family", "has_references", "has_occurrences". |
+
+**Value:** A data frame: 'family', 'name_with_references', 'names_with_occurrences_only' ('|'-joined), 'n_occurrence_only'; a message with the count.
+
+### taxaid_split_prior_mass(prior, links, name_col = "taxon_name", by = c("grid_id", "main_habitat"), alpha_col = "alpha", beta_col = "beta", records_col = NULL)
+
+Pool a group's prior mass and split it among the group's candidates
+
+Within each cell ('by', e.g. site and habitat), the prior mass of every name of a group is pooled. A group that is one taxon under several names becomes one row under its label with the pooled mass. A group whose members the references still separate (a decided lump, 'k > 1') gives each of its 'k' candidates '1/k' of the pooled mass (the default, 'split = "even"'), or a share proportional to 'records_col' ('split = "own_records"' in the decision row). Mass is conserved per group per cell. A candidate with no row in a cell gets one, copied from the group's largest row (its 'genus' and ...
+
+| Param | Required | Default | Doc |
+|---|---|---|---|
+| prior | yes |  | Data frame of priors, one row per name per cell, with Beta parameters (alpha_col, beta_col): the mass of a row is alpha / (alpha + beta), a share, and each output row keeps its template row's alpha + beta. |
+| links | yes |  | A taxaid_name_links() result (or a names table with group, candidate and optionally split). |
+| name_col | no | "taxon_name" | Column names. by default c("grid_id", "main_habitat"). |
+| by | no | c("grid_id", "main_habitat") | Column names. by default c("grid_id", "main_habitat"). |
+| alpha_col | no | "alpha" | Column names. by default c("grid_id", "main_habitat"). |
+| beta_col | no | "beta" | Column names. by default c("grid_id", "main_habitat"). |
+| records_col | no | NULL | NULL or the column of record counts read by split = "own_records" (needed when any group uses it). |
+
+**Value:** 'prior' regrouped, with 'name_group', 'name_group_k', 'name_split' ('NA' for a one-candidate group), 'prior_mass_before' (the candidate's own rows' mass), 'prior_mass' (after) and <name_col>_verbatim (its rows' names, '|'-joined); 'attr(, "name_link_split")' lists every cell x group ('k', rule, pooled mass). Stops (class 'taxaid_name_links_mass_not_share') where a pooled share reaches 1.
+
 ### taxatools_clear_cache(cache_dir, older_than_days = NULL, dry_run = FALSE, force = FALSE)
 
 Report and clear the TaxaTools on-disk caches
 
-Covers the package's three file-per-key caches: 'scientific_to_common(cache_dir = )' (one '.rds' per looked-up name), 'fetch_worms_attributes(cache_dir = )' (one '.rds' per looked-up taxon) and 'verify_taxon_names(cache_dir = )' (one '.rds' per answered name). This helper reports what the directory holds and deletes it (optionally only files older than 'older_than_days'), via the shared 'report_and_clear_cache' engine - the same shape as 'TaxaFetch::taxafetch_clear_cache()' and 'TaxaFlag::taxaflag_clear_cache()'.
+Covers the package's four file-per-key caches: 'scientific_to_common(cache_dir = )' (one '.rds' per looked-up name), 'fetch_worms_attributes(cache_dir = )' (one '.rds' per looked-up taxon), 'verify_taxon_names(cache_dir = )' (one '.rds' per answered name) and 'taxaid_name_links(cache_dir = )' (one '.rds' per name per source). This helper reports what the directory holds and deletes it (optionally only files older than 'older_than_days'), via the shared 'report_and_clear_cache' engine - the same shape as 'TaxaFetch::taxafetch_clear_cache()' and 'TaxaFlag::taxaflag_clear_cache()'.
 
 | Param | Required | Default | Doc |
 |---|---|---|---|
