@@ -6,8 +6,7 @@
 \usage{
 filter_gbif_quality(
   data,
-  basis_keep = c("HUMAN_OBSERVATION", "MACHINE_OBSERVATION", "LIVING_SPECIMEN",
-    "PRESERVED_SPECIMEN"),
+  basis_keep = c("HUMAN_OBSERVATION", "LIVING_SPECIMEN", "PRESERVED_SPECIMEN"),
   exclude_edna = TRUE,
   exclude_absent = TRUE,
   bad_issues = c("COORDINATE_OUT_OF_RANGE", "COUNTRY_COORDINATE_MISMATCH",
@@ -31,8 +30,18 @@ filter_gbif_quality(
 
 \item{basis_keep}{Character vector. Values of \code{basisOfRecord} to
 retain. Records not in this vector are removed. Default retains human
-and machine observations and specimen records; excludes fossil and
-unknown sources.}
+observations and living and preserved specimens; excludes machine
+observations, fossil and unknown sources. \code{MACHINE_OBSERVATION}
+(a record identified only by a machine: an acoustic classifier, a
+camera-trap model) is excluded by default because it is not verified
+independent evidence and must not raise a species' prior; the removed
+rows are counted in a message and listed in \code{removed_records} with
+\code{filter_reason = "machine_observation"}. To keep them, name them:
+\code{basis_keep = c("HUMAN_OBSERVATION", "MACHINE_OBSERVATION",
+"LIVING_SPECIMEN", "PRESERVED_SPECIMEN")}. The same keep-list is the
+default of \code{\link{fetch_gbif_occurrence_counts}}
+(\code{basis_of_record}). Records without a \code{basisOfRecord} column
+(most non-GBIF sources) skip this filter with a message.}
 
 \item{exclude_edna}{Logical. If \code{TRUE} (default), records whose
 \code{samplingProtocol}, \code{occurrenceRemarks}, or
@@ -43,10 +52,8 @@ records that are themselves eDNA detections so an eDNA study's priors
 are not built from other eDNA detections. It has no image/acoustic
 keyword counterpart. For an acoustic or image study, the nearest signal
 is \code{basisOfRecord}: GBIF's \code{MACHINE_OBSERVATION} covers
-records produced by a machine, which \code{basis_keep} retains by
-default. To keep priors from being built partly from other classifiers'
-output, pass \code{basis_keep = c("HUMAN_OBSERVATION",
-"LIVING_SPECIMEN", "PRESERVED_SPECIMEN")}.}
+records produced by a machine, which \code{basis_keep} excludes by
+default, so priors are not built from other classifiers' output.}
 
 \item{exclude_absent}{Logical. If \code{TRUE} (default), records where
 \code{occurrenceStatus} is \code{"ABSENT"} or \code{"NOT_DETECTED"}
@@ -190,7 +197,9 @@ columns as the input plus \code{filter_reason}, one row per removed
 record (always present, possibly zero rows -- never \code{NULL}, so it
 can be inspected unconditionally). \code{filter_reason} identifies
 which filter removed the record: \code{"missing_coordinates"},
-\code{"absent_occurrence"}, \code{"basis_of_record"},
+\code{"absent_occurrence"}, \code{"machine_observation"} (a
+\code{MACHINE_OBSERVATION} record not named in \code{basis_keep}),
+\code{"basis_of_record"} (any other excluded basis),
 \code{"flagged_issue_code:<code>"} (the specific \code{bad_issues} code
 that matched, not just that one did), \code{"coordinate_uncertainty"},
 \code{"coordinate_decimal_precision"}, \code{"edna_keyword"},

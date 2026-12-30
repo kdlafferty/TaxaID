@@ -79,7 +79,11 @@ meaning as in \code{\link{download_gbif_occurrences}}.}
 A tibble of occurrence records with GBIF's standard columns.
 Only records where the query key appears somewhere in the returned
 record's taxonomic hierarchy are retained (see Details). Returns an
-empty tibble with a warning if no records pass.
+empty tibble with a warning if no records pass. Records of every
+\code{basisOfRecord} are returned, \code{MACHINE_OBSERVATION} included;
+the occurrence pool's basis rule is applied by
+\code{\link{filter_gbif_quality}}, whose default removes machine
+observations (not independent evidence) and reports how many.
 }
 \description{
 Downloads occurrence records from GBIF for a vector of taxon usage keys,

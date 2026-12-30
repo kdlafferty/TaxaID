@@ -26,8 +26,18 @@ utils::globalVariables(c(
 #'   \code{decimalLatitude} and \code{decimalLongitude}.
 #' @param basis_keep Character vector. Values of \code{basisOfRecord} to
 #'   retain. Records not in this vector are removed. Default retains human
-#'   and machine observations and specimen records; excludes fossil and
-#'   unknown sources.
+#'   observations and living and preserved specimens; excludes machine
+#'   observations, fossil and unknown sources. \code{MACHINE_OBSERVATION}
+#'   (a record identified only by a machine: an acoustic classifier, a
+#'   camera-trap model) is excluded by default because it is not verified
+#'   independent evidence and must not raise a species' prior; the removed
+#'   rows are counted in a message and listed in \code{removed_records} with
+#'   \code{filter_reason = "machine_observation"}. To keep them, name them:
+#'   \code{basis_keep = c("HUMAN_OBSERVATION", "MACHINE_OBSERVATION",
+#'   "LIVING_SPECIMEN", "PRESERVED_SPECIMEN")}. The same keep-list is the
+#'   default of \code{\link{fetch_gbif_occurrence_counts}}
+#'   (\code{basis_of_record}). Records without a \code{basisOfRecord} column
+#'   (most non-GBIF sources) skip this filter with a message.
 #' @param exclude_edna Logical. If \code{TRUE} (default), records whose
 #'   \code{samplingProtocol}, \code{occurrenceRemarks}, or
 #'   \code{preparations} columns contain eDNA or metabarcoding keywords are
@@ -37,10 +47,8 @@ utils::globalVariables(c(
 #'   are not built from other eDNA detections. It has no image/acoustic
 #'   keyword counterpart. For an acoustic or image study, the nearest signal
 #'   is \code{basisOfRecord}: GBIF's \code{MACHINE_OBSERVATION} covers
-#'   records produced by a machine, which \code{basis_keep} retains by
-#'   default. To keep priors from being built partly from other classifiers'
-#'   output, pass \code{basis_keep = c("HUMAN_OBSERVATION",
-#'   "LIVING_SPECIMEN", "PRESERVED_SPECIMEN")}.
+#'   records produced by a machine, which \code{basis_keep} excludes by
+#'   default, so priors are not built from other classifiers' output.
 #' @param bad_issues Character vector. GBIF issue codes that indicate likely
 #'   geospatial errors. Records whose \code{issues} field contains any of
 #'   these codes are removed. Default covers the most consequential spatial
@@ -170,7 +178,9 @@ utils::globalVariables(c(
 #'   record (always present, possibly zero rows -- never \code{NULL}, so it
 #'   can be inspected unconditionally). \code{filter_reason} identifies
 #'   which filter removed the record: \code{"missing_coordinates"},
-#'   \code{"absent_occurrence"}, \code{"basis_of_record"},
+#'   \code{"absent_occurrence"}, \code{"machine_observation"} (a
+#'   \code{MACHINE_OBSERVATION} record not named in \code{basis_keep}),
+#'   \code{"basis_of_record"} (any other excluded basis),
 #'   \code{"flagged_issue_code:<code>"} (the specific \code{bad_issues} code
 #'   that matched, not just that one did), \code{"coordinate_uncertainty"},
 #'   \code{"coordinate_decimal_precision"}, \code{"edna_keyword"},
@@ -288,10 +298,7 @@ utils::globalVariables(c(
 #' }
 filter_gbif_quality <- function(
   data,
-  basis_keep = c(
-    "HUMAN_OBSERVATION", "MACHINE_OBSERVATION",
-    "LIVING_SPECIMEN", "PRESERVED_SPECIMEN"
-  ),
+  basis_keep = c("HUMAN_OBSERVATION", "LIVING_SPECIMEN", "PRESERVED_SPECIMEN"),
   exclude_edna = TRUE,
   exclude_absent = TRUE,
   bad_issues = c(
@@ -399,15 +406,33 @@ filter_gbif_quality <- function(
     # so this is a no-op for the default basis_keep against real GBIF data,
     # but protects against stray whitespace/case drift from any non-GBIF
     # source merged into the same pipeline.
-    keep <- toupper(trimws(data$basisOfRecord)) %in% toupper(trimws(basis_keep))
+    bor <- toupper(trimws(data$basisOfRecord))
+    keep <- bor %in% toupper(trimws(basis_keep))
+    # MACHINE_OBSERVATION (PI 12-29): a machine-only identification is not
+    # verified independent evidence, so it is out by default -- counted under
+    # its own filter_reason and message, never dropped silently.
+    machine <- !keep & !is.na(bor) & bor == "MACHINE_OBSERVATION"
     removed_list <- .track_removed(
-      removed_list, data[!keep, , drop = FALSE],
+      removed_list, data[machine, , drop = FALSE],
+      "machine_observation"
+    )
+    removed_list <- .track_removed(
+      removed_list, data[!keep & !machine, , drop = FALSE],
       "basis_of_record"
     )
-    if (any(!keep)) {
+    if (any(machine)) {
+      message(sprintf(
+        paste0(
+          "  Removed %d MACHINE_OBSERVATION record(s) (identified by a machine, not independent evidence); ",
+          "to keep them, name \"MACHINE_OBSERVATION\" in basis_keep."
+        ),
+        sum(machine)
+      ))
+    }
+    if (any(!keep & !machine)) {
       message(sprintf(
         "  Removed %d records with excluded basis of record.",
-        sum(!keep)
+        sum(!keep & !machine)
       ))
     }
     data <- data[keep, , drop = FALSE]

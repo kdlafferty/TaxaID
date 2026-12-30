@@ -65,8 +65,17 @@
 #'   km. Overrides the `lambda_km` default.
 #' @param year_range Character `"YYYY,YYYY"` or `NULL` (no year filter).
 #'   Default: 2000 through the current year, as in [fetch_gbif_occurrences()].
-#' @param basis_of_record Character vector or `NULL` (no filter), e.g.
-#'   `c("HUMAN_OBSERVATION", "PRESERVED_SPECIMEN")`.
+#' @param basis_of_record Character vector or `NULL` (no filter). Only
+#'   records with one of these `basisOfRecord` values are counted. The
+#'   default is the same keep-list as [filter_gbif_quality()]'s `basis_keep`:
+#'   human observations and living and preserved specimens. GBIF
+#'   `MACHINE_OBSERVATION` records (identified only by a machine: an
+#'   acoustic classifier, a camera-trap model) are left out by default
+#'   because they are not verified independent evidence and must not raise
+#'   a species' prior; how many were left out is counted with one extra
+#'   request per key batch and reported (a message and the
+#'   `n_machine_observation_excluded` attribute). To count them, name
+#'   `"MACHINE_OBSERVATION"` here; `NULL` counts every basis.
 #' @param key_batch_size Integer. Taxon keys per request (keys are OR-ed
 #'   within a request; batches are disjoint and summed). Default 150 keeps
 #'   URLs well under GBIF's limit.
@@ -84,7 +93,11 @@
 #'   `band_hi_km`, `n`. Attributes: `query` (the arguments), `n_requests`,
 #'   `n_species_lookups` (uncached classification lookups made by this
 #'   call), `total_records` (all species-level records counted), `timing`
-#'   (seconds), `fetched_at`.
+#'   (seconds), `fetched_at`, `n_machine_observation_excluded` (species-level
+#'   `MACHINE_OBSERVATION` records left out by `basis_of_record`, inside the
+#'   counted area: the polygon, or the outermost band when `geometry` is
+#'   `NULL`; `0` when `basis_of_record` names them or is `NULL`) and
+#'   `n_machine_observation_species_excluded` (their distinct species keys).
 #' @seealso `TaxaExpect::estimate_kernel_priors_from_counts()`, [plan_gbif_fetch()]
 #'   to choose between this and [download_gbif_occurrences()].
 #' @export
@@ -101,7 +114,7 @@ fetch_gbif_occurrence_counts <- function(keys,
                                     lambda_km = NULL,
                                     breaks_km = NULL,
                                     year_range = .gbif_default_year_range(),
-                                    basis_of_record = NULL,
+                                    basis_of_record = c("HUMAN_OBSERVATION", "LIVING_SPECIMEN", "PRESERVED_SPECIMEN"),
                                     key_batch_size = 150L,
                                     resolve_names = TRUE,
                                     cache_dir = tools::R_user_dir("TaxaFetch", "cache"),
@@ -152,13 +165,16 @@ fetch_gbif_occurrence_counts <- function(keys,
   }
 
   t0 <- Sys.time()
-  filt <- paste0(
-    "limit=0&occurrenceStatus=PRESENT&hasCoordinate=true&hasGeospatialIssue=false",
-    "&checklistKey=", taxonomy, # keys are read against the session taxonomy, never GBIF's default
-    "&facet=speciesKey&facetLimit=", .facet_limit,
-    if (!is.null(year_range)) paste0("&year=", year_range) else "",
-    if (length(basis_of_record)) paste0("&basisOfRecord=", basis_of_record, collapse = "") else ""
-  )
+  .filt <- function(basis) {
+    paste0(
+      "limit=0&occurrenceStatus=PRESENT&hasCoordinate=true&hasGeospatialIssue=false",
+      "&checklistKey=", taxonomy, # keys are read against the session taxonomy, never GBIF's default
+      "&facet=speciesKey&facetLimit=", .facet_limit,
+      if (!is.null(year_range)) paste0("&year=", year_range) else "",
+      if (length(basis)) paste0("&basisOfRecord=", basis, collapse = "") else ""
+    )
+  }
+  filt <- .filt(basis_of_record)
   geo <- if (is.null(geometry)) "" else paste0("&geometry=", utils::URLencode(geometry, reserved = TRUE))
   batches <- split(keys, ceiling(seq_along(keys) / key_batch_size))
   spec <- expand.grid(
@@ -174,9 +190,8 @@ fetch_gbif_occurrence_counts <- function(keys,
     )
   }, character(1))
   res <- .gbif_get_json_parallel(urls, max_active)
-
-  cum <- do.call(rbind, lapply(seq_along(res), function(i) {
-    fc <- res[[i]]$facets
+  .facet_counts <- function(r) {
+    fc <- r$facets
     cnt <- if (length(fc)) fc[[1L]]$counts else list()
     if (length(cnt) >= .facet_limit) {
       stop(sprintf(
@@ -184,6 +199,11 @@ fetch_gbif_occurrence_counts <- function(keys,
         length(cnt)
       ))
     }
+    cnt
+  }
+
+  cum <- do.call(rbind, lapply(seq_along(res), function(i) {
+    cnt <- .facet_counts(res[[i]])
     if (!length(cnt)) return(NULL)
     data.frame(
       speciesKey = vapply(cnt, function(z) as.character(z$name), character(1)),
@@ -191,6 +211,40 @@ fetch_gbif_occurrence_counts <- function(keys,
       edge = spec$edge[i], stringsAsFactors = FALSE
     )
   }))
+  # MACHINE_OBSERVATION left out by basis_of_record (PI 12-29: not independent evidence): count what was left out,
+  # one request per key batch over the counted area (polygon, else the outermost band), so the drop is never silent.
+  n_machine <- 0
+  n_machine_sp <- 0L
+  machine_excluded <- length(basis_of_record) > 0L &&
+    !"MACHINE_OBSERVATION" %in% toupper(trimws(basis_of_record))
+  if (machine_excluded) {
+    area <- if (is.null(geometry)) {
+      sprintf("&geoDistance=%s,%s,%skm", site_lat, site_lon, format(max(breaks_km), scientific = FALSE, trim = TRUE))
+    } else {
+      ""
+    }
+    m_urls <- vapply(batches, function(b) {
+      paste0(base_url, "/occurrence/search?", .filt("MACHINE_OBSERVATION"), geo, area,
+             paste0("&taxonKey=", b, collapse = ""))
+    }, character(1), USE.NAMES = FALSE)
+    m_cnt <- unlist(lapply(.gbif_get_json_parallel(m_urls, max_active), .facet_counts), recursive = FALSE)
+    if (length(m_cnt)) {
+      n_machine <- sum(vapply(m_cnt, function(z) as.numeric(z$count), numeric(1)))
+      n_machine_sp <- length(unique(vapply(m_cnt, function(z) as.character(z$name), character(1))))
+    }
+    urls <- c(urls, m_urls)
+  }
+  message(sprintf(
+    "fetch_gbif_occurrence_counts: %s",
+    if (machine_excluded) {
+      sprintf(paste0("excluded %s MACHINE_OBSERVATION species-level record(s) of %d species in the counted area ",
+                     "(not independent evidence); to count them, name \"MACHINE_OBSERVATION\" in basis_of_record."),
+              format(n_machine, big.mark = ","), n_machine_sp)
+    } else {
+      "MACHINE_OBSERVATION records are counted (basis_of_record names them or is NULL)."
+    }
+  ))
+
   if (is.null(cum)) {
     stop("fetch_gbif_occurrence_counts: GBIF returned no species-level records for these keys and area.")
   }
@@ -230,6 +284,8 @@ fetch_gbif_occurrence_counts <- function(keys,
   attr(out, "total_records") <- sum(out$n)
   attr(out, "timing") <- as.numeric(difftime(Sys.time(), t0, units = "secs"))
   attr(out, "fetched_at") <- Sys.time()
+  attr(out, "n_machine_observation_excluded") <- n_machine
+  attr(out, "n_machine_observation_species_excluded") <- n_machine_sp
   attr(out, "key_provenance") <- TaxaTools::taxaid_key_provenance(taxonomy)
   if (!is.null(cache_path)) saveRDS(out, cache_path)
   message(sprintf(

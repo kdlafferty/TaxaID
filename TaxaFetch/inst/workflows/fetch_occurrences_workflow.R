@@ -189,7 +189,10 @@ if (length(valid_keys) < GBIF_SMALL_QUERY_THRESHOLD) {
     geometry   = bbox,
     year_range = YEAR_RANGE,
     limit      = GBIF_LIMIT,
-    basis_keep = c("HUMAN_OBSERVATION", "MACHINE_OBSERVATION"),
+    # Same keep-list as filter_gbif_quality()'s default basis_keep (Step 3), so
+    # both dispatch branches build the same pool: machine-only identifications
+    # (acoustic classifiers, camera-trap models) are not independent evidence.
+    basis_keep = c("HUMAN_OBSERVATION", "LIVING_SPECIMEN", "PRESERVED_SPECIMEN"),
     overwrite  = TRUE
   )
 }

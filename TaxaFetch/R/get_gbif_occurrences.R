@@ -70,7 +70,10 @@
 #'   \code{occurrenceStatus = PRESENT} from GBIF. Default \code{TRUE}.
 #' @param basis_keep,status_ping,gbif_user,gbif_pwd,gbif_email
 #'   Forwarded to \code{\link{download_gbif_occurrences}} when that path
-#'   fires; see its own documentation. Ignored on the fetch path.
+#'   fires; see its own documentation. Ignored on the fetch path. Either
+#'   path returns every \code{basisOfRecord} by default; the pool's basis
+#'   rule (no \code{MACHINE_OBSERVATION} unless named) is applied by
+#'   \code{\link{filter_gbif_quality}}.
 #' @param on_cap Character. What to do when any taxon key returns exactly the
 #'   per-key `limit` -- i.e. was TRUNCATED. Truncated records are GBIF's own
 #'   return order, a non-random prefix, so abundance and spatial pattern both

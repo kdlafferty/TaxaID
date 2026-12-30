@@ -1,6 +1,20 @@
 # TaxaFetch 1.0.0
 
 * First public release.
+* GBIF `MACHINE_OBSERVATION` records are excluded from the occurrence pool by default (PI decision 12-29): a record
+  identified only by a machine (an acoustic classifier, a camera-trap model) is not verified independent evidence and must
+  not raise a species' prior. `filter_gbif_quality()`'s default `basis_keep` is now `HUMAN_OBSERVATION`,
+  `LIVING_SPECIMEN`, `PRESERVED_SPECIMEN`; removed machine records are counted in a message and listed in
+  `removed_records` under their own `filter_reason = "machine_observation"`. `fetch_gbif_occurrence_counts()` (the count
+  path to kernel priors) defaults `basis_of_record` to the same keep-list (was `NULL`, every basis) and reports what it
+  left out (message; attributes `n_machine_observation_excluded`, `n_machine_observation_species_excluded`; one extra
+  request per key batch). The shipped fetch workflow's download branch uses the same list (was `HUMAN_OBSERVATION`,
+  `MACHINE_OBSERVATION`). To keep machine records, name `"MACHINE_OBSERVATION"` in `basis_keep` / `basis_of_record`.
+  The fetchers (`fetch_gbif_occurrences()`, `download_gbif_occurrences()`, `get_gbif_occurrences()`) still return every
+  basis; the rule is applied by `filter_gbif_quality()`. Non-GBIF sources are unchanged: their readers do not call
+  `filter_gbif_quality()`, so the rule does not reach them. DataONE, BioTIME and PDF-extracted rows carry
+  `basisOfRecord = "HumanObservation"` (DataONE keeps a source basis/record-type column when the table has one); a table
+  with no `basisOfRecord` column skips the basis filter with a message if it is passed through `filter_gbif_quality()`.
 * Occurrence pools under the Catalogue of Life: new `pool_family_keys()` derives each genus's family key from GBIF's own
   classification in the session taxonomy (the one its occurrence index files records under), and new
   `check_pool_family_coverage()` stops (class `taxaid_pool_family_gap`) when a genus with records in the pool's geometry sits

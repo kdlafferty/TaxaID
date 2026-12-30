@@ -187,9 +187,15 @@ values: \code{"HUMAN_OBSERVATION"}, \code{"MACHINE_OBSERVATION"},
 \code{"LIVING_SPECIMEN"}, \code{"PRESERVED_SPECIMEN"},
 \code{"MATERIAL_SAMPLE"}. \code{NULL} (default) requests all basis types.
 Changing this parameter changes the cache key and triggers a fresh
-download. For projects (eDNA, camera-trap, acoustic, etc.) where you
-want only field observations, use
-\code{c("HUMAN_OBSERVATION", "MACHINE_OBSERVATION")}.}
+download. This is a download-size lever only: the occurrence pool's
+basis rule is applied afterwards by \code{\link{filter_gbif_quality}},
+whose default \code{basis_keep} excludes \code{MACHINE_OBSERVATION}
+(a machine-only identification is not independent evidence) and
+reports how many it removed. To shrink the download to the records that
+rule keeps, pass that same keep-list,
+\code{c("HUMAN_OBSERVATION", "LIVING_SPECIMEN", "PRESERVED_SPECIMEN")};
+a list without \code{MACHINE_OBSERVATION} leaves those records out
+server-side, uncounted.}
 
 \item{select_cols}{Character vector or \code{NULL}. Columns to retain after
 import. Uses \code{data.table::fread}'s \code{select} argument so only

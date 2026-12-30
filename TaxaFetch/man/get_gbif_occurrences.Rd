@@ -92,7 +92,10 @@ only (no zip cache to overwrite on the fetch path). Default \code{FALSE}.}
 \code{occurrenceStatus = PRESENT} from GBIF. Default \code{TRUE}.}
 
 \item{basis_keep, status_ping, gbif_user, gbif_pwd, gbif_email}{Forwarded to \code{\link{download_gbif_occurrences}} when that path
-fires; see its own documentation. Ignored on the fetch path.}
+fires; see its own documentation. Ignored on the fetch path. Either
+path returns every \code{basisOfRecord} by default; the pool's basis
+rule (no \code{MACHINE_OBSERVATION} unless named) is applied by
+\code{\link{filter_gbif_quality}}.}
 
 \item{chunk_size, pause_seconds, pause_between_keys, max_retries}{Forwarded
 to \code{\link{fetch_gbif_occurrences}} when that path fires; see its
