@@ -619,8 +619,9 @@ taxaid_specialist_sources <- function() {
         f_attr <- as.character(attr(res, "failed") %||% character(0))
         a <- .nl_check_answers(res, src$id)
         failed <- miss[.nl_key(miss) %in% .nl_key(f_attr)]
+        a_by <- split(seq_len(nrow(a)), .nl_key(a$query))
         for (n in setdiff(miss, failed)) {
-          r <- a[.nl_key(a$query) == .nl_key(n), , drop = FALSE]
+          r <- a[a_by[[.nl_key(n)]] %||% integer(0), , drop = FALSE]
           if (!nrow(r)) r <- .nl_answer(n, src$id, src$role, v)
           r$query <- rep(n, nrow(r))
           r$source <- rep(src$id, nrow(r))
@@ -643,9 +644,12 @@ taxaid_specialist_sources <- function() {
 #' misapplied, pro parte), or COL could not be asked. NA: none holds.
 #' @noRd
 .nl_triggers <- function(nm, col_ans, col_failed, general_sources) {
+  fk <- .nl_key(col_failed)
+  by_name <- split(seq_len(nrow(col_ans)), .nl_key(col_ans$query))
   vapply(nm, function(n) {
-    if (.nl_key(n) %in% .nl_key(col_failed)) return("col_unavailable")
-    a <- col_ans[.nl_key(col_ans$query) == .nl_key(n), , drop = FALSE]
+    kn <- .nl_key(n)
+    if (kn %in% fk) return("col_unavailable")
+    a <- col_ans[by_name[[kn]] %||% integer(0), , drop = FALSE]
     ok <- a[a$found & a$match_type %in% .NL_MATCH_OK, , drop = FALSE]
     if (!nrow(ok)) return("col_missing_or_higher_rank")
     if (!any(ok$status %in% .NL_FOLLOW)) return("col_not_followable")
@@ -1001,10 +1005,9 @@ taxaid_name_links <- function(names,
     if (!is.null(srcs$reference)) answers <- rbind(answers, .nl_run_source(srcs$reference, todo, state, cache_dir, offline)$answers)
     trg <- .nl_triggers(todo, rc$answers, rc$failed, general_sources)
     triggers <- rbind(triggers, data.frame(name = todo, trigger = trg, stringsAsFactors = FALSE))
-    lin <- vapply(todo, function(n) {
-      l <- rc$answers$lineage[.nl_key(rc$answers$query) == .nl_key(n)]
-      paste(stats::na.omit(l), collapse = "|")
-    }, character(1), USE.NAMES = FALSE)
+    lin_by <- split(rc$answers$lineage, .nl_key(rc$answers$query))
+    lin <- vapply(.nl_key(todo), function(k) paste(stats::na.omit(lin_by[[k]]), collapse = "|"), character(1),
+                  USE.NAMES = FALSE)
     for (s in srcs$specialists) {
       app <- !is.na(trg) & .nl_specialist_applies(s$rows, lin)
       if (any(app)) answers <- rbind(answers, .nl_run_source(s, todo[app], state, cache_dir, offline)$answers)
@@ -1109,8 +1112,16 @@ taxaid_name_links <- function(names,
   # ---- labels, candidates, the tables ----
   fa_rows <- answers[answers$found & answers$match_type %in% .NL_MATCH_OK & answers$status %in% .NL_FOLLOW &
                        !is.na(answers$accepted_name), , drop = FALSE]
-  glab <- lapply(stats::setNames(unique(comp), unique(comp)), function(g) .nl_label(nk[comp == g], fa_rows, disp))
-  clab <- lapply(stats::setNames(unique(cand), unique(cand)), function(g) .nl_label(nk[cand == g], fa_rows, disp))
+  # labels per component, each from the answers of its own names only (one pass over the answers)
+  fqk <- .nl_key(fa_rows$query)
+  mem_g <- split(nk, comp)
+  mem_c <- split(nk, cand)
+  rows_g <- split(seq_len(nrow(fa_rows)), comp[match(fqk, nk)])
+  rows_c <- split(seq_len(nrow(fa_rows)), cand[match(fqk, nk)])
+  glab <- lapply(stats::setNames(names(mem_g), names(mem_g)), function(g)
+    .nl_label(mem_g[[g]], fa_rows[rows_g[[g]] %||% integer(0), , drop = FALSE], disp))
+  clab <- lapply(stats::setNames(names(mem_c), names(mem_c)), function(g)
+    .nl_label(mem_c[[g]], fa_rows[rows_c[[g]] %||% integer(0), , drop = FALSE], disp))
   k_of <- vapply(split(cand, comp), function(z) length(unique(z)), integer(1))
   rr <- answers[answers$role == "reference" & answers$found & answers$status %in% .NL_FOLLOW &
                   answers$match_type %in% .NL_MATCH_OK, , drop = FALSE]
@@ -1120,6 +1131,7 @@ taxaid_name_links <- function(names,
   fi <- match(nk, .nl_key(fam_any$query))
   fam[is.na(fam)] <- fam_any$family[fi][is.na(fam)]
   col_acc <- fa_rows[fa_rows$role == "col" & !is.na(fa_rows$accepted_author), , drop = FALSE]
+  cak <- .nl_key(col_acc$accepted_name)
   split_of <- function(g) {
     mem <- nk[comp == g]
     d <- lump[.nl_key(lump$name_a) %in% mem | .nl_key(lump$name_b) %in% mem, , drop = FALSE]
@@ -1149,7 +1161,7 @@ taxaid_name_links <- function(names,
     split = character(0), split_reason = character(0), stringsAsFactors = FALSE)),
     lapply(unique(comp), function(g) {
       mem <- nk[comp == g]
-      ca <- col_acc$accepted_name[.nl_key(col_acc$accepted_name) %in% mem]
+      ca <- col_acc$accepted_name[cak %in% mem]
       ca <- sort(unique(ca))
       data.frame(group = glab[[g]]$label, label_source = glab[[g]]$source, col_key = as.character(glab[[g]]$col_key),
                  n_members = length(mem), members = paste(sort(disp[mem]), collapse = "|"), k = unname(k_of[g]),
@@ -1371,28 +1383,31 @@ taxaid_split_prior_mass <- function(prior, links, name_col = "taxon_name", by = 
     if (length(z)) z[1L] else "even"
   }, character(1))
   key <- paste(cell, gk, sep = "\n")
-  ord <- unique(key)
-  pieces <- vector("list", length(ord))
-  log <- vector("list", length(ord))
-  for (j in seq_along(ord)) {
-    idx <- which(key == ord[j])
+  n_key <- as.integer(table(key)[key])
+  kk_row <- pmax(lengths(cands_of[gk]), 1L)
+  # one row of a one-candidate group in its cell: kept as it is (vectorised; most rows of a prior)
+  simple <- n_key == 1L & kk_row == 1L
+  pass <- prior[simple, , drop = FALSE]
+  pass[[name_col]] <- cnd[simple]
+  pass$name_group <- grp[simple]
+  pass$name_group_k <- rep(1L, nrow(pass))
+  pass$name_split <- rep(NA_character_, nrow(pass))
+  pass$prior_mass_before <- mass[simple]
+  pass$prior_mass <- mass[simple]
+  if (is.null(prior[[vcol]])) pass[[vcol]] <- v[simple]
+  pass_log <- data.frame(cell = cell[simple], group = grp[simple], k = rep(1L, sum(simple)),
+                         rule = rep(NA_character_, sum(simple)), pooled = mass[simple], stringsAsFactors = FALSE)
+  by_key <- split(which(!simple), key[!simple])
+  by_key <- by_key[order(vapply(by_key, min, integer(1)))]
+  pieces <- vector("list", length(by_key))
+  log <- vector("list", length(by_key))
+  first <- integer(0)
+  for (j in seq_along(by_key)) {
+    idx <- by_key[[j]]
     g <- gk[idx[1L]]
     cl <- cands_of[[g]]
     if (is.null(cl)) cl <- cnd[idx][!duplicated(.nl_key(cnd[idx]))]
     kk <- length(cl)
-    if (kk == 1L && length(idx) == 1L) {
-      r <- prior[idx, , drop = FALSE]
-      r[[name_col]] <- cl
-      r$name_group <- grp[idx]
-      r$name_group_k <- 1L
-      r$name_split <- NA_character_
-      r$prior_mass_before <- mass[idx]
-      r$prior_mass <- mass[idx]
-      if (is.null(prior[[vcol]])) r[[vcol]] <- v[idx]
-      pieces[[j]] <- r
-      log[[j]] <- data.frame(cell = cell[idx], group = grp[idx], k = 1L, rule = NA_character_, pooled = mass[idx], stringsAsFactors = FALSE)
-      next
-    }
     rule <- if (kk > 1L) (if (is.na(split_of[g])) "even" else unname(split_of[g])) else NA_character_
     pooled <- sum(mass[idx])
     w <- rep(1 / kk, kk)
@@ -1432,11 +1447,15 @@ taxaid_split_prior_mass <- function(prior, links, name_col = "taxon_name", by = 
       out_j[[m]] <- r
     }
     pieces[[j]] <- do.call(rbind, out_j)
+    first <- c(first, rep(min(idx), kk))
     log[[j]] <- data.frame(cell = cell[idx[1L]], group = grp[idx[1L]], k = kk, rule = rule, pooled = pooled, stringsAsFactors = FALSE)
   }
-  out <- do.call(rbind, pieces)
+  out <- do.call(rbind, c(list(pass), pieces))
+  # output in the order of each cell x group's first row in `prior`
+  o <- order(c(which(simple), first), c(rep(0L, sum(simple)), sequence(vapply(pieces, nrow, integer(1)))))
+  out <- out[o, , drop = FALSE]
   rownames(out) <- NULL
-  attr(out, "name_link_split") <- do.call(rbind, c(list(empty_log), log))
+  attr(out, "name_link_split") <- do.call(rbind, c(list(empty_log, pass_log), log))
   out
 }
 
