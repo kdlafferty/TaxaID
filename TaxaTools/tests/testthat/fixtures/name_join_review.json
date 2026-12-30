@@ -790,5 +790,17 @@
     "code": "above_family <- !is.na(ring_rank) & match(ring_rank, ladder) < match(\"family\", ladder)",
     "verdict": "fp",
     "reason": "rank-ladder position: match() of a RANK label (ring_rank, \"family\") in .rank_order(rank_system); no taxon name is matched or joined"
+  },
+  {
+    "file": "TaxaLikely/R/classifier_validation.R",
+    "code": "k <- if (is.null(taxonomy)) rep(NA_integer_, length(sp)) else match(tolower(sp), tolower(taxonomy$species))",
+    "verdict": "reviewed",
+    "reason": "DRAFT (coordinator decides); pending name_links (SPEC_name_links_r1). Validation-set truth names and classifier label strings (e.g. iNat/BirdNET taxonomy) matched case-insensitively to the USER-supplied taxonomy$species table (no synonym resolution). A name in another taxonomy than the table gets genus from its binomial and NA above (one message with a count); NA-rank pairs drop out of that rank's training statistics. Separately, truth vs label is compared by string at species rank, so a synonym split there trains a true match as a non-match"
+  },
+  {
+    "file": "TaxaLikely/R/evaluate.R",
+    "code": "rows <- lk[lk$taxon_b %in% cands & !lk$taxon_a %in% here$taxon_name, , drop = FALSE]",
+    "verdict": "reviewed",
+    "reason": "DRAFT (coordinator decides); pending name_links (SPEC_name_links_r1). confusion_profile = TRUE only (opt-in). Confusion_Lookup taxon_b (training classifier label) and taxon_a (training truth name) matched, exact and case-sensitive, to the observation's candidate taxon_name (from match_df at evaluation time). A synonym split silently adds no profile row (no message); if M is already a candidate under a synonym, M is added a second time under the lookup's name"
   }
 ]
