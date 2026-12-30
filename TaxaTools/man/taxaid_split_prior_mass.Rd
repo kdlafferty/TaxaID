@@ -37,11 +37,14 @@ candidate's own rows' mass), \code{prior_mass} (after) and
 \code{attr(, "name_link_split")} lists every cell x group (\code{k}, rule, pooled
 mass). Stops (class \code{taxaid_name_links_mass_not_share}) where a pooled
 share reaches 1. A row whose \code{alpha}/\code{beta} give no share (\code{NA}, not
-finite, negative, or both 0) is not pooled or split: it passes through
-unchanged with \code{prior_mass} \code{NA}, as does every row of its group in that
-cell (\code{name_split = "not pooled: invalid alpha/beta"}); the rows are
+finite, negative, or both 0), whose name is \code{NA} or blank, or whose cell
+has an \code{NA} in a \code{by} column is not pooled or split: it passes through
+unchanged (\code{prior_mass} \code{NA} where there is no share), as does every row
+of its group in that cell (\code{name_split = "not pooled: invalid alpha/beta"}, \code{"not pooled: NA name"} or \code{"not pooled: NA cell"}); the
+rows are
 listed in \code{attr(, "invalid_prior_rows")} (\code{row}, \code{cause}, \code{name}) and
 counted by cause in a warning of class \code{taxaid_name_links_prior_not_pooled}.
+A tibble \code{prior} comes back as a tibble.
 }
 \description{
 Within each cell (\code{by}, e.g. site and habitat), the prior mass of every
