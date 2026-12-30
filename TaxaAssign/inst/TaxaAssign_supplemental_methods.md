@@ -330,51 +330,7 @@ outcome.
 
 ------------------------------------------------------------------------
 
-## 5. Empirical Bayes Refinement
-
-`update_prior_from_consensus()` implements a one-pass empirical Bayes
-refinement that leverages resolved observations to improve unresolved
-ones within the same dataset:
-
-1.  **Identify confirmed species**: extract taxa where
-    `is_resolved = TRUE` from the first-pass consensus.
-
-2.  **Identify unresolved observations**: observations where the
-    consensus did not achieve species-level resolution.
-
-3.  **Boost priors**: for each confirmed species, take the
-    `confirmation_quantile`-th quantile (default 0.9) of the confirming
-    ("donor") observations' `consensus_posterior`. If that value clears
-    `min_confirmation_confidence` (default 0.8), substitute it for
-    `prior_mean` in unresolved observations where the candidate appears
-    -- but only where it exceeds the existing prior (never lowering it).
-    This ties the size of the boost to how strong and how numerous the
-    confirming evidence actually was, rather than a fixed multiplier
-    applied identically regardless of confirmation count or confidence.
-    It encodes the reasoning: "if this species was confidently identified
-    in another observation from the same study, it is more likely
-    present in observations where assignment is ambiguous" -- while a
-    single barely-resolved confirmation is not trusted to move the
-    needle much.
-
-4.  **Recompute posteriors**: run `compute_posterior()` again on
-    unresolved observations with the boosted priors.
-
-The updated result carries `prior_updated = TRUE/FALSE` flags and
-`consensus_taxon_v1` / `consensus_rank_v1` columns showing the
-pre-refinement assignment, enabling comparison of pass-1 and pass-2
-outcomes.
-
-This approach is analogous to empirical Bayes shrinkage (Efron and Morris
-1973), where information from the full dataset informs estimation for
-individual observations; the same idea underpins standard genomic
-applications such as Smyth (2004). It is particularly effective for
-studies where the same species may appear in multiple observations at
-different confidence levels.
-
-------------------------------------------------------------------------
-
-## 6. Hypothesis Types
+## 5. Hypothesis Types
 
 TaxaAssign recognizes five hypothesis types, each with distinct
 statistical treatment:
@@ -394,7 +350,7 @@ computation.
 
 ------------------------------------------------------------------------
 
-## 7. Pipeline Position and Data Flow
+## 6. Pipeline Position and Data Flow
 
 ```         
 TaxaMatch ──→ TaxaLikely ──→┐
@@ -405,22 +361,24 @@ Within TaxaAssign:
   Full Bayesian:
     evaluate_likelihoods() → expand_unreferenced_hypotheses()
     → join_priors() → compute_posterior()
-    → posterior_consensus() → update_prior_from_consensus()
+    → posterior_consensus()
 
 ```
 
 ------------------------------------------------------------------------
 
-## 8. Assumptions and Limitations
+## 7. Assumptions and Limitations
 
 ### Independence assumptions
 
 -   **Conditional independence of observations**: each observation is
     treated independently given its candidate set. In practice,
-    observations from the same sample may share species composition --
-    the empirical Bayes refinement (Section 5) partially addresses this,
-    but a full hierarchical model across observations is not
-    implemented.
+    observations from the same sample may share species composition.
+    TaxaAssign does not use that: it does not raise a prior from its
+    own calls in the same sample, because those calls are not
+    independent evidence, and it has no hierarchical model across
+    observations. Linking markers within one water sample is planned
+    but not implemented.
 
 -   **Independence of likelihood and prior**: the Bayesian update
     assumes the likelihood and prior are derived from independent data.
@@ -465,7 +423,7 @@ Within TaxaAssign:
 
 ------------------------------------------------------------------------
 
-## 9. Glossary
+## 8. Glossary
 
 | Term | Definition |
 |------------------------------------|------------------------------------|
@@ -481,7 +439,6 @@ Within TaxaAssign:
 | **dark diversity** | Species expected to occur at a site but not yet observed there |
 | **unreferenced species** | Described species absent from the reference database |
 | **downranking** | Refining a coarse consensus to a finer rank when only one candidate exists |
-| **empirical Bayes refinement** | Using resolved observations to update priors for unresolved ones |
 
 ------------------------------------------------------------------------
 
@@ -494,7 +451,6 @@ Within TaxaAssign:
 | `expand_unreferenced_hypotheses()` | Replace generic H2/H3 rows with named unreferenced species |
 | `posterior_consensus()` | Posterior-based consensus: cumulative threshold + LCA |
 | `score_consensus()` | Score-based consensus: rank thresholds + LCA (no model required) |
-| `update_prior_from_consensus()` | Empirical Bayes: boost confirmed species in unresolved observations |
 | `TaxaLikely::suggest_unreferenced_species()` | LLM-first unreferenced species detection (implemented in TaxaLikely; TaxaAssign calls it directly) |
 | `build_context()` | Auto-populate ecological context from taxon names via LLM |
 
@@ -504,10 +460,6 @@ Within TaxaAssign:
 
 Berger, J.O., 1985, Statistical Decision Theory and Bayesian Analysis,
 2nd ed.: Springer-Verlag, New York, 617 p.
-
-Efron, B., and Morris, C., 1973, Stein's estimation rule and its
-competitors -- an empirical Bayes approach: Journal of the American
-Statistical Association, v. 68, p. 117--130.
 
 Huson, D.H., Auch, A.F., Qi, J., and Schuster, S.C., 2007, MEGAN
 analysis of metagenomic data: Genome Research, v. 17, p. 377--386.
@@ -520,7 +472,3 @@ O'Hagan, A., Buck, C.E., Daneshkhah, A., Eiser, J.R., Garthwaite, P.H.,
 Jenkinson, D.J., Oakley, J.E., and Rakow, T., 2006, Uncertain Judgements
 -- Eliciting Experts' Probabilities: John Wiley and Sons, Chichester,
 321 p.
-
-Smyth, G.K., 2004, Linear models and empirical Bayes methods for
-assessing differential expression in microarray experiments: Statistical
-Applications in Genetics and Molecular Biology, v. 3, no. 1, article 3.
