@@ -205,6 +205,14 @@ match, from the same sample or any other. To
 add such records, stack them onto the occurrence table
 (`TaxaFetch::stack_occurrences()`), run `TaxaFetch::dedupe_occurrences()`,
 and re-estimate the priors (`TaxaExpect::estimate_kernel_priors()`).
+Run new records through `TaxaFetch::filter_gbif_quality()` first, since
+`stack_occurrences()` does not filter. A plausibility review by a language
+model is not verification. Repeat reports of one occasion (same species, same
+calendar day, same place, to about 100 m) count once. People tend to check surprising calls,
+so such records show that a species is present, not its share of detections.
+Many GBIF `HUMAN_OBSERVATION` records were identified with computer-vision
+help, and `basisOfRecord` cannot separate them. See the TaxaFetch vignette,
+"Adding verified records to the prior".
 Development versions had a second pass (`update_prior_from_consensus()`)
 that raised a species' prior from TaxaID's own calls in the same sample. It
 was removed before 1.0, because those calls are not independent evidence:
@@ -457,7 +465,7 @@ In writing the code: the TaxaID source code was written with the
 assistance of generative AI tools: Anthropic Claude large language
 models, used through Claude Code (Anthropic PBC, San Francisco,
 California; versions 2.1.276 to 2.1.330 in the session records, which
-are kept from 20 September 2026), from 20 May 2026 to 16 December 2026.
+are kept from 20 September 2026), from 20 May 2026 to 30 December 2026.
 The models, with the dates each was used, were:
 
 - Claude Opus 4.6, 20-21 May 2026;
@@ -466,7 +474,7 @@ The models, with the dates each was used, were:
 - Claude Fable 5, 26 August-2 September 2026;
 - Claude Opus 5 (`claude-opus-5`), 2 September-16 November 2026;
 - Claude Fable 5.1 (`claude-fable-5-1`), 3 September-14 December 2026;
-- Claude Opus 5.5 (`claude-opus-5-5`), 24 September-16 December 2026;
+- Claude Opus 5.5 (`claude-opus-5-5`), 24 September-16 December and 30 December 2026;
 - Claude Sonnet 5.5 (`claude-sonnet-5-5`), 2 October-14 December 2026,
   for review sub-sessions and to draft one workflow script
   (`TaxaMatch/inst/workflows/capture_contigs_workflow.R`, reviewed with
@@ -1109,11 +1117,11 @@ describe each in full.
 | Package     | Exported Functions | Test Files | Vignette |
 |-------------|--------------------|------------|----------|
 | TaxaTools   | 80                 | 53         | Yes      |
-| TaxaFetch   | 37                 | 54         | Yes      |
+| TaxaFetch   | 37                 | 55         | Yes      |
 | TaxaHabitat | 24                 | 28         | Yes      |
 | TaxaMatch   | 35                 | 30         | Yes      |
 | TaxaLikely  | 36                 | 61         | Yes      |
-| TaxaExpect  | 19                 | 29         | Yes      |
+| TaxaExpect  | 19                 | 30         | Yes      |
 | TaxaAssign  | 13                 | 45         | Yes      |
 | TaxaFlag    | 17                 | 29         | Yes      |
 | TaxaWizard  | 9                  | 17         | No       |

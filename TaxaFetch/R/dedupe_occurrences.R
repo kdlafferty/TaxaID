@@ -7,7 +7,7 @@
 #'
 #' Removes duplicate occurrence records from a single data frame via two
 #' independent mechanisms -- an exact-ID match on \code{gbifID}, and a
-#' content-based match on species x date x coarse location. Deliberately
+#' content-based match on species x calendar day x coarse location. Deliberately
 #' separate from \code{\link{stack_occurrences}}: deduplication is relevant
 #' whether or not you are combining multiple sources, since duplicates can
 #' occur entirely within a single fetch (see Details) -- a caller with only
@@ -18,7 +18,7 @@
 #'   output of \code{\link{get_gbif_occurrences}}, \code{\link{stack_occurrences}},
 #'   or any other TaxaFetch source function.
 #' @param collapse_duplicate_occasions Logical. Default \code{TRUE}. Collapse
-#'   rows describing the same species x date x location \emph{detection
+#'   rows describing the same species x calendar day x location \emph{detection
 #'   occasion} to one row, keeping the first. When an \code{occurrenceStatus}
 #'   column is present, presence and absence (\code{ABSENT} or
 #'   \code{NOT_DETECTED}) are different occasions: an absent row never replaces
@@ -37,7 +37,8 @@
 #'   \code{"YYYY-MM-DD"}) for any row where \code{date_col} is absent or
 #'   \code{NA} -- needed because \code{get_gbif_occurrences()}'s
 #'   \code{"standard"} column set carries \code{year}/\code{month}/\code{day}
-#'   but not \code{eventDate} itself. Ignored if
+#'   but not \code{eventDate} itself. The key is the calendar day (the ISO
+#'   date part of \code{date_col}; see Details). Ignored if
 #'   \code{collapse_duplicate_occasions = FALSE}.
 #' @param lat_col Character. Name of the latitude column, used to key
 #'   \code{collapse_duplicate_occasions}. Default \code{"decimalLatitude"}.
@@ -106,6 +107,22 @@
 #' \code{collapse_duplicate_occasions = FALSE} to keep one row per raw report
 #' instead (e.g. if you deliberately want observer-effort/reporting-volume as
 #' your own signal, rather than TaxaExpect's one-record-per-occasion framing).
+#'
+#' \strong{What one record is:} after this function, one row is one detection
+#' occasion: the same species (\code{taxon_col}, case-insensitive), the same
+#' calendar day and the same place (coordinates rounded to
+#' \code{coord_precision} decimals, about 100 m at the default), with presence
+#' and absence kept apart. Observer, platform, \code{basisOfRecord} and
+#' \code{gbifID} are not in the key, so several people reporting one individual
+#' count once, while two days, or two places more than about 100 m apart, count
+#' twice. The day is the ISO date part (\code{YYYY-MM-DD}) of \code{date_col},
+#' so same-day reports at different times of day count once; a \code{Date} or
+#' \code{POSIXct} column is keyed by its day. A value that is not an ISO
+#' calendar date (a date range, a month, free text, an impossible date) is
+#' matched as written, never cut to a guessed day, and such records are counted
+#' in a message. Verified records added through \code{\link{stack_occurrences}}
+#' are counted in this unit; see that function's Details for which records
+#' belong in a prior.
 #'
 #' \strong{Missing columns:} \code{occurrence_data} is a data table, and a
 #' missing key column is a data problem, not something to silently paper
@@ -214,16 +231,28 @@ dedupe_occurrences <- function(occurrence_data,
   # different platforms/observers entirely) describing the same underlying
   # detection event -- e.g. several eBird checklists for one rare-bird-alert
   # individual, or several iNaturalist uploads from one bioblitz. Content-based
-  # match (species x date x coarse location), not an exact-ID match, so a row
+  # match (species x calendar day x coarse location), not an exact-ID match, so a row
   # missing any key component is always kept, never dropped on incomplete
   # information. The key COLUMNS themselves are already validated above --
   # taxon_col/date_col (or year/month/day)/lat_col/lon_col are guaranteed
   # present here whenever this block runs.
   if (isTRUE(collapse_duplicate_occasions)) {
-    date_key <- if (date_col %in% names(out)) {
-      as.character(out[[date_col]])
-    } else {
+    # One occasion is one CALENDAR DAY (Viewpoint 2c, 12-30): the key is the ISO date part (YYYY-MM-DD) of date_col, so
+    # same-day reports at different times of day collapse. A value that is not an ISO calendar date (a range, a month,
+    # free text, an impossible date) is matched as written and counted in a message, never cut to a guessed day.
+    date_key <- if (!date_col %in% names(out)) {
       rep(NA_character_, nrow(out))
+    } else if (inherits(out[[date_col]], c("Date", "POSIXt"))) {
+      format(out[[date_col]], "%Y-%m-%d")
+    } else {
+      .dedupe_day_key(as.character(out[[date_col]]))
+    }
+    n_as_written <- attr(date_key, "n_as_written") %||% 0L
+    attr(date_key, "n_as_written") <- NULL
+    if (n_as_written > 0L) {
+      message(sprintf(paste0("dedupe_occurrences: %d record(s) have a %s value that is not an ISO calendar date ",
+                             "(YYYY-MM-DD, optionally with a time of day), e.g. a date range or a month; they are ",
+                             "matched as written."), n_as_written, date_col))
     }
     needs_ymd <- is.na(date_key) | !nzchar(date_key)
     if (has_ymd && any(needs_ymd)) {
@@ -273,7 +302,7 @@ dedupe_occurrences <- function(occurrence_data,
       message(sprintf(
         paste0(
           "dedupe_occurrences: collapsed %d record(s) describing a repeat ",
-          "report of the same species x date x location detection ",
+          "report of the same species x calendar day x location detection ",
           "occasion (e.g. multiple observers at a bioblitz or rare-",
           "species alert) -- see ?dedupe_occurrences, ",
           "collapse_duplicate_occasions."
@@ -294,5 +323,25 @@ dedupe_occurrences <- function(occurrence_data,
     attr(out, "report_params") <- rp
   }
 
+  out
+}
+
+#' Calendar-day key for dedupe_occurrences()
+#'
+#' The ISO date part (YYYY-MM-DD) of each value that is an ISO calendar date, optionally followed by a time of day and
+#' an offset ("2026-06-01T09:15:00-08:00" -> "2026-06-01"). Any other non-empty value (a range such as
+#' "2026-06-01/2026-06-03", a month, free text, an impossible date such as "2026-13-40") is returned as written and
+#' counted in attr "n_as_written". NA and "" stay as they are (the year/month/day fallback reads them).
+#' @noRd
+.dedupe_day_key <- function(x) {
+  xt <- trimws(x)
+  ok <- !is.na(xt) & nzchar(xt)
+  iso <- ok & grepl(paste0("^[0-9]{4}-[0-9]{2}-[0-9]{2}",
+                           "([T ][0-9]{2}(:[0-9]{2}(:[0-9]{2}([.,][0-9]+)?)?)?(Z|[+-][0-9]{2}(:?[0-9]{2})?)?)?$"), xt)
+  day <- substr(xt, 1L, 10L)
+  valid <- iso & !is.na(as.Date(day, format = "%Y-%m-%d"))
+  out <- x
+  out[valid] <- day[valid]
+  attr(out, "n_as_written") <- sum(ok & !valid)
   out
 }

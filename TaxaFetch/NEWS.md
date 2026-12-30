@@ -1,6 +1,16 @@
 # TaxaFetch 1.0.0
 
 * First public release.
+* Documented: how verified, independent records raise a prior. `stack_occurrences()` and the vignette
+  ("Adding verified records to the prior") say which records belong (expert-verified, not classifier-only, not eDNA, not
+  an LLM plausibility review), that new records go through `filter_gbif_quality()` first because stacking does not
+  filter, and the cautions (verified records show presence, not share; computer-vision-assisted `HUMAN_OBSERVATION`
+  records cannot be separated). `dedupe_occurrences()` states what one record is: same species, same calendar day,
+  same place (to `coord_precision`), presence and absence apart.
+* `dedupe_occurrences()` keys an occasion by CALENDAR DAY: the ISO date part (YYYY-MM-DD) of `date_col`, so same-day
+  reports at different times of day collapse (before, the date key was `date_col` as written). A `Date` or `POSIXct`
+  column is keyed by its day. A value that is not an ISO calendar date (a range, a month, free text, an impossible date)
+  is matched as written, never cut to a guessed day, and such records are counted in a message.
 * GBIF `MACHINE_OBSERVATION` records are excluded from the occurrence pool by default (PI decision 12-29): a record
   identified only by a machine (an acoustic classifier, a camera-trap model) is not verified independent evidence and must
   not raise a species' prior. `filter_gbif_quality()`'s default `basis_keep` is now `HUMAN_OBSERVATION`,
