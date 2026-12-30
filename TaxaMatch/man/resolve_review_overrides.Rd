@@ -7,7 +7,7 @@
 resolve_review_overrides(
   review_result,
   keep_explanations = c("poor_marker_resolution", "sister_family_thin_coverage",
-    "hybrid_or_specimen_code_artifact"),
+    "hybrid_or_specimen_code_artifact", "systematic_confusion", "poor_item_quality"),
   min_confidence = c("high", "moderate"),
   resolution_rank = "order"
 )
@@ -18,7 +18,8 @@ resolve_review_overrides(
 \code{accession_review_confidence} columns).}
 
 \item{keep_explanations}{Character vector (default
-\code{c("poor_marker_resolution", "sister_family_thin_coverage", "hybrid_or_specimen_code_artifact")}) -- the
+\code{c("poor_marker_resolution", "sister_family_thin_coverage", "hybrid_or_specimen_code_artifact", "systematic_confusion", "poor_item_quality")}; the last two are the image and sound categories,
+which a sequence review never returns) -- the
 \code{accession_likely_explanation} values that should override an automatic
 removal. Deliberately excludes \code{"uncertain"} from the default: an LLM
 verdict that is ITSELF uncertain should not automatically override a
@@ -37,7 +38,10 @@ even if its \code{accession_likely_explanation} is in \code{keep_explanations}.}
 only overrides a removal when the accession still agrees with its hits
 at this rank or finer (\code{finest_common_rank}): a marker's resolving power
 can only fail between close relatives. \code{NULL} disables the check, which
-is also skipped when \code{review_result} has no \code{finest_common_rank} column.}
+is also skipped when \code{review_result} has no \code{finest_common_rank} column.
+It applies to the two sequence categories only: an image or sound item
+reviewed \code{"systematic_confusion"} (a mimic) shares nothing finer than
+order or class with its model by construction, so no rank bound applies.}
 }
 \value{
 Character vector of accessions to pass directly as

@@ -407,6 +407,22 @@ Every other accession is left unscreened by default; that is the documented
 scope, not an oversight.
 }
 
+\section{The screen is for sequences; its expectation is phylogenetic}{
+
+A hit AGREES with a reference when it shares a rank at or finer than
+\code{min_congruent_rank} with the reference's label. That expectation (close
+matches are close relatives; a reference whose independent close matches
+lie in another family is most likely mislabelled) holds for sequences. It
+does not hold for image or sound classifier scores, where a correctly
+labelled hoverfly can score as a wasp (mimicry) and a mockingbird as the
+species it imitates. This function only screens sequences (it BLASTs
+them). For a labelled image or sound validation set, use
+\code{TaxaLikely::train_likelihood_model(expected_confusion = "phylogeny_or_profile")}, which judges each item against its species'
+measured confusion profile, and \code{\link[=review_flagged_accessions]{review_flagged_accessions()}} with
+\code{data_type = "image"} or \code{"acoustic"}. \code{\link[=confusion_summary]{confusion_summary()}} aggregates
+this screen's per-partner votes by species pair (systematic vs one-off).
+}
+
 \section{Why "incongruent" carries a TTL}{
 
 Caching a verdict indefinitely assumes it depends only on the accession's

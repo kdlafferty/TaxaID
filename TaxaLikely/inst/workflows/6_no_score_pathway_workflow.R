@@ -109,6 +109,13 @@ if (!all(c("family", "genus", "species") %in% names(consensus_df))) {
 # Mass for taxa outside every represented family comes from the TaxaExpect
 # prior, whose distribution already covers them -- not from a catch-all
 # hypothesis row.
+#
+# Label set: expert or morphological IDs have none (the identifier's knowledge
+# is not a list), so no reference_species is passed and rings = "auto" falls
+# back to "all_ranks" and says so. On this family/genus/species rank system
+# that builds the same genus and family rings, one per matched clade. If your
+# IDs come from a classifier with a known label list, pass it as
+# reference_species.
 
 hyp_df <- unreferenced_candidates(
   match_df = consensus_df,

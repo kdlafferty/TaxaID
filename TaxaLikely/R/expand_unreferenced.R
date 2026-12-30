@@ -126,6 +126,15 @@ utils::globalVariables(c("hypothesis_type"))
 #'   `likelihood_df`) that did not match the read, and `"no_own_genus_ring"`
 #'   when the genus has none. The data frame is present, possibly empty, on
 #'   every return.
+#' @section Unreachable species:
+#'   `attr(result, "unreferenced_unreachable")` lists the rows of
+#'   `unreferenced_df` that no ring of any observation can stand for
+#'   (`species`, `genus`, `family`, `n_observations_considered`): their
+#'   genus, their family and (when `unreferenced_df` has the column) their
+#'   clade at each coarser ring's rank match no ring of an observation they
+#'   apply to. Such a species is not a hypothesis anywhere. A message prints
+#'   the reach (how many have a ring). The data frame is present, possibly
+#'   empty, on every return, including an empty `unreferenced_df`.
 #' @seealso [TaxaAssign::compute_posterior()], [evaluate_likelihoods()],
 #'   [audit_barcode_coverage()], [apply_coverage_constraints()],
 #'   [restore_suppressed_candidates()] for the `check_regional_overlap`
@@ -187,6 +196,7 @@ expand_unreferenced_hypotheses <- function(likelihood_df, unreferenced_df) {
       "unreferenced_df is empty -- no named species to add; the generic ",
       "unreferenced_species and unreferenced_genus rows are kept."
     ))
+    attr(likelihood_df, "unreferenced_unreachable") <- .empty_unreachable()
     return(likelihood_df)
   }
 
@@ -435,5 +445,82 @@ expand_unreferenced_hypotheses <- function(likelihood_df, unreferenced_df) {
 
   out <- dplyr::bind_rows(h1_rows, expanded, other_rows)
   attr(out, "unreferenced_withheld") <- withheld_df
+  attr(out, "unreferenced_unreachable") <- .unreferenced_unreachable(likelihood_df, unref)
+  out
+}
+
+.empty_unreachable <- function() {
+  data.frame(
+    species = character(0), genus = character(0), family = character(0),
+    n_observations_considered = integer(0), stringsAsFactors = FALSE
+  )
+}
+
+# The plausible unreferenced species that NO ring of any observation can stand
+# for: neither its genus, nor its family, nor (when unreferenced_df carries the
+# column) its clade at a coarser ring's rank is the clade of a ring in an
+# observation it applies to. The dataset-level complement of the per-observation
+# `unreferenced_withheld` table. A species that is itself a specific_candidate
+# somewhere is a hypothesis already and is not listed. Prints the reach.
+.unreferenced_unreachable <- function(likelihood_df, unref) {
+  if (nrow(unref) == 0L) {
+    return(.empty_unreachable())
+  }
+  ht <- as.character(likelihood_df$hypothesis_type)
+  is_ring <- !is.na(ht) & startsWith(ht, "unreferenced_") &
+    !is.na(likelihood_df$taxon_name_rank) & likelihood_df$taxon_name_rank != "species" &
+    !is.na(likelihood_df$taxon_name)
+  rings <- likelihood_df[is_ring, , drop = FALSE]
+  ring_rank <- tolower(as.character(rings$taxon_name_rank))
+  ring_val <- tolower(trimws(as.character(rings$taxon_name)))
+  ring_obs <- as.character(rings$observation_id)
+  key_obs <- paste(ring_obs, ring_rank, ring_val, sep = "\r")
+  key_any <- paste(ring_rank, ring_val, sep = "\r")
+  all_obs <- unique(as.character(likelihood_df$observation_id))
+
+  names_lc <- tolower(names(unref))
+  reachable <- rep(FALSE, nrow(unref))
+  scoped <- !is.na(unref$observation_id)
+  for (rk in unique(ring_rank)) {
+    col <- match(rk, names_lc)
+    if (is.na(col)) next
+    v <- tolower(trimws(as.character(unref[[col]])))
+    ok <- !is.na(v) & nzchar(v)
+    hit <- ifelse(scoped,
+      paste(as.character(unref$observation_id), rk, v, sep = "\r") %in% key_obs,
+      paste(rk, v, sep = "\r") %in% key_any
+    )
+    reachable <- reachable | (ok & hit)
+  }
+
+  cand <- likelihood_df$hypothesis_type %in% "specific_candidate"
+  cand_lc <- unique(tolower(trimws(as.character(likelihood_df$taxon_name[cand]))))
+  is_cand <- tolower(trimws(as.character(unref$species))) %in% cand_lc
+
+  n_considered <- ifelse(scoped, as.integer(as.character(unref$observation_id) %in% all_obs), length(all_obs))
+  sp_lc <- tolower(trimws(as.character(unref$species)))
+  agg_reach <- tapply(reachable | is_cand, sp_lc, any)
+  agg_n <- tapply(n_considered, sp_lc, sum)
+  first <- !duplicated(sp_lc)
+  out <- data.frame(
+    species = as.character(unref$species[first]),
+    genus = as.character(unref$genus[first]),
+    family = as.character(unref$family[first]),
+    n_observations_considered = as.integer(agg_n[sp_lc[first]]),
+    stringsAsFactors = FALSE
+  )
+  keep <- !as.logical(agg_reach[sp_lc[first]])
+  out <- out[keep, , drop = FALSE]
+  rownames(out) <- NULL
+  n_total <- sum(first)
+  message(sprintf(
+    paste0(
+      "expand_unreferenced_hypotheses: reach: %d of %d plausible unreferenced species have a ring ",
+      "(own genus, family or coarser) in at least one observation; %d have none and cannot be a ",
+      "hypothesis (attr 'unreferenced_unreachable'). Adding their references, a user confusion pair ",
+      "(add_mimic_candidates()), or rings = \"all_ranks\" in unreferenced_candidates() reaches them."
+    ),
+    n_total - nrow(out), n_total, nrow(out)
+  ))
   out
 }

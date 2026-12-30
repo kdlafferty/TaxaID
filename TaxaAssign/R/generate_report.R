@@ -202,6 +202,9 @@ generate_report <- function(result,
     }
   )
 
+  rings_text <- .build_rings_mode_text(consensus)
+  if (!is.null(rings_text)) methods_text <- paste(methods_text, rings_text, sep = "\n\n")
+
   # --- Build Results ----------------------------------------------------------
   if (!is.null(llm_fn)) {
     if (verbose) cli::cli_inform("Generating results narrative via LLM...")
@@ -875,6 +878,45 @@ generate_report <- function(result,
   sections <- c(sections, .build_citation_text(llm_model_name))
 
   paste(sections, collapse = "\n\n")
+}
+
+
+# Methods sentence for the unreferenced-ring mode, from the consensus table's
+# rings_mode column (posterior_consensus() copies it from
+# TaxaLikely::unreferenced_candidates()). NULL when the column is absent, so a
+# report without it is unchanged.
+.build_rings_mode_text <- function(consensus) {
+  if (!is.data.frame(consensus) || !"rings_mode" %in% names(consensus)) {
+    return(NULL)
+  }
+  modes <- sort(unique(unlist(strsplit(stats::na.omit(as.character(consensus$rings_mode)), "|", fixed = TRUE))))
+  if (!length(modes)) {
+    return(NULL)
+  }
+  txt <- character(0)
+  if ("per_clade" %in% modes) {
+    txt <- c(txt, paste0(
+      "Unreferenced hypotheses were one genus ring per genus and one family ring per family among ",
+      "each observation's candidates, each valued from its own clade's candidates; no ring above ",
+      "family was built without a trained model."
+    ))
+  }
+  if ("anchor" %in% modes) {
+    txt <- c(txt, "Unreferenced hypotheses were the genus and family rings of each observation's best candidate.")
+  }
+  if ("all_ranks" %in% modes) {
+    n_fb <- if ("fallback_ring_call" %in% names(consensus)) sum(consensus$fallback_ring_call %in% TRUE) else NA_integer_
+    txt <- c(txt, sprintf(
+      paste0(
+        "Because the classifier's label set was not available, unreferenced hypotheses were built at ",
+        "every rank (genus, family and coarser), with the labels returned as candidates taken as a ",
+        "lower bound on the label set; %s call(s) landed on a ring at order or coarser, where the ",
+        "prior, not the evidence, decided the call."
+      ),
+      if (is.na(n_fb)) "an unknown number of" else as.character(n_fb)
+    ))
+  }
+  paste(txt, collapse = " ")
 }
 
 

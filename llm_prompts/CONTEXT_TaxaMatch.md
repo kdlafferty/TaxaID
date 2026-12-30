@@ -4,7 +4,7 @@
 
 Stores and standardizes raw match data produced by external tools that compare biological observations (eDNA sequences, images, acoustic recordings) against reference databases. Outputs a canonical match object (one row per sample x reference match, with standard column names) for input to TaxaLikely. Match data sources include DNA barcode programs (e.g. MiFish), image classifiers, and acoustic recognizers. Also screens reference accessions for taxonomic mislabeling via independent BLAST-based congruence checking before the reference set is used for likelihood model training. Score-to-likelihood conversion itself lives in TaxaLikely. Part of the TaxaID ecosystem.
 
-Version 1.0.0. 30 exported function(s).
+Version 1.0.0. 35 exported function(s).
 
 ## Functions
 
@@ -39,6 +39,36 @@ Edge cases: An observation with a single candidate row is always fully consisten
 A rank column that is entirely blank/NA for an observation counts as trivially consistent (no disagreement is possible with zero non-blank values), which does not block finer ranks from being evaluated. If all candidates lack a family value but agree on genus, this function can report lowest_consistent_rank = "species" even though every family value is missing -- this is deliberate (missing data should not prevent resolving finer ranks that ARE populated), but it means a "consistent" result does not imply every coarser rank was actually checked against real data.
 
 Internally, na_as_inconsistent = TRUE mode uses the sentinel string "__MISSING__" to make blanks/NAs count as their own category. If any real taxon name in your data literally equals "__MISSING__", it would be misinterpreted as a blank placeholder -- an extremely unlikely collision in practice.
+
+### as_confusion_pairs(pairs, source = "user", data_type = NA_character_)
+
+Validate a confusion-pairs table and fill its default columns
+
+The 'confusion_pairs' schema holds expected confusion between two taxa: "items of 'taxon_a' are expected to score as 'taxon_b'" (a Batesian mimic and its model, a song mimic, a cryptic pair, or a marker that cannot separate them). One table serves a user's own list of known pairs, the write-back of an adjudicated review ('confusion_pairs_from_review()') and the measured profiles of a classifier validation set; see 'TaxaLikely::add_mimic_candidates()', which reads it.
+
+| Param | Required | Default | Doc |
+|---|---|---|---|
+| pairs | yes |  | Data frame with at least taxon_a and taxon_b. |
+| source | no | "user" | Character scalar used where pairs has no source column. Default "user". |
+| data_type | no | NA_character_ | Character scalar or NA used where pairs has no data_type column. Default NA (every data type). |
+
+**Value:** 'pairs' with every schema column present and typed, rows with a missing name or a self-pair rejected (an error), exact duplicates dropped with a message.
+
+#### Columns
+
+- taxon_a, taxon_b: Character, required. Names as in the match data. Pairs at any rank are allowed; only species rows are added by add_mimic_candidates().
+
+- direction: "both" (default), "a_to_b" (when A is a candidate, B is added; not the reverse) or "b_to_a".
+
+- source: "user", "review_llm", "review_human" or "measured". Filled with source when absent.
+
+- data_type: "sequence", "image", "acoustic", or NA (applies to every data type). Filled with data_type when absent.
+
+- n_items, share: The evidence behind a measured or reviewed row (independent items of A, and their Jeffreys-smoothed share scoring as B); NA for a user row.
+
+- decided_at, decided_by, note: Provenance; character.
+
+Extra columns (for example a measured profile's score mean and variance) are kept. A human row ("review_human") outranks an LLM row for the same pair; the store keeps both.
 
 ### assign_spatial_group(sites, observation_ids, spatial_group_id, id_col = "observation_id")
 
@@ -184,6 +214,42 @@ Before investigating a flagged accession as a possible SPECIES mislabel (see 'in
 
 Directly grounded in a real, confirmed case from this ecosystem: AY850362 (a real GreatLakes 12S reference-database audit accession) is a genuine 16S-vs-12S MARKER mislabel, not a species mislabel. An earlier hypothesis -- that a disagreement resolved only at a coarse taxonomic rank (family/order/phylum) signals a marker/gene mislabel, while a disagreement at genus/species signals a real species mislabel -- was tested directly against MZ605481 (a real confirmed SPECIES mislabel) and refuted: MZ605481's own disagreement is also recorded at a coarse rank (order), yet is a real species mislabel, not a marker mislabel. What actually distinguishes the two is each record's own annotated gene/product metadata, not its taxonomic rank of disagreement -- this function checks that directly instead.
 
+### confusion_pairs_from_review(review_result, source = c("review_llm", "review_human"), data_type = c("sequence", "image", "acoustic"), decided_by = NA_character_, explanations = "systematic_confusion")
+
+Turn adjudicated "expected confusion" reviews into confusion-pairs rows
+
+The write-back of an adjudication. A reviewed reference whose explanation is '"systematic_confusion"' (the label is right; the item resembles its partner: mimicry, convergence, a cryptic pair) becomes one row ('taxon_a' = its 'listed_taxon', 'taxon_b' = its 'best_disagreeing_taxon', 'direction = "a_to_b"'). Every other explanation writes nothing here: a label error goes the existing way ('reference_action', 'resolve_review_overrides()', 'remove_incongruent_references()').
+
+| Param | Required | Default | Doc |
+|---|---|---|---|
+| review_result | yes |  | Data frame from review_flagged_accessions(), or the same table after a person edited accession_likely_explanation. Needs listed_taxon, best_disagreeing_taxon, accession_likely_explanation. |
+| source | no | c("review_llm", "review_human") | "review_llm" (default) or "review_human". |
+| data_type | no | c("sequence", "image", "acoustic") | "sequence", "image" or "acoustic". |
+| decided_by | no | NA_character_ | Character or NA: who decided (a model name, a person). |
+| explanations | no | "systematic_confusion" | Explanations that mean expected confusion. Default "systematic_confusion". |
+
+**Value:** A confusion-pairs data frame (possibly zero rows).
+
+### confusion_summary(evaluation, cache_dir = NULL, pair_table = NULL, top_n = 5L, params_key = NULL)
+
+Sequence confusion summary: which clades each species' references hit
+
+Aggregates the per-partner votes of 'evaluate_reference_accessions()' (the pair table, 'reference_pair_cache.rds') by species pair, over the independent partners in each accession's top 'top_n', so a reviewer sees directly whether a disagreement is systematic (many independent references of X hit Y) or one-off. Report only: no verdict depends on it.
+
+| Param | Required | Default | Doc |
+|---|---|---|---|
+| evaluation | yes |  | Data frame from evaluate_reference_accessions() (accession, listed_taxon). |
+| cache_dir | no | NULL | Where the per-partner votes are: the same cache_dir the screen ran with, or a pair_table in memory (columns id_x, id_y, p_match, pair_finest_common_rank, species_y). |
+| pair_table | no | NULL | Where the per-partner votes are: the same cache_dir the screen ran with, or a pair_table in memory (columns id_x, id_y, p_match, pair_finest_common_rank, species_y). |
+| top_n | no | 5L | Integer (default 5L): the vote window, as in the screen. |
+| params_key | no | NULL | Character or NULL. When the pair table carries params_key, keep only votes cast under this key (default: every key the evaluation carries). |
+
+**Value:** One row per (species_x, species_y) with species_x != species_y: 'species_x', 'species_y', 'n_accessions_x' (accessions of X with votes), 'n_accessions_hitting' (of those, how many have Y in their top 'top_n'), 'share' (Jeffreys-smoothed, '(k + 0.5) / (n + 1)'), 'best_pident' (percent), 'finest_common_rank'. Zero rows when there are no votes.
+
+#### Details
+
+The reference screen's expectation is phylogenetic and it is built for sequences: a hit that shares no rank at or finer than min_congruent_rank with the reference counts against the label. This summary describes that same table; it does not apply to classifier (image, sound) scores.
+
 ### convert_taxonomy_backbone(match_df, target_backbone_id, source_backbone_id = NULL, rank_system = c("order", "family", "genus", "species"), taxon_col = "taxon_name", update_taxon_name = TRUE, original_col = "taxon_name_original", backbone_col = "taxonomy_backbone", collision_col = "taxonomy_collision", verify_fn = TaxaTools::verify_taxon_names, verbose = TRUE)
 
 Convert Match Object Taxonomy to a Target Backbone
@@ -319,6 +385,10 @@ The recommended default for a large marker scopes the screen to the two populati
 - Accessions the free local check can't already resolve. corroborate_references_locally() runs first, at no NCBI cost (it reuses the seq_matrix already built for training). Pass its output as local_corroboration with skip_locally_corroborated = TRUE and this function BLASTs only the accessions that check could not corroborate.
 
 Every other accession is left unscreened by default; that is the documented scope, not an oversight.
+
+#### The screen is for sequences; its expectation is phylogenetic
+
+A hit AGREES with a reference when it shares a rank at or finer than min_congruent_rank with the reference's label. That expectation (close matches are close relatives; a reference whose independent close matches lie in another family is most likely mislabelled) holds for sequences. It does not hold for image or sound classifier scores, where a correctly labelled hoverfly can score as a wasp (mimicry) and a mockingbird as the species it imitates. This function only screens sequences (it BLASTs them). For a labelled image or sound validation set, use TaxaLikely::train_likelihood_model(expected_confusion = "phylogeny_or_profile"), which judges each item against its species' measured confusion profile, and review_flagged_accessions() with data_type = "image" or "acoustic". confusion_summary() aggregates this screen's per-partner votes by species pair (systematic vs one-off).
 
 #### Why "incongruent" carries a TTL
 
@@ -691,6 +761,18 @@ match_df <- read_birdnet_output("birdnet_results/", min_confidence = 0.1) |>
   )
 ```
 
+### read_confusion_pairs(path)
+
+Read a confusion-pairs store
+
+Read a confusion-pairs store
+
+| Param | Required | Default | Doc |
+|---|---|---|---|
+| path | yes |  | Character. An .rds or .csv file written by write_confusion_pairs() (or a user's own table with at least taxon_a and taxon_b). |
+
+**Value:** A validated confusion-pairs data frame (see 'as_confusion_pairs()'); zero rows, with a message, when the file does not exist.
+
 ### read_inaturalist_cv_output(files, score_type = c("vision", "combined"), min_confidence = 0, top_n = NULL)
 
 Read iNaturalist Computer Vision API Results into a Match Object
@@ -911,7 +993,7 @@ Summarizes the match data produced by TaxaMatch into a structured 'report_sectio
 
 A match object built outside blast_sequences -- an imported hit list from another search tool, or a classifier export -- carries no report_params attribute, and this function cannot infer what produced it: such a table is indistinguishable here from a BLAST result. The methods text then reports the method as unrecorded and omits the BLAST citation, rather than naming a tool and citing a paper the search may have no connection to. To have a published methods section name the real tool, its version and its database, attach those fields as attr(match_data, "report_params") before calling this function.
 
-### resolve_review_overrides(review_result, keep_explanations = c("poor_marker_resolution", "sister_family_thin_coverage", "hybrid_or_specimen_code_artifact"), min_confidence = c("high", "moderate"), resolution_rank = "order")
+### resolve_review_overrides(review_result, keep_explanations = c("poor_marker_resolution", "sister_family_thin_coverage", "hybrid_or_specimen_code_artifact",      "systematic_confusion", "poor_item_quality"), min_confidence = c("high", "moderate"), resolution_rank = "order")
 
 Derive Removal Overrides from an LLM Second-Look Review
 
@@ -920,9 +1002,9 @@ Bridges 'review_flagged_accessions()''s LLM-based second-look verdicts to 'remov
 | Param | Required | Default | Doc |
 |---|---|---|---|
 | review_result | yes |  | Data frame. Output of review_flagged_accessions() (must have accession, accession_likely_explanation, accession_review_confidence columns). |
-| keep_explanations | no | c("poor_marker_resolution", "sister_family_thin_coverage", "hybrid_or_specimen_code_artifact") | Character vector (default c("poor_marker_resolution", "sister_family_thin_coverage", "hybrid_or_specimen_code_artifact")) -- the accession_likely_explanation values that should override an automatic removal. Deliberately excludes "uncertain" from the default: an LLM verdict that is ITSELF uncertain should not automatically override a hard BLAST-based "incongruent" flag -- pass "uncertain" explicitly if you want to trust it too. "genuine_mislabel" is never included (that verdict CONFIRMS removal, it never overrides it). |
+| keep_explanations | no | c("poor_marker_resolution", "sister_family_thin_coverage", "hybrid_or_specimen_code_artifact",      "systematic_confusion", "poor_item_quality") | Character vector (default c("poor_marker_resolution", "sister_family_thin_coverage", "hybrid_or_specimen_code_artifact", "systematic_confusion", "poor_item_quality"); the last two are the image and sound categories, which a sequence review never returns) -- the accession_likely_explanation values that should override an automatic removal. Deliberately excludes "uncertain" from the default: an LLM verdict that is ITSELF uncertain should not automatically override a hard BLAST-based "incongruent" flag -- pass "uncertain" explicitly if you want to trust it too. "genuine_mislabel" is never included (that verdict CONFIRMS removal, it never overrides it). |
 | min_confidence | no | c("high", "moderate") | Character vector (default c("high", "moderate")). Only a accession_review_confidence value in this set is trusted as an override -- a "low"-confidence review falls through to removal (the same conservative-default behavior as an unreviewed accession), even if its accession_likely_explanation is in keep_explanations. |
-| resolution_rank | no | "order" | Character or NULL (default "order"). A "poor_marker_resolution" or "sister_family_thin_coverage" explanation only overrides a removal when the accession still agrees with its hits at this rank or finer (finest_common_rank): a marker's resolving power can only fail between close relatives. NULL disables the check, which is also skipped when review_result has no finest_common_rank column. |
+| resolution_rank | no | "order" | Character or NULL (default "order"). A "poor_marker_resolution" or "sister_family_thin_coverage" explanation only overrides a removal when the accession still agrees with its hits at this rank or finer (finest_common_rank): a marker's resolving power can only fail between close relatives. NULL disables the check, which is also skipped when review_result has no finest_common_rank column. It applies to the two sequence categories only: an image or sound item reviewed "systematic_confusion" (a mimic) shares nothing finer than order or class with its model by construction, so no rank bound applies. |
 
 **Value:** Character vector of accessions to pass directly as 'remove_incongruent_references(override_accessions = ...)'.
 
@@ -930,7 +1012,7 @@ Bridges 'review_flagged_accessions()''s LLM-based second-look verdicts to 'remov
 
 A real GreatLakes match-candidate screen flagged Stereolepis doederleini (LC649807) hierarchy_flag = "incongruent". A separate, earlier investigation into this exact accession found it is very likely a correctly-labeled record with genuinely poor marker resolution at this rank, not a real mislabel -- exactly the ambiguity remove_incongruent_references()'s own @section Use flag_incongruent_references() first documents. This function is the automated version of applying that finding: run review_flagged_accessions() once, and any accession the LLM categorizes as something other than a genuine mislabel is kept, without needing a human to individually re-decide each one every time the pipeline re-runs.
 
-### review_flagged_accessions(evaluated_df, hierarchy_flags = c("incongruent", "insufficient_independent_evidence"), include_non_species_resolved = TRUE, cache_dir = tools::R_user_dir("TaxaMatch", "cache"), llm_fn = getOption("TaxaID.llm_fn", TaxaTools::call_api), taxa_per_call = 10L, max_tokens = NULL, max_retries = 2L, pause_seconds = 1, verbose = TRUE, local_min_overlap = NULL, on_unreviewed = c("warn", "error", "ignore"))
+### review_flagged_accessions(evaluated_df, hierarchy_flags = c("incongruent", "insufficient_independent_evidence"), include_non_species_resolved = TRUE, cache_dir = tools::R_user_dir("TaxaMatch", "cache"), llm_fn = getOption("TaxaID.llm_fn", TaxaTools::call_api), taxa_per_call = 10L, max_tokens = NULL, max_retries = 2L, pause_seconds = 1, verbose = TRUE, local_min_overlap = NULL, on_unreviewed = c("warn", "error", "ignore"), data_type = c("sequence", "image", "acoustic"))
 
 LLM Second-Look Review of Flagged Reference Accessions
 
@@ -950,8 +1032,9 @@ Sends 'evaluate_reference_accessions()''s flagged/borderline rows to an LLM for 
 | verbose | no | TRUE | Logical (default TRUE). Print progress messages. |
 | local_min_overlap | no | NULL | Numeric in (0, 1] or NULL (default). The min_overlap corroborate_references_locally() was run with, quoted in the prompt's local-corroboration line ("best identity X% over >= 80% of the amplicon"). NULL reads it from attr(evaluated_df, "local_corroboration_params") when score_reference_labels() left one there, and otherwise words the line without a number. Only matters when evaluated_df carries local_n_independent_conspecific/local_best_independent_pident. |
 | on_unreviewed | no | c("warn", "error", "ignore") | Character. What to do when accessions in scope come back with no review verdict: "warn" (default) reports them and continues, "error" stops the run, "ignore" is silent. The residue is recorded on the result either way, in attr(result, "unreviewed_accessions") and attr(result, "n_unreviewed_accessions"). A production run wants "error": an accession with no verdict carries NA in every accession_review_ column, which reads as "not reviewed" rather than "reviewed and found acceptable", so a screen that silently failed looks the same as one that found nothing wrong. Note the interaction with cache_dir: with the default persistent cache, the batches that did succeed are already cached when "error" stops the run, so a re-run pays only for the residue -- but under cache_dir = NULL an error discards every verdict the run had already paid for. |
+| data_type | no | c("sequence", "image", "acoustic") | "sequence" (default), "image" or "acoustic". The sequence review is unchanged. For an image or sound validation table (the reference-consistency table of TaxaLikely::train_likelihood_model(expected_confusion = "phylogeny_or_profile"), with its species column named listed_taxon), the prompt is a modality guide that judges a flagged item against its species' measured confusion profile, and the categories are "genuine_mislabel", "systematic_confusion" (mimicry, convergence, a cryptic pair: the label is right), "poor_item_quality" (the label is right; the item is uninformative) and "uncertain". Optional columns shown when present: top_labels, profile_summary, in_profile_partners, independence_group. The cache key carries the data type, so a sequence verdict is never served for an image item. A "systematic_confusion" verdict is written to the confusion-pairs store with confusion_pairs_from_review(); a label error goes the existing way (resolve_review_overrides(), remove_incongruent_references()). For a sequence, "systematic_confusion" is accepted as a synonym of "poor_marker_resolution". |
 
-**Value:** 'evaluated_df' with 4 columns appended ('NA' for out-of-scope rows): 'accession_likely_explanation' One of '"genuine_mislabel"', '"poor_marker_resolution"', '"sister_family_thin_coverage"', '"hybrid_or_specimen_code_artifact"', '"uncertain"' - the LLM's own categorization of WHY the accession was flagged, never a re-decided 'hierarchy_flag'. 'accession_review_confidence' '"high"' / '"moderate"' / '"low"'. 'accession_review_comment' Free-text note, or 'NA'. 'accession_review_cache_hit' Logical. 'TRUE' if this row's review was read from 'cache_dir' rather than freshly generated this call (always 'FALSE', never 'NA', for an in-scope row when 'cache_dir = NULL'). 'NA' for an out-of-scope row. Also carries 'attr(result, "llm_prompts")' - a named list of the exact prompt string sent for each LLM call actually made this call (named by batch number, with an '"a"'/'"b"' suffix per retry sub-batch split), matching 'review_assignments()''s own convention. A batch entirely served from cache makes no LLM call at all and so has no entry here. Also carries 'attr(result, "unreviewed_accessions")', the accessions that were in scope but came back with no verdict, and 'attr(result, "n_unreviewed_accessions")', their count. Both are set on every return path, including when nothing was in scope. A non-zero count is the only signal that a screen asked and got nothing back: the appended columns carry 'NA' for an accession that went unreviewed and for an out-of-scope row alike, so 'NA' alone cannot tell "not reviewed" from "reviewed and found acceptable". These are what 'on_unreviewed' governs the reporting of; they are recorded whichever value it takes.
+**Value:** 'evaluated_df' with 4 columns appended ('NA' for out-of-scope rows): 'accession_likely_explanation' One of '"genuine_mislabel"', '"poor_marker_resolution"', '"sister_family_thin_coverage"', '"hybrid_or_specimen_code_artifact"', '"uncertain"' (images and sounds: '"genuine_mislabel"', '"systematic_confusion"', '"poor_item_quality"', '"uncertain"') - the LLM's own categorization of WHY the accession was flagged, never a re-decided 'hierarchy_flag'. 'accession_review_confidence' '"high"' / '"moderate"' / '"low"'. 'accession_review_comment' Free-text note, or 'NA'. 'accession_review_cache_hit' Logical. 'TRUE' if this row's review was read from 'cache_dir' rather than freshly generated this call (always 'FALSE', never 'NA', for an in-scope row when 'cache_dir = NULL'). 'NA' for an out-of-scope row. Also carries 'attr(result, "llm_prompts")' - a named list of the exact prompt string sent for each LLM call actually made this call (named by batch number, with an '"a"'/'"b"' suffix per retry sub-batch split), matching 'review_assignments()''s own convention. A batch entirely served from cache makes no LLM call at all and so has no entry here. Also carries 'attr(result, "unreviewed_accessions")', the accessions that were in scope but came back with no verdict, and 'attr(result, "n_unreviewed_accessions")', their count. Both are set on every return path, including when nothing was in scope. A non-zero count is the only signal that a screen asked and got nothing back: the appended columns carry 'NA' for an accession that went unreviewed and for an out-of-scope row alike, so 'NA' alone cannot tell "not reviewed" from "reviewed and found acceptable". These are what 'on_unreviewed' governs the reporting of; they are recorded whichever value it takes.
 
 #### Prompt content, lifted from the evaluation guide, not re-derived
 
@@ -1119,6 +1202,20 @@ The audit is only meaningful if the re-evaluation differs from the production ru
 congruent_evidence_exists_anywhere counts a corroborating partner without any notion of whether that partner's own label is trustworthy, so a mislabeled reference can be rescued by another instance of the SAME mislabel. This is not hypothetical -- it has happened in real use. GreatLakes KJ135626 (Pseudorasbora parva) came back spared = TRUE, rescued by exactly one partner agreeing at species rank: MZ605481, which this project's own ground-truth review records as a candidate_mislabel whose real identity is Cyprinus carpio. KJ135626's own best disagreeing hit is Cyprinus carpio at 100%. Two copies of one error agreeing with each other is not corroboration, and the LLM reviewer's independent "genuine_mislabel" call on that accession was the better answer.
 
 refine_reference_verdicts() cannot close this: it discounts a partner by that partner's OWN verdict, and a corroborator which is merely a BLAST hit -- not itself in the screened population -- has no verdict to discount. Widening the window makes the exposure larger, not smaller, since it admits more potential bad corroborators. So treat spared as a prompt to look, not a conclusion: a row rescued by one or two partners gets an explicit warning naming them, and (screen_corroborators = TRUE) that corroborator's own label is checked -- never automatically, only flagged, per this project's own "flag, don't auto-act" convention.
+
+### write_confusion_pairs(pairs, path, append = TRUE)
+
+Write rows to a confusion-pairs store
+
+Validates 'pairs' ('as_confusion_pairs()') and writes them to 'path', appending to the rows already there unless 'append = FALSE'. Exact duplicates are dropped; rows that differ in 'source' (for example an LLM row and a human row for the same pair) are both kept.
+
+| Param | Required | Default | Doc |
+|---|---|---|---|
+| pairs | yes |  | Data frame of confusion pairs. |
+| path | yes |  | Character. .rds (recommended; keeps column types) or .csv. |
+| append | no | TRUE | Logical (default TRUE). |
+
+**Value:** The full stored table, invisibly.
 
 ## Quick Start {#quick-start}
 
