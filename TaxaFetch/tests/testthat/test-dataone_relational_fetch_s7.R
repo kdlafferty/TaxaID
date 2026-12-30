@@ -175,3 +175,99 @@ test_that("describe_dataone_package(): roles from EML, small tables in full, the
   expect_true(all(j$containment >= 0.95))
   expect_true(all(is.na(j$partition)))
 })
+
+# ---- cap-size (coordinator GO 12-29): a table refused by the download cap is LOUD ---------------------------------------
+# Before: a table over options(TaxaFetch.d1_max_bytes) was refused by .d1_get() with a message and then looked like any
+# unavailable table ("table not read, left out" / a verbose-only "Download returned no data"). Now it raises a classed
+# warning taxaid_dataone_table_too_large (entity, url, bytes, cap) AND a message() (Rscript defers warnings to exit), the
+# skip names its reason even when verbose = FALSE, and the result carries attr "skipped_too_large" (one row per refused
+# table; 0 rows when none) on BOTH the relational and the per-entity path, with a summary line.
+.capture <- function(expr) {
+  ws <- list(); ms <- character(0)
+  val <- withCallingHandlers(expr,
+    warning = function(w) { ws[[length(ws) + 1L]] <<- w; invokeRestart("muffleWarning") },
+    message = function(m) { ms <<- c(ms, conditionMessage(m)); invokeRestart("muffleMessage") })
+  list(value = val, warnings = ws, messages = ms)
+}
+.big_csv <- function(n) paste0("scientificName,decimalLatitude,decimalLongitude\n", strrep("Sebastes mystinus,36.6,-121.9\n", n))
+SKIP_COLS <- c("dataset_id", "entity", "url", "bytes", "cap")
+
+test_that("PLANTED cap-size, relational path: an observation table over the cap is warned (class), messaged and listed", {
+  .reset(); on.exit(.reset(), add = TRUE)
+  op <- options(TaxaFetch.d1_max_bytes = 300); on.exit(options(op), add = TRUE)
+  real_get <- TaxaFetch:::.d1_get
+  base <- .api()
+  local_mocked_bindings(req_perform = function(req, ...) httr2::response(200L, url = req$url, headers = list(`Content-Type` = "text/csv"),
+                                                                         body = charToRaw(.big_csv(40))), .package = "httr2")
+  local_mocked_bindings(.d1_get = function(url, ...) {
+    if (grepl("piscoweb", url) && grepl("PISCO_kelpforest_swath", url)) return(real_get(url, ...))   # the REAL cap check
+    base(url, ...)
+  })
+  got <- .capture(TaxaFetch::fetch_dataone_occurrences(PID, BBOX, relational = TRUE, verbose = FALSE))
+  out <- got$value
+  expect_gt(nrow(out), 0L)                                                           # the fish table still arrives
+  w <- Filter(function(x) inherits(x, "taxaid_dataone_table_too_large"), got$warnings)
+  expect_length(w, 1L)
+  expect_match(w[[1]]$entity, "swath")
+  expect_identical(w[[1]]$cap, 300)
+  expect_gt(w[[1]]$bytes, 300)
+  expect_match(conditionMessage(w[[1]]), "larger than the download cap")
+  expect_true(any(grepl("swath.*larger than the download cap", got$messages)))                       # message(), not only warning
+  expect_true(any(grepl("table not read, left out: .*swath.*\\(larger than the download cap\\)", got$messages)))
+  expect_true(any(grepl("1 table\\(s\\) SKIPPED as larger than the download cap", got$messages)))    # summary line
+  s <- attr(out, "skipped_too_large")
+  expect_identical(names(s), SKIP_COLS)
+  expect_identical(nrow(s), 1L)
+  expect_identical(s$dataset_id, PID)
+  expect_match(s$entity, "swath"); expect_identical(s$cap, 300); expect_gt(s$bytes, 300)
+})
+
+test_that("PLANTED cap-size, per-entity path (relational = FALSE): an entity over the cap is warned, messaged without verbose, listed", {
+  .reset(); on.exit(.reset(), add = TRUE)
+  assign("hosts", c("pasta.lternet.edu", "pasta.edirepository.org", "cn.dataone.org", "data.piscoweb.org"), envir = TaxaFetch:::.d1_state)
+  op <- options(TaxaFetch.d1_max_bytes = 300); on.exit(options(op), add = TRUE)
+  att <- data.frame(attributeName = c("scientificName", "decimalLatitude", "decimalLongitude"), attributeDefinition = NA_character_,
+                    stringsAsFactors = FALSE)
+  ent <- function(nm, u) list(entity_name = nm, data_url = u, attributes = att)
+  meta <- list(id = "edi.9999.1", title = "planted", creator = "none",
+               entities = list(ent("ok fish counts", "https://data.piscoweb.org/ok.csv"), ent("huge fish counts", "https://data.piscoweb.org/huge.csv")),
+               sites = data.frame(site_code = character(0), stringsAsFactors = FALSE))
+  local_mocked_bindings(.parse_eml_metadata = function(...) meta)
+  local_mocked_bindings(req_perform = function(req, ...) httr2::response(200L, url = req$url, headers = list(`Content-Type` = "text/csv"),
+    body = charToRaw(if (grepl("huge", req$url)) .big_csv(40) else .big_csv(1))), .package = "httr2")
+  got <- .capture(TaxaFetch::fetch_dataone_occurrences("edi.9999.1", BBOX, verbose = FALSE))
+  out <- got$value
+  expect_identical(nrow(out), 1L)
+  w <- Filter(function(x) inherits(x, "taxaid_dataone_table_too_large"), got$warnings)
+  expect_length(w, 1L)
+  expect_identical(w[[1]]$entity, "huge fish counts")
+  expect_true(any(grepl("huge fish counts: no data \\(larger than the download cap\\) -- skipping", got$messages)))   # verbose = FALSE
+  expect_true(any(grepl("1 table\\(s\\) SKIPPED as larger than the download cap", got$messages)))
+  s <- attr(out, "skipped_too_large")
+  expect_identical(names(s), SKIP_COLS)
+  expect_identical(s$dataset_id, "edi.9999.1"); expect_identical(s$entity, "huge fish counts")
+  expect_identical(s$url, "https://data.piscoweb.org/huge.csv"); expect_identical(s$cap, 300); expect_gt(s$bytes, 300)
+})
+
+test_that("cap-size EMPTY case: no refusal -> a 0-row skipped_too_large on both paths, no warning, no summary line", {
+  .reset(); on.exit(.reset(), add = TRUE)
+  local_mocked_bindings(.d1_get = .api())
+  got <- .capture(TaxaFetch::fetch_dataone_occurrences(PID, BBOX, relational = TRUE, verbose = FALSE))
+  s <- attr(got$value, "skipped_too_large")
+  expect_identical(names(s), SKIP_COLS); expect_identical(nrow(s), 0L)
+  expect_false(any(vapply(got$warnings, inherits, logical(1), "taxaid_dataone_table_too_large")))
+  expect_false(any(grepl("SKIPPED as larger", got$messages)))
+  .reset()
+  assign("hosts", c("data.piscoweb.org"), envir = TaxaFetch:::.d1_state)
+  att <- data.frame(attributeName = c("scientificName", "decimalLatitude", "decimalLongitude"), attributeDefinition = NA_character_)
+  meta <- list(id = "edi.9999.1", title = "planted", creator = "none",
+               entities = list(list(entity_name = "ok fish counts", data_url = "https://data.piscoweb.org/ok.csv", attributes = att)),
+               sites = data.frame(site_code = character(0)))
+  local_mocked_bindings(.parse_eml_metadata = function(...) meta)
+  local_mocked_bindings(req_perform = function(req, ...) httr2::response(200L, url = req$url, headers = list(`Content-Type` = "text/csv"),
+    body = charToRaw(.big_csv(1))), .package = "httr2")
+  got <- .capture(TaxaFetch::fetch_dataone_occurrences("edi.9999.1", BBOX, verbose = FALSE))
+  s <- attr(got$value, "skipped_too_large")
+  expect_identical(names(s), SKIP_COLS); expect_identical(nrow(s), 0L)
+  expect_false(any(grepl("SKIPPED as larger", got$messages)))
+})
