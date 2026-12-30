@@ -165,10 +165,8 @@ avoid such mistakes.
     near-identical scores, conventional systems uprank to genus (or
     higher) to avoid a false positive, sacrificing species-level
     resolution. Spatial priors from TaxaExpect can break these ties.
-    A second round (`TaxaAssign::update_prior_from_consensus()`) raises
-    a species' prior in other observations from the same sample (by
-    default; the grouping is the caller's choice) when their posteriors
-    support it (see "What a posterior means here").
+    TaxaID does not raise a prior from its own calls. Only verified,
+    independent records do (see "What a posterior means here").
 
 #### What a posterior means here
 
@@ -195,23 +193,32 @@ the detection process of your own instrument, such as calling rates, DNA
 shedding, biomass or primer amplification efficiency. Where those differ
 strongly among confusable candidates, the prior is a simplification.
 
-`update_prior_from_consensus()` is a one-pass approximation. It borrows
-support from other observations in the same group, but it does not estimate
-observation rates or update a joint posterior. Coupled classification and
-occupancy models (e.g., Wright et al. 2020; Spiers et al. 2022) estimate
-occupancy, misclassification and relative activity or encounter rates
-jointly across samples.
-They are the fuller alternative when a study's design supports them.
+Only verified, independent records raise the prior. A record counts if
+someone competent confirmed the identification and the confirmation does not
+rest on the classifier: an expert-verified photo or recording, a specimen, or
+a GBIF record. A photo or recording identified only by a classifier does not
+count, and neither does an eDNA match, from the same sample or any other. To
+add such records, stack them onto the occurrence table
+(`TaxaFetch::stack_occurrences()`), run `TaxaFetch::dedupe_occurrences()`,
+and re-estimate the priors (`TaxaExpect::estimate_kernel_priors()`).
+Development versions had a second pass (`update_prior_from_consensus()`)
+that raised a species' prior from TaxaID's own calls in the same sample. It
+was removed before 1.0, because those calls are not independent evidence:
+other sequences of the same marker could confirm each other.
 
-Where a study has repeat visits to many sites and a subset of detections
-verified by an expert, such a model may be worth considering instead of
-Round 2. These models estimate occupancy, misclassification and relative
-activity or encounter rates jointly from the survey itself (e.g., acoustic
-bat data, Wright et al. 2020; carabid beetle specimens, Spiers et al.
-2022). Because their prior is estimated from the survey, they do not replace
-an independent prior such as TaxaExpect's. They also need a verified subset
-of detections and a model fitted for each study. Whether TaxaID's likelihood
-tables could serve as their classifier input has not been tested.
+Linking markers within one water sample is planned. A marker that separates
+two species could then clarify a call from a marker that cannot, without
+changing the site prior. It is not in 1.0.
+
+Coupled classification and occupancy models (e.g., Wright et al. 2020;
+Spiers et al. 2022) estimate occupancy, misclassification and relative
+activity or encounter rates jointly across samples. They are the fuller
+alternative when a study has repeat visits to many sites and a subset of
+detections verified by an expert (e.g., acoustic bat data, Wright et al.
+2020; carabid beetle specimens, Spiers et al. 2022). Because their prior is
+estimated from the survey, they do not replace an independent prior such as
+TaxaExpect's. They also need a model fitted for each study. Whether TaxaID's
+likelihood tables could serve as their classifier input has not been tested.
 
 #### Terms
 

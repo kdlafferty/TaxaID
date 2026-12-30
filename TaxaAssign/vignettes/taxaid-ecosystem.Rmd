@@ -231,12 +231,6 @@ result <- compute_posterior(joined, n_sims = 1000)
 
 # Consensus taxonomy
 consensus <- posterior_consensus(result, cumulative_threshold = 0.95)
-
-# Empirical Bayes refinement
-# Round 2's species guard reuses the settings `consensus` was made with, so the
-# final consensus uses the same ones
-result_updated <- update_prior_from_consensus(result, consensus)
-consensus_final <- posterior_consensus(result_updated, cumulative_threshold = 0.95)
 ```
 
 ## Comparing Approaches
@@ -255,7 +249,7 @@ score_cons <- score_consensus(
 
 # Compare
 comparison <- merge(
-  consensus_final[, c("observation_id", "consensus_taxon", "consensus_rank")],
+  consensus[, c("observation_id", "consensus_taxon", "consensus_rank")],
   score_cons[, c("observation_id", "consensus_taxon", "consensus_rank")],
   by = "observation_id", suffixes = c("_posterior", "_score")
 )
@@ -287,8 +281,8 @@ Both pathways support automated report generation:
 
 ```{r report}
 report <- generate_report(
-  result = result_updated,
-  consensus = consensus_final,
+  result = result,
+  consensus = consensus,
   unreferenced_result = unreferenced,
   data_type = "eDNA",
   marker = "MiFish 12S",
@@ -311,7 +305,7 @@ library(TaxaFlag)
 
 # Flag potential contaminants from lab blanks
 flagged <- flag_contaminant(
-  consensus_final,
+  consensus,
   control_samples = c("blank_1", "blank_2"),
   taxon_col = "consensus_taxon", count_col = "n_reads",
   event_col = "event_id", contaminant_type = "lab"
@@ -339,7 +333,7 @@ library(TaxaTools)
 sections <- list(
   TaxaMatch::report_match(match_df),
   report_likelihood(model),
-  report_assign(result_updated, consensus_final),
+  report_assign(result, consensus),
   TaxaFlag::report_flags(reviewed)
 )
 
@@ -380,8 +374,6 @@ H3 scores lower still.
   ancestor. Accounts for uncertainty.
 - **score_consensus()**: traditional rank thresholds (e.g., species at 98%,
   genus at 95%). Deterministic, no model needed.
-- **update_prior_from_consensus()**: empirical Bayes refinement -- confirmed
-  species from resolved samples boost priors in unresolved samples.
 
 ---
 

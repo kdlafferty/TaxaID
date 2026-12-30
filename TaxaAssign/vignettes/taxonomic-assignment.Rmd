@@ -27,8 +27,10 @@ TaxaAssign computes posterior probabilities for taxonomic assignments by
 combining likelihoods (from TaxaLikely or LLM-based scores) with priors (from
 TaxaExpect). The Bayesian pathway is a full statistical model using trained
 likelihoods from TaxaLikely and occurrence-based priors from TaxaExpect, and
-it produces posterior probabilities, consensus taxonomy, and optional
-empirical Bayes refinement.
+it produces posterior probabilities and a consensus taxonomy. TaxaAssign
+does not raise a prior from its own calls; only verified, independent
+occurrence records raise a prior (see Step 4 under "Updating assignments after
+new reference data").
 
 ## Detailed Walkthrough: Step-by-Step Bayesian
 
@@ -85,20 +87,10 @@ ready <- join_priors(
 result <- compute_posterior(ready, n_sims = 1000)
 ```
 
-### Step 5: Consensus + empirical Bayes refinement
+### Step 5: Consensus
 
 ```{r step5}
 consensus <- posterior_consensus(result, cumulative_threshold = 0.90)
-
-result_updated <- update_prior_from_consensus(
-  result, consensus,
-  confirmation_quantile = 0.9, confirmation_discount = 0.25
-  # Round 2's species guard reuses the settings `consensus` was made with
-  # (attribute "consensus_settings"), so the final consensus below uses the
-  # same ones
-)
-
-consensus_final <- posterior_consensus(result_updated, cumulative_threshold = 0.90)
 ```
 
 ## Key Parameters
@@ -107,8 +99,6 @@ consensus_final <- posterior_consensus(result_updated, cumulative_threshold = 0.
 |---|---|---|
 | `cumulative_threshold` | 0.90 | Lower for more liberal assignments |
 | `min_posterior` | 0.05 | Raise to exclude weak hypotheses |
-| `confirmation_quantile` | 0.9 | Quantile of confirming observations' posterior used as the EB boost |
-| `confirmation_discount` | 0.25 | Power-prior discount on cross-observation support mass; 0 disables |
 | `n_sims` | 1000 | 0 for point estimates only |
 
 ## Comparing Approaches
@@ -124,7 +114,7 @@ score_con <- score_consensus(
 
 # Compare
 comparison <- dplyr::left_join(
-  consensus_final[, c("observation_id", "consensus_taxon", "consensus_rank")],
+  consensus[, c("observation_id", "consensus_taxon", "consensus_rank")],
   score_con[, c("observation_id", "consensus_taxon", "consensus_rank")],
   by = "observation_id", suffix = c("_bayesian", "_score")
 )
@@ -232,12 +222,6 @@ Do not append the new hits to the old hit list. The old list was capped
 second-best match, so two capped lists joined together are not what one search
 returns.
 
-If the analysis uses Round 2 (`update_prior_from_consensus()`), widen
-`affected` to every observation in the same evidence group (its `detections`
-group, usually the sample). Round 2 pools evidence within a group. With
-`detections = NULL` the whole study is one group, so every observation is
-affected.
-
 ### Step 3: likelihoods with the existing model
 
 Run `TaxaLikely::evaluate_likelihoods()` on the affected observations' new
@@ -263,9 +247,12 @@ records) and recompute posteriors for every observation. The expensive steps
 (fetch, match, training, habitat assignment of the old records) are still
 reused.
 
-`update_prior_from_consensus()` does not add occurrence data. It is the Round 2
-confirmation step within each group, and it runs after the posteriors below
-exactly as in the original workflow.
+Only verified, independent records should be added this way: a specimen, a
+GBIF record, or a photo or recording an expert identified directly. A record
+identified only by a classifier, or an eDNA match (including one from the
+study's own samples), is not independent of the calls it would support. Add
+records with `TaxaFetch::stack_occurrences()` and run
+`TaxaFetch::dedupe_occurrences()` before re-estimating the priors.
 
 ### Step 5: posterior and consensus on the subset, labelled
 
@@ -302,8 +289,6 @@ column, so `consensus_old` carries no `reference_snapshot` attribute and
 neither does the merge -- the column is what records which row came from
 which, and it is what to read. For the same reason, the merged table keeps the
 FIRST piece's `consensus_settings`, so merge only tables made with the same
-consensus settings. `update_prior_from_consensus()` warns when labelled rows
-sit beside unlabelled ones, and reports how many rows each snapshot holds when
-there are several. That warning is reachable through
-`dplyr::bind_rows()`; a base `rbind()` of a labelled and an unlabelled piece
-errors on the mismatched columns before it is reached.
+consensus settings. Before using the merged table, check that no unlabelled
+rows sit beside labelled ones, for example with
+`table(consensus_merged$reference_snapshot, useNA = "ifany")`.

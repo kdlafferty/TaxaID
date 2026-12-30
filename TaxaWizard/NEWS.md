@@ -43,8 +43,13 @@
   with its own likelihood step sets
   `lik_unresolved <- <its evaluate_likelihoods() result>$unresolved`.
 * Each template step's output is the object its snippet produces, so the
-  review step reads the final consensus: the one after the empirical-Bayes
-  update, with `add_slash_taxon()`'s columns and the no-call rows.
+  review step reads the final consensus: the one with `add_slash_taxon()`'s
+  columns and the no-call rows.
+* The template and snippets no longer offer the second pass
+  (`TaxaAssign::update_prior_from_consensus()`, removed in TaxaAssign 1.0.0).
+  It raised a species' prior from TaxaID's own calls, which are not
+  independent evidence. The final consensus is the first consensus plus
+  `add_slash_taxon()`.
 * Every observation gets a consensus row. One whose matches all name a
   reference only above the rank system (only "Eukaryota", say), which
   `TaxaLikely::evaluate_likelihoods()` returns in `$unresolved`, gets a no-call
