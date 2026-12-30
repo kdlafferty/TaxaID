@@ -57,7 +57,8 @@ test_that("site_mix checks: shares sum to 1 and are >= 0; nodes exist (named); n
   expect_error(.sw(.occ7(), .lk7(), NULL, "sea", site_mix = .mix(c("sea", "kelp"), c(0.5, 0.5))), "kelp")
   expect_error(.sw(.occ7(), .lk7(), NULL, "sea", site_mix = .mix(character(0), numeric(0))), "site_mix")
   expect_error(.sw(.occ7(), .lk7(), "sea.reef", "sea", site_mix = .mix("sea", 1)), "site_parts.*site_mix|site_mix.*site_parts")
-  expect_identical(utils::tail(names(formals(habitat_site_weights)), 1L), "site_mix")
+  # SPEC_floor_f_r4 s.3 then added declared_mix after site_mix (the declared fallback mix): tail 1 -> tail 2
+  expect_identical(utils::tail(names(formals(habitat_site_weights)), 2L), c("site_mix", "declared_mix"))
 })
 
 test_that("the local rule is unchanged with a mix: a record within the radius keeps weight 1", {

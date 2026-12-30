@@ -65,8 +65,10 @@ test_that("[new path] local_radius_km and site_coords go together, and are the L
   expect_error(habitat_site_weights(.occL(), .lkL(), .SPL, "Estuary", local_radius_km = -1, site_coords = .site1), "local_radius_km")
   occ <- .occL(); occ$decimalLatitude <- NULL
   expect_error(habitat_site_weights(occ, .lkL(), .SPL, "Estuary", local_radius_km = 2, site_coords = .site1), "decimalLatitude")
-  # step 7 (habitat tree) then added site_mix after them (pinned in test-habitat_site_weights_tree.R)
-  expect_identical(utils::tail(names(formals(habitat_site_weights)), 3L), c("local_radius_km", "site_coords", "site_mix"))
+  # step 7 (habitat tree) then added site_mix after them (pinned in test-habitat_site_weights_tree.R), and the floor
+  # default (SPEC_floor_f_r4 s.3) added declared_mix LAST (pinned in test-habitat_site_weights_localmix.R): tail 3 -> tail 4
+  expect_identical(utils::tail(names(formals(habitat_site_weights)), 4L),
+                   c("local_radius_km", "site_coords", "site_mix", "declared_mix"))
 })
 
 test_that("[regression] without the new args the weights do not depend on coordinates", {
