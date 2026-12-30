@@ -234,6 +234,12 @@ cat("Total unreferenced:", length(coverage_c$unreferenced), "\n")
 # unreferenced_df, which needs species/genus/family columns.
 #
 # unref_df <- data.frame(species = coverage_c$unreferenced)
+#
+# Pass the same classifier label set to unreferenced_candidates() so that its
+# default rings = "auto" builds per-clade genus and family rings:
+# hyp_df <- unreferenced_candidates(birdnet_match_df,
+#   rank_system = c("family", "genus", "species"),
+#   reference_species = reference_species)
 
 message("\nWorkflow 5C complete.")
 message("Next: Workflow 6 (no-score pathway) for acoustic likelihoods, then TaxaAssign.")

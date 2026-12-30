@@ -205,15 +205,21 @@ test_that("an unreferenced_family row is not specially weighted", {
     hypothesis_type = "unreferenced_family",
     stringsAsFactors = FALSE
   )
-  out <- assign_scores(rbind(df, df_extra), score_type = "probability")
+  out <- suppressMessages(assign_scores(rbind(df, df_extra), score_type = "probability"))
   got <- out[out$hypothesis_type %in% "unreferenced_family", ]
-  # assign_scores() scores four named groups and drops any other type -- its own
-  # comment says an unknown hypothesis_type "belongs to none of the four
-  # groups". So the row does not reappear carrying a constant.
-  expect_identical(nrow(got), 0L)
+  # Moved 29 Dec (SPEC_unref_similarity r3 section 8, rings = "all_ranks"): an
+  # unreferenced_<rank> ring is now CARRIED (rows in = rows out), not dropped. It
+  # still carries no constant: with no clade value of its own (taxon_name_rank NA)
+  # it is valued at the observation median of the H1 ratios, like any ring.
+  expect_identical(nrow(got), 1L)
+  h1 <- out$score_likelihood[out$hypothesis_type == "specific_candidate"]
+  expect_equal(got$score_likelihood, stats::median(h1))
+  expect_false(isTRUE(all.equal(got$score_likelihood, 0.05)))
   # And the rows it does score are untouched by its presence.
-  expect_true(all(out$hypothesis_type %in%
-    c("specific_candidate", "unreferenced_species", "unreferenced_genus")))
+  base <- assign_scores(df, score_type = "probability")
+  rest <- out[!out$hypothesis_type %in% "unreferenced_family", ]
+  rownames(rest) <- NULL
+  expect_identical(rest, base)
 })
 
 # ---- aggregation: multiple accessions per taxon ----------------------------

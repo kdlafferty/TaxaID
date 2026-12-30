@@ -19,7 +19,8 @@ evaluate_likelihoods(
   evidence_col = NULL,
   evidence_max_ratio = 1,
   verbose = FALSE,
-  h1_clamp = TRUE
+  h1_clamp = TRUE,
+  confusion_profile = FALSE
 )
 }
 \arguments{
@@ -148,6 +149,17 @@ typically a species trained on very few divergent reference pairs (for
 example one mislabelled reference), where the unclamped bivariate normal
 ranks a 100\% match below a much weaker match to a congener. \code{FALSE}
 reproduces the unclamped density exactly.}
+
+\item{confusion_profile}{Logical (default \code{FALSE}, off). Image and sound
+only, opt-in. \code{TRUE} adds, for each observation, one row per species M
+of the model's measured \code{Confusion_Lookup} whose partner label L is a
+candidate of the observation and which is not itself a candidate (a
+mimic the classifier scores as its model). Requires a model trained on
+a classifier validation table with
+\code{train_likelihood_model(expected_confusion = "phylogeny_or_profile")}
+(the model carries \code{Evidence_Type = "classifier"} and
+\code{Confusion_Lookup}); any other model aborts. See
+\verb{@section Measured confusion profiles (opt-in)}.}
 }
 \value{
 A named list with two components:
@@ -367,6 +379,24 @@ For a fully runnable, non-\verb{\dontrun{}} demonstration (including how
 \code{match_df}/\code{model} are derived), see \code{inst/example_function_inputs.R}
 Section 6 in the package source.
 }
+\section{Measured confusion profiles (opt-in)}{
+
+With \code{confusion_profile = TRUE}, M's row is valued at the density of L's
+observed transformed score under M's measured profile on L (the mean and
+variance of M's validation items' scores on L), in place of L's own H1
+score density: \verb{score_likelihood(M) = score_likelihood(L) * N(s_L; mu_ML, var_ML) / N(s_L; mu_L, var_L)}, with \code{mu_L}/\code{var_L} L's
+trained H1 score mean and variance (floored at the global variance, as H1
+is). M is then a referenced species in evidence space: its reference is
+its validation items. Its row is \code{hypothesis_type = "specific_candidate"}
+with \code{evidence_source = "confusion_profile"} and \code{confusion_partner = L}
+(both columns are added to every row only when the option is on); an
+observation whose ratios then exceed 1 is renormalised to its maximum.
+Sequence models never carry a lookup, and with the default \code{FALSE} the
+output is unchanged. Matching is by name; synonym matching (a mimic
+listed under another name) belongs to the separate name-links work and is
+not done here.
+}
+
 \section{Confusion risk}{
 
 \code{species_confusion_risk}/\code{genus_confusion_risk}/\code{family_confusion_risk} are

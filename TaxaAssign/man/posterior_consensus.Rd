@@ -604,6 +604,16 @@ be wrong about the record's completeness. Greater than \code{1} means the
 occurrence prior broke a tie among candidates the sequence scores
 identically, which is WEAKER, not stronger. \code{NA} when the call did
 not land on a named unreferenced row.}
+\item{\code{rings_mode}, \code{fallback_ring_call}}{Present only when
+\code{posterior_df} carries \code{rings_mode} (written by
+\code{TaxaLikely::unreferenced_candidates()}). \code{rings_mode} is the
+observation's ring mode (\code{"per_clade"}, \code{"anchor"}, \code{"all_ranks"}).
+\code{fallback_ring_call} is \code{TRUE} when the mode is \code{"all_ranks"} (the
+fallback used when no label set is available) and the call landed on
+a ring at order or coarser: such a ring is valued at its clade's
+median and wins on prior mass, so the prior decided the call. A
+message counts them, and \code{attr(result, "rings_fallback")} holds
+\code{n_calls}, \code{n_all_ranks} and \code{n_fallback_ring_calls}.}
 \item{\code{winner_rank_expanded}}{Logical. \code{TRUE} when the winning
 hypothesis was manufactured by \code{join_priors()}'s coarse-rank
 expansion (\code{.expand_coarse_rank_rows()}) rather than resolved from a
