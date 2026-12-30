@@ -110,8 +110,9 @@ test_that("Codium simulans + C. cuneatum: linked by WoRMS synonymy; label is COL
   expect_true(.same(x, "Codium cuneatum", "Codium simulans"))
   g <- x$groups[x$groups$n_members == 2L, ]
   expect_identical(nrow(g), 1L)
-  # C. simulans is a bare name in COL (no author), so the label is C. cuneatum, COL-accepted with an author
-  expect_identical(g$group, "Codium cuneatum")
+  # coordinator 12-30: COL's accepted name is the label whether or not it has an author; COL accepts both here
+  # (C. simulans as a bare name), and the answers point to C. simulans (WoRMS's current name)
+  expect_identical(g$group, "Codium simulans")
   expect_identical(g$label_source, "COL")
   e <- x$edges[x$edges$followed, ]
   expect_identical(e$source, "worms")
@@ -323,13 +324,27 @@ test_that("taxaid_link_names relabels a table's names, keeps the verbatim name a
 
 # ---- guards: each one planted to fail, each with an empty case ------------------------------------------------
 
-test_that("PLANTED cross-family edge STOPS; the same edge within one family passes; empty input passes", {
+test_that("PLANTED cross-family edge (coordinator 12-30): names kept SEPARATE, classed warning, one conflicts row; a lump decides it", {
   col <- .rows(.ans("Aus bus", "col", "col", family = "Fucaceae", n_syn = 1L), .ans("Cus dus", "col", "col", family = "Ulvaceae", n_syn = 1L))
   worms <- .rows(.ans("Aus bus", "worms", "specialist", "synonym", "Cus dus"))
   col$sector <- "2144"
-  expect_error(.links(c("Aus bus", "Cus dus"), col = col, worms = worms), class = "taxaid_name_links_cross_family")
+  expect_warning(x <- .links(c("Aus bus", "Cus dus"), col = col, worms = worms), class = "taxaid_cross_family_link")
+  expect_false(.same(x, "Aus bus", "Cus dus"))
+  cf <- x$conflicts[x$conflicts$kind == "cross_family", ]
+  expect_identical(nrow(cf), 1L)
+  expect_identical(c(cf$name_a, cf$name_b), c("Aus bus", "Cus dus"))
+  expect_true(is.na(cf$decided))
+  expect_match(x$edges$reason[x$edges$source == "worms"], "family")
+  # a decisions row can still lump them: no warning, the pair is listed as decided
+  lump <- data.frame(name_a = "Aus bus", name_b = "Cus dus", action = "lump", split = "even", reason = "test: one taxon")
+  expect_no_warning(y <- .links(c("Aus bus", "Cus dus"), col = col, worms = worms, decisions = lump))
+  expect_true(.same(y, "Aus bus", "Cus dus"))
+  expect_identical(y$conflicts$decided[y$conflicts$kind == "cross_family"], "lump")
+  # empty case: the same edge within one family links, with no warning and no conflicts row
   col$family <- "Fucaceae"
-  expect_true(.same(.links(c("Aus bus", "Cus dus"), col = col, worms = worms), "Aus bus", "Cus dus"))
+  expect_no_warning(z <- .links(c("Aus bus", "Cus dus"), col = col, worms = worms))
+  expect_true(.same(z, "Aus bus", "Cus dus"))
+  expect_identical(nrow(z$conflicts), 0L)
   e <- .links(character(0))
   expect_identical(nrow(e$groups), 0L)
   expect_identical(nrow(e$edges), 0L)
@@ -354,6 +369,7 @@ test_that("CONFLICT guard (Ulva lobata / U. lactuca): an edge joining two refere
   expect_identical(nrow(x$conflicts), 1L)
   expect_true(is.na(x$conflicts$decided))
   expect_identical(x$conflicts$reference_id_a, "236204")
+  expect_identical(x$conflicts$kind, "reference")
   expect_match(x$edges$reason[x$edges$source == "worms"], "conflict")
   sep <- data.frame(name_a = "Ulva lobata", name_b = "Ulva lactuca", action = "separate", split = NA, reason = "Kevin 12-29: keep apart")
   y <- .links(c("Ulva lobata", "Ulva lactuca"), col = col, ref = ref, worms = worms, decisions = sep)
@@ -366,7 +382,7 @@ test_that("CONFLICT guard (Ulva lobata / U. lactuca): an edge joining two refere
   # empty case: no conflict gives a 0-row table with its columns; a 0-row decisions table is accepted
   w <- .links(c("Ulva lobata"), col = col[1, ], decisions = sep[0, ])
   expect_identical(nrow(w$conflicts), 0L)
-  expect_true(all(c("name_a", "name_b", "source", "reference_id_a", "reference_id_b", "decided") %in% names(w$conflicts)))
+  expect_true(all(c("name_a", "name_b", "source", "reference_id_a", "reference_id_b", "decided", "kind") %in% names(w$conflicts)))
 })
 
 test_that("PLANTED: a chain through an unreferenced name joining two reference taxa STOPS (conflict chain)", {
@@ -472,6 +488,25 @@ test_that("caches record the source version: a re-run is a cache hit, a version 
   expect_setequal(get("asked", envir = e), c("Aus bus", "Aus cus"))
   expect_identical(d$report$sources$version[d$report$sources$source == "col"], "v2")
   expect_true(length(list.files(td, "_name_link\\.rds$")) > 0L)
+})
+
+test_that("WoRMS-style unversioned answers (coordinator 12-30): each cached answer keeps its retrieval date; the oldest is reported", {
+  td <- withr::local_tempdir()
+  col <- .rows(.ans("Aus bus", "col", "col", n_syn = 1L), .ans("Aus cus", "col", "col", n_syn = 1L))
+  # planted: an answer retrieved on 2 Jan 2026 sits in the cache for version v1
+  .nl_cache_write(td, .nl_answer_key("col", "v1", "Aus bus"), col[1, ], retrieved = as.Date("2026-01-02"))
+  x <- suppressMessages(taxaid_name_links(c("Aus bus", "Aus cus"), lookups = list(col = .lk(col, version = "v1")),
+                                          specialist_sources = taxaid_specialist_sources()[0, ], cache_dir = td, offline = TRUE))
+  s <- x$report$sources
+  expect_identical(s$oldest_retrieved[s$source == "col"], "2026-01-02")
+  expect_identical(s$state[s$source == "col"], "cached+live")
+  expect_output(print(x), "oldest answer 2026-01-02")
+  # empty case: no cache, every answer live today; a source that answered nothing has NA
+  y <- suppressMessages(taxaid_name_links("Aus bus", lookups = list(col = .lk(col, version = "v1")),
+                                          specialist_sources = taxaid_specialist_sources()[0, ], offline = TRUE))
+  sy <- y$report$sources
+  expect_identical(sy$oldest_retrieved[sy$source == "col"], format(Sys.Date()))
+  expect_true(is.na(sy$oldest_retrieved[sy$source == "ncbi"]))
 })
 
 test_that("PLANTED: a lookup that returns the wrong shape is refused; a failed name is reported, not silently 'not found'", {
