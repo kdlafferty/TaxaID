@@ -18,7 +18,7 @@ train_likelihood_model(
   min_pair_coverage = 0.8,
   shrinkage = c("empirical_bayes", "fixed"),
   exclude_reference_suspects = TRUE,
-  expected_confusion = c("phylogeny", "phylogeny_or_profile")
+  expected_confusion = c("auto", "phylogeny", "phylogeny_or_profile")
 )
 }
 \arguments{
@@ -140,9 +140,13 @@ evaluation. \code{FALSE} attaches the table as a report only and fits on all
 of \code{raw_df}. See
 \verb{@section Reference-consistency table}.}
 
-\item{expected_confusion}{\code{"phylogeny"} (default) or
+\item{expected_confusion}{\code{"auto"} (default), \code{"phylogeny"} or
 \code{"phylogeny_or_profile"}. What the reference-consistency screen expects
-a correctly labelled reference to score as. \code{"phylogeny"} is the
+a correctly labelled reference to score as. \code{"auto"} is
+\code{"phylogeny_or_profile"} for a table marked
+\code{attr(, "evidence_type") = "classifier"} (one message says so) and
+\code{"phylogeny"}, silently, for any other table, so a sequence library is
+fitted exactly as with \code{"phylogeny"}. \code{"phylogeny"} is the
 sequence rule, unchanged: a hit sharing no rank at or finer than family
 with the label counts against it. \code{"phylogeny_or_profile"} is for a
 classifier validation table only (\code{\link[=classifier_validation_to_raw_df]{classifier_validation_to_raw_df()}},
@@ -538,8 +542,9 @@ filter that also reaches references never matched by a query. When
 rows and its \code{"status"} attribute says why.
 
 The table's expectation is phylogenetic, a sequence rule: do not pass an
-image or sound classifier table with the default \code{expected_confusion}
-(see \verb{@section Expected confusion (classifier tables)}).
+image or sound classifier table with \code{expected_confusion = "phylogeny"};
+the default \code{"auto"} does not (see
+\verb{@section Expected confusion (classifier tables)}).
 }
 
 \section{Expected confusion (classifier tables)}{
@@ -548,11 +553,12 @@ The reference-consistency screen's expectation is phylogenetic, and it is
 built for sequences, where similarity follows relatedness and a reference
 whose closest independent matches lie outside its family is most likely
 mislabelled. Image and sound classifiers break that premise (mimics,
-convergent calls), so a classifier table must NOT be passed with the
-default \code{expected_confusion = "phylogeny"}: every hoverfly image that
-scores as a wasp would be marked \code{suspect} and, by default, dropped. A
-table marked \code{evidence_type = "classifier"} passed with the default gets a
-message saying so.
+convergent calls), so a classifier table must NOT be screened with
+\code{expected_confusion = "phylogeny"}: every hoverfly image that scores as a
+wasp would be marked \code{suspect} and, by default, dropped. The default
+\code{"auto"} picks \code{"phylogeny_or_profile"} for a table marked
+\code{evidence_type = "classifier"}, with one message; such a table passed
+with an explicit \code{"phylogeny"} gets a message saying so.
 
 Under \code{"phylogeny_or_profile"} the screen's vote, thresholds and verdict
 arithmetic are unchanged; three things differ. (a) Independence is the

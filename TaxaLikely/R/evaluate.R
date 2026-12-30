@@ -1435,19 +1435,26 @@ utils::globalVariables(c(
 #'   example one mislabelled reference), where the unclamped bivariate normal
 #'   ranks a 100% match below a much weaker match to a congener. `FALSE`
 #'   reproduces the unclamped density exactly.
-#' @param confusion_profile Logical (default `FALSE`, off). Image and sound
-#'   only, opt-in. `TRUE` adds, for each observation, one row per species M
+#' @param confusion_profile `NULL` (default, auto), `TRUE` or `FALSE`. Image
+#'   and sound only. `TRUE` adds, for each observation, one row per species M
 #'   of the model's measured `Confusion_Lookup` whose partner label L is a
 #'   candidate of the observation and which is not itself a candidate (a
-#'   mimic the classifier scores as its model). Requires a model trained on
-#'   a classifier validation table with
+#'   mimic the classifier scores as its model). `TRUE` requires a model
+#'   trained on a classifier validation table with
 #'   `train_likelihood_model(expected_confusion = "phylogeny_or_profile")`
-#'   (the model carries `Evidence_Type = "classifier"` and
-#'   `Confusion_Lookup`); any other model aborts. See
-#'   `@section Measured confusion profiles (opt-in)`.
+#'   (its default `"auto"` choice for such a table; the model carries
+#'   `Evidence_Type = "classifier"` and `Confusion_Lookup`); any other model
+#'   aborts. `NULL` is `TRUE` when the model is a classifier model whose
+#'   `Confusion_Lookup` has at least one usable row (a non-missing
+#'   `mean_score`, direction `"a_to_b"` or `"both"`), else `FALSE`; one
+#'   message says which, for classifier models only. A sequence model never
+#'   carries the classifier mark, so for it `NULL` is `FALSE`, silently, and
+#'   the output is that of `FALSE` exactly. `FALSE` is off. See
+#'   `@section Measured confusion profiles`.
 #'
-#' @section Measured confusion profiles (opt-in):
-#' With `confusion_profile = TRUE`, M's row is valued at the density of L's
+#' @section Measured confusion profiles:
+#' With `confusion_profile = TRUE` (or the default `NULL` on a classifier
+#' model with a measured lookup), M's row is valued at the density of L's
 #' observed transformed score under M's measured profile on L (the mean and
 #' variance of M's validation items' scores on L), in place of L's own H1
 #' score density: `score_likelihood(M) = score_likelihood(L) *
@@ -1458,10 +1465,10 @@ utils::globalVariables(c(
 #' with `evidence_source = "confusion_profile"` and `confusion_partner = L`
 #' (both columns are added to every row only when the option is on); an
 #' observation whose ratios then exceed 1 is renormalised to its maximum.
-#' Sequence models never carry a lookup, and with the default `FALSE` the
-#' output is unchanged. Matching is by name; synonym matching (a mimic
-#' listed under another name) belongs to the separate name-links work and is
-#' not done here.
+#' Sequence models never carry the classifier mark, so the default `NULL` is
+#' `FALSE` for them and their output is unchanged. Matching is by name;
+#' synonym matching (a mimic listed under another name) belongs to the
+#' separate name-links work and is not done here.
 #'
 #' @return A named list with two components:
 #'   \describe{
@@ -1791,7 +1798,7 @@ evaluate_likelihoods <- function(match_df,
                                  evidence_max_ratio = 1,
                                  verbose = FALSE,
                                  h1_clamp = TRUE,
-                                 confusion_profile = FALSE) {
+                                 confusion_profile = NULL) {
   if (!is.data.frame(match_df)) {
     stop("match_df must be a data frame")
   }
@@ -1801,8 +1808,12 @@ evaluate_likelihoods <- function(match_df,
   if (!inherits(model_params, "taxa_model_params")) {
     stop("model_params must be a 'taxa_model_params' object from train_likelihood_model()")
   }
-  if (!is.logical(confusion_profile) || length(confusion_profile) != 1L || is.na(confusion_profile)) {
-    stop("confusion_profile must be a single TRUE or FALSE", call. = FALSE)
+  if (!is.null(confusion_profile) &&
+    (!is.logical(confusion_profile) || length(confusion_profile) != 1L || is.na(confusion_profile))) {
+    stop("confusion_profile must be NULL (auto) or a single TRUE or FALSE", call. = FALSE)
+  }
+  if (is.null(confusion_profile)) {
+    confusion_profile <- .resolve_confusion_profile_auto(model_params)
   }
   if (confusion_profile) {
     if (!identical(model_params$Evidence_Type, "classifier")) {
@@ -2480,7 +2491,37 @@ filter_top_hypotheses <- function(likelihood_df, rank_system = NULL) {
 }
 
 
-# confusion_profile = TRUE (opt-in, classifier models only): one row per
+# confusion_profile = NULL (the default, auto): TRUE iff the model is a classifier
+# model (Evidence_Type "classifier") whose Confusion_Lookup has at least one row
+# .add_confusion_profile_rows() can use (non-NA mean_score, direction "a_to_b" or
+# "both"); else FALSE. A sequence model (no Evidence_Type) returns FALSE with no
+# message, so its run is the explicit-FALSE run byte for byte; a classifier model
+# gets one message line naming the choice.
+.resolve_confusion_profile_auto <- function(model_params) {
+  if (!identical(model_params$Evidence_Type, "classifier")) {
+    return(FALSE)
+  }
+  lk <- model_params$Confusion_Lookup
+  n_usable <- if (is.data.frame(lk) && all(c("mean_score", "direction") %in% names(lk))) {
+    sum(!is.na(lk$mean_score) & lk$direction %in% c("a_to_b", "both"))
+  } else {
+    0L
+  }
+  if (n_usable > 0L) {
+    message(sprintf(paste0(
+      "evaluate_likelihoods: confusion_profile = NULL (auto) chose TRUE: classifier model with %d ",
+      "usable measured Confusion_Lookup row(s); pass confusion_profile = FALSE to turn it off."
+    ), n_usable))
+    return(TRUE)
+  }
+  message(paste0(
+    "evaluate_likelihoods: confusion_profile = NULL (auto) chose FALSE: the classifier model has no ",
+    "usable Confusion_Lookup row (train with expected_confusion = \"auto\" or \"phylogeny_or_profile\")."
+  ))
+  FALSE
+}
+
+# confusion_profile = TRUE (classifier models only; the auto choice when one has a lookup): one row per
 # Confusion_Lookup species M whose partner label L is a candidate of the
 # observation and which is not itself one. M's score_likelihood swaps L's own H1
 # score density for M's measured profile density at L's observed score:

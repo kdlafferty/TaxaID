@@ -52,6 +52,22 @@
 
 ## Changes since the first 1.0.0 build (19 November 2026)
 
+* Measured confusion profiles for image and sound classifiers are on by
+  default, through two "auto" defaults; no argument moved.
+  `train_likelihood_model(expected_confusion = )` gains `"auto"` as its first
+  choice and default: `"phylogeny_or_profile"` for a table marked
+  `attr(, "evidence_type") = "classifier"` (from
+  `classifier_validation_to_raw_df()`), `"phylogeny"` otherwise.
+  `evaluate_likelihoods(confusion_profile = )` now defaults to `NULL`, auto:
+  `TRUE` when the model is a classifier model whose `Confusion_Lookup` has a
+  usable row, else `FALSE`. Each prints one message naming its choice, for
+  classifier tables and models only. Sequence libraries and models carry no
+  classifier mark, so their results and messages are those of the explicit
+  `"phylogeny"` and `FALSE`, byte for byte. The explicit values keep their
+  meaning: `confusion_profile = TRUE` still stops on a sequence model, and
+  `"phylogeny_or_profile"` still stops on a table not marked as a classifier
+  table.
+
 * `assign_scores()` gains `unreferenced_evidence` (default `"median"`, which
   is unchanged). On the `"probability"` and `"similarity_softmax"` paths an
   unreferenced species or genus gets the median likelihood ratio of its listed

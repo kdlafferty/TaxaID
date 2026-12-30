@@ -819,9 +819,13 @@ utils::globalVariables(c(
 #'   evaluation. `FALSE` attaches the table as a report only and fits on all
 #'   of `raw_df`. See
 #'   `@section Reference-consistency table`.
-#' @param expected_confusion `"phylogeny"` (default) or
+#' @param expected_confusion `"auto"` (default), `"phylogeny"` or
 #'   `"phylogeny_or_profile"`. What the reference-consistency screen expects
-#'   a correctly labelled reference to score as. `"phylogeny"` is the
+#'   a correctly labelled reference to score as. `"auto"` is
+#'   `"phylogeny_or_profile"` for a table marked
+#'   `attr(, "evidence_type") = "classifier"` (one message says so) and
+#'   `"phylogeny"`, silently, for any other table, so a sequence library is
+#'   fitted exactly as with `"phylogeny"`. `"phylogeny"` is the
 #'   sequence rule, unchanged: a hit sharing no rank at or finer than family
 #'   with the label counts against it. `"phylogeny_or_profile"` is for a
 #'   classifier validation table only ([classifier_validation_to_raw_df()],
@@ -901,19 +905,21 @@ utils::globalVariables(c(
 #' rows and its `"status"` attribute says why.
 #'
 #' The table's expectation is phylogenetic, a sequence rule: do not pass an
-#' image or sound classifier table with the default `expected_confusion`
-#' (see `@section Expected confusion (classifier tables)`).
+#' image or sound classifier table with `expected_confusion = "phylogeny"`;
+#' the default `"auto"` does not (see
+#' `@section Expected confusion (classifier tables)`).
 #'
 #' @section Expected confusion (classifier tables):
 #' The reference-consistency screen's expectation is phylogenetic, and it is
 #' built for sequences, where similarity follows relatedness and a reference
 #' whose closest independent matches lie outside its family is most likely
 #' mislabelled. Image and sound classifiers break that premise (mimics,
-#' convergent calls), so a classifier table must NOT be passed with the
-#' default `expected_confusion = "phylogeny"`: every hoverfly image that
-#' scores as a wasp would be marked `suspect` and, by default, dropped. A
-#' table marked `evidence_type = "classifier"` passed with the default gets a
-#' message saying so.
+#' convergent calls), so a classifier table must NOT be screened with
+#' `expected_confusion = "phylogeny"`: every hoverfly image that scores as a
+#' wasp would be marked `suspect` and, by default, dropped. The default
+#' `"auto"` picks `"phylogeny_or_profile"` for a table marked
+#' `evidence_type = "classifier"`, with one message; such a table passed
+#' with an explicit `"phylogeny"` gets a message saying so.
 #'
 #' Under `"phylogeny_or_profile"` the screen's vote, thresholds and verdict
 #' arithmetic are unchanged; three things differ. (a) Independence is the
@@ -1151,11 +1157,23 @@ train_likelihood_model <- function(raw_df,
                                    min_pair_coverage = 0.8,
                                    shrinkage = c("empirical_bayes", "fixed"),
                                    exclude_reference_suspects = TRUE,
-                                   expected_confusion = c("phylogeny", "phylogeny_or_profile")) {
+                                   expected_confusion = c("auto", "phylogeny", "phylogeny_or_profile")) {
   score_transform <- match.arg(score_transform, c("logit", "sqrt_mismatch"))
   shrinkage <- match.arg(shrinkage)
   expected_confusion <- match.arg(expected_confusion)
   is_classifier <- identical(attr(raw_df, "evidence_type"), "classifier")
+  # "auto" (the default): the profile rule for a classifier validation table, the
+  # sequence rule otherwise. A sequence table resolves to "phylogeny" silently, so
+  # its fit is the explicit-"phylogeny" fit byte for byte.
+  if (expected_confusion == "auto") {
+    expected_confusion <- if (is_classifier) "phylogeny_or_profile" else "phylogeny"
+    if (is_classifier) {
+      message(
+        "train_likelihood_model: expected_confusion = \"auto\" chose \"phylogeny_or_profile\" ",
+        "(raw_df is a classifier validation table); pass expected_confusion = \"phylogeny\" for the sequence rule."
+      )
+    }
+  }
   if (expected_confusion == "phylogeny_or_profile" && !is_classifier) {
     stop(paste0(
       "expected_confusion = \"phylogeny_or_profile\" is for classifier validation tables only, ",

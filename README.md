@@ -650,6 +650,17 @@ with an out-of-distribution score instead of a point score, a framing
 close to TaxaID's H1/H2/H3, but its softmax scores are not exposed, so
 its output cannot feed `train_likelihood_model()`.
 
+With a labelled validation set, `classifier_validation_to_raw_df()` turns
+the classifier's scores into training pairs for `train_likelihood_model()`.
+By default (`expected_confusion = "auto"`) the reference screen then reads a
+label that a species' independent items regularly score as (a hoverfly
+whose images score as a wasp) as that species' measured confusion profile,
+not as a mislabel, and `evaluate_likelihoods()` by default
+(`confusion_profile = NULL`, auto) adds such a mimic as a candidate wherever
+its partner label is scored. Both defaults key on the table's classifier
+mark: a sequence (DNA) library and its model are processed exactly as
+before, and `confusion_profile = FALSE` turns the profile off.
+
 For contamination, decontam (Davis et al. 2018) uses DNA concentration
 and prevalence to identify contaminants before assignment. TaxaFlag's
 `flag_contaminant()` is applied the same way when blanks exist, and adds
@@ -1112,7 +1123,7 @@ describe each in full.
 | TaxaFetch   | 37                 | 54         | Yes      |
 | TaxaHabitat | 24                 | 28         | Yes      |
 | TaxaMatch   | 35                 | 30         | Yes      |
-| TaxaLikely  | 36                 | 60         | Yes      |
+| TaxaLikely  | 36                 | 61         | Yes      |
 | TaxaExpect  | 19                 | 29         | Yes      |
 | TaxaAssign  | 13                 | 44         | Yes      |
 | TaxaFlag    | 17                 | 29         | Yes      |
