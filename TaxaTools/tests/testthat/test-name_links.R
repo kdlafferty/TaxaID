@@ -589,3 +589,53 @@ test_that("PLANTED NCBI fuzzy correction (CI run 12-30: 118 names): it makes no 
   y <- .links("Codium fragile", col = col[2, ], ref = ref[2, ], specialist_sources = taxaid_specialist_sources()[0, ])
   expect_false("fuzzy" %in% y$report$statuses_not_followed$status)
 })
+
+# comparison r2 (12-30) went RED twice in taxaid_split_prior_mass(): rows with taxon_name NA share one group key, so
+# CI's NA-name rows were pooled into one "NA" share of 1.201, and Mugu's (a tibble) took a 0-row template for the NA
+# candidate, which broke the reassembly (order(): argument lengths differ). Rows with no name or no cell never pool.
+.na_prior <- function() {
+  p <- .prior(c("Aus bus", NA, NA, "Apollonia melanostoma", "Neogobius melanostomus", "Cus dus"),
+              c(10, 60, 60, 5, 15, 1), c(90, 40, 40, 95, 85, 99))
+  p$grid_id[4:5] <- NA # a synonym group in an NA cell (valid alpha/beta)
+  p
+}
+.na_links <- function() {
+  .links(c("Aus bus", "Apollonia melanostoma", "Neogobius melanostomus", "Cus dus"),
+         col = .rows(.ans("Apollonia melanostoma", "col", "col", "synonym", "Neogobius melanostomus", n_syn = 1L),
+                     .ans("Neogobius melanostomus", "col", "col", n_syn = 1L), .ans("Aus bus", "col", "col", n_syn = 1L),
+                     .ans("Cus dus", "col", "col", n_syn = 1L)),
+         specialist_sources = taxaid_specialist_sources()[0, ])
+}
+
+test_that("PLANTED NA name and NA cell (CI r2 RED): such rows never pool; they pass through, counted by cause", {
+  x <- .na_links()
+  expect_warning(sp <- taxaid_split_prior_mass(.na_prior(), x), class = "taxaid_name_links_prior_not_pooled")
+  inv <- attr(sp, "invalid_prior_rows")
+  expect_identical(as.integer(table(inv$cause)[c("NA name", "NA cell")]), c(2L, 2L))
+  expect_identical(nrow(sp), 6L)
+  expect_identical(sum(is.na(sp$taxon_name)), 2L)
+  expect_equal(sp$alpha[is.na(sp$taxon_name)], c(60, 60))
+  # the synonym pair in the NA cell keeps both rows under their own names, unchanged
+  expect_setequal(sp$taxon_name[sp$name_split %in% "not pooled: NA cell"], c("Apollonia melanostoma", "Neogobius melanostomus"))
+  expect_equal(sp$alpha[sp$taxon_name %in% "Apollonia melanostoma"], 5)
+  # valid rows with a name and a cell are untouched
+  expect_equal(sp$prior_mass[sp$taxon_name %in% "Aus bus"], 0.1)
+})
+
+test_that("PLANTED tibble prior with NA-name rows (Mugu r2 RED): no reassembly error, same rows as the data.frame, tibble kept", {
+  x <- .na_links()
+  pt <- tibble::as_tibble(.na_prior())
+  expect_warning(st <- taxaid_split_prior_mass(pt, x), class = "taxaid_name_links_prior_not_pooled")
+  expect_s3_class(st, "tbl_df")
+  sd <- suppressWarnings(taxaid_split_prior_mass(.na_prior(), x))
+  expect_identical(nrow(st), nrow(sd))
+  expect_identical(st$taxon_name, sd$taxon_name)
+  expect_equal(st$alpha, sd$alpha)
+  expect_identical(nrow(attr(st, "invalid_prior_rows")), 4L)
+  # empty case: a tibble with every row named and in a cell pools as a data.frame does, with no warning
+  ok <- tibble::as_tibble(.prior(c("Apollonia melanostoma", "Neogobius melanostomus"), c(5, 15), c(95, 85)))
+  expect_no_warning(so <- taxaid_split_prior_mass(ok, x))
+  expect_s3_class(so, "tbl_df")
+  expect_identical(nrow(so), 1L)
+  expect_equal(so$prior_mass, 0.2)
+})
