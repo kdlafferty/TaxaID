@@ -69,7 +69,7 @@ Downloads the GBIF occurrence-density PNG tile(s) covering a query point and a s
 
 | Param | Required | Default | Doc |
 |---|---|---|---|
-| taxon_key | yes |  | Integer. GBIF backbone usageKey for the taxon. Resolve via TaxaFetch::get_keys_from_context() or rgbif::name_backbone(). |
+| taxon_key | yes |  | A single GBIF usageKey (character, or a number for a Backbone key), from the session taxonomy (TaxaTools::taxaid_gbif_taxonomy()). Resolve via TaxaFetch::get_keys_from_context(). The tile requests name that taxonomy (checklistKey). |
 | query_lat | yes |  | Numeric scalars. The point to check. query_lat must be within Web Mercator's valid range (approximately -85.05 to 85.05 -- the projection is undefined at the poles). |
 | query_lon | yes |  | Numeric scalars. The point to check. query_lat must be within Web Mercator's valid range (approximately -85.05 to 85.05 -- the projection is undefined at the poles). |
 | zoom | no | 6L | Integer in [0, 12]. Starting tile zoom level. Controls both the real-world size of each density cell and how much ground a fixed buffer_px covers -- a coarser (smaller) zoom gives a wider, coarser view for the same download cost; a finer (larger) zoom gives tighter precision over a smaller area. Default 6L is roughly continental scale (tens to low hundreds of km per pixel, depending on latitude). |

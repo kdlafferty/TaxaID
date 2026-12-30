@@ -52,6 +52,10 @@ A posterior is normalised over the hypotheses an observation carries, so it can 
 
 **Value:** 'joined' with 'prior_mean', 'prior_alpha' and 'prior_beta' updated on rows that gained mass, plus 'prior_mean_floor' (the prior before this function), 'unreferenced_scope', 'unreferenced_scope_rank', 'unreferenced_mass' and 'unreferenced_n_species' ('NA' on rows that are not generic unreferenced hypotheses). Attribute 'unreferenced_mass_check' holds 'n_candidates', 'n_candidates_not_referenced', 'n_referenced_not_in_priors' and 'n_coarse_prior_rows_excluded' (site prior rows that are not binomials, such as a family-level record, and so are not summed); attribute 'unreferenced_scope_members' lists the species behind each added mass ('row', 'observation_id', 'scope', 'scope_rank', 'taxon_name', 'theta_mean'), so every mass can be traced to the local species that make it up.
 
+#### Optional step (off by default in TaxaID 1.0)
+
+No TaxaID template, wizard snippet or other package function calls this function; a workflow uses it only by calling it explicitly. It is optional because the added mass is a SUM over every unreferenced local species in a scope. Where many such species are recorded, a ring row's prior can exceed that of a single well-expected referenced species, and a read whose best match is that species can then be called only at the ring's coarser rank. In one test region this coarsened most calls of four species that local experts expected. Before relying on it, compare each ring call's likelihood with that of the best-matching named species (the match-side check), and report calls with and without this step.
+
 #### What is added
 
 For each generic unreferenced row whose taxon_name is a taxon above species (its scope, e.g. genus Littorina or family Littorinidae), the added mass is the sum of theta_mean over the site's locally modelled species that
