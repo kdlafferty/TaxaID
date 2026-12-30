@@ -3,7 +3,7 @@
 # fixtures/h1_clamp_v1_golden.R (generated from main 3e563f29, before the clamp existed).
 
 test_that("h1_clamp is the second-last formal of evaluate_likelihoods() and defaults to TRUE", {
-  # confusion_profile (default FALSE, opt-in, 29 Dec) was added after it, LAST.
+  # confusion_profile (opt-in 29 Dec, default NULL = auto since 30 Dec) was added after it, LAST.
   f <- formals(evaluate_likelihoods)
   expect_identical(utils::tail(names(f), 2L), c("h1_clamp", "confusion_profile"))
   expect_identical(f$h1_clamp, TRUE)
