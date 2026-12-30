@@ -145,7 +145,51 @@ test_that(".extract_unreferenced_stats extracts from S3 object", {
 
 # --- .build_methods_text ------------------------------------------------------
 
+# Strings that only the removed second-pass (prior update from the consensus)
+# paragraphs printed. "empirical Bayes" alone is NOT one of them: the
+# likelihood paragraph says "empirical Bayes shrinkage toward a global mean"
+# on every Bayesian run, so a bare grepl() on it could never fail.
+.second_pass_strings <- c(
+  "Following the initial consensus",
+  "single-pass empirical Bayes",
+  "power-prior",
+  "re-run for the affected observations",
+  "EMPIRICAL BAYES",
+  "Empirical Bayes refinement",
+  "priors updated",
+  "had priors updated"
+)
+
+.expect_no_second_pass_text <- function(txt) {
+  for (s in .second_pass_strings) {
+    expect_false(grepl(s, txt, fixed = TRUE), info = s)
+  }
+}
+
 test_that(".build_methods_text produces Bayesian workflow methods", {
+  set.seed(1) # simulation path: seeded here so other tests cannot shift its stream
+  params <- list(
+    n_sims = 1000L,
+    cumulative_threshold = 0.9,
+    min_posterior = 0.05
+  )
+
+  text <- .build_methods_text("bayesian", params, "eDNA", NULL,
+    has_unreferenced = FALSE,
+    has_family_expansion = FALSE
+  )
+
+  expect_true(grepl("hierarchical statistical model", text))
+  expect_true(grepl("TaxaExpect", text))
+  expect_false(grepl("unreferenced", text))
+  .expect_no_second_pass_text(text)
+})
+
+test_that("stale confirmation report_params print no second-pass Methods paragraph", {
+  # TaxaID 1.0 has no step that updates priors from the consensus. A
+  # report_params list saved by an older run can still carry
+  # confirmation_quantile / confirmation_discount; the Methods text must not
+  # describe a step that no longer exists because those keys are present.
   set.seed(1) # simulation path: seeded here so other tests cannot shift its stream
   params <- list(
     n_sims = 1000L,
@@ -154,17 +198,54 @@ test_that(".build_methods_text produces Bayesian workflow methods", {
     confirmation_quantile = 0.9,
     confirmation_discount = 0.25
   )
-
   text <- .build_methods_text("bayesian", params, "eDNA", NULL,
     has_unreferenced = FALSE,
-    has_family_expansion = FALSE,
-    has_empirical_bayes = TRUE
+    has_family_expansion = FALSE
   )
+  expect_true(grepl("A consensus taxonomic assignment", text, fixed = TRUE))
+  .expect_no_second_pass_text(text)
+  # The guard can fail: the paragraph it looks for is not in the text, but the
+  # consensus paragraph next to it is.
+  expect_false("has_empirical_bayes" %in% names(formals(.build_methods_text)))
+})
 
-  expect_true(grepl("hierarchical statistical model", text))
-  expect_true(grepl("TaxaExpect", text))
-  expect_true(grepl("empirical Bayes", text))
-  expect_false(grepl("unreferenced", text))
+test_that("a result carrying an old prior_updated column prints no second-pass text", {
+  # Objects saved by an older run can carry prior_updated (and
+  # confirmation_* report_params). Neither the Methods text, the Results
+  # template nor the LLM prompt may report a prior update from them.
+  result <- .mock_bayesian_result()
+  result$prior_updated <- rep(c(TRUE, FALSE, FALSE), 3)
+  attr(result, "report_params") <- list(
+    n_sims = 1000L, confirmation_quantile = 0.9, confirmation_discount = 0.25
+  )
+  consensus <- .mock_consensus()
+
+  stats <- .extract_report_stats(result, consensus)
+  expect_false(any(c("has_empirical_bayes", "n_prior_updated") %in% names(stats)))
+
+  prompt <- .build_results_prompt(stats, NULL, NULL)
+  expect_true(grepl("ASSIGNMENT SUMMARY", prompt, fixed = TRUE))
+  .expect_no_second_pass_text(prompt)
+  expect_false(grepl("empirical Bayes", prompt, ignore.case = TRUE))
+
+  template <- .build_results_template(stats, NULL)
+  .expect_no_second_pass_text(template)
+  expect_false(grepl("empirical Bayes", template, ignore.case = TRUE))
+
+  # The full LLM prompt (paragraph instructions + data block) as sent.
+  seen <- NULL
+  capture_llm <- function(prompt) {
+    seen <<- prompt
+    "Results prose."
+  }
+  out <- .build_results_llm(stats, NULL, NULL, capture_llm)
+  expect_identical(out, "Results prose.")
+  expect_true(grepl("Write 2-4 paragraphs", seen, fixed = TRUE))
+  expect_false(grepl("empirical Bayes", seen, ignore.case = TRUE))
+
+  report <- generate_report(result, consensus, llm_fn = NULL)
+  expect_true(grepl("## Methods", report, fixed = TRUE))
+  .expect_no_second_pass_text(report)
 })
 
 
@@ -259,11 +340,9 @@ test_that("the Methods text does not claim unreferenced hypotheses a run did not
   # a claim about THIS analysis that is not true of it.
   params <- list(n_sims = 0L, cumulative_threshold = 0.9, min_posterior = 0.05)
   off <- .build_methods_text("bayesian", params, "eDNA", NULL,
-    has_unreferenced = FALSE, has_family_expansion = FALSE,
-    has_empirical_bayes = TRUE)
+    has_unreferenced = FALSE, has_family_expansion = FALSE)
   on <- .build_methods_text("bayesian", params, "eDNA", NULL,
-    has_unreferenced = TRUE, has_family_expansion = FALSE,
-    has_empirical_bayes = TRUE)
+    has_unreferenced = TRUE, has_family_expansion = FALSE)
 
   # The scope caveat applies either way -- a posterior over referenced
   # candidates alone is still relative to that set.
@@ -340,7 +419,6 @@ test_that(".build_methods_text describes kernel + curve priors when flagged (202
   text <- .build_methods_text("bayesian", params, "eDNA", NULL,
     has_unreferenced = FALSE,
     has_family_expansion = FALSE,
-    has_empirical_bayes = TRUE,
     kernel_priors = TRUE
   )
   expect_true(grepl("kernel", text))
@@ -357,8 +435,7 @@ test_that(".build_methods_text describes kernel + curve priors when flagged (202
   # default (legacy tables) keeps the original paragraph byte-identical
   legacy <- .build_methods_text("bayesian", params, "eDNA", NULL,
     has_unreferenced = FALSE,
-    has_family_expansion = FALSE,
-    has_empirical_bayes = TRUE
+    has_family_expansion = FALSE
   )
   expect_true(grepl("habitat models", legacy))
 })
@@ -375,7 +452,7 @@ test_that(".build_methods_text describes the actual score_transform used (2026-0
   logit_text <- .build_methods_text(
     "bayesian", c(base_params, list(score_transform = "logit")), "eDNA", NULL,
     has_unreferenced = FALSE,
-    has_family_expansion = FALSE, has_empirical_bayes = FALSE
+    has_family_expansion = FALSE
   )
   expect_true(grepl("logit-transformed", logit_text))
   expect_false(grepl("square-root-mismatch", logit_text))
@@ -383,7 +460,7 @@ test_that(".build_methods_text describes the actual score_transform used (2026-0
   sqrt_text <- .build_methods_text(
     "bayesian", c(base_params, list(score_transform = "sqrt_mismatch")), "eDNA", NULL,
     has_unreferenced = FALSE,
-    has_family_expansion = FALSE, has_empirical_bayes = FALSE
+    has_family_expansion = FALSE
   )
   expect_true(grepl("square-root-mismatch", sqrt_text))
   expect_false(grepl("logit-transformed", sqrt_text))
@@ -393,7 +470,7 @@ test_that(".build_methods_text describes the actual score_transform used (2026-0
   no_transform_text <- .build_methods_text(
     "bayesian", base_params, "eDNA", NULL,
     has_unreferenced = FALSE,
-    has_family_expansion = FALSE, has_empirical_bayes = FALSE
+    has_family_expansion = FALSE
   )
   expect_true(grepl("logit-transformed", no_transform_text))
 })
@@ -461,7 +538,7 @@ test_that(".build_methods_text leaves the kernel paragraph to the kernel branch"
   params <- list(n_sims = 1000L)
   # prior_kind never overrides the kernel/curve text
   text <- .build_methods_text("bayesian", params, "eDNA", NULL,
-    FALSE, FALSE, FALSE, NULL,
+    FALSE, FALSE, NULL,
     kernel_priors = TRUE, prior_kind = "flat"
   )
   expect_true(grepl("site-centered kernel estimation", text))
@@ -502,8 +579,7 @@ test_that("the Methods text describes the consensus rule that actually ran", {
   # asserted this paragraph, which is why it survived to a human reader.
   base_params <- list(n_sims = 1000L, cumulative_threshold = 0.9, min_posterior = 0.05)
   args <- list("bayesian", base_params, "eDNA", NULL,
-               has_unreferenced = FALSE, has_family_expansion = FALSE,
-               has_empirical_bayes = FALSE)
+               has_unreferenced = FALSE, has_family_expansion = FALSE)
 
   # The default rule: node summing, and no exclusion claim.
   node_text <- do.call(.build_methods_text, args)
