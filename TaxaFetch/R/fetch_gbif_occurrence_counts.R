@@ -75,7 +75,9 @@
 #'   a species' prior; how many were left out is counted with one extra
 #'   request per key batch and reported (a message and the
 #'   `n_machine_observation_excluded` attribute). To count them, name
-#'   `"MACHINE_OBSERVATION"` here; `NULL` counts every basis.
+#'   `"MACHINE_OBSERVATION"` here; `NULL` counts every basis. camelCase or
+#'   lower-case forms (`"HumanObservation"`) are sent as GBIF's enum
+#'   (`"HUMAN_OBSERVATION"`).
 #' @param key_batch_size Integer. Taxon keys per request (keys are OR-ed
 #'   within a request; batches are disjoint and summed). Default 150 keeps
 #'   URLs well under GBIF's limit.
@@ -140,6 +142,8 @@ fetch_gbif_occurrence_counts <- function(keys,
     stop("fetch_gbif_occurrence_counts: `breaks_km` must be positive, finite and strictly increasing.")
   }
 
+  # camelCase / lower_snake forms are sent as GBIF's UPPER_SNAKE enum (the API rejects anything else)
+  if (length(basis_of_record)) basis_of_record <- unique(.basis_gbif_enum(basis_of_record))
   query <- list(
     keys = keys, site_lat = site_lat, site_lon = site_lon, geometry = geometry,
     breaks_km = breaks_km, year_range = year_range,
@@ -216,7 +220,7 @@ fetch_gbif_occurrence_counts <- function(keys,
   n_machine <- 0
   n_machine_sp <- 0L
   machine_excluded <- length(basis_of_record) > 0L &&
-    !"MACHINE_OBSERVATION" %in% toupper(trimws(basis_of_record))
+    !"MACHINEOBSERVATION" %in% .basis_key(basis_of_record)
   if (machine_excluded) {
     area <- if (is.null(geometry)) {
       sprintf("&geoDistance=%s,%s,%skm", site_lat, site_lon, format(max(breaks_km), scientific = FALSE, trim = TRUE))

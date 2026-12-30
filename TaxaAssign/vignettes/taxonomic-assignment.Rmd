@@ -248,7 +248,9 @@ records) and recompute posteriors for every observation. The expensive steps
 reused.
 
 Only verified, independent records should be added this way: a specimen, a
-GBIF record, or a photo or recording an expert identified directly. A record
+GBIF record (except machine observations, `MACHINE_OBSERVATION`, which
+`TaxaFetch::filter_gbif_quality()` excludes by default), or a photo or
+recording an expert identified directly. A record
 identified only by a classifier, or an eDNA match (including one from the
 study's own samples), is not independent of the calls it would support. Add
 records with `TaxaFetch::stack_occurrences()` and run

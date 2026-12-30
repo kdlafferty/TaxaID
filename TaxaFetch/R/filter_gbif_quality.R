@@ -36,8 +36,11 @@ utils::globalVariables(c(
 #'   \code{basis_keep = c("HUMAN_OBSERVATION", "MACHINE_OBSERVATION",
 #'   "LIVING_SPECIMEN", "PRESERVED_SPECIMEN")}. The same keep-list is the
 #'   default of \code{\link{fetch_gbif_occurrence_counts}}
-#'   (\code{basis_of_record}). Records without a \code{basisOfRecord} column
-#'   (most non-GBIF sources) skip this filter with a message.
+#'   (\code{basis_of_record}). Matching ignores case, whitespace and
+#'   underscores, so camelCase Darwin Core (\code{"HumanObservation"},
+#'   \code{"MachineObservation"}) is read as GBIF's \code{HUMAN_OBSERVATION},
+#'   \code{MACHINE_OBSERVATION}. Records without a \code{basisOfRecord}
+#'   column skip this filter with a message.
 #' @param exclude_edna Logical. If \code{TRUE} (default), records whose
 #'   \code{samplingProtocol}, \code{occurrenceRemarks}, or
 #'   \code{preparations} columns contain eDNA or metabarcoding keywords are
@@ -406,12 +409,15 @@ filter_gbif_quality <- function(
     # so this is a no-op for the default basis_keep against real GBIF data,
     # but protects against stray whitespace/case drift from any non-GBIF
     # source merged into the same pipeline.
-    bor <- toupper(trimws(data$basisOfRecord))
-    keep <- bor %in% toupper(trimws(basis_keep))
+    # Case, whitespace AND underscores are ignored: camelCase Darwin Core
+    # ("HumanObservation", written by the DataONE/BioTIME/PDF readers) is the
+    # same basis as GBIF's "HUMAN_OBSERVATION".
+    bor <- .basis_key(data$basisOfRecord)
+    keep <- bor %in% .basis_key(basis_keep)
     # MACHINE_OBSERVATION (PI 12-29): a machine-only identification is not
     # verified independent evidence, so it is out by default -- counted under
     # its own filter_reason and message, never dropped silently.
-    machine <- !keep & !is.na(bor) & bor == "MACHINE_OBSERVATION"
+    machine <- !keep & !is.na(bor) & bor == "MACHINEOBSERVATION"
     removed_list <- .track_removed(
       removed_list, data[machine, , drop = FALSE],
       "machine_observation"
@@ -783,6 +789,18 @@ filter_gbif_quality <- function(
   }
   c(removed_list, list(removed_rows))
 }
+
+#' Normalise a basisOfRecord value for comparison
+#'
+#' Upper case with whitespace and underscores removed, so "HumanObservation",
+#' "HUMAN_OBSERVATION" and "human_observation" are one basis ("HUMANOBSERVATION").
+#' @noRd
+.basis_key <- function(x) toupper(gsub("[_[:space:]]", "", as.character(x)))
+
+#' A basisOfRecord value as GBIF's API enum (UPPER_SNAKE): "HumanObservation" and
+#' "human_observation" become "HUMAN_OBSERVATION".
+#' @noRd
+.basis_gbif_enum <- function(x) toupper(gsub("([a-z0-9])([A-Z])", "\\1_\\2", trimws(as.character(x))))
 
 #' Count the number of decimal places in a numeric vector
 #'

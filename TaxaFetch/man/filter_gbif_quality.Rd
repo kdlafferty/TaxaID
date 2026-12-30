@@ -40,8 +40,11 @@ rows are counted in a message and listed in \code{removed_records} with
 \code{basis_keep = c("HUMAN_OBSERVATION", "MACHINE_OBSERVATION",
 "LIVING_SPECIMEN", "PRESERVED_SPECIMEN")}. The same keep-list is the
 default of \code{\link{fetch_gbif_occurrence_counts}}
-(\code{basis_of_record}). Records without a \code{basisOfRecord} column
-(most non-GBIF sources) skip this filter with a message.}
+(\code{basis_of_record}). Matching ignores case, whitespace and
+underscores, so camelCase Darwin Core (\code{"HumanObservation"},
+\code{"MachineObservation"}) is read as GBIF's \code{HUMAN_OBSERVATION},
+\code{MACHINE_OBSERVATION}. Records without a \code{basisOfRecord}
+column skip this filter with a message.}
 
 \item{exclude_edna}{Logical. If \code{TRUE} (default), records whose
 \code{samplingProtocol}, \code{occurrenceRemarks}, or

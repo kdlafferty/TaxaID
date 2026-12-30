@@ -196,8 +196,10 @@ strongly among confusable candidates, the prior is a simplification.
 Only verified, independent records raise the prior. A record counts if
 someone competent confirmed the identification and the confirmation does not
 rest on the classifier: an expert-verified photo or recording, a specimen, or
-a GBIF record. A photo or recording identified only by a classifier does not
-count, and neither does an eDNA match, from the same sample or any other. To
+a GBIF record, except GBIF machine observations (`MACHINE_OBSERVATION`), which
+`TaxaFetch::filter_gbif_quality()` excludes by default. A photo or recording
+identified only by a classifier does not count, and neither does an eDNA
+match, from the same sample or any other. To
 add such records, stack them onto the occurrence table
 (`TaxaFetch::stack_occurrences()`), run `TaxaFetch::dedupe_occurrences()`,
 and re-estimate the priors (`TaxaExpect::estimate_kernel_priors()`).

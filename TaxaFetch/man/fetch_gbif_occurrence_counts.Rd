@@ -53,7 +53,9 @@ because they are not verified independent evidence and must not raise
 a species' prior; how many were left out is counted with one extra
 request per key batch and reported (a message and the
 \code{n_machine_observation_excluded} attribute). To count them, name
-\code{"MACHINE_OBSERVATION"} here; \code{NULL} counts every basis.}
+\code{"MACHINE_OBSERVATION"} here; \code{NULL} counts every basis. camelCase or
+lower-case forms (\code{"HumanObservation"}) are sent as GBIF's enum
+(\code{"HUMAN_OBSERVATION"}).}
 
 \item{key_batch_size}{Integer. Taxon keys per request (keys are OR-ed
 within a request; batches are disjoint and summed). Default 150 keeps

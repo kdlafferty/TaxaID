@@ -15,6 +15,10 @@
   `filter_gbif_quality()`, so the rule does not reach them. DataONE, BioTIME and PDF-extracted rows carry
   `basisOfRecord = "HumanObservation"` (DataONE keeps a source basis/record-type column when the table has one); a table
   with no `basisOfRecord` column skips the basis filter with a message if it is passed through `filter_gbif_quality()`.
+* `basisOfRecord` matching in `filter_gbif_quality()` ignores case, whitespace and underscores: camelCase Darwin Core
+  (`"HumanObservation"`, as the DataONE, BioTIME and PDF readers write it) previously failed to match `HUMAN_OBSERVATION`
+  and such rows were removed as an excluded basis; `"MachineObservation"` is now excluded like `MACHINE_OBSERVATION`.
+  `fetch_gbif_occurrence_counts()` sends such forms as GBIF's enum.
 * Occurrence pools under the Catalogue of Life: new `pool_family_keys()` derives each genus's family key from GBIF's own
   classification in the session taxonomy (the one its occurrence index files records under), and new
   `check_pool_family_coverage()` stops (class `taxaid_pool_family_gap`) when a genus with records in the pool's geometry sits
