@@ -79,3 +79,86 @@ test_that("PLANTED preview: a PISCO resolve URL is previewable (one trust rule);
   expect_identical(pv("http://data.piscoweb.org/metacat/d1/mn/v2/object/x")$skip_reason[1], trust)
   expect_identical(pv("https://evil.example.org/data.csv")$skip_reason[1], trust)
 })
+
+# ---- 1.0 security hardening, fix 1 (Kevin 12-29 "1a"): every REDIRECT hop must pass the same trusted-host rule ----------
+# Before: .d1_get() let curl follow redirects (httr2 default) and only the URL TaxaID asked for was checked, so a trusted host
+# could hand the request on to any host. Now redirects are followed by hand, one hop at a time, and each Location must be
+# https on a trusted host (.is_trusted_d1_url); the preview reader and the fixed-PASTA requests check the FINAL url.
+# Offline: httr2's req_perform / req_perform_stream are mocked; the trusted set is planted (no registry read).
+.plant_hosts <- function() assign("hosts", c("pasta.lternet.edu", "pasta.edirepository.org", "cn.dataone.org", "data.piscoweb.org"),
+                                  envir = TaxaFetch:::.d1_state)
+MN <- "https://data.piscoweb.org/metacat/d1/mn/v2/object/x"
+.redirector <- function(seen, to) function(req, ...) {
+  seen$u <- c(seen$u, req$url); seen$follow <- c(seen$follow, list(req$options$followlocation))
+  if (identical(req$url, MN)) return(httr2::response(302L, url = req$url, headers = list(Location = to), body = raw(0)))
+  httr2::response(200L, url = req$url, headers = list(`Content-Type` = "text/csv"), body = charToRaw("a,b\n1,2\n"))
+}
+
+test_that("PLANTED sec-1: a redirect to an untrusted host (or to http) is refused, and that host is never requested", {
+  .reset(); on.exit(.reset(), add = TRUE); .plant_hosts()
+  for (to in c("https://evil.example.org/stolen.csv", "http://data.piscoweb.org/metacat/d1/mn/v2/object/y")) {
+    seen <- new.env(); seen$u <- character(0); seen$follow <- list()
+    local_mocked_bindings(req_perform = .redirector(seen, to), .package = "httr2")
+    expect_message(r <- TaxaFetch:::.d1_get(MN), "redirected to .*not https on a trusted DataONE/PASTA host")
+    expect_null(r)
+    expect_identical(seen$u, MN)                                   # the Location was never requested
+    expect_identical(as.integer(seen$follow[[1]]), 0L)            # curl itself never follows
+    expect_null(suppressMessages(TaxaFetch:::.download_data_table(MN)))
+  }
+})
+
+test_that("PLANTED sec-1: a redirect to a trusted host (absolute or relative Location) is followed and the table read", {
+  .reset(); on.exit(.reset(), add = TRUE); .plant_hosts()
+  for (case in list(c("https://pasta.lternet.edu/package/data/eml/a/1/1/abc", "https://pasta.lternet.edu/package/data/eml/a/1/1/abc"),
+                    c("/metacat/d1/mn/v2/object/moved", "https://data.piscoweb.org/metacat/d1/mn/v2/object/moved"))) {
+    seen <- new.env(); seen$u <- character(0); seen$follow <- list()
+    local_mocked_bindings(req_perform = .redirector(seen, case[1]), .package = "httr2")
+    r <- suppressMessages(TaxaFetch:::.d1_get(MN))
+    expect_identical(r$status, 200L)
+    expect_identical(r$body, "a,b\n1,2\n")
+    expect_identical(seen$u, c(MN, case[2]))
+    d <- suppressMessages(TaxaFetch:::.download_data_table(MN))
+    expect_identical(nrow(d), 1L)
+  }
+})
+
+test_that("PLANTED sec-1: a redirect loop stops after 5 hops; the trusted-host head read (Range) refuses an untrusted hop too", {
+  .reset(); on.exit(.reset(), add = TRUE); .plant_hosts()
+  n <- new.env(); n$k <- 0L
+  local_mocked_bindings(req_perform = function(req, ...) { n$k <- n$k + 1L
+    httr2::response(302L, url = req$url, headers = list(Location = MN), body = raw(0)) }, .package = "httr2")
+  expect_message(r <- TaxaFetch:::.d1_get(MN), "more than 5 redirects")
+  expect_null(r); expect_identical(n$k, 6L)
+  seen <- new.env(); seen$u <- character(0)
+  local_mocked_bindings(req_perform_stream = function(req, callback, ...) { seen$u <- c(seen$u, req$url)
+    if (identical(req$url, MN)) return(httr2::response(302L, url = req$url, headers = list(Location = "https://evil.example.org/h"), body = raw(0)))
+    callback(charToRaw("a,b\n1,2\n")); httr2::response(206L, url = req$url, body = raw(0)) }, .package = "httr2")
+  expect_message(h <- TaxaFetch:::.d1_get(MN, range = 1024), "not https on a trusted DataONE/PASTA host")
+  expect_null(h); expect_identical(seen$u, MN)
+})
+
+test_that("PLANTED sec-1: preview stream/HEAD and fixed-PASTA reads refuse a FINAL url on an untrusted host", {
+  .reset(); on.exit(.reset(), add = TRUE); .plant_hosts()
+  local_mocked_bindings(
+    req_perform_stream = function(req, callback, ...) { callback(charToRaw("a,b\n1,2\n3,4\n"))
+      httr2::response(200L, url = "https://evil.example.org/x", body = raw(0)) },
+    req_perform = function(req, ...) httr2::response(200L, url = "https://evil.example.org/x",
+                                                     headers = list(`Content-Length` = "1048576"), body = charToRaw("<eml/>")),
+    .package = "httr2")
+  expect_message(s <- TaxaFetch:::.stream_n_rows(MN, 5L), "not https on a trusted DataONE/PASTA host")
+  expect_length(s$lines, 0L)
+  expect_true(is.na(suppressMessages(TaxaFetch:::.get_content_length(MN))))
+  expect_error(suppressMessages(TaxaFetch:::fetch_dataone_eml("knb-lter-sbc.17.18")), "redirected to .*not https on a trusted")
+})
+
+test_that("sec-1 control: an un-redirected final url is used as before (no registry read)", {
+  .reset(); on.exit(.reset(), add = TRUE)
+  local_mocked_bindings(
+    req_perform_stream = function(req, callback, ...) { callback(charToRaw("a,b\n1,2\n3,4\n")); httr2::response(200L, url = req$url, body = raw(0)) },
+    req_perform = function(req, ...) httr2::response(200L, url = req$url, headers = list(`Content-Length` = "1048576"), body = charToRaw("<eml/>")),
+    .package = "httr2")
+  expect_identical(TaxaFetch:::.stream_n_rows(MN, 5L)$lines, c("a,b", "1,2", "3,4"))
+  expect_equal(TaxaFetch:::.get_content_length(MN), 1)
+  expect_identical(suppressMessages(TaxaFetch:::fetch_dataone_eml("knb-lter-sbc.17.18")), "<eml/>")
+  expect_null(TaxaFetch:::.d1_state$hosts)   # no redirect -> the trust registry was never needed
+})
