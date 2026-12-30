@@ -23,6 +23,7 @@
 }
 
 .POOL_CONTEXT_RANKS <- c("kingdom", "phylum", "class", "order")
+.POOL_PLACED <- c("ok", "ok_genus_key", "ok_via_species", "ok_via_species_genus_changed")   # every placed status: request its family_key
 
 #' Family keys for an occurrence pool, from GBIF's own classification of each genus
 #'
@@ -37,34 +38,57 @@
 #' missed. Then run \code{\link{check_pool_family_coverage}} on the result.
 #'
 #' Under the Catalogue of Life the match is GBIF's v2 species match (one request per
-#' genus, \code{checklistKey} = the session checklist, \code{rank=GENUS}); the family
+#' genus, \code{checklistKey} = the session checklist, \code{taxonRank=GENUS}: v2's rank
+#' parameter -- it does not read \code{rank}, and without the rank some genera match only
+#' HIGHERRANK, e.g. Epiactis); the family
 #' is the FAMILY entry of the returned classification (never a subfamily), and a
 #' synonym genus is replaced by its accepted usage. Under the GBIF Backbone the
 #' match is \code{rgbif::name_backbone()} and the family is its \code{familyKey}.
 #'
-#' A genus GBIF cannot place -- no match, a match above genus rank (HIGHERRANK), or
-#' no family in its classification -- is KEPT, with \code{family_key = NA} and its
-#' reason in \code{pool_family_status}, and reported in one warning of class
-#' \code{taxaid_pool_family_unresolved}. It is never dropped silently.
+#' A genus matched EXACT whose classification has no FAMILY entry (the Catalogue of
+#' Life files some genera under a subfamily only, e.g. Amphisamytha, Albinaria) is
+#' requested by its OWN genus key: \code{family_key} = the genus key, \code{family = NA},
+#' status \code{"ok_genus_key"}, reported in a message (an occurrence request by taxon
+#' key is hierarchical, so the genus's records are covered; its siblings are not).
+#'
+#' A genus GBIF cannot place -- no match or a match above genus rank (HIGHERRANK) -- is
+#' KEPT, with \code{family_key = NA} and its reason in \code{pool_family_status}, and
+#' reported in one warning of class \code{taxaid_pool_family_unresolved}. It is never
+#' dropped silently.
 #'
 #' @param genus_df Data frame with a \code{genus} column; optional context columns
 #'   \code{kingdom}, \code{phylum}, \code{class}, \code{order} (strongly recommended
 #'   under the Catalogue of Life, which holds cross-phylum homonyms).
-#' An optional \code{species} column (one matched binomial per genus) is used only
-#' when the genus itself gets no genus-rank match: the binomial is matched in the
-#' session taxonomy with the same context and, when that match is EXACT and resolves
+#' An optional \code{lineage_family} column (the family the match lineage gives the
+#' genus) is used only to RETRY a genus whose first match is HIGHERRANK -- a homonym
+#' inside the given kingdom/phylum (Grateloupia: several accepted genera of that name
+#' in Rhodophyta under COL): the match is asked once more with \code{family} added to
+#' the context, and an EXACT genus answer is kept (reported in a message). It is never
+#' used on the first pass, because a lineage family name can be one the taxonomy no
+#' longer uses for the genus. The column is returned unchanged.
+#' An optional \code{species} column (up to 3 matched binomials of the genus,
+#' separated by \code{";"}, tried in the order given; later ones are ignored) is used only
+#' when the genus itself gets no genus-rank match: each binomial is matched in the
+#' session taxonomy with the same context until one is placed; when that match is EXACT and resolves
 #' to a SPECIES, the GENUS and FAMILY entries of its classification are taken --
 #' status \code{"ok_via_species"}, or \code{"ok_via_species_genus_changed"} when the
 #' taxonomy files the species under another genus (a rename; the new genus's key is
 #' returned). Both are reported in a message. Otherwise \code{"species_unresolved"}.
 #'
 #' @param cache_dir Optional directory; each answered genus is cached there (keyed by
-#'   the taxonomy, the genus and its context), so a rerun asks GBIF only for new genera.
+#'   the taxonomy, the genus and its context, under the corrected \code{taxonRank} request:
+#'   cache key v2), so a rerun asks GBIF only for new genera. A cached genus answer is
+#'   reused only when it was an EXACT or FUZZY match at GENUS rank; anything else is asked
+#'   again.
 #' @return \code{genus_df} (as a data frame) with columns \code{genus_key},
 #'   \code{family}, \code{family_key} (character) and \code{pool_family_status}
-#'   (\code{"ok"}, \code{"ok_via_species"}, \code{"ok_via_species_genus_changed"},
-#'   \code{"no_match"}, \code{"higher_rank"}, \code{"no_family"} or
-#'   \code{"species_unresolved"}) appended.
+#'   (\code{"ok"}, \code{"ok_genus_key"}, \code{"ok_via_species"},
+#'   \code{"ok_via_species_genus_changed"}, \code{"no_match"}, \code{"higher_rank"},
+#'   \code{"no_family"} (Backbone only: a matched genus with no \code{familyKey}) or
+#'   \code{"species_unresolved"}) appended. Every status starting \code{"ok"} is placed:
+#'   request its \code{family_key}. Attribute \code{pool_family_unresolved}: the FULL
+#'   list of unplaced genera (columns \code{genus}, \code{pool_family_status}; 0 rows when
+#'   none); the warning names at most 10 of them and gives the count.
 #' @seealso \code{\link{check_pool_family_coverage}}
 #' @export
 pool_family_keys <- function(genus_df, cache_dir = NULL) {
@@ -78,33 +102,57 @@ pool_family_keys <- function(genus_df, cache_dir = NULL) {
   taxonomy <- TaxaTools::taxaid_gbif_taxonomy()
   ctx_cols <- intersect(.POOL_CONTEXT_RANKS, names(df))
   has_sp <- "species" %in% names(df)
+  has_lf <- "lineage_family" %in% names(df)
   res <- lapply(seq_len(nrow(df)), function(i) {
     ctx <- lapply(stats::setNames(ctx_cols, ctx_cols), function(cc) { v <- as.character(df[[cc]][i]); if (is.na(v) || !nzchar(v)) NULL else v })
     out <- .pool_family_one(as.character(df$genus[i]), ctx, taxonomy, cache_dir)
-    sp <- if (has_sp) as.character(df$species[i]) else NA_character_
-    # v3 (12-17): a genus GBIF cannot place at genus rank is resolved from its matched binomial's classification
-    if (out$status %in% c("no_match", "higher_rank") && !is.na(sp) && nzchar(sp))
-      out <- .pool_family_via_species(as.character(df$genus[i]), sp, ctx, taxonomy, cache_dir)
+    # col-pool-context (12-30): a HIGHERRANK genus is a homonym inside the given context; retry ONCE with the lineage family
+    lf <- if (has_lf) as.character(df$lineage_family[i]) else NA_character_
+    if (identical(out$status, "higher_rank") && !is.na(lf) && nzchar(lf)) {
+      out2 <- .pool_family_one(as.character(df$genus[i]), c(ctx, list(family = lf)), taxonomy, cache_dir)
+      if (out2$status %in% .POOL_PLACED) out <- c(out2, list(via_lineage_family = lf))
+    }
+    # v3 (12-17): a genus GBIF cannot place at genus rank is resolved from a matched binomial's classification;
+    # col-pool-context (12-30): up to 3 binomials (';'-separated), in the order given, until one is placed
+    sps <- if (has_sp && !is.na(df$species[i])) trimws(strsplit(as.character(df$species[i]), ";", fixed = TRUE)[[1]]) else character(0)
+    sps <- utils::head(unique(sps[nzchar(sps)]), 3L)
+    if (out$status %in% c("no_match", "higher_rank") && length(sps)) {
+      for (sp in sps) {
+        out <- .pool_family_via_species(as.character(df$genus[i]), sp, ctx, taxonomy, cache_dir)
+        if (out$status %in% .POOL_PLACED) { out$via_species <- sp; break }
+      }
+    }
     out
   })
   df$genus_key <- vapply(res, `[[`, "", "genus_key")
   df$family <- vapply(res, `[[`, "", "family")
   df$family_key <- vapply(res, `[[`, "", "family_key")
   df$pool_family_status <- vapply(res, `[[`, "", "status")
+  lfam <- vapply(res, function(r) r$via_lineage_family %||% NA_character_, "")
+  if (any(!is.na(lfam))) message(sprintf("pool_family_keys: %d homonym genus/genera placed by retrying with the lineage family: %s.",
+                                         sum(!is.na(lfam)), paste(sprintf("%s (%s)", df$genus[!is.na(lfam)], lfam[!is.na(lfam)]), collapse = ", ")))
+  gko <- df$pool_family_status %in% "ok_genus_key"
+  if (any(gko)) message(sprintf("pool_family_keys: %d genus/genera have no FAMILY in the taxonomy's classification and are requested by their own genus key: %s.",
+                                sum(gko), paste(df$genus[gko], collapse = ", ")))
   via <- df$pool_family_status %in% c("ok_via_species", "ok_via_species_genus_changed")
   if (any(via)) {
     nw <- vapply(res, function(r) r$new_genus %||% NA_character_, "")
+    vs <- vapply(res, function(r) r$via_species %||% NA_character_, "")
     message(sprintf("pool_family_keys: %d genus/genera placed through a matched species (the genus alone gave no genus-rank match): %s.",
                     sum(via), paste(ifelse(df$pool_family_status[via] == "ok_via_species_genus_changed",
-                                           sprintf("%s -> %s (genus changed: %s is filed under %s; its key is used)", df$genus[via], nw[via], df$species[via], nw[via]),
-                                           sprintf("%s (via %s)", df$genus[via], df$species[via])), collapse = "; ")))
+                                           sprintf("%s -> %s (genus changed: %s is filed under %s; its key is used)", df$genus[via], nw[via], vs[via], nw[via]),
+                                           sprintf("%s (via %s)", df$genus[via], vs[via])), collapse = "; ")))
   }
-  bad <- !df$pool_family_status %in% c("ok", "ok_via_species", "ok_via_species_genus_changed")
+  bad <- !df$pool_family_status %in% .POOL_PLACED
+  attr(df, "pool_family_unresolved") <- data.frame(genus = as.character(df$genus[bad]), pool_family_status = df$pool_family_status[bad], stringsAsFactors = FALSE)
   if (any(bad)) {
+    shown <- utils::head(which(bad), 10L)
     warning(structure(class = c("taxaid_pool_family_unresolved", "warning", "condition"), list(
       message = sprintf(paste0("pool_family_keys: %d genus/genera have no family key in GBIF's classification (%s) and are not ",
-                               "covered by any family request: %s. Resolve them (context columns, spelling) or request them another way."),
-                        sum(bad), taxonomy, paste(sprintf("%s (%s)", df$genus[bad], df$pool_family_status[bad]), collapse = ", ")),
+                               "covered by any family request: %s%s. Resolve them (context columns, spelling) or request them another way; ",
+                               "the full list is attr(<result>, \"pool_family_unresolved\")."),
+                        sum(bad), taxonomy, paste(sprintf("%s (%s)", df$genus[shown], df$pool_family_status[shown]), collapse = ", "),
+                        if (sum(bad) > length(shown)) sprintf(" and %d more", sum(bad) - length(shown)) else ""),
       call = NULL)))
   }
   df
@@ -160,17 +208,25 @@ pool_family_keys <- function(genus_df, cache_dir = NULL) {
   cpath <- NULL
   if (!is.null(cache_dir)) {
     dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE)
-    cpath <- file.path(cache_dir, paste0(rlang::hash(list("pool_family_keys_v1", taxonomy, genus, ctx)), "_pool_family.rds"))
-    if (file.exists(cpath)) { hit <- tryCatch(readRDS(cpath), error = function(e) NULL); if (is.list(hit) && identical(hit$status, "ok")) return(hit) }
+    cpath <- .pool_family_cache_path(cache_dir, taxonomy, genus, ctx)
+    if (file.exists(cpath)) { hit <- tryCatch(readRDS(cpath), error = function(e) NULL); if (.pool_family_cache_ok(hit)) return(hit) }
   }
   out <- if (identical(taxonomy, .gbif_backbone_checklist())) .pool_family_backbone(genus, ctx, taxonomy) else .pool_family_v2(genus, ctx, taxonomy)
-  if (!is.null(cpath) && identical(out$status, "ok")) saveRDS(out, cpath)
+  if (!is.null(cpath) && .pool_family_cache_ok(out)) saveRDS(out, cpath)
   out
 }
 
+# col-pool-context (12-30): the cache key names the corrected request (v2: taxonRank=GENUS; v1 entries were asked with rank=GENUS,
+# which v2 match does not read, and are never read again). A cached answer is reused only when it is a placed genus answer
+# that was an EXACT or FUZZY match at GENUS rank (fields match_type and usage_rank, written since v2); anything else is re-asked.
+.pool_family_cache_path <- function(cache_dir, taxonomy, genus, ctx)
+  file.path(cache_dir, paste0(rlang::hash(list("pool_family_keys_v2", taxonomy, genus, ctx)), "_pool_family.rds"))
+.pool_family_cache_ok <- function(hit) is.list(hit) && isTRUE(hit$status %in% c("ok", "ok_genus_key")) &&
+  isTRUE(toupper(as.character(hit$match_type %||% "")) %in% c("EXACT", "FUZZY")) && identical(toupper(as.character(hit$usage_rank %||% "")), "GENUS")
+
 .pool_family_v2 <- function(genus, ctx, taxonomy) {
   url <- .gbif_query_url("https://api.gbif.org/v2/species/match",
-                         c(list(scientificName = genus, checklistKey = taxonomy, rank = "GENUS"), ctx))
+                         c(list(scientificName = genus, checklistKey = taxonomy, taxonRank = "GENUS"), ctx))
   m <- .gbif_match_get(url)
   mt <- toupper(as.character((m$diagnostics %||% list())$matchType %||% NA_character_))
   u <- m$usage
@@ -179,8 +235,8 @@ pool_family_keys <- function(genus_df, cache_dir = NULL) {
   acc <- m$acceptedUsage
   gkey <- as.character(if (!is.null(acc) && !is.null(acc$key)) acc$key else u$key)
   fam <- Filter(function(e) identical(toupper(as.character(e$rank %||% "")), "FAMILY"), m$classification %||% list())
-  if (!length(fam)) return(.pool_family_na("no_family", gkey))
-  list(genus_key = gkey, family = as.character(fam[[1]]$name), family_key = as.character(fam[[1]]$key), status = "ok")
+  if (!length(fam)) return(list(genus_key = gkey, family = NA_character_, family_key = gkey, status = "ok_genus_key", match_type = mt, usage_rank = "GENUS"))   # no FAMILY entry: the genus's own key
+  list(genus_key = gkey, family = as.character(fam[[1]]$name), family_key = as.character(fam[[1]]$key), status = "ok", match_type = mt, usage_rank = "GENUS")
 }
 
 .pool_family_backbone <- function(genus, ctx, taxonomy) {
@@ -193,7 +249,7 @@ pool_family_keys <- function(genus_df, cache_dir = NULL) {
   gkey <- TaxaTools::taxaid_gbif_accepted_key(own, .gbif_taxon_key(f("acceptedUsageKey"), "pool_family_keys", taxonomy), f("status"))
   fkey <- .gbif_taxon_key(f("familyKey"), "pool_family_keys", taxonomy)
   if (!length(fkey) || is.na(fkey)) return(.pool_family_na("no_family", gkey))
-  list(genus_key = gkey, family = as.character(f("family")), family_key = fkey, status = "ok")
+  list(genus_key = gkey, family = as.character(f("family")), family_key = fkey, status = "ok", match_type = mt, usage_rank = "GENUS")
 }
 
 #' Check that an occurrence-pool request covers every genus GBIF holds records for

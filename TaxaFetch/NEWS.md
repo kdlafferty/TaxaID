@@ -38,6 +38,13 @@
 * `pool_family_keys()` reads an optional `species` column: a genus with no genus-rank match (under COL, Micropterus with kingdom/phylum
   context falls to the phylum) is placed from its matched binomial's classification (`ok_via_species`; a renamed species placed
   under its new genus is `ok_via_species_genus_changed`, with the new genus's key).
+* `pool_family_keys()` context handling (CI COL keys, 12-30: 177 of 7,985 genera unplaced). The genus rank is sent as `taxonRank`, the
+  parameter GBIF's v2 match reads (it ignored `rank`, and Epiactis matched only HIGHERRANK). A HIGHERRANK genus is retried once with an
+  optional `lineage_family` column added to the context (a homonym inside the phylum: Grateloupia in Rhodophyta). An EXACT genus with no
+  FAMILY entry in its classification is requested by its own genus key (new status `ok_genus_key`; Amphisamytha, Albinaria). The
+  species fallback tries up to 3 binomials (`;`-separated, in the order given). The cache key names the corrected request, and a cached
+  answer is reused only when it was an EXACT or FUZZY match at GENUS rank. The unresolved warning gives the count and at most 10 names;
+  the full list is `attr(<result>, "pool_family_unresolved")`.
 * The pool guards' GBIF counts are paced (>= 1 s apart) and an HTTP 429 is retried (Retry-After, else 5/15/45 s; at most 4 attempts;
   a final failure stops). The occurrence-search GET signals a 429 as class `taxaid_gbif_http_429`.
 * New `check_pool_genus_presence()`: the end-to-end pool guard, on the pool as downloaded. Every placed match genus with no row in
