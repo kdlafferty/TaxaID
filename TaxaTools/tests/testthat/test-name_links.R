@@ -310,6 +310,30 @@ test_that("prior split: a synonym group (one candidate) pools its rows; other ro
   expect_error(taxaid_split_prior_mass(big, x), class = "taxaid_name_links_mass_not_share")
 })
 
+test_that("PLANTED invalid alpha/beta (CI run 12-30): such rows and their group in that cell pass through unpooled, counted by cause", {
+  nm <- c("Apollonia melanostoma", "Neogobius melanostomus", "Aus bus", "Cus dus", "Dus eus")
+  x <- .links(nm, col = .rows(.ans("Apollonia melanostoma", "col", "col", "synonym", "Neogobius melanostomus", n_syn = 1L),
+                              .ans("Neogobius melanostomus", "col", "col", n_syn = 1L), .ans("Aus bus", "col", "col", n_syn = 1L),
+                              .ans("Cus dus", "col", "col", n_syn = 1L), .ans("Dus eus", "col", "col", n_syn = 1L)),
+              specialist_sources = taxaid_specialist_sources()[0, ])
+  pr <- .prior(nm, c(NA, 15, -1, 0, 1), c(95, 85, 99, 0, 99))
+  expect_warning(sp <- taxaid_split_prior_mass(pr, x), class = "taxaid_name_links_prior_not_pooled")
+  inv <- attr(sp, "invalid_prior_rows")
+  expect_identical(as.integer(table(inv$cause)[c("NA", "negative", "both 0")]), c(1L, 1L, 1L))
+  expect_identical(inv$row, c(1L, 3L, 4L))
+  # the synonym group holding the NA row is NOT pooled: both rows stay, under their own names, unchanged
+  expect_identical(nrow(sp), 5L)
+  expect_setequal(sp$taxon_name[sp$name_split %in% "not pooled: invalid alpha/beta"],
+                  c("Apollonia melanostoma", "Neogobius melanostomus", "Aus bus", "Cus dus"))
+  expect_identical(sp$alpha[sp$taxon_name == "Neogobius melanostomus"], 15)
+  expect_true(is.na(sp$alpha[sp$taxon_name == "Apollonia melanostoma"]))
+  expect_true(is.na(sp$prior_mass[sp$taxon_name == "Cus dus"]))
+  expect_equal(sp$prior_mass[sp$taxon_name == "Dus eus"], 0.01)
+  # empty case: every row valid -> no warning, the group is pooled, a 0-row invalid table
+  expect_no_warning(ok <- taxaid_split_prior_mass(pr[c(2, 5), ], x))
+  expect_identical(nrow(attr(ok, "invalid_prior_rows")), 0L)
+})
+
 test_that("taxaid_link_names relabels a table's names, keeps the verbatim name and the reference name and id", {
   x <- .nucella()
   occ <- data.frame(taxon_name = c("Nucella ostrina", "Other name"), n = 1:2, stringsAsFactors = FALSE)
@@ -545,4 +569,23 @@ test_that("taxatools_clear_cache knows the name-links cache files", {
   saveRDS(list(key = 1, value = 1), file.path(td, "abc_name_link.rds"))
   inv <- suppressMessages(taxatools_clear_cache(td, dry_run = TRUE))
   expect_identical(nrow(inv), 1L)
+})
+
+test_that("PLANTED NCBI fuzzy correction (CI run 12-30: 118 names): it makes no edge, no reference id, no group; reported only", {
+  v <- data.frame(user_supplied_name = c("Codium cuneatum", "Codium fragile"), verified = TRUE, matched = TRUE,
+                  matched_name = c("Codium", "Codium fragile"), matched_rank = c("genus", "species"),
+                  classification_path = NA_character_, classification_ranks = NA_character_,
+                  current_record_id = c("3133", "3135"), fuzzy_corrected = c(TRUE, FALSE), stringsAsFactors = FALSE)
+  ref <- .nl_ncbi_rows(v, "NCBI test")
+  expect_identical(ref$status, c("fuzzy", "accepted"))
+  col <- .rows(.ans("Codium cuneatum", "col", "col", n_syn = 1L), .ans("Codium fragile", "col", "col", n_syn = 1L))
+  x <- .links(c("Codium cuneatum", "Codium fragile"), col = col, ref = ref, specialist_sources = taxaid_specialist_sources()[0, ])
+  expect_false(any(x$edges$followed))
+  expect_match(x$edges$reason[x$edges$from == "Codium cuneatum"], "fuzzy")
+  expect_true(is.na(x$names$reference_id[x$names$name == "Codium cuneatum"]))
+  expect_identical(max(x$groups$n_members), 1L)
+  expect_identical(x$report$statuses_not_followed$n[x$report$statuses_not_followed$status == "fuzzy"], 1L)
+  # empty case: no fuzzy row, nothing reported under fuzzy
+  y <- .links("Codium fragile", col = col[2, ], ref = ref[2, ], specialist_sources = taxaid_specialist_sources()[0, ])
+  expect_false("fuzzy" %in% y$report$statuses_not_followed$status)
 })
