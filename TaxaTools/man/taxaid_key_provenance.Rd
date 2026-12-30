@@ -73,9 +73,12 @@ Catalogue of Life a hand-typed key is the user's own assertion that it is
 a Catalogue of Life id. Only their shape is checked.
 }
 \examples{
+# GBIF Backbone keys (integers) are checked and saved under the Backbone
+op <- options(TaxaID.gbif_taxonomy = taxaid_gbif_taxonomy("backbone"))
 p <- taxaid_key_provenance(taxaid_gbif_taxonomy("backbone"))
 taxaid_check_key_provenance(p, "example", "cache")
 f <- tempfile(fileext = ".rds")
 taxaid_save_keys(c("2333923", "5204019"), f)
 taxaid_read_keys(f)
+options(op)
 }

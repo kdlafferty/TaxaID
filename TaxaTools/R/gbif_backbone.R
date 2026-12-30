@@ -176,7 +176,10 @@ taxaid_gbif_taxonomy <- function(which = NULL) {
 #'   key with a warning (class `taxaid_gbif_status_unknown`). Keys are checked
 #'   against the session taxonomy.
 #' @examples
+#' # GBIF Backbone keys (integers) are read under the Backbone
+#' op <- options(TaxaID.gbif_taxonomy = taxaid_gbif_taxonomy("backbone"))
 #' taxaid_gbif_accepted_key(c("2412589", "2412583"), c("2412583", NA), c("SYNONYM", "ACCEPTED"))
+#' options(op)
 #' @export
 taxaid_gbif_accepted_key <- function(usage_key, accepted_key, status) {
   n <- length(usage_key)

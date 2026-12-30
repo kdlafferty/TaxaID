@@ -124,20 +124,36 @@ jobs:
           message("Local deps to install for ", target, ": ",
                   paste(to_install, collapse = " -> "))
 
+          # CRAN dependencies are read from DESCRIPTION alone, never through
+          # the Remotes field. The meta-package's Remotes name the release
+          # repository (DOI-USGS/TaxaID/<pkg>); remotes::install_deps()
+          # resolved them through the GitHub API and the job stopped with
+          # "HTTP error 404" (PR #107, run 52791627277) before checking
+          # anything -- and the generated-artefact guards below, which run
+          # only in this job, never ran. CI installs the nine from THIS
+          # checkout, so Remotes have nothing to add here. Version floors are
+          # still enforced: R CMD check's "checking package dependencies"
+          # fails on a dependency older than DESCRIPTION requires.
+          install_cran_deps <- function(path) {
+            deps <- remotes::local_package_deps(path, dependencies = TRUE)
+            need <- setdiff(deps, c(chain, rownames(installed.packages())))
+            if (length(need)) install.packages(need)
+          }
+
           # Install each local dep and its CRAN dependencies
           for (pkg in to_install) {
             message("Installing CRAN deps for: ", pkg)
-            remotes::install_deps(pkg, dependencies = TRUE, upgrade = "never")
+            install_cran_deps(pkg)
             message("Installing local package: ", pkg)
             install.packages(pkg, repos = NULL, type = "source")
           }
 
           # Install the target package's own CRAN deps
           message("Installing CRAN deps for target: ", target)
-          remotes::install_deps(target, dependencies = TRUE, upgrade = "never")
+          install_cran_deps(target)
 
           # rnaturalearthhires is a Suggests of TaxaHabitat but is NOT on CRAN
-          # (too large), so remotes::install_deps() above cannot get it and
+          # (too large), so install_cran_deps() above cannot get it and
           # fails silently. The tests that reach flag_habitat_inconsistencies()
           # then skip -- and the coastline logic, which has produced real bugs
           # before, would never be exercised in CI. Install it from the same
@@ -152,7 +168,7 @@ jobs:
                   requireNamespace("rnaturalearthhires", quietly = TRUE))
 
           # Biostrings (and rBLAST, which needs it) are Suggests of TaxaMatch
-          # but live on BIOCONDUCTOR, not CRAN, so remotes::install_deps()
+          # but live on BIOCONDUCTOR, not CRAN, so install_cran_deps()
           # above cannot get them. Until this step existed, CI installed
           # nothing from Bioconductor at all: trim_query_to_amplicon.R
           # stop()s without Biostrings, and TaxaMatch's check went to

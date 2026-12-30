@@ -123,13 +123,15 @@ test_that("T5: at the default and with FALSE passed explicitly, the output is id
   for (k in names(gold)) {
     a <- suppressWarnings(suppressMessages(do.call(posterior_consensus, c(list(inp[[k]]$df), inp[[k]]$args))))
     b <- suppressWarnings(suppressMessages(do.call(posterior_consensus, c(list(inp[[k]]$df), inp[[k]]$args, list(bar_restored_species = FALSE)))))
-    expect_identical(a, gold[[k]]); expect_identical(b, gold[[k]])
-    f1 <- tempfile(); f2 <- tempfile(); saveRDS(a, f1, compress = FALSE); saveRDS(gold[[k]], f2, compress = FALSE)
-    expect_identical(unname(tools::md5sum(f1)), unname(tools::md5sum(f2)))   # byte-identical on disk
+    # identical() except double values, which agree to 1e-12 (helper-portable_pins.R): the gold was written on
+    # arm64 macOS and differs from x86_64 Linux in the last ulp (CI PR #107). The former byte md5 of saveRDS() is
+    # dropped for the same reason; it held nothing the structural comparison does not.
+    expect_same_output(a, gold[[k]], info = k); expect_same_output(b, gold[[k]], info = k)
     # planted defect: always recording the argument in consensus_settings
     a2 <- a; cs <- attr(a2, "consensus_settings"); cs$bar_restored_species <- FALSE; attr(a2, "consensus_settings") <- cs
-    expect_failure(expect_identical(a2, gold[[k]]))
+    expect_failure(expect_same_output(a2, gold[[k]]))
   }
+  expect_pin_comparison_not_blind(gold[[1L]])
 })
 
 # T6: the robust path inherits the mask (it reaches .credible_node()). The fixture makes the UNBARRED robust call the
