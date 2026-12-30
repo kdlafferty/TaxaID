@@ -200,33 +200,11 @@ cat("Unique observation_ids:", n_distinct(posteriors$observation_id), "\n")
 
 
 # =============================================================================
-# SECTION 5: CONSENSUS TAXONOMY + EMPIRICAL BAYES REFINEMENT
+# SECTION 5: CONSENSUS TAXONOMY
 # =============================================================================
 .tic("S5_consensus")
-consensus <- posterior_consensus(
-  posteriors,
-  cumulative_threshold = 0.90,
-  min_posterior = 0.05,
-  posterior_col = "posterior_point_est",
-  lookup_missing_taxonomy = TRUE,
-  backbone_id = 4,
-  rank_system = c("order", "family", "genus", "species"),
-  species_reference = taxaexpect_species_df
-)
-
-# Round 2's species guard reuses the settings attached to `consensus` (attribute
-# "consensus_settings"): run the final consensus below with the same settings.
-# merge() or rebuilding the table drops the attribute; the update then stops and
-# says how to re-attach it
-posteriors_updated <- update_prior_from_consensus(
-  posteriors, consensus,
-  confirmation_quantile = 0.9,
-  confirmation_discount = 0.25,
-  n_sims = 1000
-)
-
 consensus_final <- posterior_consensus(
-  posteriors_updated,
+  posteriors,
   cumulative_threshold = 0.90,
   min_posterior = 0.05,
   posterior_col = "posterior_point_est",
@@ -387,7 +365,7 @@ cat(sprintf("Total: %.2f sec\n", sum(.timing_df$seconds)))
 # Save key outputs for comparison with optimized workflow
 .baseline_outputs <- list(
   consensus_final  = consensus_final,
-  posteriors       = posteriors_updated,
+  posteriors       = posteriors,
   likelihoods      = final_likelihoods,
   timings          = .timing_df
 )
@@ -421,7 +399,7 @@ likelihood_sec <- TaxaLikely::report_likelihood(real_model)
 # habitat_sec <- TaxaHabitat::report_habitat(habitat_weights)
 
 # Assignment section:
-assign_sec <- TaxaAssign::report_assign(posteriors_updated, consensus_final, data_type = "eDNA")
+assign_sec <- TaxaAssign::report_assign(posteriors, consensus_final, data_type = "eDNA")
 
 # Assemble all available sections:
 assembled <- TaxaTools::assemble_report(
