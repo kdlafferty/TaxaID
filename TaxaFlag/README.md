@@ -44,9 +44,12 @@ of lines by eye is tedious, so TaxaFlag provides three independent
 Each method is independent; use any combination depending on your data
 type and available metadata. Flags are additive columns, not filters.
 Together, these checks target false positives that survive upstream
-statistical assignment: contamination, handler artifacts, allochthonous
-transport (e.g., eDNA carried by currents from outside the sampling
-area), and other ecologically implausible detections.
+statistical assignment (contamination, handler artifacts and other
+ecologically implausible detections) and detections of transported eDNA
+(e.g., carried by currents from outside the sampling area). Transported
+eDNA is not a false positive: the DNA is present and may be correctly
+named, but the organism may not live at the site (Darling et al. 2021,
+<https://doi.org/10.1002/edn3.194>).
 
 ## Methods
 

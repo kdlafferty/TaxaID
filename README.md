@@ -98,11 +98,13 @@ avoid such mistakes.
     artifacts (camera traps), or equipment carryover introduces real
     detections of taxa not present in the environment. Like conventional
     approaches, TaxaFlag can use information from blanks to remove
-    contaminants from the source. Downstream, however, TaxaFlag uses LLM
-    review to alert the user to candidates that look like contaminants
-    or allochthonous transport from outside the sampling area: eDNA
-    carried by runoff or currents, sounds from playback devices or
-    captive animals.
+    contaminants from the source. Transported eDNA (e.g., carried by
+    runoff or currents) is a different problem: the DNA is present and
+    may be correctly named, but the organism may not live at the site
+    (Darling et al. 2021). Sounds from captive animals are the acoustic
+    counterpart; sounds from playback devices are artifacts. Downstream,
+    TaxaFlag uses LLM review to alert the user to candidates that look
+    like contaminants or like transport from outside the sampling area.
 
 #### Reference database errors/gaps
 
@@ -607,6 +609,14 @@ Other tools sit beside TaxaID rather than in its place:
     (<https://bebop-obon.github.io/>) collects marine biomolecular
     protocols and points to the MIOP and FAIRe checklists and the NOAA
     'Omics metabarcoding-assay vocabulary.
+-   **Downstream models.** TaxaID stops at the assignment. Occupancy
+    models address imperfect detection: occumb (Fukaya et al. 2022;
+    <https://github.com/fukayak/occumb>) and NeMO (Macé et al. 2026;
+    <https://github.com/bastien-mace/NeMO>) fit multispecies occupancy
+    models to replicated eDNA metabarcoding data. eDITH (Carraro and
+    Altermatt 2024; <https://github.com/lucarraro/eDITH>) models eDNA
+    transport in river networks. Blais et al. (2026) review statistical
+    methods for eDNA data after taxonomic assignment.
 
 Table 1b. Comparison of TaxaID (image path) with standalone image
 classifiers, which produce the raw scores TaxaMatch and TaxaLikely
@@ -1158,6 +1168,11 @@ Pastoor, R. and van der Hoorn, B.B. (2019). Increased performance of DNA
 metabarcoding of macroinvertebrates by taxonomic sorting. *PLOS ONE*,
 14(12), e0226527.
 
+Blais, M.-A., Blanchet, F.G., Clenet, M., Boulerice, L., Laporte, M.,
+Morisette, O. and Chavarie, L. (2026). From data to ecological insight:
+a comprehensive statistical toolkit for environmental DNA.
+*Environmental DNA*, 8(6), e70418. <https://doi.org/10.1002/edn3.70418>
+
 Bokulich, N.A., Kaehler, B.D., Rideout, J.R., Dillon, M., Bolyen, E.,
 Knight, R., Huttley, G.A. and Caporaso, J.G. (2018). Optimizing
 taxonomic classification of marker-gene amplicon sequences with QIIME
@@ -1166,6 +1181,11 @@ taxonomic classification of marker-gene amplicon sequences with QIIME
 Callahan, B.J., McMurdie, P.J., Rosen, M.J., Han, A.W., Johnson, A.J.A.
 and Holmes, S.P. (2016). DADA2: High-resolution sample inference from
 Illumina amplicon data. *Nature Methods*, 13(7), 581--583.
+
+Carraro, L. and Altermatt, F. (2024). eDITH: An R-package to spatially
+project eDNA-based biodiversity across river networks with minimal prior
+information. *Methods in Ecology and Evolution*, 15(5), 806--815.
+<https://doi.org/10.1111/2041-210X.14317>
 
 Chiranjeevi, S., Saadati, M., Deng, Z.K., Koushik, J., Jubery, T.Z.,
 Mueller, D.S., O'Neal, M., Merchant, N., Singh, Aarti, Singh, A.K.,
@@ -1180,6 +1200,10 @@ P.H., Kraft, N., Wayne, R. and Meyer, R.S. (2019). Anacapa Toolkit: An
 environmental DNA toolkit for processing multilocus metabarcode
 datasets. *Methods in Ecology and Evolution*, 10(9), 1469--1475.
 <https://doi.org/10.1111/2041-210X.13214>
+
+Darling, J.A., Jerde, C.L. and Sepulveda, A.J. (2021). What do you mean
+by false positive? *Environmental DNA*, 3(5), 879--883.
+<https://doi.org/10.1002/edn3.194>
 
 Davis, N.M., Proctor, D.M., Holmes, S.P., Relman, D.A. and Callahan,
 B.J. (2018). Simple statistical identification and removal of
@@ -1203,6 +1227,11 @@ Barba, M., Gielly, L., Lopes, C.M., Boyer, F., Pompanon, F., Rayé, G.
 and Taberlet, P. (2015). Replication levels, false presences and the
 estimation of the presence/absence from eDNA metabarcoding data.
 *Molecular Ecology Resources*, 15(3), 543--556.
+
+Fukaya, K., Kondo, N.I., Matsuzaki, S.S. and Kadoya, T. (2022).
+Multispecies site occupancy modelling and study design for spatially
+replicated environmental DNA metabarcoding. *Methods in Ecology and
+Evolution*, 13(1), 183--193. <https://doi.org/10.1111/2041-210X.13732>
 
 Gao, X., Lin, H., Revanna, K. and Dong, Q. (2017). A Bayesian taxonomic
 classification method for 16S rRNA gene sequences with improved
@@ -1245,6 +1274,11 @@ Liu, C., Wang, J. and Wang, Y. (2026). Ecological context supports
 image-based fungal species recognition in citizen-science observations.
 *Frontiers in Ecology and Evolution*, 14, 1973203.
 https://doi.org/10.3389/fevo.2026.1973203
+
+Macé, B., Manel, S., Valentini, A., Rocle, M., Roset, N. and
+Delrieu-Trottin, E. (2026). NeMO: A flexible R package for nested
+multi-species occupancy modeling and eDNA study optimization.
+*Environmental DNA*, 8(3), e70326. <https://doi.org/10.1002/edn3.70326>
 
 Macher, T.-H., Beermann, A.J. and Leese, F. (2021). TaxonTableTools: a
 comprehensive, platform-independent graphical user interface software to
