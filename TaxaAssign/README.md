@@ -25,11 +25,10 @@ otherwise, a coarser rank (genus, family, etc.) is assigned, by default
 by summing posterior mass to a credible node. The contending candidates and their
 probabilities are retained in the output, together with diagnostic
 columns that say how much of each call rests on the likelihood and how
-much on the prior (see *Reading a consensus table* below). The user can
-also update priors in a second round: if one observation strongly
-supports species A, that evidence can sharpen the prior for species A in
-other observations from the same sample, within guards that stop the
-second round from manufacturing calls the likelihood does not support.
+much on the prior (see *Reading a consensus table* below). TaxaAssign
+does not raise a prior from its own calls. Only verified, independent
+records raise a prior, and they enter through TaxaExpect's occurrence
+table (see the root README).
 
 Two workflows:
 
@@ -65,13 +64,6 @@ joined     <- join_priors(likelihoods, priors,       # priors from TaxaExpect
                           backbone_id = 11)          # 11 = GBIF; 4 = NCBI
 posteriors <- compute_posterior(joined)
 consensus  <- posterior_consensus(posteriors)            # credible_node, the default
-
-# Round 2: confirmation update within each sample, then consensus again
-# with the same settings (posterior_consensus() attaches them to its result)
-updated    <- update_prior_from_consensus(posteriors, consensus,
-                                          detections = detections,  # observation_id x sample_id
-                                          group_cols = "sample_id")
-consensus  <- posterior_consensus(updated)
 head(consensus)
 
 # The other method, consensus_method = "lca", is less conservative: it takes the
@@ -114,11 +106,6 @@ Consensus:
 -   `score_consensus()`: conventional score-based consensus, for
     benchmarking against a fixed-threshold pipeline (it reproduces that
     pipeline's known limits on purpose)
-
--   `update_prior_from_consensus()`: the Round 2 confirmation update,
-    computed within each sample or site, with receiver guards so that a
-    raised prior can choose among candidates the likelihood cannot
-    separate but never overturn one it argues against
 
 -   `add_slash_taxon()`: label ambiguous candidate sets with slash-taxon
     notation and flag which of them are irreducible
@@ -285,26 +272,6 @@ competitive scores.
     and locale. Calls never change on a tie, since tied species already
     back off to their LCA; only which of several equals is listed first.
 
-### Round 2: `update_prior_from_consensus()`
-
-A species confidently identified in one observation is assumed to be more
-likely present in other observations from the same sample or site
-(set by `update_prior_from_consensus(detections = )`; study-wide only if
-none is given), so its prior is raised there, analogous to shrinkage
-estimators (Efron and Morris 1973). Safeguards:
-
--   Each supporting observation counts only partly
-    (`confirmation_discount = 0.25`: about four observations count as
-    one), and the raise is capped (`max_raise_factor`).
--   Only candidates with references give or receive support.
--   A raise cannot override the likelihood: the species must already
-    lead on likelihood alone, by more than the noise, and have a local
-    occurrence record.
--   If Round 2 would still create a species call that the likelihood
-    alone does not support, every raise in that observation is undone.
-
-Each safeguard reports how many raises it blocked.
-
 ## Reading a consensus table
 
 `posterior_consensus()` returns one row per observation. Beyond
@@ -413,10 +380,6 @@ Any use of trade, firm, or product names is for descriptive purposes
 only and does not imply endorsement by the U.S. Government.
 
 ## References
-
-Efron, B. and Morris, C. (1973). Stein's estimation rule and its
-competitors, an empirical Bayes approach. *Journal of the American
-Statistical Association*, 68(341), 117--130.
 
 Pärtel, M., Szava-Kovats, R. and Zobel, M. (2011). Dark diversity:
 shedding light on absent species. *Trends in Ecology & Evolution*,
