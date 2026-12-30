@@ -318,12 +318,18 @@
     if (is.null(ent$attributes) || !nrow(ent$attributes) || is.na(ent$data_url)) next
     if (!is.null(entity_names) && !ent$entity_name %in% entity_names) next
     cf <- if (!is.null(cache_dir)) file.path(cache_dir, paste0(gsub("[^A-Za-z0-9._-]+", "_", ent$data_url), ".rds")) else NULL
+    too_large <- FALSE
     df <- if (!is.null(cf) && file.exists(cf)) readRDS(cf) else {
-      d <- .download_data_table(ent$data_url, timeout = timeout, col_types = readr::cols(.default = readr::col_character()))
+      d <- withCallingHandlers(.download_data_table(ent$data_url, timeout = timeout, col_types = readr::cols(.default = readr::col_character()),
+                                                    entity = ent$entity_name),
+                               taxaid_dataone_table_too_large = function(w) too_large <<- TRUE)
       if (!is.null(d)) { d <- as.data.frame(d, stringsAsFactors = FALSE); if (!is.null(cf)) saveRDS(d, cf) }
       d
     }
-    if (is.null(df)) { message("  relational: table not read, left out: ", ent$entity_name); next }
+    if (is.null(df)) {
+      message("  relational: table not read, left out: ", ent$entity_name, if (too_large) " (larger than the download cap)" else "")
+      next
+    }
     out[[ent$entity_name]] <- df
   }
   out

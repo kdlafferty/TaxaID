@@ -157,7 +157,13 @@ utils::globalVariables(c(
 #'   \code{scientificName}, \code{genus}, \code{family},
 #'   \code{specificEpithet}, \code{vernacularName}, \code{individualCount},
 #'   \code{recordedBy}, \code{locality}, \code{habitat};
-#'   followed by any unmapped source columns.
+#'   followed by any unmapped source columns. The result carries attribute
+#'   \code{"skipped_too_large"}: a data frame (\code{dataset_id}, \code{entity},
+#'   \code{url}, \code{bytes}, \code{cap}) with one row per table refused as
+#'   larger than the download cap (option \code{TaxaFetch.d1_max_bytes}, default
+#'   1 GiB), 0 rows when none. Each such table also raises a warning of class
+#'   \code{taxaid_dataone_table_too_large} and a message, and the run ends with a
+#'   summary line naming them.
 #'
 #' @details
 #' \strong{EML parsing:} EML is fetched from the PASTA metadata endpoint.
@@ -300,9 +306,10 @@ fetch_dataone_occurrences <- function(dataset_ids,
   pb <- cli::cli_progress_bar("Fetching DataONE datasets",
     total = length(dataset_ids)
   )
+  skipped_rows <- list()   # cap-size: tables refused by the download cap, one row each
   results <- lapply(dataset_ids, function(id) {
     cli::cli_progress_update(id = pb)
-    tryCatch(
+    withCallingHandlers(tryCatch(
       if (relational) {
         .process_one_relational(id, bbox, dwc_map, verbose, timeout = timeout, join_map = join_map,
                                 observation_entities = observation_entities, cache_dir = cache_dir)
@@ -319,9 +326,17 @@ fetch_dataone_occurrences <- function(dataset_ids,
         ))
         NULL
       }
-    )
+    ), taxaid_dataone_table_too_large = function(w) {
+      skipped_rows[[length(skipped_rows) + 1L]] <<- data.frame(dataset_id = id, entity = w$entity %||% NA_character_,
+        url = w$url %||% NA_character_, bytes = w$bytes %||% NA_real_, cap = w$cap %||% NA_real_, stringsAsFactors = FALSE)
+    })
   })
   cli::cli_progress_done(id = pb)
+  skipped_too_large <- .d1_skipped_frame(skipped_rows)
+  if (nrow(skipped_too_large)) {   # cap-size: loud whatever `verbose` says, and before a possible NULL return
+    message(sprintf("fetch_dataone_occurrences: %d table(s) SKIPPED as larger than the download cap: %s. See attr(, \"skipped_too_large\").",
+                    nrow(skipped_too_large), paste(sprintf("%s / %s", skipped_too_large$dataset_id, skipped_too_large$entity), collapse = "; ")))
+  }
 
   names(results) <- dataset_ids
   rel_reports <- if (relational) Filter(Negate(is.null), lapply(results, function(r) attr(r, "relational_report"))) else NULL
@@ -367,6 +382,7 @@ fetch_dataone_occurrences <- function(dataset_ids,
 
   # S7: per dataset id, per observation table (keys, roles, unresolved codes, unlocated rows, empty events, id conflicts)
   if (relational) attr(all_results, "relational_report") <- rel_reports
+  attr(all_results, "skipped_too_large") <- skipped_too_large
   all_results
 }
 
@@ -577,7 +593,7 @@ fetch_dataone_occurrences <- function(dataset_ids,
 #' unrestricted HTTP request.
 #'
 #' @noRd
-.download_data_table <- function(data_url, timeout = 120L, col_types = NULL) {
+.download_data_table <- function(data_url, timeout = 120L, col_types = NULL, entity = NA_character_) {
   if (is.na(data_url) || !nzchar(data_url)) {
     return(NULL)
   }
@@ -590,13 +606,15 @@ fetch_dataone_occurrences <- function(dataset_ids,
     return(NULL)
   }
   raw_text <- NULL
+  refusal <- NULL   # cap-size: the last download-cap refusal among the candidates
   for (u in cands) {
     message("    Downloading: ", str_trunc_safe(u, 80))
-    r <- .d1_get(u, timeout = timeout)
+    r <- withCallingHandlers(.d1_get(u, timeout = timeout), taxaid_d1_cap_refusal = function(c) refusal <<- c)
     if (!is.null(r) && identical(r$status, 200L) && nzchar(r$body)) { raw_text <- r$body; break }
     message("    Not available there (", if (is.null(r)) "request failed" else paste("HTTP", r$status), ").")
   }
   if (is.null(raw_text)) {
+    if (!is.null(refusal)) .d1_warn_too_large(entity, data_url, refusal$bytes, refusal$cap)
     return(NULL)
   }
   if (length(raw_text) != 1L || is.na(raw_text)) {   # S7 encoding fix: any route that still yields NA is named, never parsed
@@ -1176,9 +1194,13 @@ fetch_dataone_occurrences <- function(dataset_ids,
       if (verbose) message("    No attribute names in EML \u2014 will map from file header.")
     }
 
-    raw <- .download_data_table(ei$entity$data_url, timeout = timeout)
+    too_large <- FALSE
+    raw <- withCallingHandlers(.download_data_table(ei$entity$data_url, timeout = timeout, entity = ei$ename),
+                               taxaid_dataone_table_too_large = function(w) too_large <<- TRUE)
     if (is.null(raw) || nrow(raw) == 0L) {
-      if (verbose) message("    Download returned no data \u2014 skipping.")
+      # cap-size: the reason is named whatever `verbose` says
+      message(sprintf("    %s: no data (%s) -- skipping.", str_trunc_safe(ei$ename, 60),
+                      if (too_large) "larger than the download cap" else if (is.null(raw)) "not downloaded or not readable" else "0 rows"))
       entity_info[[i]]$category <- "skip"
       next
     }
@@ -1481,9 +1503,12 @@ fetch_dataone_occurrences <- function(dataset_ids,
       return(NULL)
     }
     if (verbose) message(sprintf("\n  ODM entity: %s", str_trunc_safe(ei$ename, 60)))
-    raw <- .download_data_table(ei$entity$data_url)
+    too_large <- FALSE
+    raw <- withCallingHandlers(.download_data_table(ei$entity$data_url, entity = ei$ename),
+                               taxaid_dataone_table_too_large = function(w) too_large <<- TRUE)
     if (is.null(raw) || nrow(raw) == 0L) {
-      if (verbose) message("    Download returned no data -- skipping ODM join.")
+      message(sprintf("    ODM %s: no data (%s) -- skipping ODM join.", str_trunc_safe(ei$ename, 60),
+                      if (too_large) "larger than the download cap" else if (is.null(raw)) "not downloaded or not readable" else "0 rows"))
       return(NULL)
     }
     if (verbose) message(sprintf("    Downloaded: %d rows x %d cols", nrow(raw), ncol(raw)))
@@ -1702,7 +1727,7 @@ str_trunc_safe <- function(x, width) {
       req <- httr2::req_options(req, maxfilesize_large = cap)
       resp <- tryCatch(httr2::req_perform(req), error = function(e) {
         m <- conditionMessage(e)
-        if (grepl("Maximum file size exceeded|maxfilesize", m, ignore.case = TRUE)) .d1_cap_message(cur, cap, "curl stopped the transfer")
+        if (grepl("Maximum file size exceeded|maxfilesize", m, ignore.case = TRUE)) .d1_cap_message(cur, cap, "curl stopped the transfer", NA_real_)
         else message("    HTTP error: ", m)
         NULL
       })
@@ -1735,7 +1760,8 @@ str_trunc_safe <- function(x, width) {
     cl <- suppressWarnings(as.numeric(httr2::resp_header(resp, "content-length") %||% NA_character_))
     raw <- if (httr2::resp_has_body(resp)) httr2::resp_body_raw(resp) else raw(0)
     if (isTRUE(cl > cap) || length(raw) > cap) {
-      .d1_cap_message(cur, cap, if (isTRUE(cl > cap)) sprintf("Content-Length %.0f bytes", cl) else sprintf("%.0f bytes received", length(raw)))
+      .d1_cap_message(cur, cap, if (isTRUE(cl > cap)) sprintf("Content-Length %.0f bytes", cl) else sprintf("%.0f bytes received", length(raw)),
+                      if (isTRUE(cl > cap)) cl else as.numeric(length(raw)))
       return(NULL)
     }
     return(list(status = status, body = .d1_decode_body(raw)))
@@ -1755,9 +1781,38 @@ str_trunc_safe <- function(x, width) {
   }
   as.numeric(v)
 }
-.d1_cap_message <- function(url, cap, what) {
+.d1_cap_message <- function(url, cap, what, bytes = NA_real_) {
   message(sprintf(paste0("    Refused: %s is larger than the download cap of %.0f bytes (%.1f MB; %s). Set ",
                          "options(TaxaFetch.d1_max_bytes = <bytes>) to raise it."), str_trunc_safe(url, 80), cap, cap / 1024^2, what))
+  # cap-size: tell the caller that knows the entity (.download_data_table); a no-op when nobody listens
+  signalCondition(structure(class = c("taxaid_d1_cap_refusal", "condition"),
+                            list(message = "cap refusal", call = NULL, url = url, bytes = bytes, cap = cap)))
+  invisible(NULL)
+}
+
+#' A table refused by the download cap, made LOUD (cap-size, coordinator GO 12-29): a message() now (Rscript defers
+#' warnings to exit) AND a classed warning `taxaid_dataone_table_too_large` carrying entity, url, bytes (NA when curl
+#' stopped the transfer) and cap, which fetch_dataone_occurrences() collects into attr "skipped_too_large".
+#' @noRd
+.d1_warn_too_large <- function(entity, url, bytes, cap) {
+  entity <- entity %||% NA_character_
+  txt <- sprintf(paste0("DataONE table '%s' is larger than the download cap (%s; cap %.0f bytes) and was SKIPPED. ",
+                        "Set options(TaxaFetch.d1_max_bytes = <bytes>) to read it. URL: %s"),
+                 entity, if (is.na(bytes)) "size unknown: curl stopped the transfer" else sprintf("%.0f bytes", bytes), cap,
+                 str_trunc_safe(url, 80))
+  message("  ", txt)
+  warning(structure(class = c("taxaid_dataone_table_too_large", "warning", "condition"),
+                    list(message = txt, call = NULL, entity = entity, url = url, bytes = as.numeric(bytes), cap = as.numeric(cap))))
+  invisible(NULL)
+}
+
+#' The 0-row (or collected) skipped_too_large table
+#' @noRd
+.d1_skipped_frame <- function(rows = list()) {
+  empty <- data.frame(dataset_id = character(0), entity = character(0), url = character(0), bytes = numeric(0), cap = numeric(0),
+                      stringsAsFactors = FALSE)
+  if (!length(rows)) return(empty)
+  rbind(empty, do.call(rbind, rows))
 }
 
 #' Redirect statuses .d1_get() follows by hand, and the most hops it follows
