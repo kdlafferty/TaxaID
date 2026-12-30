@@ -206,17 +206,13 @@
 #' things, so no threshold on the value can separate them.
 #'
 #' \strong{Reads \code{theta_mean}, not \code{prior_mean}.}
-#' \code{prior_mean} can be substantially inflated by
-#' \code{TaxaAssign::update_prior_from_consensus()}'s cross-observation
-#' confirmation boost, which has no gate on occurrence-record presence -- so
-#' an \code{expected} call built on \code{prior_mean} would mean "confirmed
-#' elsewhere in this dataset", not "expected here on occurrence grounds".
+#' \code{prior_mean} is the prior actually used and may differ from the
+#' occurrence share (for example after a floor, a mixture or a caller's own
+#' adjustment) -- so an \code{expected} call built on \code{prior_mean}
+#' would not mean "expected here on occurrence grounds".
 #' \code{theta_mean}
 #' (TaxaExpect's raw occurrence-model share,
-#' a compositional share of local records -- see
-#' \code{TaxaAssign::update_prior_from_consensus()}'s own "Rescaling onto the
-#' occurrence scale" section) is immune to that boost by construction, since
-#' the boost only ever modifies \code{prior_mean}.
+#' a compositional share of local records) is the occurrence share itself.
 #'
 #' A single absolute threshold, such as \code{0.5} on the \code{prior_mean}
 #' scale, is also a unit mismatch on the \code{theta_mean} scale:
