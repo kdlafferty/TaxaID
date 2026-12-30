@@ -84,7 +84,8 @@ GBIF pipeline:
 
 -   `make_bbox_wkt()`: create a WKT bounding box for spatial queries
 -   `get_keys_from_context()`: resolve taxon names to GBIF usage keys
--   `lookup_gbif_taxa()`: match names against GBIF's backbone with every
+-   `lookup_gbif_taxa()`: match names against GBIF's session taxonomy
+    (the Catalogue of Life by default) with every
     identifier (own key, accepted key, the key at each rank), for
     `TaxaTools::build_taxon_registry()`
 -   `fetch_gbif_occurrences()`: download occurrence records
@@ -92,7 +93,23 @@ GBIF pipeline:
     `fetch_gbif_occurrences()` (small queries) and
     `download_gbif_occurrences()` (large queries) based on the number of
     keys, and standardizes both paths to one column contract
--   `filter_gbif_quality()`: remove low-quality records
+-   `filter_gbif_quality()`: remove low-quality records. Its default
+    `basis_keep` (human observations, living and preserved specimens)
+    excludes GBIF `MACHINE_OBSERVATION` records, which are identified
+    only by a machine and must not raise a prior; they are counted in a
+    message and listed in `removed_records`
+-   `pool_family_keys()`: each genus's family key from GBIF's own
+    classification in the session taxonomy, so the pool is requested by
+    the families GBIF's occurrence index files records under (under the
+    Catalogue of Life a family name from the match lineage can miss the
+    genus). A genus placed only above genus rank is retried with its
+    `lineage_family`, one with no family entry is requested by its own
+    genus key (`ok_genus_key`), and one with no genus-rank match is
+    placed from up to three of its binomials (`species` column).
+    Unplaced genera are kept and listed in a warning
+-   `check_pool_family_coverage()` / `check_pool_genus_presence()`:
+    check, before and after the download, that the pool covers every
+    genus GBIF holds records for in the pool's geometry
 -   `plan_gbif_fetch()`: size the pull with a few count-only requests
     and price the records path (download every record) against the
     counts path (`fetch_gbif_occurrence_counts()`, feeding
@@ -117,8 +134,13 @@ DataONE pipeline:
     species columns
 -   `preview_dataone_occurrences()`: check dataset size, a sample taxon
     name, and bounding-box coverage before a full download
+-   `describe_dataone_package()`: a dry run listing a package's tables
+    and how they join
 -   `fetch_dataone_occurrences()`: download and standardize occurrence
-    tables
+    tables. A table larger than the download cap (option
+    `TaxaFetch.d1_max_bytes`) is skipped loudly: a message, a warning of
+    class `taxaid_dataone_table_too_large`, and a row in the result's
+    `"skipped_too_large"` attribute
 
 Literature + PDF pipeline:
 
@@ -212,7 +234,7 @@ AI-assisted coding tools (generative AI) were used to develop this
 package: Anthropic
 Claude models (Opus 4.6, 5 and 5.5; Sonnet 4.6, 5 and 5.5; Fable 5, 5.1
 and 5.2; Haiku 5.5) through Claude Code (Anthropic PBC, San Francisco, California),
-from 20 May 2026 to 16 December 2026, for code, tests, documentation and
+from 20 May 2026 to 30 December 2026, for code, tests, documentation and
 review. The root README gives each model and the dates it was used. All code was reviewed, tested and validated by
 the author to ensure correctness and reproducibility, and was also
 subject to a human code review.

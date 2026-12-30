@@ -101,7 +101,15 @@ Consensus:
     plausible set instead. Also reports the likelihood-only call, the prior's role in
     the reported call, why a call stopped short of species, and (with
     `species_reference`) a downranking to the one locally plausible
-    finer taxon
+    finer taxon. With `name_groups` (from
+    `TaxaTools::taxaid_name_links()`), two names of one taxon count as
+    one named candidate
+
+-   `summarize_target_detections()`: one answer per listed target taxon
+    (a bait design or any focal list) per group: detected in k of n
+    replicates, supported only at a coarser rank, evaluated with nothing
+    found, or not evaluable, with the reason; calls not on the list
+    follow as off-target rows
 
 -   `score_consensus()`: conventional score-based consensus, for
     benchmarking against a fixed-threshold pipeline (it reproduces that
@@ -371,7 +379,7 @@ AI-assisted coding tools (generative AI) were used to develop this
 package: Anthropic
 Claude models (Opus 4.6, 5 and 5.5; Sonnet 4.6, 5 and 5.5; Fable 5, 5.1
 and 5.2; Haiku 5.5) through Claude Code (Anthropic PBC, San Francisco, California),
-from 20 May 2026 to 16 December 2026, for code, tests, documentation and
+from 20 May 2026 to 30 December 2026, for code, tests, documentation and
 review. The root README gives each model and the dates it was used. All code was reviewed, tested and validated by
 the author to ensure correctness and reproducibility, and was also
 subject to a human code review.

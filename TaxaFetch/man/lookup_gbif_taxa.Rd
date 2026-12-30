@@ -2,7 +2,7 @@
 % Please edit documentation in R/lookup_gbif_taxa.R
 \name{lookup_gbif_taxa}
 \alias{lookup_gbif_taxa}
-\title{Look Up Taxon Names in GBIF's Backbone, With Identifiers}
+\title{Look Up Taxon Names in GBIF's Session Taxonomy, With Identifiers}
 \usage{
 lookup_gbif_taxa(names, rank = NULL, context = NULL, cache_dir = NULL)
 }
@@ -65,8 +65,10 @@ failed: not answered, not the same as unmatched), \code{n_fuzzy},
 \code{n_higherrank}, \code{n_recovered} and \code{n_variant}.
 }
 \description{
-Matches each name against GBIF's backbone taxonomy (the release GBIF
-occurrence records are keyed on) and returns the record's identifiers: its
+Matches each name against the session taxonomy GBIF serves
+(\code{TaxaTools::taxaid_gbif_taxonomy()}: the Catalogue of Life by default, or
+the GBIF Backbone; the checklist GBIF occurrence records are keyed on) and
+returns the record's identifiers: its
 own key, its accepted key, and the key of every rank in its classification.
 The output has the columns of
 \code{TaxaTools::verify_taxon_names(return_ids = TRUE)}, so it can be passed

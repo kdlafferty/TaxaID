@@ -54,6 +54,13 @@
 #' in reviewer time per flagged point.
 #'
 #' @inheritParams fetch_gbif_occurrence_counts
+#' @param basis_of_record Character vector or `NULL` (default: no filter).
+#'   Only records with one of these `basisOfRecord` values are counted. The
+#'   default `NULL` sizes the records path as [download_gbif_occurrences()]
+#'   fetches it (every basis, `MACHINE_OBSERVATION` included; the
+#'   machine-observation rule is applied afterwards by
+#'   [filter_gbif_quality()]). Values are sent to GBIF as given, so use
+#'   GBIF's enum (`"HUMAN_OBSERVATION"`).
 #' @param ram_gb Numeric or `NULL`. Physical memory to compare the record
 #'   path's peak against. `NULL`: detected on macOS and Linux, otherwise `NA`
 #'   (no memory-based recommendation).

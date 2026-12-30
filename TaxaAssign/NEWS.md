@@ -99,6 +99,18 @@
 
 ## Changes since the first 1.0.0 build (19 November 2026)
 
+* `posterior_consensus()` gains `name_groups` as its last argument (default
+  `NULL`, output unchanged). Given `TaxaTools::taxaid_name_links()` groups,
+  `consensus_scope_n_named` counts the named rows of one name group in one
+  scope once, so two names of one taxon are one candidate. It is recorded in
+  `attr(, "consensus_settings")` only when given.
+* When the posterior table carries `rings_mode` (written by
+  `TaxaLikely::unreferenced_candidates()`), `posterior_consensus()` copies it
+  and adds `fallback_ring_call`: `TRUE` when the mode is `"all_ranks"` (no
+  label set) and the call landed on a ring at order or coarser, which the
+  prior decided. A message counts them and `attr(, "rings_fallback")` holds
+  the counts. `generate_report()` adds one Methods sentence naming the ring
+  mode. Without the column, output and report are unchanged.
 * New `summarize_target_detections()`: one answer per listed target taxon
   (for example a bait design) per group and replicate set, read from the
   consensus -- detected in k of n replicates, supported only at a coarser

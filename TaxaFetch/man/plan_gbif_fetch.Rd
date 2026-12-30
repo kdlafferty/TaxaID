@@ -42,19 +42,13 @@ km. Overrides the \code{lambda_km} default.}
 \item{year_range}{Character \code{"YYYY,YYYY"} or \code{NULL} (no year filter).
 Default: 2000 through the current year, as in \code{\link[=fetch_gbif_occurrences]{fetch_gbif_occurrences()}}.}
 
-\item{basis_of_record}{Character vector or \code{NULL} (no filter). Only
-records with one of these \code{basisOfRecord} values are counted. The
-default is the same keep-list as \code{\link[=filter_gbif_quality]{filter_gbif_quality()}}'s \code{basis_keep}:
-human observations and living and preserved specimens. GBIF
-\code{MACHINE_OBSERVATION} records (identified only by a machine: an
-acoustic classifier, a camera-trap model) are left out by default
-because they are not verified independent evidence and must not raise
-a species' prior; how many were left out is counted with one extra
-request per key batch and reported (a message and the
-\code{n_machine_observation_excluded} attribute). To count them, name
-\code{"MACHINE_OBSERVATION"} here; \code{NULL} counts every basis. camelCase or
-lower-case forms (\code{"HumanObservation"}) are sent as GBIF's enum
-(\code{"HUMAN_OBSERVATION"}).}
+\item{basis_of_record}{Character vector or \code{NULL} (default: no filter).
+Only records with one of these \code{basisOfRecord} values are counted. The
+default \code{NULL} sizes the records path as \code{\link[=download_gbif_occurrences]{download_gbif_occurrences()}}
+fetches it (every basis, \code{MACHINE_OBSERVATION} included; the
+machine-observation rule is applied afterwards by
+\code{\link[=filter_gbif_quality]{filter_gbif_quality()}}). Values are sent to GBIF as given, so use
+GBIF's enum (\code{"HUMAN_OBSERVATION"}).}
 
 \item{key_batch_size}{Integer. Taxon keys per request (keys are OR-ed
 within a request; batches are disjoint and summed). Default 150 keeps

@@ -42,10 +42,12 @@
 }
 
 
-#' Look Up Taxon Names in GBIF's Backbone, With Identifiers
+#' Look Up Taxon Names in GBIF's Session Taxonomy, With Identifiers
 #'
-#' Matches each name against GBIF's backbone taxonomy (the release GBIF
-#' occurrence records are keyed on) and returns the record's identifiers: its
+#' Matches each name against the session taxonomy GBIF serves
+#' (`TaxaTools::taxaid_gbif_taxonomy()`: the Catalogue of Life by default, or
+#' the GBIF Backbone; the checklist GBIF occurrence records are keyed on) and
+#' returns the record's identifiers: its
 #' own key, its accepted key, and the key of every rank in its classification.
 #' The output has the columns of
 #' \code{TaxaTools::verify_taxon_names(return_ids = TRUE)}, so it can be passed

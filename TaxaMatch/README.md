@@ -167,6 +167,27 @@ Reference accession quality, additional tools:
     screen would remove, at a wider evidence window, and report which
     stop being removable, without writing anything back
 
+The reference screen above is for sequences. For an image or sound
+classifier's labelled validation set, use
+`TaxaLikely::train_likelihood_model()` (its default
+`expected_confusion = "auto"` judges each item against its species'
+measured confusion profile) and
+`review_flagged_accessions(data_type = "image")` or `"acoustic"`.
+
+Confusion pairs (expected confusion between two taxa: a mimic, a cryptic
+pair, a marker that cannot separate them):
+
+-   `as_confusion_pairs()`: validate a confusion-pairs table and fill its
+    default columns
+-   `read_confusion_pairs()` / `write_confusion_pairs()`: read and write
+    a confusion-pairs store
+-   `confusion_pairs_from_review()`: turn adjudicated "systematic
+    confusion" reviews into store rows
+-   `confusion_summary()`: which clades each species' references hit in
+    the sequence screen, by species pair (systematic or one-off)
+
+`TaxaLikely::add_mimic_candidates()` reads the store.
+
 ## Acoustic Workflow
 
 BirdNET-Analyzer is a free tool, written in Python (Python Software
@@ -688,7 +709,7 @@ AI-assisted coding tools (generative AI) were used to develop this
 package: Anthropic
 Claude models (Opus 4.6, 5 and 5.5; Sonnet 4.6, 5 and 5.5; Fable 5, 5.1
 and 5.2; Haiku 5.5) through Claude Code (Anthropic PBC, San Francisco, California),
-from 20 May 2026 to 16 December 2026, for code, tests, documentation and
+from 20 May 2026 to 30 December 2026, for code, tests, documentation and
 review. The root README gives each model and the dates it was used. All code was reviewed, tested and validated by
 the author to ensure correctness and reproducibility, and was also
 subject to a human code review.
