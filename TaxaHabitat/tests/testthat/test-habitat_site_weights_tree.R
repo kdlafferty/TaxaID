@@ -27,7 +27,9 @@
 .sw <- function(...) suppressMessages(habitat_site_weights(...))
 
 test_that("an internal node in site_mix (share 1) = the old site_parts sum over its tips, record for record", {
-  a <- .sw(.occ7(), .lk7(), NULL, "sea", site_mix = .mix("sea", 1))
+  # floor = 0.02 given on the mix call: since SPEC_floor_default_fK_r2 (q05) the mix path's DEFAULT floor is the q05 rule
+  # (here no local records -> fallback 0.30), while the site_parts path keeps the old min(0.05, .) = 0.02. Was the default.
+  a <- .sw(.occ7(), .lk7(), NULL, "sea", floor = 0.02, site_mix = .mix("sea", 1))
   b <- .sw(.occ7(), .lk7(), c("sea.reef", "sea.open"), c("sea.reef", "sea.open", "sea"))
   expect_equal(as.numeric(a), as.numeric(b))
   expect_equal(attr(a, "table")$p_site, c(0.9, 0, 0.02, NA, NA))
