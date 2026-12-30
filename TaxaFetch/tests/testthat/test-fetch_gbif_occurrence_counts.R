@@ -110,4 +110,91 @@ test_that("plan_gbif_fetch prices both paths from one count pass", {
   expect_equal(z$recommended, "counts")
 })
 
+# --- MACHINE_OBSERVATION excluded by default (PI decision 12-29) -------------
+# This fake honours the basisOfRecord parameters in the URL (GBIF ORs repeated
+# values; none = every basis), so a planted machine-only species "33" shows
+# whether the request asked for it. "11" and "22" are human observations.
+.fake_basis_records <- data.frame(
+  key = c("11", "11", "22", "33", "33"), d = c(3, 30, 60, 3, 30),
+  basis = c("HUMAN_OBSERVATION", "HUMAN_OBSERVATION", "PRESERVED_SPECIMEN", "MACHINE_OBSERVATION", "MACHINE_OBSERVATION"),
+  stringsAsFactors = FALSE
+)
+.fake_gbif_basis <- function(urls, max_active = 4L, records = .fake_basis_records) {
+  lapply(urls, function(u) {
+    if (grepl("/species/", u)) {
+      k <- sub(".*/species/", "", u)
+      return(list(species = paste("Species", k), kingdom = "Animalia", phylum = "Chordata",
+                  class = "Actinopterygii", order = "O", family = "F", genus = "Species"))
+    }
+    r <- records
+    b <- sub("basisOfRecord=", "", regmatches(u, gregexpr("basisOfRecord=[A-Z_]+", u))[[1]])
+    if (length(b)) r <- r[r$basis %in% b, , drop = FALSE]
+    if (grepl("geoDistance=", u)) {
+      e <- as.numeric(sub("km.*", "", sub(".*geoDistance=[^,]+,[^,]+,", "", u)))
+      r <- r[r$d <= e, , drop = FALSE]
+    }
+    tab <- table(r$key)
+    list(count = nrow(r), facets = list(list(field = "SPECIES_KEY", counts = lapply(names(tab), function(k) {
+      list(name = k, count = as.integer(tab[[k]]))
+    }))))
+  })
+}
+
+test_that("default counts leave out a planted MACHINE_OBSERVATION species and keep human/specimen ones", {
+  seen <- character(0)
+  local_mocked_bindings(.gbif_get_json_parallel = function(urls, max_active = 4L) {
+    seen <<- c(seen, urls)
+    .fake_gbif_basis(urls, max_active)
+  })
+  out <- suppressMessages(fetch_gbif_occurrence_counts(1, 34, -120,
+    geometry = "POLYGON ((0 0, 1 0, 1 1, 0 0))", breaks_km = c(10, 100), cache_dir = NULL
+  ))
+  expect_false("33" %in% out$speciesKey)
+  expect_true(all(c("11", "22") %in% out$speciesKey))
+  expect_equal(attr(out, "total_records"), 3)
+  band_urls <- grep("facet=speciesKey", seen, value = TRUE)
+  expect_true(any(grepl("basisOfRecord=HUMAN_OBSERVATION", band_urls, fixed = TRUE)))
+})
+
+test_that("an explicit basis_of_record override that names MACHINE_OBSERVATION keeps it; NULL keeps every basis", {
+  local_mocked_bindings(.gbif_get_json_parallel = .fake_gbif_basis)
+  keep_all <- c("HUMAN_OBSERVATION", "MACHINE_OBSERVATION", "LIVING_SPECIMEN", "PRESERVED_SPECIMEN")
+  out <- suppressMessages(fetch_gbif_occurrence_counts(1, 34, -120,
+    geometry = "POLYGON ((0 0, 1 0, 1 1, 0 0))", breaks_km = c(10, 100), basis_of_record = keep_all, cache_dir = NULL
+  ))
+  expect_true("33" %in% out$speciesKey)
+  expect_identical(attr(out, "n_machine_observation_excluded"), 0)
+  out_null <- suppressMessages(fetch_gbif_occurrence_counts(1, 34, -120,
+    geometry = "POLYGON ((0 0, 1 0, 1 1, 0 0))", breaks_km = c(10, 100), basis_of_record = NULL, cache_dir = NULL
+  ))
+  expect_true("33" %in% out_null$speciesKey)
+  expect_identical(attr(out_null, "n_machine_observation_excluded"), 0)
+})
+
+test_that("the excluded machine-observation count is reported (message and attribute), never dropped silently", {
+  local_mocked_bindings(.gbif_get_json_parallel = .fake_gbif_basis)
+  msgs <- testthat::capture_messages(out <- fetch_gbif_occurrence_counts(1, 34, -120,
+    geometry = "POLYGON ((0 0, 1 0, 1 1, 0 0))", breaks_km = c(10, 100), cache_dir = NULL
+  ))
+  expect_identical(attr(out, "n_machine_observation_excluded"), 2)
+  expect_identical(attr(out, "n_machine_observation_species_excluded"), 1L)
+  expect_true(any(grepl("excluded 2 MACHINE_OBSERVATION", msgs, fixed = TRUE)))
+  # without geometry the count covers the outermost ring only (the area counted)
+  out_ring <- suppressMessages(fetch_gbif_occurrence_counts(1, 34, -120, breaks_km = 10, cache_dir = NULL))
+  expect_identical(attr(out_ring, "n_machine_observation_excluded"), 1)
+})
+
+test_that("empty case: no machine records in the area reports zero excluded, with no error", {
+  no_machine <- .fake_basis_records[.fake_basis_records$basis != "MACHINE_OBSERVATION", ]
+  local_mocked_bindings(.gbif_get_json_parallel = function(urls, max_active = 4L) {
+    .fake_gbif_basis(urls, max_active, records = no_machine)
+  })
+  msgs <- testthat::capture_messages(out <- fetch_gbif_occurrence_counts(1, 34, -120,
+    geometry = "POLYGON ((0 0, 1 0, 1 1, 0 0))", breaks_km = c(10, 100), cache_dir = NULL
+  ))
+  expect_identical(attr(out, "n_machine_observation_excluded"), 0)
+  expect_identical(attr(out, "n_machine_observation_species_excluded"), 0L)
+  expect_true(any(grepl("excluded 0 MACHINE_OBSERVATION", msgs, fixed = TRUE)))
+})
+
 options(.op_bb) # S6b 6.5: restore (see the top of this file)
