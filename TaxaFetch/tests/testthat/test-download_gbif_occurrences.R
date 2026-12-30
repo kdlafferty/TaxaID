@@ -1215,7 +1215,8 @@ test_that("PLANTED sec-4: a planted GBIF password, user and email come out redac
   expect_match(out, "api.gbif.org/v1/occurrence/download/request", fixed = TRUE)
   expect_match(out, "***REDACTED***", fixed = TRUE)
   expect_false(grepl("Pl4nted", TaxaFetch:::.redact_gbif_secrets("url ...Pl4nted%20pw%21@api..."), fixed = TRUE))
-  expect_false(grepl("Pl4nted", TaxaFetch:::.redact_gbif_secrets("collapsed Pl4nted  pw! text"), fixed = TRUE))
+  Sys.setenv(GBIF_PWD = "Pl4nted \t pw!")   # a password with a run of whitespace, in a message whose whitespace was collapsed
+  expect_false(grepl("Pl4nted", TaxaFetch:::.redact_gbif_secrets("collapsed Pl4nted pw! text"), fixed = TRUE))
   # credentials passed as arguments, not in the environment
   expect_identical(TaxaFetch:::.redact_gbif_secrets("x arg_only_pw y", c("arg_only_pw", NA)), "x ***REDACTED*** y")
 })
@@ -1242,7 +1243,6 @@ test_that("PLANTED sec-4: a rejected download request, a dead poll and a retried
   expect_false(grepl("PLANT", conditionMessage(w$error)))       # the STORED failure object is redacted too
   # a transient failure: the retry message is redacted, and so is the returned failure
   local_mocked_bindings(occ_download = function(...) stop("503 Service Unavailable; pwd=arg_pw_PLANT"), .package = "rgbif")
-  local_mocked_bindings(Sys.sleep = function(...) NULL, .package = "base")
   msgs <- capture_messages(f <- TaxaFetch:::.gbif_submit_with_retry(list(), list(pwd = "arg_pw_PLANT"), max_attempts = 2L, waits = 0))
   expect_true(any(grepl("attempt 1 of 2", msgs)))
   expect_false(any(grepl("PLANT", msgs)))
