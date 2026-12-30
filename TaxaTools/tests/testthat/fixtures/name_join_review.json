@@ -540,18 +540,6 @@
     "reason": "registry = : this line runs on taxon ids (working copy keyed by id), or is the name path kept for registry = NULL"
   },
   {
-    "file": "TaxaAssign/R/update_prior_from_consensus.R",
-    "code": "g6_cand <- unique(oid_ur[changed & !(lr_row %in% \"species\")])",
-    "verdict": "fp",
-    "reason": "not a cross-table name join (design classification, DESIGN_taxon_registry_name_joins_2026-11-13.csv)"
-  },
-  {
-    "file": "TaxaAssign/R/update_prior_from_consensus.R",
-    "code": "g6_reverted <- sort(unique(as.character(chk$observation_id[chk$consensus_rank %in% \"species\"])))",
-    "verdict": "fp",
-    "reason": "not a cross-table name join (design classification, DESIGN_taxon_registry_name_joins_2026-11-13.csv)"
-  },
-  {
     "file": "TaxaFlag/R/compute_local_occurrence_distance.R",
     "code": "dplyr::left_join(counts, by = \"taxon_name\") |>",
     "verdict": "converted",
