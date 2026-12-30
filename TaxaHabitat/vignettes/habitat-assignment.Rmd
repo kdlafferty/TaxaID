@@ -226,7 +226,11 @@ attr(w, "table")
 ```
 
 Each species' site score is the share-weighted sum of its node ratings,
-floored so that no species is excluded outright. To weight the prior, store
+divided by the mix's largest share and floored so that no species is excluded
+outright. With `local_radius_km` and `site_coords`, the floor is the site's
+own (the 5th percentile of the local records' scores, at most 0.30; 0.30 with
+fewer than 50 local records), and `attr(w, "floor")` reports how it was set.
+With `site_mix = NULL` as well, the mix itself comes from the local records. To weight the prior, store
 `w` as a column of the occurrence records, name that column in
 `TaxaExpect::estimate_kernel_priors()`'s `site_weight_col`, and pass it the
 same `site_mix` and `habitat_tree`.
