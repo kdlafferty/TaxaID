@@ -1107,11 +1107,11 @@ describe each in full.
 | Package     | Exported Functions | Test Files | Vignette |
 |-------------|--------------------|------------|----------|
 | TaxaTools   | 74                 | 51         | Yes      |
-| TaxaFetch   | 37                 | 54         | Yes      |
+| TaxaFetch   | 37                 | 55         | Yes      |
 | TaxaHabitat | 24                 | 28         | Yes      |
 | TaxaMatch   | 35                 | 30         | Yes      |
 | TaxaLikely  | 36                 | 60         | Yes      |
-| TaxaExpect  | 19                 | 29         | Yes      |
+| TaxaExpect  | 19                 | 30         | Yes      |
 | TaxaAssign  | 13                 | 44         | Yes      |
 | TaxaFlag    | 17                 | 29         | Yes      |
 | TaxaWizard  | 9                  | 17         | No       |
