@@ -139,13 +139,13 @@
   },
   {
     "file": "TaxaExpect/R/condition_evidence_on_habitat.R",
-    "code": "h <- as.numeric(lk[[site_habitat]])[match(evidence$taxon_name, lk$taxon_name)]",
+    "code": "h <- hcol(lk)[match(evidence$taxon_name, lk$taxon_name)]",
     "verdict": "converted",
     "reason": "registry = : this line runs on taxon ids (working copy keyed by id), or is the name path kept for registry = NULL"
   },
   {
     "file": "TaxaExpect/R/estimate_kernel_priors_from_counts.R",
-    "code": "habitat_lookup[[site_habitat]][match(x$taxon_name, habitat_lookup$taxon_name)]",
+    "code": ".site_w(habitat_lookup)[match(x$taxon_name, habitat_lookup$taxon_name)]",
     "verdict": "converted",
     "reason": "registry = : this line runs on taxon ids (working copy keyed by id), or is the name path kept for registry = NULL"
   },
@@ -712,5 +712,41 @@
     "code": "if (sum(lc %in% .REL_RANKS) >= 2L || any(m %in% \"scientificName\") || any(grepl(\"taxonomic_?id|aphia|tsn$\", lc))) return(\"code\")",
     "verdict": "fp",
     "reason": "S7 table-role check: asks whether a table's COLUMN MAPPING contains the Darwin Core term scientificName (is this a code/taxonomy table?); no taxon names are matched or joined"
+  },
+  {
+    "file": "TaxaFetch/R/pool_family_keys.R",
+    "code": "if (!\"genus\" %in% names(genus_df)) stop(\"pool_family_keys: 'genus_df' has no 'genus' column.\", call. = FALSE)",
+    "verdict": "fp",
+    "reason": "argument check: is there a \"genus\" COLUMN in genus_df; no taxon name is matched or joined"
+  },
+  {
+    "file": "TaxaHabitat/R/build_habitat_lookup.R",
+    "code": "if (\"Habitat\" %in% names(parsed)) parsed$taxon_name[!is.na(parsed[[\"Habitat\"]])] else parsed$taxon_name",
+    "verdict": "fp",
+    "reason": "\"Habitat\" %in% names() is a column check; it selects the answered rows' own taxon_name, no join"
+  },
+  {
+    "file": "TaxaHabitat/R/build_habitat_lookup.R",
+    "code": "pos <- match(parsed$taxon_name, taxa)",
+    "verdict": "reviewed",
+    "reason": "parsed rows (asked names, variants recovered) matched to the same call's asked taxa to write their cache entries: within call"
+  },
+  {
+    "file": "TaxaHabitat/R/build_habitat_lookup.R",
+    "code": "if (!is.null(rows) && nrow(rows)) rows <- rows[rows$taxon_name %in% taxa & !duplicated(rows$taxon_name), , drop = FALSE]",
+    "verdict": "reviewed",
+    "reason": "cached + parsed rows restricted to the taxa this call asked (names from the asked list): within call"
+  },
+  {
+    "file": "TaxaHabitat/R/build_habitat_lookup.R",
+    "code": "i1 <- match(taxon_list, l1$taxon_name)",
+    "verdict": "reviewed",
+    "reason": "habitat-tree level loop: names the LLM echoed (variants recovered to requested names; cache rows keyed by the asked name) matched to the names it was asked: within call"
+  },
+  {
+    "file": "TaxaHabitat/R/build_habitat_lookup.R",
+    "code": "for (t in answered) A[t, kids] <- unlist(got[match(t, got$taxon_name), kids]) * r[[t]]",
+    "verdict": "reviewed",
+    "reason": "habitat-tree level loop: names the LLM echoed (variants recovered to requested names; cache rows keyed by the asked name) matched to the names it was asked: within call"
   }
 ]
