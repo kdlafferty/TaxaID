@@ -613,7 +613,8 @@ fetch_dataone_occurrences <- function(dataset_ids,
   delim <- if (isTRUE(n_tab > n_comma)) "\t" else ","
 
   tryCatch(
-    readr::read_delim(raw_text,
+    # I(): the body is DATA; readr reads a bare string with no newline as a file PATH (1.0 security hardening, fix 3)
+    readr::read_delim(I(raw_text),
       delim = delim, col_types = col_types,
       show_col_types = FALSE, name_repair = "minimal"
     ),
