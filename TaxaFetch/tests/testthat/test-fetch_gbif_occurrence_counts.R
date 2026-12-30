@@ -184,6 +184,28 @@ test_that("the excluded machine-observation count is reported (message and attri
   expect_identical(attr(out_ring, "n_machine_observation_excluded"), 1)
 })
 
+test_that("count path normalises basis_of_record forms: camelCase/lower_snake are sent as GBIF's UPPER_SNAKE and compared as one basis", {
+  seen <- character(0)
+  local_mocked_bindings(.gbif_get_json_parallel = function(urls, max_active = 4L) {
+    seen <<- c(seen, urls)
+    .fake_gbif_basis(urls, max_active)
+  })
+  geom <- "POLYGON ((0 0, 1 0, 1 1, 0 0))"
+  out <- suppressMessages(fetch_gbif_occurrence_counts(1, 34, -120, geometry = geom, breaks_km = c(10, 100),
+    basis_of_record = c("HumanObservation", "preserved_specimen"), cache_dir = NULL))
+  expect_true(all(c("11", "22") %in% out$speciesKey))
+  expect_false("33" %in% out$speciesKey)
+  expect_identical(attr(out, "n_machine_observation_excluded"), 2)
+  expect_true(any(grepl("basisOfRecord=HUMAN_OBSERVATION", seen, fixed = TRUE)))
+  expect_true(any(grepl("basisOfRecord=PRESERVED_SPECIMEN", seen, fixed = TRUE)))
+  expect_false(any(grepl("basisOfRecord=HumanObservation|basisOfRecord=preserved_specimen", seen)))
+  # "MachineObservation" names the machine basis: counted, not excluded
+  out_m <- suppressMessages(fetch_gbif_occurrence_counts(1, 34, -120, geometry = geom, breaks_km = c(10, 100),
+    basis_of_record = c("HUMAN_OBSERVATION", "MachineObservation"), cache_dir = NULL))
+  expect_true("33" %in% out_m$speciesKey)
+  expect_identical(attr(out_m, "n_machine_observation_excluded"), 0)
+})
+
 test_that("empty case: no machine records in the area reports zero excluded, with no error", {
   no_machine <- .fake_basis_records[.fake_basis_records$basis != "MACHINE_OBSERVATION", ]
   local_mocked_bindings(.gbif_get_json_parallel = function(urls, max_active = 4L) {

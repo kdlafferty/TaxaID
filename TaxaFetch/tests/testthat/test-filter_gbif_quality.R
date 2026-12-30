@@ -229,6 +229,25 @@ test_that("empty cases: no machine rows reports nothing removed; all-machine inp
   expect_equal(nrow(out0), 0L)
 })
 
+test_that("basis matching normalises case and underscores: camelCase, UPPER_SNAKE and lower_snake are one basis", {
+  # DataONE, BioTIME and PDF extraction write camelCase Darwin Core ("HumanObservation");
+  # GBIF writes UPPER_SNAKE. All four planted forms must be read as the same two bases.
+  df <- .make_basis_mix()[c(1, 1, 1, 2, 2), ]
+  df$gbifID <- c("h_camel", "h_upper", "h_lower", "m_camel", "m_upper")
+  df$basisOfRecord <- c("HumanObservation", "HUMAN_OBSERVATION", "human_observation", "MachineObservation", "MACHINE_OBSERVATION")
+  msgs <- testthat::capture_messages(out <- .basis_only(df))
+  expect_identical(sort(out$gbifID), c("h_camel", "h_lower", "h_upper"))
+  rr <- attr(out, "removed_records")
+  expect_identical(sort(rr$gbifID[rr$filter_reason == "machine_observation"]), c("m_camel", "m_upper"))
+  expect_identical(sum(rr$filter_reason == "basis_of_record"), 0L)
+  expect_true(any(grepl("Removed 2 MACHINE_OBSERVATION record", msgs, fixed = TRUE)))
+  # the keep-list is normalised too: a camelCase basis_keep keeps every human form, and names the machine one
+  out2 <- suppressMessages(.basis_only(df, basis_keep = "HumanObservation"))
+  expect_identical(sort(out2$gbifID), c("h_camel", "h_lower", "h_upper"))
+  out3 <- suppressMessages(.basis_only(df, basis_keep = c("human_observation", "MachineObservation")))
+  expect_identical(sort(out3$gbifID), sort(df$gbifID))
+})
+
 test_that("one rule: the occurrence-count path defaults to the same basis keep-list as filter_gbif_quality", {
   fq <- eval(formals(filter_gbif_quality)$basis_keep)
   fc <- eval(formals(fetch_gbif_occurrence_counts)$basis_of_record)
