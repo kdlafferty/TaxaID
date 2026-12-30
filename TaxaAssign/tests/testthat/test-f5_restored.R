@@ -153,7 +153,7 @@ test_that("T6: the robust path bars a borrowed-score restored winner and leaves 
   expect_identical(on2$robust_lower_posterior, off2$robust_lower_posterior)
 })
 
-test_that("T7: guards abort; an F5 consensus stays F5 when round 2 re-calls it from its settings", {
+test_that("T7: guards abort; an F5 consensus stays F5 when re-called from its settings", {
   df <- .f5_t1()
   expect_error(suppressMessages(posterior_consensus(df, rank_system = .f5_rs, consensus_method = "lca", bar_restored_species = TRUE)),
                "bar_restored_species")
@@ -164,7 +164,7 @@ test_that("T7: guards abort; an F5 consensus stays F5 when round 2 re-calls it f
     consensus_method = "credible_node", bar_restored_species = TRUE)), "genus")
   expect_error(.f5(df, bar_restored_species = NA), "bar_restored_species")
   expect_error(.f5(df, bar_restored_species = c(TRUE, TRUE)), "bar_restored_species")
-  # round 2: update_prior_from_consensus() re-calls posterior_consensus with .consensus_settings_of(consensus)
+  # replay: posterior_consensus re-called with .consensus_settings_of(consensus) (R/consensus_utils.R)
   on <- .f5(df, bar_restored_species = TRUE)
   st <- TaxaAssign:::.consensus_settings_of(on)
   expect_true(isTRUE(st$bar_restored_species))
@@ -172,7 +172,7 @@ test_that("T7: guards abort; an F5 consensus stays F5 when round 2 re-calls it f
   expect_true("restored_call_barred" %in% names(r2))
   expect_true(isTRUE(r2$restored_call_barred))
   expect_equal(r2$consensus_taxon, "Gena")
-  # at the default the setting is absent, and round 2 runs without F5
+  # at the default the setting is absent, and a replay runs without F5
   st0 <- TaxaAssign:::.consensus_settings_of(.f5(df))
   expect_false("bar_restored_species" %in% names(st0))
 })

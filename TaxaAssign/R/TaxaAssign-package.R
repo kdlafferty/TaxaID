@@ -18,8 +18,6 @@
 #' \itemize{
 #'   \item \code{\link{posterior_consensus}} -- LCA from posterior probabilities
 #'   \item \code{\link{score_consensus}} -- conventional score-based consensus
-#'   \item \code{\link{update_prior_from_consensus}} -- empirical Bayes
-#'     refinement
 #' }
 #'
 #' @section Unreferenced species:

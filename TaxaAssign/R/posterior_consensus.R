@@ -467,8 +467,7 @@
 #'   attributes, so after old rows and recomputed rows are combined the
 #'   attribute names one snapshot for both, while the column still says which
 #'   row came from which. It changes no call. `NULL` adds neither, so the
-#'   result is exactly as without the argument. [update_prior_from_consensus()]
-#'   reports a consensus that mixes labelled and unlabelled rows. See the
+#'   result is exactly as without the argument. See the
 #'   "Updating assignments after new reference data" section of
 #'   `vignette("taxonomic-assignment", package = "TaxaAssign")`.
 #'
@@ -653,19 +652,16 @@
 #'       to detect implausible winners (e.g. a low-prior taxon winning due to
 #'       a reference error). `NA` when `prior_mean` is absent from
 #'       `posterior_df` (e.g. a hand-built input) or when
-#'       `consensus_taxon` is `NA`. NOTE: when `prior_mean` was sourced from
-#'       TaxaExpect, this value can be substantially inflated by
-#'       `update_prior_from_consensus()`'s cross-observation confirmation
-#'       boost -- it is NOT interchangeable with `winner_theta_mean` below for
-#'       occurrence-plausibility purposes; see that function's own "Rescaling
-#'       onto the occurrence scale" section.}
+#'       `consensus_taxon` is `NA`. NOTE: `prior_mean` is the prior actually
+#'       used and may differ from the occurrence share, so this value is NOT
+#'       interchangeable with `winner_theta_mean` below for
+#'       occurrence-plausibility purposes.}
 #'     \item{`winner_theta_mean`}{The consensus taxon's raw occurrence-model
 #'       share (`theta_mean`, from TaxaExpect --
 #'       the fraction of local records attributable to this taxon; a
 #'       compositional share, not a presence probability). Unlike
-#'       `winner_prior`, this is immune to `update_prior_from_consensus()`'s
-#'       confirmation boost by construction, since that boost only ever
-#'       modifies `prior_mean`. `NA` when `theta_mean` is absent from
+#'       `winner_prior`, it is the occurrence share itself, whatever prior
+#'       was finally used. `NA` when `theta_mean` is absent from
 #'       `posterior_df` or when `consensus_taxon` is `NA`.}
 #'     \item{`winner_likelihood`}{Point-estimate sequence-match likelihood
 #'       (`score_likelihood`) of the consensus taxon. `NA` when absent from
@@ -828,8 +824,8 @@
 #'       `model_tier` column with no `prior_branch` column is an error (see
 #'       above).
 #'       `consensus_prior` is a \code{theta_mean}-based group share, not
-#'       \code{prior_mean}, because \code{prior_mean} can be inflated by the
-#'       confirmation boost above, which would let one confirmed-elsewhere
+#'       \code{prior_mean}, because \code{prior_mean} is the prior actually
+#'       used and may differ from the occurrence share, which would let one
 #'       candidate make its whole group look occurrence-expected regardless
 #'       of real occurrence support. Requires `group_priors`: when supplied and it has a
 #'       matching (`rank`, `taxon`) row for `consensus_rank`/
@@ -861,10 +857,11 @@
 #'   }
 #'
 #'   Attribute `consensus_settings`: a named list of the arguments this call
-#'   used (everything except `posterior_df`). [update_prior_from_consensus()]
-#'   reads it so that Round 2's species guard uses the same settings. Given a
-#'   registry, `consensus_settings$registry` holds the whole frozen registry
-#'   (`NULL` without one), so Round 2 replays it; a saved consensus therefore
+#'   used (everything except `posterior_df`), so that
+#'   `do.call(posterior_consensus, c(list(posterior_df), settings))` replays
+#'   the same rule, and [generate_report()] reads `consensus_method` from it.
+#'   Given a registry, `consensus_settings$registry` holds the whole frozen
+#'   registry (`NULL` without one), so a replay uses it; a saved consensus therefore
 #'   carries the registry too. `bar_restored_species` appears in it only when
 #'   `TRUE`. Row subsetting keeps it; [merge()],
 #'   [dplyr::summarise()] or rebuilding the data frame drop it.
@@ -950,8 +947,9 @@ posterior_consensus <- function(posterior_df,
     is.na(cross_phylum_eps) || cross_phylum_eps < 0 || cross_phylum_eps >= 0.5) {
     cli::cli_abort("{.arg cross_phylum_eps} must be a single number in [0, 0.5) (0 turns it off).")
   }
-  # This call's own settings, attached to the result for Round 2's species
-  # guard (update_prior_from_consensus() reads them back). Captured AFTER the
+  # This call's own settings, attached to the result so that a consensus can
+  # be replayed with the same rule and generate_report() can read
+  # consensus_method. Captured AFTER the
   # cross_phylum_eps check so an invalid value aborts before it is recorded.
   if (!is.logical(bar_restored_species) || length(bar_restored_species) != 1L || is.na(bar_restored_species)) {
     cli::cli_abort("{.arg bar_restored_species} must be TRUE or FALSE.")
@@ -2065,26 +2063,7 @@ posterior_consensus <- function(posterior_df,
   unnamed_mass <- sum(chunk[[posterior_col]][is.na(chunk$taxon_name)], na.rm = TRUE)
   extra_denom <- if (unnamed_in_threshold) unnamed_mass else 0
 
-  prior_updated_flag <- if ("prior_updated" %in% names(chunk)) {
-    any(chunk$prior_updated, na.rm = TRUE)
-  } else {
-    NULL
-  }
-
-  .empty_flagged <- function() {
-    row <- .empty_consensus_row(sid)
-    if (!is.null(prior_updated_flag)) row$prior_updated <- prior_updated_flag
-    for (v1_col in c("consensus_taxon_v1", "consensus_rank_v1")) {
-      if (v1_col %in% names(chunk)) {
-        row[[v1_col]] <- chunk[[v1_col]][[1L]]
-      }
-    }
-    if ("consensus_taxon_v1" %in% names(row)) {
-      v1 <- row$consensus_taxon_v1
-      row$taxon_changed <- !is.na(v1) # was assigned before, now unresolvable
-    }
-    row
-  }
+  .empty_flagged <- function() .empty_consensus_row(sid)
 
 
   if (nrow(named_all) == 0L) {
@@ -2171,13 +2150,11 @@ posterior_consensus <- function(posterior_df,
   winner_likelihood_cov <- .row_col_or(winner_row, "score_likelihood_cov")
   # winner_theta_mean: the winner's raw occurrence-model share
   # (TaxaExpect's theta_mean = n_species / n_total_at_site, a compositional
-  # share of local records), distinct from
-  # winner_prior (prior_mean), which can be substantially inflated by
-  # TaxaAssign::update_prior_from_consensus()'s cross-observation confirmation
-  # boost -- a different sample space entirely (see that function's own
-  # "Rescaling onto the occurrence scale" section). Occurrence-plausibility
-  # diagnostics below use this, not winner_prior, so a boost elsewhere in the
-  # dataset cannot make an occurrence-implausible taxon read as "expected".
+  # share of local records), distinct from winner_prior (prior_mean), which is
+  # the prior actually used and may differ from the occurrence share (for
+  # example after a floor, a mixture or a caller's own adjustment).
+  # Occurrence-plausibility diagnostics below use this, not winner_prior, so
+  # they read the occurrence evidence itself.
   winner_theta_mean <- .row_col_or(winner_row, "theta_mean")
 
   # Confusion-risk pass-through (TaxaLikely::evaluate_likelihoods()'s
@@ -2397,15 +2374,11 @@ posterior_consensus <- function(posterior_df,
   # not just its candidates. NA when nothing qualifies -- so NA doubles as
   # the consensus-scope "never reported" signal, needing no separate logical.
   #
-  # Reads `theta_mean`, NOT `prior_mean`. `prior_mean`
-  # can be substantially inflated by `update_prior_from_consensus()`'s
-  # cross-observation confirmation boost -- confirmed on real Mugu data: all
-  # 220 `prior_mean >= 0.5` rows in one real dataset were boosts, and the
-  # boost's own natural scale is a posterior probability (bounded ~1), not an
-  # occurrence share (observed ceiling 0.0865 on that dataset). Reading
-  # `prior_mean` here would let one confirmed-elsewhere candidate make its
-  # whole consensus group look occurrence-expected regardless of any real
-  # occurrence support. `theta_mean` is immune to that boost by construction.
+  # Reads `theta_mean`, NOT `prior_mean`. `prior_mean` is the prior actually
+  # used and may differ from the occurrence share; reading it here would let a
+  # candidate whose prior was set on other grounds make its whole consensus
+  # group look occurrence-expected regardless of real occurrence support.
+  # `theta_mean` is the occurrence share itself.
   #
   # Requires `group_priors` (from `compute_group_priors()`): the
   # exact SUM of `theta_mean` over every locally modelled member of the
@@ -2561,25 +2534,6 @@ posterior_consensus <- function(posterior_df,
     stringsAsFactors = FALSE
   )
 
-  # Propagate pass-through columns added by update_prior_from_consensus().
-  # prior_updated: any row TRUE means the observation was updated.
-  # consensus_taxon_v1 / consensus_rank_v1: constant within observation -- take first value.
-  if ("prior_updated" %in% names(chunk)) {
-    out$prior_updated <- any(chunk$prior_updated, na.rm = TRUE)
-  }
-
-  for (v1_col in c("consensus_taxon_v1", "consensus_rank_v1")) {
-    if (v1_col %in% names(chunk)) {
-      out[[v1_col]] <- chunk[[v1_col]][[1L]]
-    }
-  }
-
-  # Derive taxon_changed when v1 columns are present
-  if (all(c("consensus_taxon_v1") %in% names(out))) {
-    v1 <- out$consensus_taxon_v1
-    cur <- out$consensus_taxon
-    out$taxon_changed <- !is.na(v1) & (is.na(cur) | cur != v1)
-  }
   # internal: posterior_consensus() turns it into restored_call_barred
   if (bar_restored) out$.restored_call_barred <- restored_call_barred
 

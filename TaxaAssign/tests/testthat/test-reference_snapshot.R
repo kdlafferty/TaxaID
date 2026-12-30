@@ -1,6 +1,7 @@
 # tests/testthat/test-reference_snapshot.R
-# posterior_consensus(reference_snapshot = ) and the mixed-snapshot check in
-# update_prior_from_consensus(), plus a worked example of the partial-update
+# posterior_consensus(reference_snapshot = ) and the internal mixed-snapshot
+# check .report_reference_snapshots() (R/consensus_utils.R), plus a worked
+# example of the partial-update
 # recipe in vignettes/taxonomic-assignment.Rmd ("Updating assignments after new
 # reference data").
 
@@ -113,27 +114,6 @@ test_that("labelled rows beside unlabelled rows warn, with both counts", {
   w <- expect_warning(TaxaAssign:::.report_reference_snapshots(merged), "reference_snapshot")
   expect_match(conditionMessage(w), "1 row with no")
   expect_match(conditionMessage(w), "1 labelled row")
-})
-
-test_that("update_prior_from_consensus() runs the check on its consensus", {
-  set.seed(1)
-  post <- .snap_posterior() |>
-    mutate(
-      score_likelihood = posterior_mean, score_likelihood_mean = posterior_mean,
-      score_likelihood_sd = 0.05, prior_mean = 0.5, prior_alpha = 5, prior_beta = 5
-    )
-  result <- compute_posterior(post, n_sims = 0)
-  old <- posterior_consensus(result, rank_system = c("family", "genus", "species"),
-    cumulative_threshold = 0.9, min_posterior = 0.05)
-  new <- posterior_consensus(result, rank_system = c("family", "genus", "species"),
-    cumulative_threshold = 0.9, min_posterior = 0.05, reference_snapshot = "refs_B")
-  merged <- dplyr::bind_rows(old[old$observation_id == "S1", ], new[new$observation_id == "S2", ])
-  attr(merged, "consensus_settings") <- attr(old, "consensus_settings")
-  expect_warning(
-    suppressMessages(update_prior_from_consensus(result, merged,
-      n_sims = 0, require_support_columns = FALSE)),
-    "reference_snapshot"
-  )
 })
 
 # ---- worked example: the partial-update recipe on fixture data ----------------

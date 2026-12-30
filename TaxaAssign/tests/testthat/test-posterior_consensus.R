@@ -738,7 +738,7 @@ test_that("counts are NA (not 0) when posterior_df carries no prior_branch colum
 # now read theta_mean, never prior_mean (2026-07-30 fix, Task 0a)
 # ==============================================================================
 # prior_mean and theta_mean are set to DIVERGE deliberately -- Aa one carries
-# a boosted prior_mean (0.99, as update_prior_from_consensus() would produce)
+# a high prior_mean (0.99, a prior set on other grounds than occurrence)
 # but a modest true occurrence share (theta_mean = 0.02), so any test that
 # reads winner_prior/consensus_prior interchangeably would fail loudly.
 

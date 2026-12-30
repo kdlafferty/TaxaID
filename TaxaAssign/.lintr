@@ -40,7 +40,6 @@ exclusions: list(
     "R/site_utils.R" = list(object_usage_linter = Inf),
     "R/posterior_consensus.R" = list(object_usage_linter = Inf),
     "R/unreferenced_prior_mass.R" = list(object_usage_linter = Inf),
-    "R/update_prior_from_consensus.R" = list(object_usage_linter = Inf),
     # .synth_taxa/.synth_genus/.synth_family are top-level constants in this
     # demo/workflow script, referenced from inside a nested tibble::tibble()
     # call -- lint_package()'s per-function scoping doesn't see them, not a
@@ -65,7 +64,6 @@ exclusions: list(
       line_length_linter = Inf
     ),
     "R/build_context.R" = list(line_length_linter = Inf),
-    "tests/testthat/test-update_prior.R" = list(line_length_linter = Inf),
     "tests/testthat/test-posterior_consensus.R" = list(line_length_linter = Inf),
     "tests/testthat/test-join_priors.R" = list(line_length_linter = Inf)
   )

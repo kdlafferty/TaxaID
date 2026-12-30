@@ -353,8 +353,7 @@ merge: \code{\link[=rbind]{rbind()}} and \code{\link[dplyr:bind_rows]{dplyr::bin
 attributes, so after old rows and recomputed rows are combined the
 attribute names one snapshot for both, while the column still says which
 row came from which. It changes no call. \code{NULL} adds neither, so the
-result is exactly as without the argument. \code{\link[=update_prior_from_consensus]{update_prior_from_consensus()}}
-reports a consensus that mixes labelled and unlabelled rows. See the
+result is exactly as without the argument. See the
 "Updating assignments after new reference data" section of
 \code{vignette("taxonomic-assignment", package = "TaxaAssign")}.}
 
@@ -541,19 +540,16 @@ plausible set. Use with \code{winner_likelihood} / \code{winner_likelihood_cov}
 to detect implausible winners (e.g. a low-prior taxon winning due to
 a reference error). \code{NA} when \code{prior_mean} is absent from
 \code{posterior_df} (e.g. a hand-built input) or when
-\code{consensus_taxon} is \code{NA}. NOTE: when \code{prior_mean} was sourced from
-TaxaExpect, this value can be substantially inflated by
-\code{update_prior_from_consensus()}'s cross-observation confirmation
-boost -- it is NOT interchangeable with \code{winner_theta_mean} below for
-occurrence-plausibility purposes; see that function's own "Rescaling
-onto the occurrence scale" section.}
+\code{consensus_taxon} is \code{NA}. NOTE: \code{prior_mean} is the prior actually
+used and may differ from the occurrence share, so this value is NOT
+interchangeable with \code{winner_theta_mean} below for
+occurrence-plausibility purposes.}
 \item{\code{winner_theta_mean}}{The consensus taxon's raw occurrence-model
 share (\code{theta_mean}, from TaxaExpect --
 the fraction of local records attributable to this taxon; a
 compositional share, not a presence probability). Unlike
-\code{winner_prior}, this is immune to \code{update_prior_from_consensus()}'s
-confirmation boost by construction, since that boost only ever
-modifies \code{prior_mean}. \code{NA} when \code{theta_mean} is absent from
+\code{winner_prior}, it is the occurrence share itself, whatever prior
+was finally used. \code{NA} when \code{theta_mean} is absent from
 \code{posterior_df} or when \code{consensus_taxon} is \code{NA}.}
 \item{\code{winner_likelihood}}{Point-estimate sequence-match likelihood
 (\code{score_likelihood}) of the consensus taxon. \code{NA} when absent from
@@ -715,8 +711,8 @@ with a transport winner's interpretation carried separately by
 \code{model_tier} column with no \code{prior_branch} column is an error (see
 above).
 \code{consensus_prior} is a \code{theta_mean}-based group share, not
-\code{prior_mean}, because \code{prior_mean} can be inflated by the
-confirmation boost above, which would let one confirmed-elsewhere
+\code{prior_mean}, because \code{prior_mean} is the prior actually
+used and may differ from the occurrence share, which would let one
 candidate make its whole group look occurrence-expected regardless
 of real occurrence support. Requires \code{group_priors}: when supplied and it has a
 matching (\code{rank}, \code{taxon}) row for \code{consensus_rank}/
@@ -748,10 +744,11 @@ artefact of the table's rank coverage. Cover a rank by naming it in
 }
 
 Attribute \code{consensus_settings}: a named list of the arguments this call
-used (everything except \code{posterior_df}). \code{\link[=update_prior_from_consensus]{update_prior_from_consensus()}}
-reads it so that Round 2's species guard uses the same settings. Given a
-registry, \code{consensus_settings$registry} holds the whole frozen registry
-(\code{NULL} without one), so Round 2 replays it; a saved consensus therefore
+used (everything except \code{posterior_df}), so that
+\code{do.call(posterior_consensus, c(list(posterior_df), settings))} replays
+the same rule, and \code{\link[=generate_report]{generate_report()}} reads \code{consensus_method} from it.
+Given a registry, \code{consensus_settings$registry} holds the whole frozen
+registry (\code{NULL} without one), so a replay uses it; a saved consensus therefore
 carries the registry too. \code{bar_restored_species} appears in it only when
 \code{TRUE}. Row subsetting keeps it; \code{\link[=merge]{merge()}},
 \code{\link[dplyr:summarise]{dplyr::summarise()}} or rebuilding the data frame drop it.

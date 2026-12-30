@@ -308,7 +308,7 @@ test_that("join_priors keeps every ring row of a rank system with subclass and i
 })
 
 # .is_unreferenced_type() is reached with a table's raw hypothesis_type column on the registry = NULL path
-# (join_priors(), posterior_consensus(), update_prior_from_consensus()). A column read with stringsAsFactors = TRUE is a
+# (join_priors(), posterior_consensus()). A column read with stringsAsFactors = TRUE is a
 # factor, and a column that is all NA is logical; both must classify, not stop.
 
 test_that(".is_unreferenced_type() classifies a factor column as it does the character one", {
