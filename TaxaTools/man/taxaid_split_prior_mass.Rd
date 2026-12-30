@@ -36,7 +36,12 @@ candidate's own rows' mass), \code{prior_mass} (after) and
 \verb{<name_col>_verbatim} (its rows' names, \code{|}-joined);
 \code{attr(, "name_link_split")} lists every cell x group (\code{k}, rule, pooled
 mass). Stops (class \code{taxaid_name_links_mass_not_share}) where a pooled
-share reaches 1.
+share reaches 1. A row whose \code{alpha}/\code{beta} give no share (\code{NA}, not
+finite, negative, or both 0) is not pooled or split: it passes through
+unchanged with \code{prior_mass} \code{NA}, as does every row of its group in that
+cell (\code{name_split = "not pooled: invalid alpha/beta"}); the rows are
+listed in \code{attr(, "invalid_prior_rows")} (\code{row}, \code{cause}, \code{name}) and
+counted by cause in a warning of class \code{taxaid_name_links_prior_not_pooled}.
 }
 \description{
 Within each cell (\code{by}, e.g. site and habitat), the prior mass of every

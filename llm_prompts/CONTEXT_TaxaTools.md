@@ -1647,7 +1647,7 @@ Within each cell ('by', e.g. site and habitat), the prior mass of every name of 
 | beta_col | no | "beta" | Column names. by default c("grid_id", "main_habitat"). |
 | records_col | no | NULL | NULL or the column of record counts read by split = "own_records" (needed when any group uses it). |
 
-**Value:** 'prior' regrouped, with 'name_group', 'name_group_k', 'name_split' ('NA' for a one-candidate group), 'prior_mass_before' (the candidate's own rows' mass), 'prior_mass' (after) and <name_col>_verbatim (its rows' names, '|'-joined); 'attr(, "name_link_split")' lists every cell x group ('k', rule, pooled mass). Stops (class 'taxaid_name_links_mass_not_share') where a pooled share reaches 1.
+**Value:** 'prior' regrouped, with 'name_group', 'name_group_k', 'name_split' ('NA' for a one-candidate group), 'prior_mass_before' (the candidate's own rows' mass), 'prior_mass' (after) and <name_col>_verbatim (its rows' names, '|'-joined); 'attr(, "name_link_split")' lists every cell x group ('k', rule, pooled mass). Stops (class 'taxaid_name_links_mass_not_share') where a pooled share reaches 1. A row whose 'alpha'/'beta' give no share ('NA', not finite, negative, or both 0) is not pooled or split: it passes through unchanged with 'prior_mass' 'NA', as does every row of its group in that cell ('name_split = "not pooled: invalid alpha/beta"'); the rows are listed in 'attr(, "invalid_prior_rows")' ('row', 'cause', 'name') and counted by cause in a warning of class 'taxaid_name_links_prior_not_pooled'.
 
 ### taxatools_clear_cache(cache_dir, older_than_days = NULL, dry_run = FALSE, force = FALSE)
 
