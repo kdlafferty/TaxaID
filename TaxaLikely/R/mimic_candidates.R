@@ -40,10 +40,10 @@
 #'
 #' @section Names:
 #' Pairs are matched to candidates by name (case and surrounding blanks
-#' ignored). Synonym matching (a partner listed under another name than the
-#' match data uses) is deferred to the separate name-links work, which will
-#' own it for every input; until then list pairs under the names your match
-#' data carry.
+#' ignored). With `name_groups` they are matched by candidate label
+#' ([TaxaTools::taxaid_name_label()]), so a pair listed under a synonym of a
+#' candidate's name meets it, and a partner already present under a synonym
+#' is not added again. The added row keeps the pair's name for the partner.
 #'
 #' @param match_obj Data frame: candidates, one row per `observation_id` x
 #'   taxon (before [unreferenced_candidates()] / [assign_scores()] or
@@ -60,6 +60,9 @@
 #'   (`"sequence"`, `"image"`, `"acoustic"`): rows of `mimic_pairs` whose
 #'   `data_type` is set and differs are ignored, with a count message.
 #' @param verbose Logical (default `TRUE`).
+#' @param name_groups `NULL` (default: names as given, case ignored) or the
+#'   run's name groups ([TaxaTools::taxaid_name_links()], or a data frame with
+#'   `name` and `candidate`); see `@section Names`.
 #' @return `match_obj` with the partner rows appended and the restore
 #'   columns described above. `attr(result, "n_mimic_rows_added")` counts
 #'   them. With no pair or no row to act on, `match_obj` is returned
@@ -79,7 +82,10 @@ add_mimic_candidates <- function(match_obj,
                                  score_col = "score_original",
                                  observation_id_col = "observation_id",
                                  data_type = NULL,
-                                 verbose = TRUE) {
+                                 verbose = TRUE,
+                                 name_groups = NULL) {
+  lab <- if (is.null(name_groups)) identity else function(x) TaxaTools::taxaid_name_label(x, name_groups)
+  if (!is.null(name_groups)) lab(character(0)) # validates the groups
   .say <- function(...) if (isTRUE(verbose)) message(...)
   if (!is.data.frame(match_obj)) stop("match_obj must be a data frame.", call. = FALSE)
   if (is.null(mimic_pairs)) {
@@ -132,7 +138,7 @@ add_mimic_candidates <- function(match_obj,
     source = c(pairs$source[ab], pairs$source[ba]),
     stringsAsFactors = FALSE
   )
-  ek <- paste(tolower(edges$from), tolower(edges$to), sep = "\r")
+  ek <- paste(tolower(lab(edges$from)), tolower(lab(edges$to)), sep = "\r")
   edges$source <- vapply(ek, function(k) paste(sort(unique(edges$source[ek == k])), collapse = "|"), character(1), USE.NAMES = FALSE)
   edges <- edges[!duplicated(ek), , drop = FALSE]
 
@@ -144,7 +150,7 @@ add_mimic_candidates <- function(match_obj,
   } else {
     rep(TRUE, nrow(match_obj))
   }
-  name_lc <- tolower(trimws(as.character(match_obj$taxon_name)))
+  name_lc <- tolower(trimws(lab(as.character(match_obj$taxon_name))))
   oid <- as.character(match_obj[[observation_id_col]])
   added <- list()
   n_no_lineage <- 0L
@@ -152,8 +158,8 @@ add_mimic_candidates <- function(match_obj,
     rows_i <- which(is_cand & oid %in% sid)
     here <- unique(name_lc[rows_i])
     for (e in seq_len(nrow(edges))) {
-      f <- tolower(trimws(edges$from[e]))
-      t <- tolower(trimws(edges$to[e]))
+      f <- tolower(trimws(lab(edges$from[e])))
+      t <- tolower(trimws(lab(edges$to[e])))
       if (!f %in% here || t %in% here) next
       fr <- rows_i[name_lc[rows_i] == f]
       sc <- suppressWarnings(stats::median(as.numeric(match_obj[[score_col]][fr]), na.rm = TRUE))

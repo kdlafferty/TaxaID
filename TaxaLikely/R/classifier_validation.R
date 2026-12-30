@@ -44,6 +44,14 @@
 #'   `"species"`. Default `c("family", "genus", "species")`.
 #' @param data_type `"image"` (default) or `"acoustic"`; recorded as
 #'   `attr(, "data_type")`.
+#' @param name_groups `NULL` (default: names compared as strings, case
+#'   ignored) or the run's name groups ([TaxaTools::taxaid_name_links()], or a
+#'   data frame with `name` and `candidate`). Given, the true species, the
+#'   returned labels and `taxonomy$species` are compared by their candidate
+#'   label ([TaxaTools::taxaid_name_label()]): a truth held under a synonym of
+#'   its label is a conspecific pair and finds its ranks in `taxonomy`, and
+#'   `species.x`/`species.y` hold the label. `id_y` keeps the classifier's own
+#'   label string.
 #' @return A data frame with `id_x`, `id_y` (`"label:<name>"`), `p_match`,
 #'   `coverage` (1: classifier scores have no alignment coverage),
 #'   `independence_group`, and `<rank>.x`/`<rank>.y` for every rank, with
@@ -69,8 +77,10 @@ classifier_validation_to_raw_df <- function(validation_df,
                                             independence_col = NULL,
                                             taxonomy = NULL,
                                             rank_system = c("family", "genus", "species"),
-                                            data_type = c("image", "acoustic")) {
+                                            data_type = c("image", "acoustic"),
+                                            name_groups = NULL) {
   data_type <- match.arg(data_type)
+  if (!is.null(name_groups)) TaxaTools::taxaid_name_label(character(0), name_groups) # validates the groups
   if (!is.data.frame(validation_df)) stop("validation_df must be a data frame.", call. = FALSE)
   cols <- c(item_col, truth_col, label_col, score_col, independence_col)
   miss <- setdiff(cols, names(validation_df))
@@ -130,8 +140,12 @@ classifier_validation_to_raw_df <- function(validation_df,
     no_tax <<- unique(c(no_tax, sp[is.na(k)]))
     res
   }
-  lx <- lineage(truth)
-  ly <- lineage(label)
+  # name_groups: the truth, the label and the taxonomy's names meet as one taxon under its label (synonyms),
+  # so a true match is a conspecific pair and the truth finds its ranks; the label ids (id_y) stay as scored
+  lab <- if (is.null(name_groups)) identity else function(x) TaxaTools::taxaid_name_label(x, name_groups)
+  if (!is.null(name_groups) && !is.null(taxonomy)) taxonomy$species <- lab(as.character(taxonomy$species))
+  lx <- lineage(lab(truth))
+  ly <- lineage(lab(label))
   for (r in rank_system) {
     out[[paste0(r, ".x")]] <- lx[[r]]
     out[[paste0(r, ".y")]] <- ly[[r]]

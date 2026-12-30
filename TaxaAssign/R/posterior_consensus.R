@@ -512,6 +512,12 @@
 #'   A call the reference would narrow back onto a barred taxon (see
 #'   `species_reference`) keeps its coarser node. Adds the column
 #'   `restored_call_barred`.
+#' @param name_groups `NULL` (default) or the run's name groups
+#'   ([TaxaTools::taxaid_name_links()], or a data frame with `name` and
+#'   `group`). Given, `consensus_scope_n_named` counts the named rows of one
+#'   name group in one scope once ([TaxaTools::taxaid_name_label()],
+#'   `level = "group"`): two names of one taxon are one candidate the records
+#'   offered. Recorded in `attr(, "consensus_settings")` only when given.
 #' @return A dataframe with one row per `observation_id`:
 #'   \describe{
 #'     \item{`observation_id`}{Sample identifier (same type as input).}
@@ -945,8 +951,10 @@ posterior_consensus <- function(posterior_df,
                                 cross_phylum_eps = 0,
                                 reference_snapshot = NULL,
                                 registry = NULL,
-                                bar_restored_species = FALSE) {
+                                bar_restored_species = FALSE,
+                                name_groups = NULL) {
   consensus_method <- match.arg(consensus_method)
+  if (!is.null(name_groups)) TaxaTools::taxaid_name_label(character(0), name_groups) # validates the groups
   if (!is.null(registry)) .registry_check_ids(posterior_df, registry, "posterior_df")
   if (!is.null(reference_snapshot) &&
     (!is.character(reference_snapshot) || length(reference_snapshot) != 1L ||
@@ -984,6 +992,7 @@ posterior_consensus <- function(posterior_df,
   consensus_settings <- mget(setdiff(names(formals(posterior_consensus)), "posterior_df"),
     envir = environment())
   if (!bar_restored_species) consensus_settings[["bar_restored_species"]] <- NULL
+  if (is.null(name_groups)) consensus_settings[["name_groups"]] <- NULL
   if (!is.logical(pool_tail) || length(pool_tail) != 1L || is.na(pool_tail)) {
     cli::cli_abort("{.arg pool_tail} must be TRUE or FALSE.")
   }
@@ -1402,7 +1411,7 @@ posterior_consensus <- function(posterior_df,
 
   # Keyed on the FINAL consensus_taxon, so it must run after downranking, the
   # cross-phylum amendment and anything else that can move the call.
-  result <- .add_consensus_row_provenance(result, posterior_df)
+  result <- .add_consensus_row_provenance(result, posterior_df, name_groups = name_groups)
   # Only when the likelihoods came from TaxaLikely::unreferenced_candidates(),
   # which writes rings_mode; a table without it gets no new column or attribute.
   if ("rings_mode" %in% names(posterior_df)) {
@@ -1755,7 +1764,7 @@ posterior_consensus <- function(posterior_df,
 # carries its member clades as its scope (`unreferenced_scope ==
 # ring_member_clades`), and is a ring row in the same way. Both kinds are typed
 # `unreferenced_species`, so `hypothesis_type` alone cannot separate them.
-.add_consensus_row_provenance <- function(result, posterior_df) {
+.add_consensus_row_provenance <- function(result, posterior_df, name_groups = NULL) {
   n <- nrow(result)
   has_type <- "hypothesis_type" %in% names(posterior_df)
   has_scope <- all(c("unreferenced_scope", "unreferenced_scope_rank") %in%
@@ -1820,6 +1829,12 @@ posterior_consensus <- function(posterior_df,
     is_ring <- !is.na(sc) & ((!is.na(tax_p) & sc == tax_p) | (!is.na(rmc) & sc == rmc))
     named <- !is.na(sc) & !is.na(tax_p) & !is_ring
     nk <- paste(oid_p, sc, sep = "\r")
+    # name_groups: a name group counts once (two names of one taxon are one candidate the records offered)
+    if (!is.null(name_groups)) {
+      gk <- tolower(TaxaTools::taxaid_name_label(tax_p, name_groups, level = "group"))
+      wn <- which(named)
+      named[wn[duplicated(paste(nk, gk, sep = "\r")[wn])]] <- FALSE
+    }
     tab <- table(nk[named])
     own <- result$consensus_unreferenced_scope
     cnt <- as.integer(tab[paste(oid_r, own, sep = "\r")])
