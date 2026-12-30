@@ -1108,7 +1108,7 @@ describe each in full.
 
 | Package     | Exported Functions | Test Files | Vignette |
 |-------------|--------------------|------------|----------|
-| TaxaTools   | 80                 | 52         | Yes      |
+| TaxaTools   | 80                 | 53         | Yes      |
 | TaxaFetch   | 37                 | 54         | Yes      |
 | TaxaHabitat | 24                 | 28         | Yes      |
 | TaxaMatch   | 35                 | 30         | Yes      |

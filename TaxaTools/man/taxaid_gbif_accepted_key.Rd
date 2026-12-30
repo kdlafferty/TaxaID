@@ -35,5 +35,8 @@ accepted Sardinops sagax). TaxaID therefore uses the accepted key for
 synonyms and misapplied names, and keeps a name's own key otherwise.
 }
 \examples{
+# GBIF Backbone keys (integers) are read under the Backbone
+op <- options(TaxaID.gbif_taxonomy = taxaid_gbif_taxonomy("backbone"))
 taxaid_gbif_accepted_key(c("2412589", "2412583"), c("2412583", NA), c("SYNONYM", "ACCEPTED"))
+options(op)
 }
