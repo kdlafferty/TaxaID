@@ -130,11 +130,11 @@ that documents their signatures.
 
 ### -> consensus (Consensus Taxonomy)
 - `post_to_consensus`: posteriors -> `consensus` -- Posterior consensus via LCA (requires: none)
-  functions: posterior_consensus, update_prior_from_consensus, compute_group_priors, add_slash_taxon (see CONTEXT_TaxaAssign.md)
+  functions: posterior_consensus, compute_group_priors, add_slash_taxon (see CONTEXT_TaxaAssign.md)
 - `match_to_consensus_score`: match_df -> `consensus` -- Score-based consensus only -- fixed score/gap rule (e.g. 100%-match-is-species), no Bayesian priors or LLM (requires: none)
   functions: score_consensus, detect_ranks, create_taxon_names (see CONTEXT_TaxaAssign.md, CONTEXT_TaxaTools.md)
 - `match_to_consensus_bayes`: match_df + model_params + priors -> `consensus` -- Full Bayesian consensus -- trained likelihood model combined with occurrence-based priors (requires: none)
-  functions: detect_ranks, create_taxon_names, evaluate_likelihoods, filter_top_hypotheses, join_priors, compute_posterior, posterior_consensus, update_prior_from_consensus (see CONTEXT_TaxaAssign.md, CONTEXT_TaxaLikely.md, CONTEXT_TaxaTools.md)
+  functions: detect_ranks, create_taxon_names, evaluate_likelihoods, filter_top_hypotheses, join_priors, compute_posterior, posterior_consensus (see CONTEXT_TaxaAssign.md, CONTEXT_TaxaLikely.md, CONTEXT_TaxaTools.md)
 
 ### -> reviewed (Reviewed Consensus)
 - `consensus_to_reviewed`: consensus + context_df -> `reviewed` -- LLM expert review of assignments (requires: key:llm)

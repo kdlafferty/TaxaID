@@ -6,7 +6,7 @@
 \alias{TaxaAssign}
 \title{TaxaAssign: Bayesian Taxonomic Assignment from Match Scores and Priors}
 \description{
-Estimates the posterior probability that a biological sample (sequence, image, sound) was produced by a particular taxon, using Bayes' theorem. Combines per-taxon likelihoods (from TaxaLikely) with spatial priors (from TaxaExpect) to compute posteriors via Monte Carlo simulation. Provides consensus taxonomy assignment at the appropriate rank (species, genus, family, etc.), empirical Bayes prior refinement, score-based consensus for comparison, and automated report generation. Part of the TaxaID ecosystem.
+Estimates the posterior probability that a biological sample (sequence, image, sound) was produced by a particular taxon, using Bayes' theorem. Combines per-taxon likelihoods (from TaxaLikely) with spatial priors (from TaxaExpect) to compute posteriors via Monte Carlo simulation. Provides consensus taxonomy assignment at the appropriate rank (species, genus, family, etc.), score-based consensus for comparison, and automated report generation. Part of the TaxaID ecosystem.
 
 Estimates the posterior probability that a biological sample (sequence,
 image, sound) was produced by a particular taxon, using Bayes' theorem.

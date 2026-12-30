@@ -480,7 +480,7 @@ Run this as one isolated command in RStudio. The end-of-loop review step reads c
 
 Overlap rule: if an observation falls inside more than one drawn polygon, the most recently drawn polygon's group claims it -- a later box is more likely to be a deliberate correction/refinement of an earlier one covering the same area. A warning() lists every ambiguous observation_id.
 
-Fetch-scope consequence (not performed by this function): multi-member spatial groups are intended to share one pooled bounding-box occurrence/reference fetch. Single-observation spatial groups are intended to be fetched per-observation, scoped to that observation's own candidate taxa, broadened taxonomically rather than spatially. TaxaAssign::update_prior_from_consensus() pools confirmation evidence within each spatial group only, so a single-observation group neither donates nor receives -- see its spatial_group_map and detections arguments.
+Fetch-scope consequence (not performed by this function): multi-member spatial groups are intended to share one pooled bounding-box occurrence/reference fetch. Single-observation spatial groups are intended to be fetched per-observation, scoped to that observation's own candidate taxa, broadened taxonomically rather than spatially.
 
 ### investigate_flagged_accession(accession, species = NULL, max_related = 30L, method = c("remote", "local"), database = "nt", score_range = 8, min_score = 70, max_hits = 20L, submission_window = 5L, min_coverage = 0.5, max_length_ratio = 3, cache_dir = tools::R_user_dir("TaxaMatch", "cache"), inconclusive_ttl_days = 30, ncbi_api_key = Sys.getenv("NCBI_API_KEY", unset = ""), verbose = TRUE)
 
