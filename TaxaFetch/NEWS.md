@@ -28,6 +28,10 @@
   final URL the same way. A full response is capped at 1 GiB (option `TaxaFetch.d1_max_bytes`; curl stops the transfer,
   and the Content-Length and the bytes received are checked); a larger table is skipped with a message. A one-line table
   body is parsed as data, never read as a local file path.
+* A DataONE table refused as larger than the download cap is reported loudly: a message and a warning of class
+  `taxaid_dataone_table_too_large` (entity, URL, bytes, cap), the reason in the skip line whatever `verbose` says, one
+  summary line, and attribute `"skipped_too_large"` on the result of `fetch_dataone_occurrences()` (one row per refused
+  table, 0 rows when none), on both the relational and the per-entity path.
 * GBIF credentials are redacted from error text that TaxaFetch shows or stores: the values of `GBIF_PWD`, `GBIF_USER` and
   `GBIF_EMAIL` (and the credentials passed as arguments) become `***REDACTED***` in messages, warnings and errors from
   the download, poll and fetch steps and the other GBIF requests. An empty value redacts nothing.
