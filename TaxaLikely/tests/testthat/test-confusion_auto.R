@@ -8,12 +8,13 @@
 # Fixtures: .ec_* (classifier validation table) and .ev_* (eDNA stub) in helper-expected_confusion.R;
 # .rc_* (sequence library) in helper-reference_consistency.R.
 
-# value and every message, warnings muffled (they are not part of the contract here)
+# value and every message, warnings muffled (they are not part of the contract here); the one
+# wall-clock message ("Evaluation complete in 0.1 seconds.") is normalised so runs compare
 .ca_capture <- function(expr) {
   msgs <- character(0)
   value <- withCallingHandlers(expr,
     message = function(m) {
-      msgs <<- c(msgs, conditionMessage(m))
+      msgs <<- c(msgs, sub("complete in [0-9.]+ seconds", "complete in <t> seconds", conditionMessage(m)))
       invokeRestart("muffleMessage")
     },
     warning = function(w) invokeRestart("muffleWarning")
