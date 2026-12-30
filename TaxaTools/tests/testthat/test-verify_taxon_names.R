@@ -93,9 +93,12 @@ test_that("NCBI path fuzzy-corrects a real misspelling via the fallback backbone
   skip_if_ncbi_down()
   skip_if_verifier_down()
 
+  # The fallback defaults to the session taxonomy's name source (S6b 6.5, 979d7fc5): 1 (Catalogue of Life) by
+  # default, 11 (GBIF) under the Backbone. " and" anchors the id, so 1 does not match 11.
+  fb <- TaxaTools:::.session_data_source()
   expect_warning(
     result <- verify_taxon_names("Acanthogobius flavimannus", backbone_id = 4),
-    "fuzzy-matched via backbone 11"
+    paste0("fuzzy-matched via backbone ", fb, " and")
   )
 
   expect_equal(result$matched_name, "Acanthogobius flavimanus")
