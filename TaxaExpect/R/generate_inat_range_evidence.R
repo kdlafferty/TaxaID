@@ -65,8 +65,9 @@
 #' @param weight Numeric, 0-1. P(locally present) for an in-range,
 #'   well-observed, name-verified species. Default \code{0.8}.
 #' @param p_conc Numeric > 0. Presence-claim confidence in
-#'   pseudo-observations (drives the confirmation update, not the static
-#'   prior -- see \code{\link{apply_undetected_evidence}}). Default \code{1}.
+#'   pseudo-observations, recorded for audit; not used by TaxaID 1.0 (it
+#'   does not change the prior -- see \code{\link{apply_undetected_evidence}}).
+#'   Default \code{1}.
 #' @param n_obs_threshold Integer. Minimum \code{n_observations} for the
 #'   range polygon to count as well-observed. Default \code{500L}, matching
 #'   \code{TaxaAssign::adjust_inat_range_priors()}'s established value.

@@ -31,9 +31,10 @@
 #' \code{taxaexpect_priors}, never does Beta-parameter math, and knows
 #' nothing about the floor/singleton anchors. It only answers, per taxon:
 #' how probable is local presence (\code{weight} = P(present | this source's
-#' evidence)) and how much weight that presence claim should carry against
-#' future evidence (\code{p_conc}, pseudo-observations; optional, default 1)?
-#' This function is the only consumer that turns those into an actual prior.
+#' evidence)), plus an optional presence-claim confidence (\code{p_conc},
+#' pseudo-observations; default 1) that is recorded for audit and not used
+#' by TaxaID 1.0. This function is the only consumer that turns those into an
+#' actual prior.
 #'
 #' @section How the elevation works:
 #' For each taxon in \code{evidence} that is genuinely unobserved (see
@@ -60,8 +61,7 @@
 #' J-shaped Beta summary; alpha/beta remain the point-path summary.
 #' \code{prior_mix_p_conc} does NOT affect these marginal moments (for a
 #' two-point presence mixture, uncertainty about w cancels out of the
-#' marginal variance) -- it records how much weight the presence claim
-#' carries against future evidence, for the confirmation update.
+#' marginal variance) -- it is recorded for audit; not used by TaxaID 1.0.
 #' Blending toward \code{theta_singleton} gives a ceiling: at
 #' \code{w_combined = 1} the elevated prior equals the singleton-mirror mean
 #' exactly, so external evidence -- however strong -- can never make an
@@ -147,8 +147,7 @@
 #' or probabilistic-OR combination across CORRELATED confirmations (e.g.
 #' several observations reviewed by one classifier that cannot separate two
 #' similar species) manufactures spurious confidence that renormalization does
-#' not undo (see \code{TaxaAssign::update_prior_from_consensus()}'s
-#' confirmation-quantile design). Before combining a new evidence source with
+#' not undo. Before combining a new evidence source with
 #' an existing one, confirm they are independent; two sources both derived
 #' from the same underlying occurrence database would need this revisited.
 #'
@@ -190,9 +189,9 @@
 #'   \code{\link{generate_invasive_watch_evidence}}). Required columns:
 #'   \code{taxon_name} (character), \code{weight} (numeric, 0-1 -- the
 #'   source's probability of local presence), \code{source} (character, for
-#'   audit only). Optional: \code{p_conc} (numeric, > 0; default 1) -- how
-#'   much weight the presence claim carries against future evidence, in
-#'   pseudo-observations -- the Beta concentration itself is always
+#'   audit only). Optional: \code{p_conc} (numeric, > 0; default 1) -- a
+#'   presence-claim confidence in pseudo-observations, recorded for audit;
+#'   not used by TaxaID 1.0 -- the Beta concentration itself is always
 #'   moment-matched, not caller-supplied. Additional source-specific
 #'   columns are ignored by this function.
 #' @param grid_id Character. Single grid cell identifier this call applies
@@ -293,17 +292,14 @@
 #'       The presence mixture itself, consumed by
 #'       \code{TaxaAssign::compute_posterior()}'s presence-draw sampler.}
 #'     \item{prior_mix_p_conc}{Combined presence-claim confidence
-#'       (pseudo-observations) -- reserved for the confirmation update; does
-#'       not affect the static prior's marginal moments.}
+#'       (pseudo-observations). Recorded for audit; not used by TaxaID 1.0.
+#'       Does not affect the prior's marginal moments.}
 #'     \item{prior_mix_var_present, prior_mix_var_absent}{Within-state
 #'       variance at the present/absent anchor. Both exactly 0
 #'       under \code{pricing = "curve"} (point-mass states); under
 #'       \code{"blend"}, the singleton-mirror/floor Beta variances that
-#'       already enter this row's own \code{v_mix} above. Carried so a later
-#'       re-moment-match (e.g.
-#'       \code{TaxaAssign::update_prior_from_consensus()}'s confirmation
-#'       update) can reproduce the same variance formula instead of silently
-#'       dropping these two positive terms.}
+#'       already enter this row's own \code{v_mix} above. Recorded for
+#'       audit; not used by TaxaID 1.0.}
 #'     \item{prior_mix_veto_bound}{The weight above which this row could veto
 #'       species-level resolution of a genuinely observed singleton-level
 #'       native (the same bound printed above, at construction time). Only
@@ -311,11 +307,7 @@
 #'       \code{"curve"} the bound is a fixed, always-unreachable constant
 #'       (see \verb{The printed veto bound}), so there is
 #'       nothing meaningful to cap against and this column is always
-#'       \code{NA} there. Persisted so
-#'       \code{TaxaAssign::update_prior_from_consensus()}'s confirmation
-#'       update -- which can independently push \code{prior_mix_w} past this
-#'       bound via correlated cross-observation support -- can cap its own
-#'       result against it too, not just this row's construction-time value.}
+#'       \code{NA} there. Recorded for audit; not used by TaxaID 1.0.}
 #'     \item{evidence_sources}{Semicolon-joined distinct \code{source}
 #'       values that contributed to this row (audit column).}
 #'     \item{sampling_group, pricing_basis}{Curve pricing only: the detection
@@ -846,9 +838,8 @@ apply_undetected_evidence <- function(
   # Note the marginal moments are independent of p_conc: for a two-point
   # presence mixture, uncertainty ABOUT w cancels out of the marginal variance
   # (E[p(1-p)] + Var(p) = w(1-w)), so record age etc. honestly cannot change
-  # today's prior -- p_conc instead records how much weight the presence claim
-  # carries against future evidence (the confirmation update; stored as
-  # prior_mix_p_conc). The prior_mix_* columns carry the mixture itself for
+  # today's prior -- p_conc is stored as prior_mix_p_conc, recorded for audit
+  # and not used by TaxaID 1.0. The prior_mix_* columns carry the mixture itself for
   # TaxaAssign::compute_posterior()'s presence-draw sampler; alpha/beta remain
   # the point-path/back-compat summary.
   if (pricing == "curve") {
@@ -872,11 +863,7 @@ apply_undetected_evidence <- function(
     v_mix <- w_combined_vec * var_singleton +
       (1 - w_combined_vec) * var_floor +
       w_combined_vec * (1 - w_combined_vec) * delta_sq
-    # Carried forward so a later
-    # re-moment-match (TaxaAssign::update_prior_from_consensus(), after a
-    # confirmation update) can reproduce this SAME v_mix formula instead of
-    # dropping these two positive terms -- which would otherwise silently
-    # over-concentrate the refreshed Beta summary for blend-mode rows.
+    # Recorded (prior_mix_var_present/absent) for audit; not used by TaxaID 1.0.
     var_present_vec <- rep(var_singleton, length(taxa))
     var_absent_vec <- rep(var_floor, length(taxa))
   }
@@ -907,14 +894,10 @@ apply_undetected_evidence <- function(
     prior_mix_p_conc = p_conc_new,
     prior_mix_var_present = var_present_vec,
     prior_mix_var_absent = var_absent_vec,
-    # Persisted so a later
-    # confirmation update (TaxaAssign::update_prior_from_consensus()) can cap
-    # ITS OWN post-update w at this SAME bound, rather than only this
-    # construction-time w being checked against it (the veto-bound guard
-    # above) -- the confirmation update can independently push w past the
-    # bound via correlated cross-observation support, which that check alone
-    # cannot see. NA for every curve-priced row (no bound applies there)
-    # and for a blend row where no bound was computable.
+    # Recorded for audit; not used by TaxaID 1.0 (the construction-time
+    # veto-bound guard above is what acts on it). NA for every curve-priced
+    # row (no bound applies there) and for a blend row where no bound was
+    # computable.
     prior_mix_veto_bound = w_veto_applicable
   )
   if (pricing == "curve") {
