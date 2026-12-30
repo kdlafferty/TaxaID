@@ -125,10 +125,11 @@ priors <- TaxaExpect::estimate_kernel_priors(
 )
 ```
 
-`dedupe_occurrences()` keeps one row per taxon, date and place (coordinates
-rounded to about 100 m), so repeat reports of one occasion, by several
-observers or platforms, count once. Its date key is the `eventDate` text as
-written; cut date-times to the day first if same-day reports should collapse.
+`dedupe_occurrences()` keeps one row per occasion: same species, same calendar
+day, same place (coordinates rounded to about 100 m). Repeat reports of one
+occasion, by several observers or platforms, count once, whatever their times
+of day. An `eventDate` that is not an ISO calendar date (a range, a month) is
+matched as written and counted in a message.
 Give each new row the habitat label of the site's stratum (here
 `main_habitat`); a row without one is left out or counted as a fraction of a
 record (see `TaxaExpect::estimate_kernel_priors()`).

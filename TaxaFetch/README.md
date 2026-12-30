@@ -136,7 +136,7 @@ Combining sources:
 -   `stack_occurrences()`: row-bind sources into a single standardized
     table
 -   `dedupe_occurrences()`: remove duplicate occurrence records, by an
-    exact `gbifID` match and by a species x date x location match
+    exact `gbifID` match and by a species x calendar day x location match
 -   `report_fetch()`: summarize data acquisition for reports
 
 ## API Keys
