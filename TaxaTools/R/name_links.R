@@ -19,9 +19,10 @@
 # in the code.
 #
 # GUARDS (each can fail; tests plant a failing and an empty case for each):
-# cross-family edge STOPS; a group larger than max_group STOPS; an edge joining
-# two names the reference authority holds as distinct taxa is NOT followed and is
-# reported as a conflict; a chain joining two such taxa through other names
+# a cross-family edge is NOT followed (names kept separate, classed warning,
+# conflicts row; coordinator 12-30); a group larger than max_group STOPS; an edge
+# joining two names the reference authority holds as distinct taxa is NOT
+# followed and is reported as a conflict; a chain joining two such taxa through other names
 # STOPS; a "separate" decision whose names stay connected STOPS; misapplied,
 # pro parte (ambiguous synonym), homonym and fuzzy answers are never followed.
 # Every edge is returned with its source and source version.
@@ -504,11 +505,20 @@ taxaid_specialist_sources <- function() {
   f <- .nl_cache_file(cache_dir, key)
   if (!file.exists(f)) return(NULL)
   hit <- tryCatch(readRDS(f), error = function(e) NULL)
-  if (is.null(hit) || !identical(hit$key, key)) NULL else hit$value
+  if (is.null(hit) || !identical(hit$key, key)) return(NULL)
+  v <- hit$value
+  # the date the answer was retrieved (sources such as WoRMS REST have no version, so the date is what ages)
+  attr(v, "retrieved") <- as.character(hit$retrieved %||% NA_character_)[1L]
+  v
 }
-.nl_cache_write <- function(cache_dir, key, value) {
-  saveRDS(list(key = key, value = value), .nl_cache_file(cache_dir, key))
+.nl_cache_write <- function(cache_dir, key, value, retrieved = Sys.Date()) {
+  saveRDS(list(key = key, value = value, retrieved = format(as.Date(retrieved))), .nl_cache_file(cache_dir, key))
   invisible(TRUE)
+}
+.nl_oldest <- function(a, b) {
+  x <- c(a, b)
+  x <- x[!is.na(x)]
+  if (length(x)) min(x) else NA_character_
 }
 
 #' The configured sources: COL, the reference authority, the specialist lists. A supplied lookup replaces a source's
@@ -566,7 +576,8 @@ taxaid_specialist_sources <- function() {
   if (!length(names)) return(list(answers = out, failed = character(0)))
   lg <- state$log[[src$id]] %||% list(source = src$id, role = src$role, label = src$label, version = NA_character_,
                                       n_asked = 0L, n_cached = 0L, n_live = 0L, n_failed = 0L,
-                                      note = NA_character_, from_pointer = FALSE, version_done = FALSE)
+                                      note = NA_character_, from_pointer = FALSE, version_done = FALSE,
+                                      oldest_retrieved = NA_character_)
   lg$n_asked <- lg$n_asked + length(names)
   can_live <- isTRUE(src$local) || !isTRUE(offline)
   if (!isTRUE(lg$version_done)) {
@@ -604,6 +615,7 @@ taxaid_specialist_sources <- function() {
     if (is.null(h)) miss <- c(miss, n) else hits[[length(hits) + 1L]] <- h
   }
   lg$n_cached <- lg$n_cached + length(hits)
+  for (h in hits) lg$oldest_retrieved <- .nl_oldest(lg$oldest_retrieved, attr(h, "retrieved"))
   failed <- character(0)
   live_rows <- list()
   if (length(miss)) {
@@ -631,6 +643,7 @@ taxaid_specialist_sources <- function() {
           live_rows[[length(live_rows) + 1L]] <- r
         }
         lg$n_live <- lg$n_live + length(live_rows)
+        if (length(live_rows)) lg$oldest_retrieved <- .nl_oldest(lg$oldest_retrieved, format(Sys.Date()))
       }
     }
   }
@@ -766,7 +779,7 @@ taxaid_specialist_sources <- function() {
   ifelse(ka < kb, paste(ka, kb, sep = "\r"), paste(kb, ka, sep = "\r"))
 }
 
-#' The label of a set of names: COL's accepted name with an author, if the set has one; otherwise the specialist
+#' The label of a set of names: COL's accepted name (author or not), if the set has one; otherwise the specialist
 #' list's current name; otherwise the reference authority's name; otherwise the first name. Among several, the one
 #' most answers point to, then the first alphabetically. The COL key goes with it where COL has one.
 #' @noRd
@@ -785,7 +798,7 @@ taxaid_specialist_sources <- function() {
     best <- sort(k[v == max(v)])[1L]
     rows[.nl_key(rows$accepted_name) == best, , drop = FALSE][1L, ]
   }
-  col <- a[a$role == "col" & !is.na(a$accepted_author), , drop = FALSE]
+  col <- a[a$role == "col", , drop = FALSE] # COL's accepted name, with or without an author (coordinator 12-30)
   if (nrow(col)) {
     r <- pick(col)
     return(list(label = r$accepted_name, source = "COL", col_key = r$taxon_id))
@@ -803,7 +816,8 @@ taxaid_specialist_sources <- function() {
 
 .nl_empty_conflicts <- function() {
   data.frame(name_a = character(0), name_b = character(0), source = character(0), reference_id_a = character(0),
-             reference_id_b = character(0), decided = character(0), stringsAsFactors = FALSE)
+             reference_id_b = character(0), decided = character(0), kind = character(0), detail = character(0),
+             stringsAsFactors = FALSE)
 }
 
 .nl_edge_list <- function(e, rows, n = 10L) {
@@ -834,8 +848,8 @@ taxaid_specialist_sources <- function() {
 #' it has it accepted with no synonyms; it matches only a higher rank or
 #' nothing; or the Catalogue of Life could not be asked.
 #'
-#' \strong{Label.} The Catalogue of Life's accepted name with an author, if
-#' the group has one; otherwise the specialist list's current name; otherwise
+#' \strong{Label.} The Catalogue of Life's accepted name (with or without an
+#' author), if the group has one; otherwise the specialist list's current name; otherwise
 #' the reference authority's name; otherwise the first name alphabetically.
 #' Among several candidates the one most answers point to wins, then the first
 #' alphabetically; groups holding two or more Catalogue of Life accepted names
@@ -853,9 +867,12 @@ taxaid_specialist_sources <- function() {
 #' are reported. An edge joining names of different rank levels (species and
 #' genus) is not followed. An edge joining two names the reference authority
 #' holds as DISTINCT taxa is not followed: it is listed in `conflicts` and needs
-#' a decision row. These stop the run (classed errors): an edge between two
-#' families (`taxaid_name_links_cross_family`; by the Catalogue of Life's
-#' classification, else the edge source's own); a group of more than
+#' a decision row. An edge between two families (by the Catalogue of Life's
+#' classification, else the edge source's own; e.g. a genus moved across
+#' families) is not followed either: the names stay separate, the pair is
+#' listed in `conflicts` (`kind = "cross_family"`) and an undecided pair
+#' raises a warning of class `taxaid_cross_family_link`; a "lump" decision row
+#' links them. These stop the run (classed errors): a group of more than
 #' `max_group` names (`taxaid_name_links_group_too_large`: a long chain
 #' usually means a bad edge); a chain joining two reference taxa through other
 #' names (`taxaid_name_links_conflict_chain`); a "separate" decision whose
@@ -910,9 +927,10 @@ taxaid_specialist_sources <- function() {
 #'     `source_version`, `kind`, `from_status`, `match_type`, `followed`,
 #'     `reason` (why not followed).}
 #'   \item{`conflicts`}{Edges not followed because the reference authority
-#'     holds the two names as distinct taxa: `name_a`, `name_b`, `source`,
-#'     `reference_id_a`, `reference_id_b`, `decided` (`NA`, `"lump"` or
-#'     `"separate"`).}
+#'     holds the two names as distinct taxa (`kind = "reference"`) or because
+#'     they join two families (`kind = "cross_family"`): `name_a`, `name_b`,
+#'     `source`, `reference_id_a`, `reference_id_b`, `decided` (`NA`,
+#'     `"lump"` or `"separate"`), `kind`, `detail`.}
 #'   \item{`answers`}{Every answer from every source (columns `query`,
 #'     `source`, `role`, `source_version`, `found`, `match_type`, `status`,
 #'     `usage_name`, `usage_author`, `rank`, `taxon_id`, `accepted_name`,
@@ -921,7 +939,9 @@ taxaid_specialist_sources <- function() {
 #'   \item{`decisions`}{The decisions used.}
 #'   \item{`report`}{`links_line` (e.g. `"links: COL only [live]; missing:
 #'     NCBI (12 names)"`), `sources` (per source: version, names asked,
-#'     cached, live, failed, `state`), `multi_accepted`, `not_looked_up`
+#'     cached, live, failed, `state`, `oldest_retrieved`: the retrieval date
+#'     of the oldest answer used, which is what ages for an unversioned source
+#'     such as the WoRMS REST API; no TTL), `multi_accepted`, `not_looked_up`
 #'     (names reached after the last lookup round), `triggers`,
 #'     `statuses_not_followed`, `reference_authority`.}
 #'   }
@@ -1038,7 +1058,7 @@ taxaid_name_links <- function(names,
       conflicts <- rbind(conflicts, data.frame(
         name_a = e$from[i], name_b = e$to[i], source = e$source[i], reference_id_a = paste(ia, collapse = "|"),
         reference_id_b = paste(ib, collapse = "|"), decided = if (is.na(d)) NA_character_ else decisions$action[d],
-        stringsAsFactors = FALSE))
+        kind = "reference", detail = "the reference authority holds distinct taxa", stringsAsFactors = FALSE))
     }
   }
   sep_hit <- .nl_pair_key(e$from, e$to) %in% dec_key[decisions$action == "separate"]
@@ -1053,17 +1073,38 @@ taxaid_name_links <- function(names,
       stringsAsFactors = FALSE))
   }
   colfam <- .nl_col_family(answers)
-  fe <- which(e$followed)
+  # an edge between two families is never followed: the names stay separate, the pair is listed as a conflict and
+  # warned about (coordinator 12-30: a genus moved across families must not stop the run); a "lump" decision row
+  # links them (decision edges are not checked: the decision is the user's)
+  fe <- which(e$followed & e$kind != "decision")
   fa <- unname(colfam[.nl_key(e$from[fe])])
   fb <- unname(colfam[.nl_key(e$to[fe])])
   ef <- tolower(e$family[fe])
   fa[is.na(fa)] <- ef[is.na(fa)]
   fb[is.na(fb)] <- ef[is.na(fb)]
-  cross <- fe[!is.na(fa) & !is.na(fb) & fa != fb]
+  xf <- !is.na(fa) & !is.na(fb) & fa != fb
+  cross <- fe[xf]
   if (length(cross)) {
-    .nl_stop("taxaid_name_links_cross_family", sprintf(
-      "taxaid_name_links: %d edge(s) would link names in different families, which is never done: %s. If the edge is wrong, add a decisions row (action = \"separate\") for the pair; if the families are, correct the source.",
-      length(cross), .nl_edge_list(e, cross)), data = e[cross, , drop = FALSE])
+    e$followed[cross] <- FALSE
+    e$reason[cross] <- sprintf("cross-family: %s vs %s", fa[xf], fb[xf])
+    d <- match(.nl_pair_key(e$from[cross], e$to[cross]), dec_key)
+    cfr <- data.frame(name_a = e$from[cross], name_b = e$to[cross], source = e$source[cross],
+                      reference_id_a = NA_character_, reference_id_b = NA_character_,
+                      decided = ifelse(is.na(d), NA_character_, decisions$action[d]), kind = "cross_family",
+                      detail = sprintf("families %s vs %s", fa[xf], fb[xf]),
+                      stringsAsFactors = FALSE)
+    cfr <- cfr[!duplicated(.nl_pair_key(cfr$name_a, cfr$name_b)), , drop = FALSE]
+    conflicts <- rbind(conflicts, cfr)
+    und <- cfr[is.na(cfr$decided), , drop = FALSE]
+    if (nrow(und)) {
+      warning(structure(class = c("taxaid_cross_family_link", "warning", "condition"), list(
+        message = sprintf(paste0(
+          "taxaid_name_links: %d name pair(s) linked by a source across two families were kept SEPARATE: %s. ",
+          "Add a decisions row (action = \"lump\") for a pair that is one taxon, or \"separate\" to record that it is not."),
+          nrow(und), paste(utils::head(sprintf("%s / %s (%s; %s)", und$name_a, und$name_b, und$detail, und$source), 10L),
+                           collapse = "; ")),
+        call = NULL, pairs = und)))
+    }
   }
 
   # ---- groups (all followed edges) and candidates (without decision lumps) ----
@@ -1177,13 +1218,14 @@ taxaid_name_links <- function(names,
   sources <- do.call(rbind, c(list(data.frame(
     source = character(0), role = character(0), label = character(0), version = character(0), n_asked = integer(0),
     n_cached = integer(0), n_live = integer(0), n_failed = integer(0), state = character(0), note = character(0),
-    stringsAsFactors = FALSE)),
+    oldest_retrieved = character(0), stringsAsFactors = FALSE)),
     lapply(lg, function(z) {
       st <- if (is.na(z$version)) "down" else if (isTRUE(z$from_pointer)) "cached (source unreachable)" else
         if (z$n_cached > 0L && z$n_live > 0L) "cached+live" else if (z$n_live > 0L) "live" else if (z$n_cached > 0L) "cached" else "no answers"
       data.frame(source = z$source, role = z$role, label = z$label, version = z$version, n_asked = as.integer(z$n_asked),
                  n_cached = as.integer(z$n_cached), n_live = as.integer(z$n_live), n_failed = as.integer(z$n_failed),
-                 state = st, note = z$note, stringsAsFactors = FALSE)
+                 state = st, note = z$note, oldest_retrieved = as.character(z$oldest_retrieved %||% NA_character_),
+                 stringsAsFactors = FALSE)
     })))
   rownames(sources) <- NULL
   used <- sources[(sources$n_cached + sources$n_live) > 0L, , drop = FALSE]
@@ -1202,9 +1244,10 @@ taxaid_name_links <- function(names,
   ma <- groups[!is.na(groups$col_accepted) & grepl("|", groups$col_accepted, fixed = TRUE), c("group", "col_accepted"), drop = FALSE]
   rownames(ma) <- NULL
   if (isTRUE(verbose)) {
-    message(sprintf("taxaid_name_links: %s. %d name(s) in %d group(s) of 2+ names; %d edge(s) followed, %d not; %d reference conflict(s) (%d undecided).",
+    message(sprintf("taxaid_name_links: %s. %d name(s) in %d group(s) of 2+ names; %d edge(s) followed, %d not; %d conflict(s) (%d reference, %d cross-family; %d undecided).",
                     links_line, sum(names_tbl$n_members > 1L), sum(groups$n_members > 1L), sum(e$followed), sum(!e$followed),
-                    nrow(conflicts), sum(is.na(conflicts$decided))))
+                    nrow(conflicts), sum(conflicts$kind == "reference"), sum(conflicts$kind == "cross_family"),
+                    sum(is.na(conflicts$decided))))
   }
   out_cols <- c("from", "to", "source", "role", "source_version", "kind", "from_status", "match_type", "followed", "reason")
   edges <- e[, out_cols, drop = FALSE]
@@ -1221,6 +1264,11 @@ print.taxaid_name_links <- function(x, ...) {
   cat("<taxaid_name_links>", x$report$links_line, "\n")
   cat(sprintf("  %d name(s); %d group(s) of 2+ names; %d edge(s) followed; %d conflict(s)\n",
               nrow(x$names), sum(x$groups$n_members > 1L), sum(x$edges$followed), nrow(x$conflicts)))
+  s <- x$report$sources
+  s <- s[!is.na(s$oldest_retrieved), , drop = FALSE]
+  if (nrow(s)) {
+    cat(sprintf("  %s: version %s; oldest answer %s\n", s$label, s$version, s$oldest_retrieved), sep = "")
+  }
   invisible(x)
 }
 
