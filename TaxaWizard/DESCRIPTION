@@ -21,6 +21,7 @@ Imports:
     httr2,
     jsonlite
 Suggests:
+    Biostrings,
     shiny,
     TaxaAssign,
     TaxaExpect,
