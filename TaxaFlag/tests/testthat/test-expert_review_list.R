@@ -42,7 +42,7 @@ test_that("one call per site list; every name answered; rows mapped back", {
   expect_identical(out$expert_action, c("replace", "keep", "keep", "remove", "keep", "keep", "keep"))
   expect_identical(out$expert_list, c(rep("Mugu", 5L), rep("Carp", 2L)))
   expect_identical(out$expert_mode, rep("list", 7L))
-  expect_identical(out$expert_verdict[4], "implausible")
+  expect_identical(out$expert_verdict, out$expert_action) # the raw verdict, never plausible / implausible
   expect_identical(out[names(.erl_calls())], .erl_calls())
 })
 

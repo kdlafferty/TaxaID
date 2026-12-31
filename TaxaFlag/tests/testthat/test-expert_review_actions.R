@@ -1,6 +1,7 @@
 # review_assignments(action_set = TRUE): per-observation expert review that
 # returns an action (keep / remove / coarsen / replace), a reason and a
-# confidence, with the plausible / implausible verdict derived from the action.
+# confidence. The verdict is stored as given (keep / remove / coarsen / replace), with the expert's name, rank and
+# reason and the call as reviewed; no plausible / implausible lumping (Kevin, 30 Dec 2026).
 # Every llm_fn is a mock (helper-expert_review.R); no live call is made.
 
 .era_run <- function(df = .er_calls(), llm_fn, ...) {
@@ -35,7 +36,9 @@ test_that("the action set is parsed per call and mapped back to every row", {
   expect_identical(out$expert_taxon, c("Fundulus parvipinnis", "Atherinops affinis", NA, "Gobiiformes", "Atherinops affinis"))
   expect_identical(out$expert_rank, c("species", "species", NA, "order", "species"))
   expect_identical(out$expert_replacement_source, c("local_knowledge", NA, NA, NA, NA))
-  expect_identical(out$expert_verdict, c("implausible", "plausible", "implausible", "implausible", "plausible"))
+  expect_identical(out$expert_verdict, c("replace", "keep", "remove", "coarsen", "keep"))
+  expect_identical(out$expert_original_taxon, .er_calls()$taxon)
+  expect_identical(out$expert_original_rank, .er_calls()$rank)
   expect_equal(out$expert_confidence, c(0.8, 0.95, 0.99, 0.6, 0.95))
   expect_identical(out$expert_reason[3], "contaminant")
   # Rows 2 and 5 are one item (same name, rank, site, no evidence): one answer.
@@ -43,6 +46,48 @@ test_that("the action set is parsed per call and mapped back to every row", {
   expect_identical(length(.er_ids(m$state$prompts[[1]], "E")), 4L)
   # Input columns are untouched.
   expect_identical(out[names(.er_calls())], .er_calls())
+})
+
+test_that("PLANTED (Kevin 30 Dec): a coarsen-to-family keeps its verdict and named rank, is not implausible, and leaves the posterior", {
+  df <- data.frame(
+    observation_id = c("c1", "c2"), taxon = c("Clevelandia ios", "Atherinops affinis"), rank = "species",
+    Site = "Mugu", consensus_posterior = c(0.97, 0.8), stringsAsFactors = FALSE
+  )
+  m <- .er_mock(function(p, n) .er_json(lapply(.er_ids(p, "E"), function(i) {
+    if (.er_name_of(p, i) == "Clevelandia ios") {
+      .er_obj(i, "coarsen", "Gobiidae", "family", confidence = 0.7, reason = "larval gobies are not separable here")
+    } else {
+      .er_obj(i, "keep")
+    }
+  })))
+  msgs <- character(0)
+  out <- withCallingHandlers(
+    review_assignments(df,
+      taxon_col = "taxon", taxon_rank_col = "rank", site_col = "Site",
+      context = .er_ctx, target_group = "fish", marker = "12S", data_type = "eDNA",
+      llm_fn = m$fn, model_label = "mock-label", pause_seconds = 0, verbose = TRUE, action_set = TRUE
+    ),
+    message = function(cnd) {
+      msgs <<- c(msgs, conditionMessage(cnd))
+      invokeRestart("muffleMessage")
+    }
+  )
+  # the raw verdict, the expert's name and rank, and the reason, each in its own column
+  expect_identical(out$expert_verdict, c("coarsen", "keep"))
+  expect_identical(out$expert_action, c("coarsen", "keep"))
+  expect_identical(out$expert_taxon[1], "Gobiidae")
+  expect_identical(out$expert_rank[1], "family")
+  expect_identical(out$expert_reason[1], "larval gobies are not separable here")
+  # the call as reviewed, beside the new rank
+  expect_identical(out$expert_original_taxon, c("Clevelandia ios", "Atherinops affinis"))
+  expect_identical(out$expert_original_rank, c("species", "species"))
+  # never lumped as implausible, in the columns or in what is printed
+  expect_false(any(unlist(out[grepl("^expert_", names(out))]) %in% c("implausible", "plausible")))
+  expect_false(any(grepl("implausible", msgs)))
+  expect_true(any(grepl("expert verdicts: keep 1, coarsen 1, replace 0, remove 0", msgs, fixed = TRUE)))
+  # the posterior (and every input column) is unchanged
+  expect_identical(out$consensus_posterior, df$consensus_posterior)
+  expect_identical(out[names(df)], df)
 })
 
 test_that("the prompt is method-blind: no pipeline column, no method name", {
