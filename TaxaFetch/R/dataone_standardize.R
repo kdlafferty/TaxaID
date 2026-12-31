@@ -147,6 +147,16 @@ utils::globalVariables(c(
 #'   Default \code{NULL} (every table detected as an observation table).
 #' @param cache_dir With \code{relational = TRUE}: a directory where each downloaded table is kept, so it is read once.
 #'   Default \code{NULL} (no cache).
+#' @param keep_person_fields Logical, default \code{FALSE}. By default the
+#'   returned table leaves out columns that name people (\code{recordedBy},
+#'   which an observer, recorder or collector column maps to; any other
+#'   observer, collector, recorder, diver, surveyor or e-mail column;
+#'   \code{identifiedBy}, \code{rightsHolder} and the like) and free-text
+#'   remarks columns (names ending in \code{Remarks}), after every filter.
+#'   Whether a remark named eDNA is kept in the logical column
+#'   \code{remarks_edna}, which \code{\link{filter_gbif_quality}} reads.
+#'   \code{TRUE} returns these columns. Tables kept in \code{cache_dir} hold
+#'   every column as downloaded.
 #'
 #' @return A tibble with standardized Darwin Core columns, or \code{NULL}
 #'   invisibly if no records survive all filters. Column order:
@@ -157,7 +167,9 @@ utils::globalVariables(c(
 #'   \code{scientificName}, \code{genus}, \code{family},
 #'   \code{specificEpithet}, \code{vernacularName}, \code{individualCount},
 #'   \code{recordedBy}, \code{locality}, \code{habitat};
-#'   followed by any unmapped source columns. The result carries attribute
+#'   followed by any unmapped source columns (\code{recordedBy} and other
+#'   person-name and remarks columns only with \code{keep_person_fields =
+#'   TRUE}). The result carries attribute
 #'   \code{"skipped_too_large"}: a data frame (\code{dataset_id}, \code{entity},
 #'   \code{url}, \code{bytes}, \code{cap}) with one row per table refused as
 #'   larger than the download cap (option \code{TaxaFetch.d1_max_bytes}, default
@@ -238,8 +250,10 @@ fetch_dataone_occurrences <- function(dataset_ids,
                                       relational = FALSE,
                                       join_map = NULL,
                                       observation_entities = NULL,
-                                      cache_dir = NULL) {
+                                      cache_dir = NULL,
+                                      keep_person_fields = FALSE) {
   # -- Input validation -------------------------------------------------------
+  .check_keep_person_fields(keep_person_fields, "fetch_dataone_occurrences")
   if (!is.character(dataset_ids) || length(dataset_ids) == 0L) {
     stop(
       "fetch_dataone_occurrences: 'dataset_ids' must be a non-empty ",
@@ -379,6 +393,10 @@ fetch_dataone_occurrences <- function(dataset_ids,
       ))
     }
   }
+
+  # sec-fixes-2 item 5: person-name and free-text remarks columns left out, after every filter
+  all_results <- .drop_person_fields(all_results, keep = keep_person_fields,
+                                     what = if (verbose) "fetch_dataone_occurrences" else NULL)
 
   # S7: per dataset id, per observation table (keys, roles, unresolved codes, unlocated rows, empty events, id conflicts)
   if (relational) attr(all_results, "relational_report") <- rel_reports

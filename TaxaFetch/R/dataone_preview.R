@@ -104,6 +104,10 @@ utils::globalVariables(c(
 #'   uses the built-in map only.
 #' @param verbose Logical. Print per-dataset progress messages. Default
 #'   \code{TRUE}.
+#' @param keep_person_fields Logical, default \code{FALSE}. By default each
+#'   \code{sample} table leaves out person-name and free-text remarks
+#'   columns, as \code{\link{fetch_dataone_occurrences}} does; \code{TRUE}
+#'   keeps them.
 #'
 #' @return A tibble of class \code{c("dataone_preview", "tbl_df", "tbl",
 #'   "data.frame")} with one row per entity (or joinable pair) and columns:
@@ -176,8 +180,10 @@ preview_dataone_occurrences <- function(dataset_ids,
                                         large_mb = 50,
                                         assume_mbps = 5,
                                         extra_dwc_map = NULL,
-                                        verbose = TRUE) {
+                                        verbose = TRUE,
+                                        keep_person_fields = FALSE) {
   # -- Input validation --------------------------------------------------------
+  .check_keep_person_fields(keep_person_fields, "preview_dataone_occurrences")
   if (!is.character(dataset_ids) || length(dataset_ids) == 0L) {
     stop(
       "preview_dataone_occurrences: 'dataset_ids' must be a non-empty ",
@@ -239,6 +245,10 @@ preview_dataone_occurrences <- function(dataset_ids,
   }
 
   out <- dplyr::bind_rows(rows)
+  # sec-fixes-2 item 5: the sample tables leave out person-name and free-text remarks columns (after the joins)
+  if ("sample" %in% names(out) && !isTRUE(keep_person_fields)) {
+    out$sample <- lapply(out$sample, .drop_person_fields, keep = FALSE)
+  }
   class(out) <- c("dataone_preview", class(out))
   out
 }

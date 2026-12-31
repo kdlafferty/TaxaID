@@ -67,6 +67,14 @@
 #'   passes \code{occurrenceStatus = NULL} (no status filter), so absences are
 #'   returned; \code{\link{filter_gbif_quality}} can still drop them. Same
 #'   meaning as in \code{\link{download_gbif_occurrences}}.
+#' @param keep_person_fields Logical, default \code{FALSE}. By default the
+#'   returned table leaves out columns that name people (\code{recordedBy},
+#'   \code{identifiedBy}, \code{rightsHolder} and the like) and free-text
+#'   remarks columns (\code{occurrenceRemarks}, \code{eventRemarks}, ...),
+#'   keeping in \code{remarks_edna} whether a remark named eDNA; \code{TRUE}
+#'   returns them. Same rule as in \code{\link{download_gbif_occurrences}}.
+#'   A checkpoint written to \code{cache_dir} during the fetch holds every
+#'   column; it is removed when the fetch completes.
 #'
 #' @return A tibble of occurrence records with GBIF's standard columns.
 #'   Only records where the query key appears somewhere in the returned
@@ -164,7 +172,9 @@ fetch_gbif_occurrences <- function(keys,
                                    max_retries = 4L,
                                    cache_dir = tools::R_user_dir("TaxaFetch", "cache"),
                                    beep = FALSE,
-                                   exclude_absent = TRUE) {
+                                   exclude_absent = TRUE,
+                                   keep_person_fields = FALSE) {
+  .check_keep_person_fields(keep_person_fields, "fetch_gbif_occurrences")
   # --- Dependency check -------------------------------------------------------
   if (!requireNamespace("rgbif", quietly = TRUE)) {
     stop(
@@ -328,6 +338,9 @@ fetch_gbif_occurrences <- function(keys,
     )
     return(dplyr::tibble())
   }
+
+  # --- Person-name and free-text columns (sec-fixes-2 item 5) ----------------
+  out <- .drop_person_fields(out, keep = keep_person_fields, what = "fetch_gbif_occurrences")
 
   # --- Add bibliographic citation ---------------------------------------------
   if (!"bibliographicCitation" %in% names(out)) {
