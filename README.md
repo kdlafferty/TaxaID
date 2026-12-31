@@ -1098,7 +1098,8 @@ people who made, identified or own them. By default the occurrence readers
 `get_gbif_occurrences()`, `fetch_dataone_occurrences()` and
 `preview_dataone_occurrences()`) leave person-name columns (`recordedBy`,
 `identifiedBy`, `rightsHolder` and the like) and free-text remarks
-(`occurrenceRemarks`, `eventRemarks`) out of the tables they return, and
+(`occurrenceRemarks`, `eventRemarks`, `notes`, `comments`) out of the
+tables they return, and
 TaxaID never prints them; `keep_person_fields = TRUE` keeps them. The GBIF
 download zip kept in `cache_dir`, and DataONE tables kept in a
 `cache_dir`, still hold every column as published; use them under GBIF's

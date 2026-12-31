@@ -152,8 +152,9 @@ utils::globalVariables(c(
 #'   which an observer, recorder or collector column maps to; any other
 #'   observer, collector, recorder, diver, surveyor or e-mail column;
 #'   \code{identifiedBy}, \code{rightsHolder} and the like) and free-text
-#'   remarks columns (names ending in \code{Remarks}), after every filter.
-#'   Whether a remark named eDNA is kept in the logical column
+#'   columns (names ending in \code{Remarks}, and \code{notes} or
+#'   \code{comments} columns), after every filter. Whether an
+#'   \code{occurrenceRemarks} value named eDNA is kept in the logical column
 #'   \code{remarks_edna}, which \code{\link{filter_gbif_quality}} reads.
 #'   \code{TRUE} returns these columns. Tables kept in \code{cache_dir} hold
 #'   every column as downloaded.

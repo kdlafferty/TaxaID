@@ -206,9 +206,10 @@ utils::globalVariables("taxonKey")
 #'   \code{georeferencedBy} and their \code{*ID} forms, and observer,
 #'   collector, recorder or e-mail columns) and free-text remarks columns
 #'   (\code{occurrenceRemarks}, \code{eventRemarks} and any other name ending
-#'   in \code{Remarks}). This is done after the import, the absence and basis
-#'   filters and \code{limit}. Before a remarks column is left out, whether it
-#'   names eDNA is kept in the logical column \code{remarks_edna}, which
+#'   in \code{Remarks}, and columns named \code{notes} or \code{comments}).
+#'   This is done after the import, the absence and basis
+#'   filters and \code{limit}. Before \code{occurrenceRemarks} is left out,
+#'   whether it names eDNA is kept in the logical column \code{remarks_edna}, which
 #'   \code{\link{filter_gbif_quality}} reads, so its eDNA filter removes the
 #'   same records. \code{TRUE} returns these columns. TaxaID never prints
 #'   their values. The downloaded GBIF zip in \code{cache_dir} (kept unless

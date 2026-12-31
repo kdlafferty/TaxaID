@@ -25,9 +25,15 @@
   "|observer|recorder|collector|e[._ -]?mail"
 )
 
-#' Free-text remarks columns (Darwin Core occurrenceRemarks, eventRemarks, identificationRemarks, ...)
+#' Free-text columns: Darwin Core remarks (occurrenceRemarks, eventRemarks, identificationRemarks, ...) and DataONE-style
+#' notes / comments columns (coordinator 30 Dec 2026: they can hold names)
 #' @noRd
-.FREE_TEXT_RX <- "remarks?$"
+.FREE_TEXT_RX <- "remarks?$|^(notes?|comments?)$"
+
+#' The one remarks column filter_gbif_quality() read for eDNA; only it feeds remarks_edna, so the filter removes the same
+#' records as before
+#' @noRd
+.EDNA_REMARKS_COL <- "occurrenceRemarks"
 
 #' Which of `cols` are person or free-text columns
 #' @noRd
@@ -38,7 +44,7 @@
 }
 
 #' Drop person-name and free-text remarks columns from a reader's output (keep = FALSE), adding remarks_edna (TRUE where
-#' a dropped remarks column names eDNA) when a character remarks column was present. Every other column, the row order
+#' a dropped occurrenceRemarks names eDNA) when a character occurrenceRemarks was present. Every other column, the row order
 #' and the table's attributes are kept. With `what`, one message names the dropped COLUMNS (never a value).
 #' keep = TRUE, NULL or a table with no such column: returned unchanged.
 #' @noRd
@@ -49,7 +55,8 @@
   if (!length(drop)) return(df)
   at <- attributes(df)
   at <- at[setdiff(names(at), c("names", "row.names", "class"))]
-  rem <- f$remarks[vapply(f$remarks, function(col) { x <- df[[col]]; is.character(x) || is.factor(x) }, logical(1))]
+  rem <- intersect(f$remarks, .EDNA_REMARKS_COL)
+  rem <- rem[vapply(rem, function(col) { x <- df[[col]]; is.character(x) || is.factor(x) }, logical(1))]
   if (length(rem)) {
     hit <- rep(FALSE, nrow(df))
     for (col in rem) {
@@ -70,13 +77,13 @@
 }
 
 #' The column names a reader returns for a requested schema `cols`: person and remarks columns removed (keep = FALSE), and
-#' remarks_edna added when a remarks column was requested
+#' remarks_edna added when occurrenceRemarks was requested
 #' @noRd
 .person_fields_schema <- function(cols, keep = FALSE) {
   if (isTRUE(keep) || is.null(cols)) return(cols)
   f <- .person_field_cols(cols)
   out <- setdiff(cols, c(f$person, f$remarks))
-  if (length(f$remarks) && !"remarks_edna" %in% out) out <- c(out, "remarks_edna")
+  if (.EDNA_REMARKS_COL %in% f$remarks && !"remarks_edna" %in% out) out <- c(out, "remarks_edna")
   out
 }
 
