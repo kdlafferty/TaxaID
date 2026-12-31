@@ -114,3 +114,7 @@
   alignment. Restored rows are found by the `is_restored` column, which
   `join_priors()` and `add_unreferenced_prior_mass()` set to `FALSE` on the
   rows they create. New column `restored_call_barred`.
+* `generate_report()`: the methods sentence for `rings_mode = "all_ranks"` says rings were built at every rank, one per
+  clade, and how many calls the prior decided at order or coarser; it no longer says the classifier's label set was
+  unavailable, because `TaxaLikely::unreferenced_candidates(rings = "auto")` now chooses `"all_ranks"` when the label set
+  IS supplied (and `"anchor"` when it is not).
