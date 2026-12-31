@@ -225,3 +225,13 @@
   under one name keeps its verbatim name too (documented; `<name>_verbatim`
   always holds the original). Before, every row of such a cell kept its
   verbatim name. No extra cost.
+* `taxaid_name_links()`, two new guards. (1) A placeholder name that is not a real Latin name (e.g. NCBI's
+  "Actiniidae gen. n. sp. c EB-2024", "Aus sp. 2", cf., aff., nr., voucher codes or digits in the epithet, uncultured or
+  environmental names; `is_plausible_binomial()` plus a Latin-epithet check) never makes a link edge (the edge is
+  reported as not followed, reason "placeholder name: ...") and is never a group label. (2) An edge whose two names sit
+  in different phyla or kingdoms (COL's "Agarum fimbriatum" is a red alga; the kelp's sources file it in Ochrophyta) is
+  not followed: it is listed in `conflicts` as `kind = "cross_phylum"` and warned about (class
+  `taxaid_cross_phylum_link`); a "lump" decision links it. Every source's placement of each name is compared, but only
+  phylum or kingdom names that both sources use somewhere in the run, so classifications that name a group differently
+  (NCBI Bacillariophyta vs COL Ochrophyta; Metazoa vs Animalia) are never compared. Inputs: the lineages the lookups
+  already return; without lineages nothing is compared. No extra lookups.
