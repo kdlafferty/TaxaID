@@ -1449,7 +1449,12 @@ utils::globalVariables(c(
 #'   `mean_score`, direction `"a_to_b"` or `"both"`), else `FALSE`; one
 #'   message says which, for classifier models only. A sequence model never
 #'   carries the classifier mark, so for it `NULL` is `FALSE`, silently, and
-#'   the output is that of `FALSE` exactly. `FALSE` is off. See
+#'   the output is that of `FALSE` exactly. `FALSE` is off. An added row's
+#'   rank columns (lineage) are the mimic's own row anywhere in the call
+#'   (`likelihoods`, then `match_df`); otherwise its genus is the binomial's
+#'   first word, its coarser ranks are its partner's when the two share that
+#'   genus, and `NA` when they do not (counted in a message; fill them with
+#'   [TaxaTools::fill_higher_ranks()]), as [add_mimic_candidates()] does. See
 #'   `@section Measured confusion profiles`.
 #' @param name_groups `NULL` (default) or the run's name groups
 #'   ([TaxaTools::taxaid_name_links()], or a data frame with `name` and
@@ -2573,6 +2578,27 @@ filter_top_hypotheses <- function(likelihood_df, rank_system = NULL) {
       n_un, length(ub), if (is.null(name_groups)) "" else " after name_groups",
       if (is.null(name_groups)) " (pass name_groups from TaxaTools::taxaid_name_links() to join synonyms)" else ""))
   }
+  # lineage of an added mimic row (review rc1 F8), by the rule add_mimic_candidates() uses: the mimic's own row
+  # anywhere in the call (likelihoods first, then match_df); else its genus from the binomial, with the partner's
+  # coarser ranks when the two share that genus, and NA above genus otherwise (counted in a message). Without it the
+  # row belonged to no family-or-coarser node while its weight was in every node's total.
+  rank_cols <- intersect(TaxaTools::extended_ranks, names(likelihoods))
+  g_i <- match("genus", rank_cols)
+  coarser <- if (is.na(g_i)) rank_cols else rank_cols[seq_along(rank_cols) < g_i]
+  finer <- if (is.na(g_i)) character(0) else rank_cols[seq_along(rank_cols) > g_i]
+  lin_src <- list(likelihoods, match_df)
+  own_lineage <- function(M) {
+    for (src in lin_src) {
+      rc <- intersect(rank_cols, names(src))
+      if (!length(rc) || is.null(src$taxon_name)) next
+      hit <- which(!is.na(src$taxon_name) & lab(src$taxon_name) == lab(M))
+      if (!length(hit)) next
+      if ("genus" %in% rc) hit <- c(hit[!is.na(src$genus[hit])], hit[is.na(src$genus[hit])])
+      return(lapply(stats::setNames(rc, rc), function(r) src[[r]][hit[1L]]))
+    }
+    NULL
+  }
+  n_no_lineage <- 0L
   added <- list()
   for (sid in unique(likelihoods$observation_id)) {
     q <- match_df[match_df$observation_id == sid & !is.na(match_df$taxon_name), , drop = FALSE]
@@ -2618,11 +2644,35 @@ filter_top_hypotheses <- function(likelihood_df, rank_system = NULL) {
       nr$score_likelihood_sd <- 0
       nr$evidence_source <- "confusion_profile"
       nr$confusion_partner <- b$L
+      if (length(rank_cols)) {
+        own <- own_lineage(b$M)
+        if (!is.null(own)) {
+          for (r in names(own)) nr[[r]] <- own[[r]]
+        } else {
+          g_to <- if (grepl(" ", b$M, fixed = TRUE)) sub(" .*$", "", b$M) else NA_character_
+          Lrow <- here[here$taxon_name == b$L, , drop = FALSE][1L, ]
+          g_from <- if (!is.na(g_i)) as.character(Lrow$genus) else NA_character_
+          same_genus <- !is.na(g_to) && !is.na(g_from) && tolower(g_to) == tolower(g_from)
+          if (!is.na(g_i)) nr$genus <- g_to
+          for (r in finer) nr[[r]] <- if (r == "species") b$M else NA_character_
+          if (same_genus) {
+            for (r in coarser) nr[[r]] <- Lrow[[r]]
+          } else if (length(coarser)) {
+            n_no_lineage <- n_no_lineage + 1L
+          }
+        }
+      }
       added[[length(added) + 1L]] <- nr
     }
   }
   if (length(added) == 0L) {
     return(likelihoods)
+  }
+  if (n_no_lineage > 0L) {
+    message(sprintf(paste0(
+      "evaluate_likelihoods: confusion_profile: %d added confusion-profile row(s) have no lineage above genus (the mimic ",
+      "is not in this call and its partner is another genus), so they join no family or coarser node; fill them with ",
+      "TaxaTools::fill_higher_ranks(), or add the mimic to match_df."), n_no_lineage))
   }
   out <- dplyr::bind_rows(likelihoods, added)
   mx <- stats::ave(out$score_likelihood, out$observation_id, FUN = function(v) max(v, na.rm = TRUE))

@@ -107,3 +107,10 @@
 * The primer-exclusive `amplicon_range` fix in TaxaTools changes the span
   `trim_to_amplicon()` accepts when `min_seq_len`/`max_seq_len` are not
   given; see TaxaTools' NEWS.
+* `evaluate_likelihoods(confusion_profile = TRUE)` (or its auto choice for a classifier model): an added mimic row now
+  carries a lineage. Its rank columns are the mimic's own row anywhere in the call (`likelihoods`, then `match_df`);
+  otherwise its genus is the binomial's first word and its coarser ranks are its partner's when the two share that genus.
+  When they do not, the ranks above genus stay `NA` and the rows are counted in a message (fill them with
+  `TaxaTools::fill_higher_ranks()`). This is the rule `add_mimic_candidates()` uses. Before, every rank column of an
+  added row was `NA`, so the mimic belonged to no family or coarser node while its weight was counted in every node's
+  total, and a family call could be lost. Sequence models are unaffected. No extra cost.
