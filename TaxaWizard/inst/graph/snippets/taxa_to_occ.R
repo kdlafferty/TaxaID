@@ -53,6 +53,23 @@ if (any(.suspect | .unresolved)) {
     call. = FALSE
   )
 }
+# --- The pool request: family keys from taxa_to_pool_keys --------------------
+# When the pool step ran (pool_keys: one row per placed genus), every taxon
+# whose genus it placed is requested through that genus's family key, so the
+# pool holds the candidate families whole (relatives the match missed get
+# occurrences and priors too). A taxon with no placed genus (a family- or
+# order-level row, an allowed unplaced genus) keeps its own key. A taxon's own
+# key is never requested beside its family's: the fetch asks key by key, so its
+# records would arrive twice. Without the pool step, every taxon is requested by
+# its own key.
+if (exists("pool_keys") && is.data.frame(pool_keys) && nrow(pool_keys) > 0L) {
+  .km_genus_col <- names(key_matches)[tolower(names(key_matches)) == "genus"]
+  .km_genus <- if (length(.km_genus_col)) trimws(as.character(key_matches[[.km_genus_col[1L]]])) else rep(NA_character_, nrow(key_matches))
+  .own <- !is.na(key_matches$usageKey) & !(.km_genus %in% pool_keys$genus)
+  keys <- sort(unique(c(as.character(pool_keys$family_key), as.character(key_matches$usageKey[.own]))))
+  message(sprintf("Occurrence request: %d family/genus key(s) for %d placed genera, plus %d own key(s) of taxa with no placed genus",
+                  length(unique(pool_keys$family_key)), nrow(pool_keys), length(unique(key_matches$usageKey[.own]))))
+}
 bbox_wkt <- TaxaFetch::make_bbox_wkt(
   lat = {{lat}}, lon = {{lon}},
   radius_deg = {{search_radius_deg}}

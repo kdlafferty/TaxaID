@@ -106,7 +106,17 @@
       {
         "id": "taxon_registry",
         "label": "Taxon Registry",
-        "description": "One frozen registry for the run: every name the run joins on (match, likelihoods, references, occurrences, priors) resolved once to a GBIF Backbone taxon id, so later steps match taxa by id and report GBIF accepted names"
+        "description": "One frozen registry for the run: every name the run joins on (match, likelihoods, references, occurrences, priors) resolved once to a GBIF taxon id in the session taxonomy (the Catalogue of Life unless set otherwise), so later steps match taxa by id and report GBIF accepted names"
+      },
+      {
+        "id": "pool_keys",
+        "label": "Pool Family Keys",
+        "description": "One row per candidate genus GBIF placed (TaxaFetch::pool_family_keys(): genus key, family, family key, status ok / ok_genus_key / ok_via_species / ok_via_species_genus_changed), in the session taxonomy; the occurrence step requests the pool by these family keys"
+      },
+      {
+        "id": "name_links",
+        "label": "Name Links",
+        "description": "The run's name groups (TaxaTools::taxaid_name_links()): names that are one taxon across the references, the occurrence pool and the surveys; the priors are split among each group's candidates and the likelihoods relabelled to them before join_priors(), and posterior_consensus() reads them as name_groups"
       }
     ],
     "outputs": [
@@ -348,7 +358,7 @@
       ],
       "to": "taxon_registry",
       "label": "Build the run's taxon registry (one GBIF id per taxon)",
-      "description": "After the priors are built, resolve every name in the match object, the likelihoods, the reference database, the standardized occurrences and the finished prior table ONCE to a GBIF Backbone taxon id (TaxaFetch::lookup_gbif_taxa, cached), freeze the registry, stop on an error-class finding, and stamp the occurrence table. The prior and posterior steps reuse this one registry: a synonym meets its accepted name, one taxon under two names is one hypothesis, lineage comes from the GBIF tree, and outputs carry GBIF accepted names.",
+      "description": "After the priors are built, resolve every name in the match object, the likelihoods, the reference database, the standardized occurrences and the finished prior table ONCE to a GBIF taxon id in the session taxonomy (TaxaFetch::lookup_gbif_taxa, cached), freeze the registry, stop on an error-class finding, and stamp the occurrence table. The prior and posterior steps reuse this one registry: a synonym meets its accepted name, one taxon under two names is one hypothesis, lineage comes from the GBIF tree, and outputs carry GBIF accepted names.",
       "packages": [
         "TaxaTools",
         "TaxaFetch"
@@ -363,6 +373,54 @@
       "snippet": "tables_to_registry.R",
       "time_estimate": "seconds (cached) to minutes (first run: one GBIF request per new name)",
       "requires": []
+    },
+    {
+      "id": "taxa_to_pool_keys",
+      "from": [
+        "taxa"
+      ],
+      "to": "pool_keys",
+      "label": "Choose the occurrence pool's family keys (GBIF's own family of every candidate genus)",
+      "description": "Before the occurrence fetch, ask GBIF's name match (session taxonomy, with each genus's kingdom/phylum context, its lineage family for a homonym retry and up to 3 matched binomials) for the family every candidate genus is filed under, and request the pool by those family KEYS, not by lineage family names (under the Catalogue of Life a lineage can name a family the index no longer uses, and the genus's records are then lost). A genus GBIF cannot place stops the run unless allowed; the full unplaced list is kept; check_pool_family_coverage() stops when GBIF holds records in the search polygon for a placed genus the request does not cover.",
+      "packages": [
+        "TaxaFetch"
+      ],
+      "functions": [
+        "pool_family_keys",
+        "check_pool_family_coverage",
+        "make_bbox_wkt"
+      ],
+      "snippet": "taxa_to_pool_keys.R",
+      "time_estimate": "seconds (cached) to minutes (first run: one GBIF match per genus, one count per uncovered genus)",
+      "requires": [
+        "net:gbif"
+      ]
+    },
+    {
+      "id": "tables_to_name_links",
+      "from": [
+        "reference_df",
+        "std_occurrences",
+        "likelihoods",
+        "priors"
+      ],
+      "to": "name_links",
+      "label": "Link names across references, pool and surveys; split the priors among each group's candidates",
+      "description": "After the priors and before the taxon registry and join_priors(): link every name the run joins (the likelihoods' candidates, the reference species, the occurrence pool, the survey list) with TaxaTools::taxaid_name_links() (Catalogue of Life, the reference library's own taxonomy, specialist checklists, decision rows); pool and split each group's prior mass per cell with taxaid_split_prior_mass() (rows it cannot pool pass through and are reported from its invalid_prior_rows attribute); relabel the likelihoods to the candidate labels with taxaid_link_names(). This two-step is the supported route in 1.0: join_priors() takes no name groups. posterior_consensus() reads the links as name_groups.",
+      "packages": [
+        "TaxaTools"
+      ],
+      "functions": [
+        "taxaid_name_links",
+        "taxaid_split_prior_mass",
+        "taxaid_link_names"
+      ],
+      "snippet": "tables_to_name_links.R",
+      "time_estimate": "seconds (cached) to minutes (first run: one lookup per name per source)",
+      "requires": [
+        "net:gbif",
+        "net:ncbi"
+      ]
     },
     {
       "id": "dist_to_priors_by_group",

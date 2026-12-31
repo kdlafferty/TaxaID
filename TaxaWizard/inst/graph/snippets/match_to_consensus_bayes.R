@@ -53,7 +53,9 @@ lik_rank_system <- if (is.null({{model_var}}$Rank_System)) detected_ranks else {
 lik_result <- TaxaLikely::evaluate_likelihoods(
   match_df     = {{match_var}},
   model_params = {{model_var}},
-  rank_system  = lik_rank_system
+  rank_system  = lik_rank_system,
+  # the run's name links when an earlier step built them (read only for a classifier model's confusion profile)
+  name_groups  = if (exists("name_links")) name_links else NULL
 )
 likelihoods <- lik_result$likelihoods
 # observations with no usable likelihood (see $unresolved): each gets a no-call
@@ -139,7 +141,8 @@ consensus <- TaxaAssign::posterior_consensus(
   robust_prior_s   = 0,
   cross_phylum_eps = 0,
   taxonomy_cache_dir = {{taxonomy_cache_dir}},
-  registry         = taxon_registry
+  registry         = taxon_registry,
+  name_groups      = if (exists("name_links")) name_links else NULL
 )
 
 # 4. Every observation gets a consensus row. One that evaluate_likelihoods()

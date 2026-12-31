@@ -11,6 +11,23 @@
   `SITE_KEY` (the `TaxaExpect::habitat_site_key()` label the kernel priors
   carry). Setting `HABITAT_TREE <- NULL` gives the flat run of the previous
   template exactly.
+* Two new workflow steps, in the template and as graph edges. `taxa_to_pool_keys`
+  (before the occurrence fetch): `TaxaFetch::pool_family_keys()` gives GBIF's own
+  family key of every candidate genus (kingdom/phylum context, lineage family for a
+  homonym retry, up to 3 binomials; placed statuses `ok`, `ok_genus_key`,
+  `ok_via_species`, `ok_via_species_genus_changed`), an unplaced genus stops the run
+  unless listed in `POOL_UNRESOLVED_ALLOW`, the full unplaced list is kept as
+  `pool_family_unresolved`, and `check_pool_family_coverage()` stops on a family gap;
+  `taxa_to_occ` then requests placed genera by family key. `tables_to_name_links`
+  (after the priors, before the registry and `join_priors()`):
+  `TaxaTools::taxaid_name_links()` over the candidates, references, pool and survey
+  list, `taxaid_split_prior_mass()` on the priors (rows it cannot pool reported as
+  `prior_rows_not_pooled`) and `taxaid_link_names()` on the likelihoods: the
+  supported route in 1.0, as `join_priors()` takes no name groups.
+  `posterior_consensus()` and `evaluate_likelihoods()` receive the links as
+  `name_groups`. New Section-0 constants `POOL_UNRESOLVED_ALLOW`,
+  `NAME_REFERENCE_AUTHORITY`, `NAME_DECISIONS`. The registry step's text names the
+  session taxonomy, not the GBIF Backbone.
 
 # TaxaWizard 1.0.0
 

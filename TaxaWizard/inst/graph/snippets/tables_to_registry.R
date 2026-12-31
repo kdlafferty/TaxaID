@@ -3,7 +3,8 @@
 #         check_taxon_registry() + attach_taxon_ids(); TaxaFetch lookup_gbif_taxa()
 #
 # One taxon registry for the run. Every name the later steps join on is resolved
-# ONCE to a GBIF Backbone taxon id: the match object's names and lineage columns,
+# ONCE to a GBIF taxon id in the session taxonomy (TaxaTools::taxaid_gbif_taxonomy(),
+# the Catalogue of Life unless set otherwise): the match object's names and lineage columns,
 # the likelihoods' names (candidates and the clades their placeholder rows name),
 # the reference database's species, the standardized occurrences, and the FINISHED
 # prior table. This step runs after the priors are built, so the names it registers
@@ -81,7 +82,7 @@ if (isTRUE({{use_taxon_registry}})) {
   ))
   taxon_registry_report <- TaxaTools::check_taxon_registry(taxon_registry, mode = "error")
   {{std_var}} <- TaxaTools::attach_taxon_ids({{std_var}}, taxon_registry, "taxon_name", "occurrences")
-  message(sprintf("Taxon registry: %d names -> %d taxa (GBIF Backbone); frozen.",
+  message(sprintf("Taxon registry: %d names -> %d taxa (GBIF, session taxonomy); frozen.",
                   length(unique(.reg_names$verbatim_name)), nrow(taxon_registry$taxa)))
 }
 taxon_registry
