@@ -40,8 +40,14 @@ share reaches 1. A row whose \code{alpha}/\code{beta} give no share (\code{NA}, 
 finite, negative, or both 0), whose name is \code{NA} or blank, or whose cell
 has an \code{NA} in a \code{by} column is not pooled or split: it passes through
 unchanged (\code{prior_mass} \code{NA} where there is no share), as does every row
-of its group in that cell (\code{name_split = "not pooled: invalid alpha/beta"}, \code{"not pooled: NA name"} or \code{"not pooled: NA cell"}); the
-rows are
+of its group in that cell (\code{name_split = "not pooled: invalid alpha/beta"}, \code{"not pooled: NA name"} or \code{"not pooled: NA cell"}). In
+such a cell the invalid rows keep their verbatim names; each valid row is
+relabelled to its candidate label, as in every pooled cell, unless that
+would put two rows of the cell under one name (a valid synonym row beside
+the invalid row of its accepted name): then those rows keep their
+verbatim names, so a join at the candidate label finds the invalid row,
+whose prior is unknown, and never two rows. \verb{<name_col>_verbatim} always
+holds the original name. The invalid rows are
 listed in \code{attr(, "invalid_prior_rows")} (\code{row}, \code{cause}, \code{name}) and
 counted by cause in a warning of class \code{taxaid_name_links_prior_not_pooled}.
 A tibble \code{prior} comes back as a tibble.
@@ -56,6 +62,21 @@ a share proportional to \code{records_col} (\code{split = "own_records"} in the
 decision row). Mass is conserved per group per cell. A candidate with no
 row in a cell gets one, copied from the group's largest row (its \code{genus}
 and \code{species} columns, where present, set from its label).
+}
+\details{
+\strong{Columns rewritten on a pooled or split row.} \code{name_col},
+\code{alpha_col}, \code{beta_col}, \code{genus}/\code{species} (created rows only), and, where
+present, the provenance columns of TaxaExpect's kernel prior schema, so
+they describe the row itself and not the row it was copied from:
+\code{theta_mean} is set to the row's new share (\code{prior_mass}) and \code{theta_sd} to
+the Beta standard deviation of its new \code{alpha}/\code{beta}; \code{effective_records}
+and \code{records_col} are the group's counts in that cell, summed over its rows
+and apportioned with the same weights as the mass (so they are conserved
+per cell x group; \code{NA} when every member's count is \code{NA}). A candidate of a
+decided lump therefore carries its share of the group's records, not
+another candidate's. Every other column (\code{prior_branch}, \code{sampling_group},
+...) is the template row's. A row passed through unchanged (a lone row of a
+one-candidate group, or a row not pooled) keeps every column as it was.
 }
 \seealso{
 \code{\link[=taxaid_name_links]{taxaid_name_links()}}

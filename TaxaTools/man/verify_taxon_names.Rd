@@ -281,6 +281,15 @@ resolution, but its own \code{matched_rank} is populated identically from
 its own classification lineage.
 }
 
+\section{Loading .rds files}{
+
+When \code{decisions} is a file path, \code{verify_taxon_names()} reads it
+with \code{readRDS()}. In R before 4.4.0, loading a crafted \code{.rds}
+file can run code (CVE-2024-27322). Load only \code{.rds} files that you
+or TaxaID wrote, or that come from someone you trust, and use R 4.4.0 or
+later to load files from others.
+}
+
 \examples{
 \dontrun{
 names <- c("Homo sapiens", "Mus musculus", "Tyranosaurus rex")

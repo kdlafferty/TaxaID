@@ -38,7 +38,8 @@ download_gbif_occurrences(
   beep = FALSE,
   format = c("DWCA", "SIMPLE_CSV"),
   count_ratio = c(0.9, 1.1),
-  allow_empty = FALSE
+  allow_empty = FALSE,
+  keep_person_fields = FALSE
 )
 }
 \arguments{
@@ -244,6 +245,24 @@ side). See \strong{Checklist}.}
 0 records stops the call (class \code{taxaid_gbif_empty_download}),
 because keys read against the wrong checklist give exactly that. Set
 \code{TRUE} only for a query that truly has no records.}
+
+\item{keep_person_fields}{Logical, default \code{FALSE}. By default the
+returned table leaves out columns that name people (Darwin Core
+\code{recordedBy}, \code{identifiedBy}, \code{rightsHolder},
+\code{georeferencedBy} and their \code{*ID} forms, and observer,
+collector, recorder or e-mail columns) and free-text remarks columns
+(\code{occurrenceRemarks}, \code{eventRemarks} and any other name ending
+in \code{Remarks}, and columns named \code{notes} or \code{comments}).
+This is done after the import, the absence and basis
+filters and \code{limit}. Before \code{occurrenceRemarks} is left out,
+whether it names eDNA is kept in the logical column \code{remarks_edna}, which
+\code{\link{filter_gbif_quality}} reads, so its eDNA filter removes the
+same records. \code{TRUE} returns these columns. TaxaID never prints
+their values. The downloaded GBIF zip in \code{cache_dir} (kept unless
+\code{keep_zip = FALSE}) still holds every column GBIF delivered,
+person names included; it is the GBIF download as published, used under
+GBIF's data-user agreement and each dataset's licence, so treat it as
+such and do not share it outside those terms.}
 }
 \value{
 A tibble of occurrence records. Column structure matches

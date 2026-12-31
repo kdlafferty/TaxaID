@@ -15,7 +15,8 @@ fetch_dataone_occurrences(
   relational = FALSE,
   join_map = NULL,
   observation_entities = NULL,
-  cache_dir = NULL
+  cache_dir = NULL,
+  keep_person_fields = FALSE
 )
 }
 \arguments{
@@ -72,6 +73,18 @@ Default \code{NULL} (every table detected as an observation table).}
 
 \item{cache_dir}{With \code{relational = TRUE}: a directory where each downloaded table is kept, so it is read once.
 Default \code{NULL} (no cache).}
+
+\item{keep_person_fields}{Logical, default \code{FALSE}. By default the
+returned table leaves out columns that name people (\code{recordedBy},
+which an observer, recorder or collector column maps to; any other
+observer, collector, recorder, diver, surveyor or e-mail column;
+\code{identifiedBy}, \code{rightsHolder} and the like) and free-text
+columns (names ending in \code{Remarks}, and \code{notes} or
+\code{comments} columns), after every filter. Whether an
+\code{occurrenceRemarks} value named eDNA is kept in the logical column
+\code{remarks_edna}, which \code{\link{filter_gbif_quality}} reads.
+\code{TRUE} returns these columns. Tables kept in \code{cache_dir} hold
+every column as downloaded.}
 }
 \value{
 A tibble with standardized Darwin Core columns, or \code{NULL}
@@ -83,7 +96,9 @@ invisibly if no records survive all filters. Column order:
 \code{scientificName}, \code{genus}, \code{family},
 \code{specificEpithet}, \code{vernacularName}, \code{individualCount},
 \code{recordedBy}, \code{locality}, \code{habitat};
-followed by any unmapped source columns. The result carries attribute
+followed by any unmapped source columns (\code{recordedBy} and other
+person-name and remarks columns only with \code{keep_person_fields =
+  TRUE}). The result carries attribute
 \code{"skipped_too_large"}: a data frame (\code{dataset_id}, \code{entity},
 \code{url}, \code{bytes}, \code{cap}) with one row per table refused as
 larger than the download cap (option \code{TaxaFetch.d1_max_bytes}, default

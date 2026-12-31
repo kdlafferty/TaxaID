@@ -40,7 +40,16 @@ review_assignments(
   best_identity_col = "best_identity",
   sites = NULL,
   site_col = "site",
-  winner_rank_expanded_col = NULL
+  winner_rank_expanded_col = NULL,
+  data_details = NULL,
+  action_set = FALSE,
+  mode = c("observation", "list"),
+  method_blind = FALSE,
+  evidence = NULL,
+  observation_col = "observation_id",
+  evidence_cols = c("identity", "coverage", "score"),
+  top_n = 10L,
+  count_col = NULL
 )
 }
 \arguments{
@@ -389,7 +398,66 @@ the prompt. Default \code{"site"}.}
 \code{seq_not_species_col}, accepted so existing callers keep working.
 Supplying both is an error rather than a silent precedence rule. The new
 name took this argument's original POSITION, so positional callers are
-unaffected; this alias sits last in the formals.}
+unaffected; this alias sits after the arguments it shipped with.}
+
+\item{data_details}{\code{NULL} (default) or a named list of single values
+describing how the data were produced, shown to the reviewer verbatim in
+a fixed \code{DATA DETAILS} block: for sequences, for example
+\code{marker}, \code{primer}, \code{amplicon_length}, \code{platform}; for
+sound, the kind of call or recording; for images, the view or life stage.
+Any names may be used. On the probability review the block is inserted
+before the TASK paragraph and the cache key gains it, both only when it
+is supplied, so \code{NULL} leaves the prompt and the key exactly as
+before. See \code{@section Expert review, the action set and list mode}.}
+
+\item{action_set}{Logical (default \code{FALSE}). \code{TRUE} asks for an
+ACTION per reported name -- keep, remove, coarsen (to a named coarser
+taxon) or replace (with a named taxon, which may come from the expert's
+local knowledge) -- with a reason and a confidence, instead of the four
+probabilities. See \code{@section Expert review, the action set and list
+mode}.}
+
+\item{mode}{\code{"observation"} (default): one review per distinct
+reported name (per name, rank, site and evidence with
+\code{action_set = TRUE}). \code{"list"}: review each site's whole list of
+reported names in one call, with counts if \code{count_col} is given, the
+way an expert curating a species list would; it returns the action set,
+so it implies \code{action_set = TRUE}.}
+
+\item{method_blind}{Logical (default \code{FALSE}). \code{TRUE} drops every
+column the review does not need before anything is prompted: on the
+probability review only \code{taxon_col}, \code{taxon_rank_col},
+\code{plausible_taxa_col} and (with \code{sites}) \code{site_col} are
+kept, so no posterior, prior, flag, match identity or provenance column
+can reach the prompt whatever its name, and the input's own columns are
+all returned unchanged with the review columns added. The action set and
+list mode read only the columns named in their arguments, so their
+prompts are method-blind whatever this is set to.}
+
+\item{evidence}{\code{NULL} (default) or, with \code{action_set = TRUE} and
+\code{mode = "observation"}, a hit table in long format (one row per
+observation and candidate) with columns \code{observation_col},
+\code{taxon} and at least one of \code{evidence_cols}. Each reviewed row
+is shown its observation's top \code{top_n} hits with those raw scores,
+never any other column. Rows of \code{input_df} are matched to it by
+\code{observation_col}.}
+
+\item{observation_col}{Column naming the observation, in both
+\code{input_df} and \code{evidence}. Read only with \code{evidence}.
+Default \code{"observation_id"}.}
+
+\item{evidence_cols}{Columns of \code{evidence} to show, in that order;
+those absent are skipped and at least one must be present. The first
+present orders the hits, largest first. A name that reads as a pipeline
+quantity (posterior, prior, plausibility, consensus, likelihood, flag) is
+an error. Default \code{c("identity", "coverage", "score")}.}
+
+\item{top_n}{Hits shown per observation with \code{evidence}. Default
+\code{10L}.}
+
+\item{count_col}{\code{NULL} (default) or, with \code{mode = "list"}, a
+numeric column of reads or detections; each name's counts are summed
+within its list and shown. \code{NULL} shows no count.}
 }
 \value{
 The input data frame with the review columns appended:
@@ -1005,6 +1073,69 @@ Purely additive, as for "Pipeline context": never changes which rows are
 reviewed, the dedup key, or any output column. Set any of the six params to
 \code{NULL} to disable; all six are silently skipped when the named column
 is absent from \code{input_df}.
+}
+
+\section{Expert review, the action set and list mode}{
+
+Added for 1.0 (rc2), for evaluating expert review as an add-on to ANY
+method's output, and off by default: with \code{action_set = FALSE} and
+\code{mode = "observation"} nothing in this section happens, and the
+prompt, cache key and columns are exactly those of 1.0.0-rc1 (pinned by
+the package tests).
+
+\code{action_set = TRUE} reviews each distinct reported name -- a name at
+a rank, with its site when \code{site_col} is present and its evidence when
+\code{evidence} is given -- and asks for one action: \code{keep};
+\code{remove}; \code{coarsen} to a named taxon at a coarser rank; or
+\code{replace} with a named taxon and rank, which may be a taxon that is not
+among the candidates or hits (a local relative, say). Unreferenced
+replacements are allowed. The prompt is the template
+\code{review_prompt_template("observation", data_type)}; it carries the
+study context, \code{data_type} (as a \code{DATA TYPE} line),
+\code{marker}, \code{data_details}, and nothing that identifies the method
+or carries a pipeline quantity. \code{mode = "list"} sends each site's
+whole list instead (\code{review_prompt_template("list", data_type)}); with
+no \code{site_col} column the whole table is one list, and rows with no
+site form their own list. Re-asks show the whole list again and ask only
+for the names still unanswered.
+
+Columns added (the input's own columns are returned unchanged):
+\code{expert_action}; \code{expert_taxon} and \code{expert_rank} (what to
+report after the action: the reported name for keep, \code{NA} for
+remove); \code{expert_replacement_source} (the MODEL's claim for replace,
+\code{"evidence"} or \code{"local_knowledge"}); \code{expert_in_evidence}
+(this function's own check that the reported taxon is among the evidence
+shown -- the hit names, or the list in list mode; \code{NA} with no
+evidence or nothing reported); \code{expert_confidence} (a probability);
+\code{expert_reason}; \code{expert_verdict}, derived in code:
+\code{"plausible"} for keep and \code{"implausible"} for remove, coarsen
+and replace (the name as reported is not accepted); and the
+reproducibility columns \code{expert_model} (the model the provider
+reported, e.g. the \code{"model"} attribute \code{TaxaTools::call_api()}
+sets), \code{expert_model_label} (the reviewer identity in the cache key),
+\code{expert_temperature} (the response's \code{"temperature"} attribute,
+else \code{NA}: no temperature is set here), \code{expert_prompt_hash}
+(equal to \code{attr(review_prompt_template(...), "template_hash")}),
+\code{expert_template_version}, \code{expert_package_version},
+\code{expert_cache_key} (per item, also without a cache),
+\code{expert_cached} and \code{expert_mode}; in list mode also
+\code{expert_list} (the list a row was reviewed in). Attributes:
+\code{llm_prompts}, \code{unreviewed_items} and \code{n_unreviewed_rows}.
+
+What the model returns is data: parsed as JSON, never evaluated, and
+checked field by field. An answer is unusable -- re-asked, never cached,
+\code{NA} if still unusable -- when its action is not one of the four, a
+coarsen or replace has no taxon or no rank from
+\code{TaxaTools::extended_ranks}, a coarsen is not coarser than the
+reported rank, a replace has no source, or the confidence is not a number
+in [0, 1]. Names are the model's text, not verified against a taxonomy.
+One call per \code{taxa_per_call} items (per list in list mode), plus
+re-asks sharing \code{max_retries}; the cache (\code{cache_dir}, files
+ending \code{_expert_review.rds}) keys each answer on the template hash,
+context, \code{data_details}, reviewer and the item as shown, so editing
+any of them is a miss. \code{plausible_taxa_col} and the pipeline-note
+arguments are not used by the action set. See also \code{\link[=expert_assign]{expert_assign()}}, the
+expert as the assigner.
 }
 
 \examples{

@@ -165,7 +165,12 @@ aborts. \code{NULL} is \code{TRUE} when the model is a classifier model whose
 \code{mean_score}, direction \code{"a_to_b"} or \code{"both"}), else \code{FALSE}; one
 message says which, for classifier models only. A sequence model never
 carries the classifier mark, so for it \code{NULL} is \code{FALSE}, silently, and
-the output is that of \code{FALSE} exactly. \code{FALSE} is off. See
+the output is that of \code{FALSE} exactly. \code{FALSE} is off. An added row's
+rank columns (lineage) are the mimic's own row anywhere in the call
+(\code{likelihoods}, then \code{match_df}); otherwise its genus is the binomial's
+first word, its coarser ranks are its partner's when the two share that
+genus, and \code{NA} when they do not (counted in a message; fill them with
+\code{\link[TaxaTools:fill_higher_ranks]{TaxaTools::fill_higher_ranks()}}), as \code{\link[=add_mimic_candidates]{add_mimic_candidates()}} does. See
 \verb{@section Measured confusion profiles}.}
 
 \item{name_groups}{\code{NULL} (default) or the run's name groups

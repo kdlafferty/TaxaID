@@ -49,7 +49,11 @@ column skip this filter with a message.}
 \item{exclude_edna}{Logical. If \code{TRUE} (default), records whose
 \code{samplingProtocol}, \code{occurrenceRemarks}, or
 \code{preparations} columns contain eDNA or metabarcoding keywords are
-removed. Set to \code{FALSE} if your workflow specifically targets
+removed, as are records whose logical \code{remarks_edna} column is
+\code{TRUE}. The occurrence readers leave the free-text
+\code{occurrenceRemarks} out of their output by default and record in
+\code{remarks_edna} whether it named eDNA, so the same records are
+removed either way. Set to \code{FALSE} if your workflow specifically targets
 eDNA data. This option is sequence-specific by design: it removes GBIF
 records that are themselves eDNA detections so an eDNA study's priors
 are not built from other eDNA detections. It has no image/acoustic

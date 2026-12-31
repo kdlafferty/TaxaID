@@ -489,6 +489,10 @@ Compares the library this session is using against a manifest written by 'write_
 
 Version and Built differences are shown but never fail on their own: rebuilding identical source moves Built and changes nothing that matters, and every TaxaID package sits at 0.1.0 so the version is silent by construction. The code hash is the signal.
 
+#### Loading .rds files
+
+check_taxaid_manifest() reads path with readRDS(). In R before 4.4.0, loading a crafted .rds file can run code (CVE-2024-27322). Load only .rds files that you or TaxaID wrote, or that come from someone you trust, and use R 4.4.0 or later to load files from others.
+
 ### check_taxon_registry(registry, tables = list(), mode = c("report", "error"), verbose = TRUE, export = FALSE)
 
 Check a taxon registry and the tables stamped from it
@@ -1390,6 +1394,10 @@ A GBIF taxon key means something only together with the taxonomy (checklist) it 
 
 Keys typed by hand are not checked against any record: under the Catalogue of Life a hand-typed key is the user's own assertion that it is a Catalogue of Life id. Only their shape is checked.
 
+#### Loading .rds files
+
+taxaid_read_keys() reads path with readRDS(). In R before 4.4.0, loading a crafted .rds file can run code (CVE-2024-27322). Load only .rds files that you or TaxaID wrote, or that come from someone you trust, and use R 4.4.0 or later to load files from others.
+
 ### taxaid_col_classification(ids, dataset_key = .col_release()$key)
 
 Catalogue of Life classification of taxon ids
@@ -1497,6 +1505,10 @@ A GBIF taxon key means something only together with the taxonomy (checklist) it 
 
 Keys typed by hand are not checked against any record: under the Catalogue of Life a hand-typed key is the user's own assertion that it is a Catalogue of Life id. Only their shape is checked.
 
+#### Loading .rds files
+
+taxaid_read_keys() reads path with readRDS(). In R before 4.4.0, loading a crafted .rds file can run code (CVE-2024-27322). Load only .rds files that you or TaxaID wrote, or that come from someone you trust, and use R 4.4.0 or later to load files from others.
+
 ### taxaid_link_names(x, links, name_col = "taxon_name", level = c("group", "candidate"))
 
 Relabel a table's names to their name groups
@@ -1546,7 +1558,7 @@ Within one run, two names are one taxon when any configured link source lists th
 | lookups | no | NULL | NULL or a named list of functions function(names) replacing a source's network lookup (names "col", "reference" or the reference source's id, "worms", "clb:<key>"), each returning answer rows (see Value, answers) and optionally attr(, "failed"); the version is attr(<function>, "version"). For recorded answers and tests. |
 | verbose | no | TRUE | Logical, default TRUE: one message with the links line. |
 
-**Value:** An object of class 'taxaid_name_links', a list: 'names' One row per name (asked or reached): 'name', 'asked', 'group' (its group's label), 'group_label_source', 'group_col_key', 'candidate' (its candidate's label), 'k' (candidates in its group), 'n_members', 'reference_name', 'reference_id' (the reference authority's name and id), 'family', 'split', 'split_reason'. 'groups' One row per group: 'group', 'label_source', 'col_key', 'n_members', 'members', 'k', 'candidates', 'col_accepted', 'split', 'split_reason'. 'edges' Every candidate edge: 'from', 'to', 'source', 'role', 'source_version', 'kind', 'from_status', 'match_type', 'followed', 'reason' (why not followed). 'conflicts' Edges not followed because the reference authority holds the two names as distinct taxa ('kind = "reference"') or because they join two families ('kind = "cross_family"'): 'name_a', 'name_b', 'source', 'reference_id_a', 'reference_id_b', 'decided' ('NA', '"lump"' or '"separate"'), 'kind', 'detail'. 'answers' Every answer from every source (columns 'query', 'source', 'role', 'source_version', 'found', 'match_type', 'status', 'usage_name', 'usage_author', 'rank', 'taxon_id', 'accepted_name', 'accepted_author', 'accepted_rank', 'family', 'lineage', 'sector', 'n_synonyms'). 'decisions' The decisions used. 'report' 'links_line' (e.g. '"links: COL only [live]; missing: NCBI (12 names)"'), 'sources' (per source: version, names asked, cached, live, failed, 'state', 'oldest_retrieved': the retrieval date of the oldest answer used, which is what ages for an unversioned source such as the WoRMS REST API; no TTL), 'multi_accepted', 'not_looked_up' (names reached after the last lookup round), 'triggers', 'statuses_not_followed', 'reference_authority'.
+**Value:** An object of class 'taxaid_name_links', a list: 'names' One row per name (asked or reached): 'name', 'asked', 'group' (its group's label), 'group_label_source', 'group_col_key', 'candidate' (its candidate's label), 'k' (candidates in its group), 'n_members', 'reference_name', 'reference_id' (the reference authority's name and id), 'family', 'split', 'split_reason'. 'groups' One row per group: 'group', 'label_source', 'col_key', 'n_members', 'members', 'k', 'candidates', 'col_accepted', 'split', 'split_reason'. 'edges' Every candidate edge: 'from', 'to', 'source', 'role', 'source_version', 'kind', 'from_status', 'match_type', 'followed', 'reason' (why not followed). 'conflicts' Edges not followed because the reference authority holds the two names as distinct taxa ('kind = "reference"') or because they join two families ('kind = "cross_family"') or two phyla or kingdoms ('kind = "cross_phylum"'): 'name_a', 'name_b', 'source', 'reference_id_a', 'reference_id_b', 'decided' ('NA', '"lump"' or '"separate"'), 'kind', 'detail'. 'answers' Every answer from every source (columns 'query', 'source', 'role', 'source_version', 'found', 'match_type', 'status', 'usage_name', 'usage_author', 'rank', 'taxon_id', 'accepted_name', 'accepted_author', 'accepted_rank', 'family', 'lineage', 'sector', 'n_synonyms'). 'decisions' The decisions used. 'report' 'links_line' (e.g. '"links: COL only [live]; missing: NCBI (12 names)"'), 'sources' (per source: version, names asked, cached, live, failed, 'state', 'oldest_retrieved': the retrieval date of the oldest answer used, which is what ages for an unversioned source such as the WoRMS REST API; no TTL), 'multi_accepted', 'not_looked_up' (names reached after the last lookup round), 'triggers', 'statuses_not_followed', 'reference_authority'.
 
 #### Details
 
@@ -1556,7 +1568,7 @@ Label. The Catalogue of Life's accepted name (with or without an author), if the
 
 Candidates. Names linked through a decision row (a lump of taxa the references keep apart, e.g. a cryptic pair) stay separate candidates in one group: k counts them, and taxaid_split_prior_mass() gives each 1/k of the group's pooled prior (or a share by records, split = "own_records").
 
-Guards. An edge needs an accepted or synonym status at its source and an exact (or variant) match; misapplied names, pro parte (ambiguous) synonyms, homonym hits and fuzzy matches are not followed and are reported. An edge joining names of different rank levels (species and genus) is not followed. An edge joining two names the reference authority holds as DISTINCT taxa is not followed: it is listed in conflicts and needs a decision row. An edge between two families (by the Catalogue of Life's classification, else the edge source's own; e.g. a genus moved across families) is not followed either: the names stay separate, the pair is listed in conflicts (kind = "cross_family") and an undecided pair raises a warning of class taxaid_cross_family_link; a "lump" decision row links them. These stop the run (classed errors): a group of more than max_group names (taxaid_name_links_group_too_large: a long chain usually means a bad edge); a chain joining two reference taxa through other names (taxaid_name_links_conflict_chain); a "separate" decision whose names stay connected (taxaid_name_links_separate_violated). The fix for each is a decision row.
+Guards. An edge needs an accepted or synonym status at its source and an exact (or variant) match; misapplied names, pro parte (ambiguous) synonyms, homonym hits and fuzzy matches are not followed and are reported. An edge joining names of different rank levels (species and genus) is not followed. An edge joining two names the reference authority holds as DISTINCT taxa is not followed: it is listed in conflicts and needs a decision row. An edge between two families (e.g. a genus moved across families) is not followed either. The two families are always read from ONE classification: the Catalogue of Life's when it places both names, else the edge source's own placement of each name (classifications name families differently, e.g. NCBI Gobiidae vs COL Oxudercidae, so a COL family is never compared with another source's). The names stay separate, the pair is listed in conflicts (kind = "cross_family") and an undecided pair raises a warning of class taxaid_cross_family_link; a "lump" decision row links them. A cross-family edge whose names are linked anyway through another followed edge is listed with "linked through another edge" in detail and is not warned about. An edge whose two names sit in different phyla or kingdoms (COL's "Agarum fimbriatum", a red alga, vs the kelp's Ochrophyta in WoRMS) is not followed: listed as kind = "cross_phylum", warned (class taxaid_cross_phylum_link), linked only by a "lump" decision; any two sources' placements of the two names are compared, but only phylum or kingdom names that BOTH sources use somewhere in the run (so NCBI Bacillariophyta vs COL Ochrophyta, or Metazoa vs Animalia, are never compared). A placeholder name (not a Latin name: "Actiniidae gen. n. sp. c EB-2024", "Aus sp. 2", cf., aff., nr., voucher codes, uncultured or environmental names; see TaxaTools::is_plausible_binomial()) never makes an edge (reason "placeholder name: ...") and is never a group label. These stop the run (classed errors): a group of more than max_group names (taxaid_name_links_group_too_large: a long chain usually means a bad edge); a chain joining two reference taxa through other names (taxaid_name_links_conflict_chain); a "separate" decision whose names stay connected (taxaid_name_links_separate_violated). The fix for each is a decision row.
 
 Inputs: the names only; the reference authority and the specialist table have defaults. Without network, or with a source down, the run uses what it can (cached answers of the source's last version) and says which sources were missing; it never fails silently and never mixes cached and live answers without saying so (report$sources$state). Non-sequence data use the same code with another reference authority; no NCBI request is made unless reference_authority = "ncbi". Cost: one cached lookup per name per source (the Catalogue of Life: one search, plus one synonym count for accepted names from a non-general source), three lookup rounds at most (names reached through an edge are looked up in the next round); re-runs are cache hits. No paid service is called. Network: api.checklistbank.org, api.gbif.org, doi.org, eutils.ncbi.nlm.nih.gov, marinespecies.org (public, no key).
 
@@ -1580,6 +1592,10 @@ A GBIF taxon key means something only together with the taxonomy (checklist) it 
 
 Keys typed by hand are not checked against any record: under the Catalogue of Life a hand-typed key is the user's own assertion that it is a Catalogue of Life id. Only their shape is checked.
 
+#### Loading .rds files
+
+taxaid_read_keys() reads path with readRDS(). In R before 4.4.0, loading a crafted .rds file can run code (CVE-2024-27322). Load only .rds files that you or TaxaID wrote, or that come from someone you trust, and use R 4.4.0 or later to load files from others.
+
 ### taxaid_save_keys(keys, path)
 
 GBIF taxon-key provenance: record, check, save and read keys
@@ -1596,6 +1612,10 @@ A GBIF taxon key means something only together with the taxonomy (checklist) it 
 #### Details
 
 Keys typed by hand are not checked against any record: under the Catalogue of Life a hand-typed key is the user's own assertion that it is a Catalogue of Life id. Only their shape is checked.
+
+#### Loading .rds files
+
+taxaid_read_keys() reads path with readRDS(). In R before 4.4.0, loading a crafted .rds file can run code (CVE-2024-27322). Load only .rds files that you or TaxaID wrote, or that come from someone you trust, and use R 4.4.0 or later to load files from others.
 
 ### taxaid_specialist_sources()
 
@@ -1647,7 +1667,11 @@ Within each cell ('by', e.g. site and habitat), the prior mass of every name of 
 | beta_col | no | "beta" | Column names. by default c("grid_id", "main_habitat"). |
 | records_col | no | NULL | NULL or the column of record counts read by split = "own_records" (needed when any group uses it). |
 
-**Value:** 'prior' regrouped, with 'name_group', 'name_group_k', 'name_split' ('NA' for a one-candidate group), 'prior_mass_before' (the candidate's own rows' mass), 'prior_mass' (after) and <name_col>_verbatim (its rows' names, '|'-joined); 'attr(, "name_link_split")' lists every cell x group ('k', rule, pooled mass). Stops (class 'taxaid_name_links_mass_not_share') where a pooled share reaches 1. A row whose 'alpha'/'beta' give no share ('NA', not finite, negative, or both 0), whose name is 'NA' or blank, or whose cell has an 'NA' in a 'by' column is not pooled or split: it passes through unchanged ('prior_mass' 'NA' where there is no share), as does every row of its group in that cell ('name_split = "not pooled: invalid alpha/beta"', '"not pooled: NA name"' or '"not pooled: NA cell"'); the rows are listed in 'attr(, "invalid_prior_rows")' ('row', 'cause', 'name') and counted by cause in a warning of class 'taxaid_name_links_prior_not_pooled'. A tibble 'prior' comes back as a tibble.
+**Value:** 'prior' regrouped, with 'name_group', 'name_group_k', 'name_split' ('NA' for a one-candidate group), 'prior_mass_before' (the candidate's own rows' mass), 'prior_mass' (after) and <name_col>_verbatim (its rows' names, '|'-joined); 'attr(, "name_link_split")' lists every cell x group ('k', rule, pooled mass). Stops (class 'taxaid_name_links_mass_not_share') where a pooled share reaches 1. A row whose 'alpha'/'beta' give no share ('NA', not finite, negative, or both 0), whose name is 'NA' or blank, or whose cell has an 'NA' in a 'by' column is not pooled or split: it passes through unchanged ('prior_mass' 'NA' where there is no share), as does every row of its group in that cell ('name_split = "not pooled: invalid alpha/beta"', '"not pooled: NA name"' or '"not pooled: NA cell"'). In such a cell the invalid rows keep their verbatim names; each valid row is relabelled to its candidate label, as in every pooled cell, unless that would put two rows of the cell under one name (a valid synonym row beside the invalid row of its accepted name): then those rows keep their verbatim names, so a join at the candidate label finds the invalid row, whose prior is unknown, and never two rows. <name_col>_verbatim always holds the original name. The invalid rows are listed in 'attr(, "invalid_prior_rows")' ('row', 'cause', 'name') and counted by cause in a warning of class 'taxaid_name_links_prior_not_pooled'. A tibble 'prior' comes back as a tibble.
+
+#### Details
+
+Columns rewritten on a pooled or split row. name_col, alpha_col, beta_col, genus/species (created rows only), and, where present, the provenance columns of TaxaExpect's kernel prior schema, so they describe the row itself and not the row it was copied from: theta_mean is set to the row's new share (prior_mass) and theta_sd to the Beta standard deviation of its new alpha/beta; effective_records and records_col are the group's counts in that cell, summed over its rows and apportioned with the same weights as the mass (so they are conserved per cell x group; NA when every member's count is NA). A candidate of a decided lump therefore carries its share of the group's records, not another candidate's. Every other column (prior_branch, sampling_group, ...) is the template row's. A row passed through unchanged (a lone row of a one-candidate group, or a row not pooled) keeps every column as it was.
 
 ### taxatools_clear_cache(cache_dir, older_than_days = NULL, dry_run = FALSE, force = FALSE)
 
@@ -1769,6 +1793,10 @@ Because this function queries the internet, it can be slow for large name lists.
 #### Synonym resolution and rank correctness (backbone-general, not GBIF-specific)
 
 Verified directly against the live API across five backbones (Catalogue of Life, ITIS, NCBI, WoRMS, GBIF) with the same query: matched_rank (derived from classificationRanks) and isSynonym/currentName (used to prefer the accepted name over a synonym) are fields the Global Names Verifier API itself normalises identically across every backbone it aggregates -- nothing here is GBIF-specific code. What genuinely varies by backbone is the underlying taxonomic opinion (whether a given name counts as a synonym at all), not the mechanism for reading it. Because dataSources scopes every call to exactly one backbone, this always reports that one backbone's own answer -- it never blends or overrides one backbone's judgment with another's. backbone_id = 4 (NCBI) does not go through this API path at all (see .verify_via_ncbi()) and so never gets synonym resolution, but its own matched_rank is populated identically from its own classification lineage.
+
+#### Loading .rds files
+
+When decisions is a file path, verify_taxon_names() reads it with readRDS(). In R before 4.4.0, loading a crafted .rds file can run code (CVE-2024-27322). Load only .rds files that you or TaxaID wrote, or that come from someone you trust, and use R 4.4.0 or later to load files from others.
 
 ### write_taxaid_manifest(path, packages = NULL)
 

@@ -4,7 +4,7 @@
 \alias{pool_family_keys}
 \title{Family keys for an occurrence pool, from GBIF's own classification of each genus}
 \usage{
-pool_family_keys(genus_df, cache_dir = NULL)
+pool_family_keys(genus_df, cache_dir = NULL, accept_fuzzy = FALSE)
 }
 \arguments{
 \item{genus_df}{Data frame with a \code{genus} column; optional context columns
@@ -19,7 +19,7 @@ used on the first pass, because a lineage family name can be one the taxonomy no
 longer uses for the genus. The column is returned unchanged.
 An optional \code{species} column (up to 3 matched binomials of the genus,
 separated by \code{";"}, tried in the order given; later ones are ignored) is used only
-when the genus itself gets no genus-rank match: each binomial is matched in the
+when the genus itself gets no genus-rank match, or only a FUZZY one: each binomial is matched in the
 session taxonomy with the same context until one is placed; when that match is EXACT and resolves
 to a SPECIES, the GENUS and FAMILY entries of its classification are taken --
 status \code{"ok_via_species"}, or \code{"ok_via_species_genus_changed"} when the
@@ -30,18 +30,26 @@ returned). Both are reported in a message. Otherwise \code{"species_unresolved"}
 the taxonomy, the genus and its context, under the corrected \code{taxonRank} request:
 cache key v2), so a rerun asks GBIF only for new genera. A cached genus answer is
 reused only when it was an EXACT or FUZZY match at GENUS rank; anything else is asked
-again.}
+again. A cached FUZZY answer is treated as a fresh one (see \code{accept_fuzzy}).}
+
+\item{accept_fuzzy}{\code{FALSE} (default) or \code{TRUE}: place a genus GBIF matched
+only FUZZY by that match (status \code{"ok_fuzzy"}, its family key requested). Use
+it after checking the fuzzy answers in \code{attr(, "pool_family_fuzzy")}.}
 }
 \value{
 \code{genus_df} (as a data frame) with columns \code{genus_key},
 \code{family}, \code{family_key} (character) and \code{pool_family_status}
 (\code{"ok"}, \code{"ok_genus_key"}, \code{"ok_via_species"},
-\code{"ok_via_species_genus_changed"}, \code{"no_match"}, \code{"higher_rank"},
+\code{"ok_via_species_genus_changed"}, \code{"ok_fuzzy"} (\code{accept_fuzzy = TRUE}
+only), \code{"no_match"}, \code{"higher_rank"}, \code{"fuzzy_match"},
 \code{"no_family"} (Backbone only: a matched genus with no \code{familyKey}) or
 \code{"species_unresolved"}) appended. Every status starting \code{"ok"} is placed:
 request its \code{family_key}. Attribute \code{pool_family_unresolved}: the FULL
 list of unplaced genera (columns \code{genus}, \code{pool_family_status}; 0 rows when
-none); the warning names at most 10 of them and gives the count.
+none); the warning names at most 10 of them and gives the count. Attribute
+\code{pool_family_fuzzy}: every genus GBIF matched only FUZZY (columns \code{genus},
+\code{matched_name}, \code{family}, \code{family_key} of the fuzzy answer, and the
+\code{pool_family_status} the genus ended with; 0 rows when none).
 }
 \description{
 For each genus, asks GBIF's name match for the genus in the session taxonomy
@@ -73,6 +81,18 @@ A genus GBIF cannot place -- no match or a match above genus rank (HIGHERRANK) -
 KEPT, with \code{family_key = NA} and its reason in \code{pool_family_status}, and
 reported in one warning of class \code{taxaid_pool_family_unresolved}. It is never
 dropped silently.
+
+A genus matched only FUZZY (GBIF matched a different spelling) is NOT placed by
+default: status \code{"fuzzy_match"}, no keys, listed in the unresolved warning
+and attribute -- unless a binomial in \code{species} places it (an EXACT species
+match is tried first). A fuzzy answer is a typo corrected (\code{"Grateloupa"} ->
+Grateloupia) or a genus the taxonomy does not hold matched to a near-homonym that
+can sit in another family (\code{"Sebastas"} -> Sebastapistes, Scorpaenidae, when
+Sebastes, Sebastidae, was meant); in the second case requesting its family misses
+every record of the genus meant, and the coverage and presence checks then check
+the wrong genus, so the loss would be silent. Not placing it turns that into a
+warning the user resolves. Every fuzzy answer is counted in a message and listed
+in \code{attr(, "pool_family_fuzzy")}.
 }
 \seealso{
 \code{\link{check_pool_family_coverage}}

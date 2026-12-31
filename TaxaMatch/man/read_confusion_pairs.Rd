@@ -18,6 +18,15 @@ zero rows, with a message, when the file does not exist.
 \description{
 Read a confusion-pairs store
 }
+\section{Loading .rds files}{
+
+\code{read_confusion_pairs()} reads \code{path} with \code{readRDS()} when it is an
+\code{.rds} file. In R before 4.4.0, loading a crafted \code{.rds} file can run code
+(CVE-2024-27322). Load only \code{.rds} files that you or TaxaID wrote, or that
+come from someone you trust (a shared confusion-pairs store included), and
+use R 4.4.0 or later to load files from others.
+}
+
 \seealso{
 \code{\link[=write_confusion_pairs]{write_confusion_pairs()}}
 }

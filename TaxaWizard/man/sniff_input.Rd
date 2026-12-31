@@ -59,6 +59,15 @@ explicitly quoted by the user and outside \code{/etc}, \code{/private},
 \code{/var}, \code{/usr}, \code{/System}, \code{/Library}, or the user's
 home directory itself -- see \code{.sniff_path_allowed()}.
 }
+\section{Loading .rds files}{
+
+For an \code{.rds} file (under the size limit), \code{sniff_input()} reads
+it with \code{readRDS()} to see what it holds. In R before 4.4.0, loading a
+crafted \code{.rds} file can run code (CVE-2024-27322). Point it only at
+\code{.rds} files that you or TaxaID wrote, or that come from someone you
+trust, and use R 4.4.0 or later for files from others.
+}
+
 \examples{
 tmp <- tempfile(fileext = ".fasta")
 writeLines(c(">ASV_001", "ACGTACGTACGT"), tmp)

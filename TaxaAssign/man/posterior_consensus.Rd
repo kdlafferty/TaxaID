@@ -616,8 +616,9 @@ not land on a named unreferenced row.}
 \code{posterior_df} carries \code{rings_mode} (written by
 \code{TaxaLikely::unreferenced_candidates()}). \code{rings_mode} is the
 observation's ring mode (\code{"per_clade"}, \code{"anchor"}, \code{"all_ranks"}).
-\code{fallback_ring_call} is \code{TRUE} when the mode is \code{"all_ranks"} (the
-fallback used when no label set is available) and the call landed on
+\code{fallback_ring_call} is \code{TRUE} when the mode is \code{"all_ranks"} (rings
+at every rank: \code{unreferenced_candidates()}'s auto choice when the
+label set is supplied, or given explicitly) and the call landed on
 a ring at order or coarser: such a ring is valued at its clade's
 median and wins on prior mass, so the prior decided the call. A
 message counts them, and \code{attr(result, "rings_fallback")} holds

@@ -72,6 +72,14 @@ Keys typed by hand are not checked against any record: under the
 Catalogue of Life a hand-typed key is the user's own assertion that it is
 a Catalogue of Life id. Only their shape is checked.
 }
+\section{Loading .rds files}{
+
+\code{taxaid_read_keys()} reads \code{path} with \code{readRDS()}. In R before 4.4.0,
+loading a crafted \code{.rds} file can run code (CVE-2024-27322). Load only
+\code{.rds} files that you or TaxaID wrote, or that come from someone you
+trust, and use R 4.4.0 or later to load files from others.
+}
+
 \examples{
 # GBIF Backbone keys (integers) are checked and saved under the Backbone
 op <- options(TaxaID.gbif_taxonomy = taxaid_gbif_taxonomy("backbone"))

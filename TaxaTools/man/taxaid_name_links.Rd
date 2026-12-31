@@ -80,7 +80,7 @@ authority's name and id), \code{family}, \code{split}, \code{split_reason}.}
 \code{reason} (why not followed).}
 \item{\code{conflicts}}{Edges not followed because the reference authority
 holds the two names as distinct taxa (\code{kind = "reference"}) or because
-they join two families (\code{kind = "cross_family"}): \code{name_a}, \code{name_b},
+they join two families (\code{kind = "cross_family"}) or two phyla or kingdoms (\code{kind = "cross_phylum"}): \code{name_a}, \code{name_b},
 \code{source}, \code{reference_id_a}, \code{reference_id_b}, \code{decided} (\code{NA},
 \code{"lump"} or \code{"separate"}), \code{kind}, \code{detail}.}
 \item{\code{answers}}{Every answer from every source (columns \code{query},
@@ -138,12 +138,17 @@ source and an exact (or variant) match; misapplied names, pro parte
 are reported. An edge joining names of different rank levels (species and
 genus) is not followed. An edge joining two names the reference authority
 holds as DISTINCT taxa is not followed: it is listed in \code{conflicts} and needs
-a decision row. An edge between two families (by the Catalogue of Life's
-classification, else the edge source's own; e.g. a genus moved across
-families) is not followed either: the names stay separate, the pair is
-listed in \code{conflicts} (\code{kind = "cross_family"}) and an undecided pair
-raises a warning of class \code{taxaid_cross_family_link}; a "lump" decision row
-links them. These stop the run (classed errors): a group of more than
+a decision row. An edge between two families (e.g. a genus moved across
+families) is not followed either. The two families are always read from ONE
+classification: the Catalogue of Life's when it places both names, else
+the edge source's own placement of each name (classifications name
+families differently, e.g. NCBI Gobiidae vs COL Oxudercidae, so a COL
+family is never compared with another source's). The names stay separate,
+the pair is listed in \code{conflicts} (\code{kind = "cross_family"}) and an
+undecided pair raises a warning of class \code{taxaid_cross_family_link}; a
+"lump" decision row links them. A cross-family edge whose names are linked
+anyway through another followed edge is listed with "linked through another
+edge" in \code{detail} and is not warned about. An edge whose two names sit in different phyla or kingdoms (COL's "Agarum fimbriatum", a red alga, vs the kelp's Ochrophyta in WoRMS) is not followed: listed as \code{kind = "cross_phylum"}, warned (class \code{taxaid_cross_phylum_link}), linked only by a "lump" decision; any two sources' placements of the two names are compared, but only phylum or kingdom names that BOTH sources use somewhere in the run (so NCBI Bacillariophyta vs COL Ochrophyta, or Metazoa vs Animalia, are never compared). A placeholder name (not a Latin name: "Actiniidae gen. n. sp. c EB-2024", "Aus sp. 2", cf., aff., nr., voucher codes, uncultured or environmental names; see \code{TaxaTools::is_plausible_binomial()}) never makes an edge (reason "placeholder name: ...") and is never a group label. These stop the run (classed errors): a group of more than
 \code{max_group} names (\code{taxaid_name_links_group_too_large}: a long chain
 usually means a bad edge); a chain joining two reference taxa through other
 names (\code{taxaid_name_links_conflict_chain}); a "separate" decision whose

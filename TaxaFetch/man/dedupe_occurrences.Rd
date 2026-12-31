@@ -135,7 +135,9 @@ and absence kept apart. Observer, platform, \code{basisOfRecord} and
 count once, while two days, or two places more than about 100 m apart, count
 twice. The day is the ISO date part (\code{YYYY-MM-DD}) of \code{date_col},
 so same-day reports at different times of day count once; a \code{Date} or
-\code{POSIXct} column is keyed by its day. A value that is not an ISO
+\code{POSIXct} column is keyed by its day (a \code{POSIXct} day is read in the column's own
+time zone, its \code{tzone} attribute, or in UTC when it has none; never in the session's,
+so a table gives the same occasions on every machine). A value that is not an ISO
 calendar date (a date range, a month, free text, an impossible date) is
 matched as written, never cut to a guessed day, and such records are counted
 in a message. Verified records added through \code{\link{stack_occurrences}}

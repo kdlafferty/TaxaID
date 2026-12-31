@@ -57,6 +57,10 @@ A saved spatial_flag and a saved reassigned main_habitat are both re-applied AS-
 
 A decisions file saved before save_spatial_review_decisions started recording taxon_name has no way to say which taxon a decision was for. Applying it verbatim by point_id alone would risk handing one taxon's reviewer fix to a different taxon sharing the same coordinates -- so instead, a decision with no recorded taxon is applied only where point_id_col identifies exactly one distinct taxon_col value in occurrence_data. Where the current data has more than one taxon at that point_id, nothing is applied: the point is left pending (it will reappear in pending_point_ids and in review_spatial_flags), a single warning() reports how many such points there are (first 20 ids), and a message() explains that re-reviewing and re-saving those points writes the newer (point_id, taxon_name) key, after which this function applies them normally. The same rule applies to any individual decision row saved without taxon information, even inside an otherwise new-format file.
 
+#### Loading .rds files
+
+apply_spatial_review_decisions() reads path with readRDS(). In R before 4.4.0, loading a crafted .rds file can run code (CVE-2024-27322). Load only .rds files that you or TaxaID wrote, or that come from someone you trust (a decisions file shared by a colleague included), and use R 4.4.0 or later to load files from others.
+
 ### as_habitat_tree(scheme)
 
 Convert a flat habitat scheme to a habitat tree
@@ -602,6 +606,10 @@ Extracts one row per '(point_id, taxon_name)' from 'review_spatial_flags()''s ou
 #### Why the key includes taxon_name
 
 point_id identifies a coordinate, not an occurrence record -- it is routine for several taxa to share one in an eDNA occurrence table (a gull and a fish detected at the same sampling point). Keying decisions on point_id alone means two taxa at the same point can carry genuinely different spatial_flag/main_habitat values, and a decision saved for one would silently overwrite the file's only record for that point -- discarding whichever taxon's row was not kept. Decisions are therefore keyed on (point_id, taxon_name). When reviewed has no taxon_col column, every decision's taxon_name is recorded as NA (an old-format, point-level decision); see apply_spatial_review_decisions for how such a decision is applied safely.
+
+#### Loading .rds files
+
+save_spatial_review_decisions() reads an existing path with readRDS() before it adds to it. In R before 4.4.0, loading a crafted .rds file can run code (CVE-2024-27322). Load only .rds files that you or TaxaID wrote, or that come from someone you trust, and use R 4.4.0 or later to load files from others.
 
 ### taxahabitat_clear_cache(cache_dir = tools::R_user_dir("TaxaHabitat", "cache"), older_than_days = NULL, dry_run = FALSE, force = FALSE)
 

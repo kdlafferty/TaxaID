@@ -15,7 +15,8 @@ fetch_gbif_occurrences(
   max_retries = 4L,
   cache_dir = tools::R_user_dir("TaxaFetch", "cache"),
   beep = FALSE,
-  exclude_absent = TRUE
+  exclude_absent = TRUE,
+  keep_person_fields = FALSE
 )
 }
 \arguments{
@@ -74,6 +75,15 @@ records; GBIF's server matches \code{PRESENT} against both its older
 passes \code{occurrenceStatus = NULL} (no status filter), so absences are
 returned; \code{\link{filter_gbif_quality}} can still drop them. Same
 meaning as in \code{\link{download_gbif_occurrences}}.}
+
+\item{keep_person_fields}{Logical, default \code{FALSE}. By default the
+returned table leaves out columns that name people (\code{recordedBy},
+\code{identifiedBy}, \code{rightsHolder} and the like) and free-text
+remarks columns (\code{occurrenceRemarks}, \code{eventRemarks}, ...),
+keeping in \code{remarks_edna} whether a remark named eDNA; \code{TRUE}
+returns them. Same rule as in \code{\link{download_gbif_occurrences}}.
+A checkpoint written to \code{cache_dir} during the fetch holds every
+column; it is removed when the fetch completes.}
 }
 \value{
 A tibble of occurrence records with GBIF's standard columns.

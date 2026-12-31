@@ -34,7 +34,8 @@ the best anchor candidate.}
 \item{reference_species}{Character vector or \code{NULL} (default). The
 label set: every species the reference library or the classifier can
 return (the same vector \code{\link[=audit_acoustic_coverage]{audit_acoustic_coverage()}} takes). Decides
-\code{rings = "auto"} and becomes \code{attr(result,
+\code{rings = "auto"} (supplied: \code{"all_ranks"}; \code{NULL}:
+\code{"anchor"}) and becomes \code{attr(result,
 "referenced_names")}.}
 }
 \value{
@@ -69,6 +70,15 @@ in the package source.
 }
 \section{Which rings are built (\code{rings})}{
 
+In plain words: when a classifier label may be a species that is not in
+your reference set, TaxaID adds "unreferenced" hypotheses: another species
+of the same genus, of the same family, and so on up. By default it adds
+the rings next to the best label (\code{"anchor"}). If you give
+\code{reference_species} (the species your classifier or reference actually
+covers), it adds rings at every rank (\code{"all_ranks"}), because it can then
+tell which relatives are missing. You can set \code{rings = "all_ranks"},
+\code{"anchor"} or \code{"per_clade"} explicitly; a message says which mode was
+used and why.
 \describe{
 \item{\code{"per_clade"}}{One genus ring per distinct usable genus among the
 observation's \code{specific_candidate} rows and one family ring per
@@ -79,27 +89,35 @@ trained model. No ring above family is built: without a trained model
 there is no measured value for how an unreferenced species of another
 family scores. Usable = non-missing, non-blank and not a placeholder
 such as \code{"unclassified"}.}
-\item{\code{"anchor"}}{The rows of TaxaLikely 1.0: one genus ring and one
-family ring per observation, both from the observation's single best
-candidate.}
-\item{\code{"all_ranks"}}{The fallback for when the label set (the reference
-library, or the classifier's list of classes) is not available: one
-ring per distinct usable clade at EVERY rank of \code{rank_system} coarser
-than the finest, each anchored on that clade's best candidate. A
-plausible unreferenced species with no relative among the candidates
-is then still reachable, through the ring at its lowest common rank
-with them. The cost: a coarse ring valued at its clade's median
-competes on prior mass alone, so the prior decides such calls. Every
-row carries \code{rings_mode = "all_ranks"}, and
-\code{TaxaAssign::posterior_consensus()} counts the calls that land on a
-ring at order or coarser.}
-\item{\code{"auto"} (default)}{\code{"per_clade"} when \code{reference_species} is
-supplied, \code{"all_ranks"} when it is not. The resolution and its reason
-are printed. Any explicit value overrides it.}
+\item{\code{"anchor"}}{The rows of TaxaLikely 1.0 (and of every call before
+30 Dec 2026): one genus ring and one family ring per observation,
+both from the observation's single best candidate.}
+\item{\code{"all_ranks"}}{One ring per distinct usable clade at EVERY rank of
+\code{rank_system} coarser than the finest, each anchored on that clade's
+best candidate. A plausible unreferenced species with no relative
+among the candidates is then still reachable, through the ring at its
+lowest common rank with them; with the label set known,
+\code{TaxaAssign::add_unreferenced_prior_mass()} gives each ring the prior
+mass of exactly the species missing from it. The cost: a coarse ring
+valued at its clade's median competes on prior mass alone, so the
+prior decides such calls. Every row carries \code{rings_mode = "all_ranks"}, and \code{TaxaAssign::posterior_consensus()} counts the
+calls that land on a ring at order or coarser. On a
+family/genus/species \code{rank_system} it builds the same rings as
+\code{"per_clade"}.}
+\item{\code{"auto"} (default)}{\code{"all_ranks"} when \code{reference_species} is
+supplied, \code{"anchor"} when it is not (Kevin Lafferty, 30 Dec 2026), so
+a call that passes no label set gives the same rows as before. The
+choice and its reason are printed. Any explicit value is used as
+given; when it differs from the auto choice, a message names that
+choice.}
 }
 The genus and family rings take the hypothesis types
 \code{"unreferenced_species"} and \code{"unreferenced_genus"} in every mode, so
 nothing downstream sees a new type except the coarser \code{"all_ranks"} rings.
+Inputs: \code{rings} needs nothing more; \code{"all_ranks"} and \code{"per_clade"} read
+the rank columns of \code{match_df} (family and coarser rings need family and
+coarser columns). Cost: one row per ring; \code{"all_ranks"} adds at most one
+row per observation per clade per rank.
 }
 
 \section{Valuation and the sister-species tie}{

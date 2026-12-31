@@ -25,7 +25,8 @@ get_gbif_occurrences(
   pause_between_keys = 0.5,
   max_retries = 4L,
   on_cap = c("warn", "escalate", "error"),
-  beep = FALSE
+  beep = FALSE,
+  keep_person_fields = FALSE
 )
 }
 \arguments{
@@ -110,6 +111,11 @@ affected keys through the download API with \code{limit = NULL} (needs GBIF
 credentials; falls back to a warning); \code{"error"} stops.}
 
 \item{beep}{Logical. Forwarded to whichever backend fires. Default \code{FALSE}.}
+
+\item{keep_person_fields}{Logical. Forwarded to whichever backend fires,
+and applied to the returned table. Default \code{FALSE}: person-name and
+free-text remarks columns are left out (see Details); \code{TRUE} keeps
+them.}
 }
 \value{
 A tibble. When \code{columns != "all"}, the column set and order
@@ -183,6 +189,16 @@ carries \code{familyKey}/\code{genusKey}, \code{samplingProtocol},
 \code{organismQuantity}/\code{organismQuantityType}; a SIMPLE_CSV
 download lacks all of them. On either path a column a record does not report is
 \code{NA}.
+
+\strong{Person names and free text (keep_person_fields):} by default the
+returned table, on either path and for any \code{columns}, leaves out
+columns that name people (\code{recordedBy}, \code{identifiedBy},
+\code{rightsHolder} and the like) and free-text remarks
+(\code{occurrenceRemarks}, \code{eventRemarks}, ...). The standard schema
+therefore returns \code{remarks_edna} (whether \code{occurrenceRemarks}
+named eDNA, read by \code{\link{filter_gbif_quality}}) in place of
+\code{occurrenceRemarks}. The download zip kept in \code{cache_dir} still
+holds every column (see \code{\link{download_gbif_occurrences}}).
 }
 \examples{
 \dontrun{

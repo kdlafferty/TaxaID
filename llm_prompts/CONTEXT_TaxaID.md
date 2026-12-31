@@ -128,6 +128,14 @@ that documents their signatures.
 - `tables_to_registry`: match_df + likelihoods + reference_df + std_occurrences + priors -> `taxon_registry` -- Build the run's taxon registry (one GBIF id per taxon) (requires: none)
   functions: build_taxon_registry, freeze_taxon_registry, check_taxon_registry, attach_taxon_ids, lookup_gbif_taxa (see CONTEXT_TaxaTools.md, CONTEXT_TaxaFetch.md)
 
+### -> pool_keys (Pool Family Keys)
+- `taxa_to_pool_keys`: taxa -> `pool_keys` -- Choose the occurrence pool's family keys (GBIF's own family of every candidate genus) (requires: net:gbif)
+  functions: pool_family_keys, check_pool_family_coverage, make_bbox_wkt (see CONTEXT_TaxaFetch.md)
+
+### -> name_links (Name Links)
+- `tables_to_name_links`: reference_df + std_occurrences + likelihoods + priors -> `name_links` -- Link names across references, pool and surveys; split the priors among each group's candidates (requires: net:gbif, net:ncbi)
+  functions: taxaid_name_links, taxaid_split_prior_mass, taxaid_link_names (see CONTEXT_TaxaTools.md)
+
 ### -> consensus (Consensus Taxonomy)
 - `post_to_consensus`: posteriors -> `consensus` -- Posterior consensus via LCA (requires: none)
   functions: posterior_consensus, compute_group_priors, add_slash_taxon (see CONTEXT_TaxaAssign.md)
