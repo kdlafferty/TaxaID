@@ -343,6 +343,12 @@
   },
   {
     "file": "TaxaAssign/R/join_priors.R",
+    "code": "idx <- match(sing_rows$source_taxon_name, sing_tax_norm$taxon_name)",
+    "verdict": "converted",
+    "reason": "registry = : this line runs on taxon ids (working copy keyed by id), or is the name path kept for registry = NULL"
+  },
+  {
+    "file": "TaxaAssign/R/join_priors.R",
     "code": "taxaexpect_priors$undetected_type %in% \"evidence_blend\", c(\"taxon_name\", \"prior_mix_w\"), drop = FALSE]",
     "verdict": "fp",
     "reason": "not a cross-table name join (design classification, DESIGN_taxon_registry_name_joins_2026-11-13.csv)"
