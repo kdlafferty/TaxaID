@@ -422,3 +422,217 @@ test_that("objects a step looks up with exists() are cleared before step 1, and 
   blk <- tl[k:(min(pr[pr > k], length(tl) + 1L) - 1L)]
   expect_false(any(grepl("registry\\s*=", blk)), info = "the prior step passes a registry")
 })
+
+# --- wizard-routes (Kevin 12-30 "1a"): the pool-key step and the name-links step ---------------------------------------
+# The pool is requested by GBIF's own family KEY of every candidate genus (TaxaFetch::pool_family_keys(), with the
+# family-gap check check_pool_family_coverage()) BEFORE the occurrence fetch; names are linked across references, pool
+# and surveys (TaxaTools::taxaid_name_links()), the priors split among each group's candidates
+# (taxaid_split_prior_mass()) and the likelihoods relabelled (taxaid_link_names()) BEFORE join_priors(), which takes no
+# name groups: that two-step is the supported route in 1.0. Each guard below is run on a planted template too (the steps
+# removed, or the name-links step moved after join_priors()), where it must report the defect.
+
+# Problems with the two routes in a template's text: character(0) when both are present and in order. Read by parsing
+# (comment and string text cannot satisfy it); each call's FIRST line is compared.
+.wr_route_problems <- function(txt) {
+  pd <- utils::getParseData(parse(text = txt, keep.source = TRUE))
+  at <- function(fn) suppressWarnings(min(pd$line1[pd$token == "SYMBOL_FUNCTION_CALL" & pd$text == fn]))
+  str <- function(s) any(pd$token == "STR_CONST" & pd$text == paste0('"', s, '"'))
+  out <- character(0)
+  need <- c("pool_family_keys", "check_pool_family_coverage", "fetch_gbif_occurrences", "estimate_kernel_priors",
+            "taxaid_name_links", "taxaid_split_prior_mass", "taxaid_link_names", "build_taxon_registry", "join_priors",
+            "posterior_consensus")
+  ln <- vapply(need, at, numeric(1))
+  if (any(!is.finite(ln))) out <- c(out, paste("not called:", paste(need[!is.finite(ln)], collapse = ", ")))
+  before <- function(a, b) {
+    if (is.finite(ln[[a]]) && is.finite(ln[[b]]) && !(ln[[a]] < ln[[b]])) out <<- c(out, sprintf("%s is not before %s", a, b))
+  }
+  before("pool_family_keys", "check_pool_family_coverage"); before("check_pool_family_coverage", "fetch_gbif_occurrences")
+  before("estimate_kernel_priors", "taxaid_name_links"); before("taxaid_name_links", "taxaid_split_prior_mass")
+  before("taxaid_split_prior_mass", "join_priors"); before("taxaid_name_links", "taxaid_link_names")
+  before("taxaid_link_names", "join_priors"); before("taxaid_link_names", "build_taxon_registry")
+  # the placed statuses, the unplaced list and the not-pooled prior rows are read
+  for (s in c("ok", "ok_genus_key", "ok_via_species", "ok_via_species_genus_changed", "pool_family_unresolved", "invalid_prior_rows"))
+    if (!str(s)) out <- c(out, paste("string not in the template code:", s))
+  out
+}
+
+# The template's lines without the step block of edge `eid` (from its banner to the next step's banner).
+.wr_drop_step <- function(tl, eid) {
+  st <- grep("^# STEP [0-9]+ of [0-9]+ -- ", tl); k <- grep(paste0("^#   edge: ", eid, " "), tl)
+  if (length(k) != 1L) stop("no single step for edge ", eid, call. = FALSE)
+  a <- max(st[st < k]) - 1L; nx <- st[st > k]; b <- if (length(nx)) min(nx) - 2L else length(tl) - 4L
+  tl[-(a:b)]
+}
+
+test_that("the template chooses pool family keys before the fetch, and links names -> splits priors -> relabels before join_priors()", {
+  f <- .tmpl_path()
+  skip_if(is.null(f), "repo root or template not found")
+  tl <- readLines(f, warn = FALSE)
+  expect_identical(.wr_route_problems(paste(tl, collapse = "\n")), character(0))
+  # the step banners in order: pool keys right before the fetch; name links after the priors, before the registry
+  eds <- sub("^#   edge: ([a-z_]+) .*", "\\1", grep("^#   edge: ", tl, value = TRUE))
+  expect_identical(match("taxa_to_pool_keys", eds) + 1L, match("taxa_to_occ", eds))
+  expect_identical(match("tables_to_name_links", eds) - 1L, match("dist_to_priors_by_group", eds))
+  expect_identical(match("tables_to_name_links", eds) + 1L, match("tables_to_registry", eds))
+  # the later steps read the links as name_groups
+  for (cl in c(.template_calls(f, "TaxaAssign", "posterior_consensus"), .template_calls(f, "TaxaLikely", "evaluate_likelihoods")))
+    expect_true("name_groups" %in% names(as.list(cl)), info = deparse(cl[[1]]))
+  # the template says the two-step is the supported route in 1.0
+  expect_true(any(grepl("SUPPORTED ROUTE IN 1.0", tl, fixed = TRUE)))
+})
+
+test_that("PLANTED: the route guard fails with either step removed, or with the name-links step after join_priors()", {
+  f <- .tmpl_path()
+  skip_if(is.null(f), "repo root or template not found")
+  tl <- readLines(f, warn = FALSE)
+  p1 <- .wr_route_problems(paste(.wr_drop_step(tl, "taxa_to_pool_keys"), collapse = "\n"))
+  expect_true(any(grepl("not called:.*pool_family_keys", p1)), info = paste(p1, collapse = " | "))
+  p2 <- .wr_route_problems(paste(.wr_drop_step(tl, "tables_to_name_links"), collapse = "\n"))
+  expect_true(any(grepl("not called:.*taxaid_name_links", p2)), info = paste(p2, collapse = " | "))
+  p3 <- .wr_route_problems(paste(.wr_drop_step(.wr_drop_step(tl, "taxa_to_pool_keys"), "tables_to_name_links"), collapse = "\n"))
+  expect_true(all(c("pool_family_keys", "taxaid_split_prior_mass") %in% unlist(strsplit(sub("^not called: ", "", p3[1]), ", "))))
+  # moved: the name-links block placed after the posterior step's block
+  st <- grep("^# STEP [0-9]+ of [0-9]+ -- ", tl); k <- grep("^#   edge: tables_to_name_links ", tl)
+  a <- max(st[st < k]) - 1L; b <- min(st[st > k]) - 2L
+  rest <- tl[-(a:b)]; kp <- grep("^#   edge: post_to_consensus ", rest); sp <- grep("^# STEP [0-9]+ of [0-9]+ -- ", rest)
+  cut <- min(sp[sp > kp]) - 2L
+  moved <- c(rest[seq_len(cut)], tl[a:b], rest[(cut + 1L):length(rest)])
+  p4 <- .wr_route_problems(paste(moved, collapse = "\n"))
+  expect_true("taxaid_split_prior_mass is not before join_priors" %in% p4, info = paste(p4, collapse = " | "))
+  expect_true("taxaid_link_names is not before join_priors" %in% p4)
+})
+
+test_that("the generator's path runs taxa_to_pool_keys before taxa_to_occ, and tables_to_name_links between the priors and the registry", {
+  root <- TaxaWizard:::.pack_find_repo_root()
+  skip_if(is.null(root), "repo root not found")
+  gen <- file.path(root, "TaxaWizard", "inst", "tools", "build_workflow_template.R")
+  skip_if(!file.exists(gen), "generator not found")
+  env <- new.env()
+  for (e in as.list(parse(gen, keep.source = FALSE))) {
+    if (is.call(e) && identical(e[[1]], as.name("<-")) && is.name(e[[2]]) && as.character(e[[2]]) %in% "CANONICAL_PATH") eval(e, envir = env)
+  }
+  cp <- env$CANONICAL_PATH
+  expect_identical(match("taxa_to_pool_keys", cp) + 1L, match("taxa_to_occ", cp))
+  expect_gt(match("tables_to_name_links", cp), match("dist_to_priors_by_group", cp))
+  expect_lt(match("tables_to_name_links", cp), match("tables_to_registry", cp))
+  expect_lt(match("tables_to_name_links", cp), match("lik_prior_to_post", cp))
+})
+
+# The two new snippets and taxa_to_occ, replayed as the template runs them (placeholders from the generator's own
+# CONFIG/DATAFLOW), with the network functions mocked.
+.wr_snippet <- function(eid, over = list(), input = NULL) {
+  root <- TaxaWizard:::.pack_find_repo_root()
+  testthat::skip_if(is.null(root), "repo root not found")
+  gen <- file.path(root, "TaxaWizard", "inst", "tools", "build_workflow_template.R")
+  env <- new.env()
+  for (e in as.list(parse(gen, keep.source = FALSE))) {
+    if (is.call(e) && identical(e[[1]], as.name("<-")) && is.name(e[[2]]) &&
+        as.character(e[[2]]) %in% c("CONFIG", "DATAFLOW")) eval(e, envir = env)
+  }
+  txt <- paste(readLines(file.path(root, "TaxaWizard", "inst", "graph", "snippets", paste0(eid, ".R")), warn = FALSE), collapse = "\n")
+  for (k in unique(gsub("[{}]", "", unlist(regmatches(txt, gregexpr("\\{\\{[a-zA-Z_0-9]+\\}\\}", txt)))))) {
+    v <- over[[k]] %||% (if (identical(k, "input_var")) input else if (k %in% names(env$DATAFLOW)) env$DATAFLOW[[k]] else env$CONFIG[[k]][[1]])
+    txt <- gsub(paste0("{{", k, "}}"), v, txt, fixed = TRUE)
+  }
+  parse(text = txt)
+}
+.wr_taxa <- function() data.frame(
+  kingdom = "Animalia", phylum = "Chordata", family = c("Serranidae", "Serranidae", "Gobiidae", "Gobiidae", "Nofamilidae", NA, "Embiotocidae"),
+  genus = c("Epinephelus", "Epinephelus", "Lepidogobius", "Lepidogobius", "Nogenus", NA, "Embiotoca"),
+  species = c("Epinephelus itajara", "Epinephelus labriformis", "Lepidogobius lepidus", NA, NA, NA, "Embiotoca jacksoni"),
+  taxon_name = c("Epinephelus itajara", "Epinephelus labriformis", "Lepidogobius lepidus", "Lepidogobius", "Nogenus", "Perciformes", "Embiotoca jacksoni"),
+  stringsAsFactors = FALSE)
+# pool_family_keys(), mocked: records its input; Nogenus unplaced; Lepidogobius placed by its genus key (no FAMILY entry)
+.wr_pfk <- function(seen) function(genus_df, cache_dir = NULL) {
+  seen$input <- genus_df
+  st <- c(Epinephelus = "ok", Lepidogobius = "ok_genus_key", Nogenus = "no_match", Embiotoca = "ok_via_species")
+  out <- genus_df
+  out$pool_family_status <- unname(st[out$genus])
+  out$genus_key <- ifelse(out$pool_family_status == "no_match", NA, paste0("G", seq_len(nrow(out))))
+  out$family <- ifelse(out$genus == "Epinephelus", "Epinephelidae", ifelse(out$genus == "Embiotoca", "Embiotocidae", NA))
+  out$family_key <- ifelse(out$genus == "Epinephelus", "F1", ifelse(out$genus == "Embiotoca", "F2", ifelse(out$genus == "Lepidogobius", out$genus_key, NA)))
+  bad <- out[out$pool_family_status == "no_match", c("genus", "pool_family_status"), drop = FALSE]
+  attr(out, "pool_family_unresolved") <- bad
+  if (nrow(bad)) warning(structure(class = c("taxaid_pool_family_unresolved", "warning", "condition"),
+                                   list(message = "1 genus unplaced", call = NULL)))
+  out
+}
+.wr_cov <- function(seen) function(pool_keys, requested_keys, geometry = NULL) {
+  seen$cov <- list(pool_keys = pool_keys, requested = requested_keys, geometry = geometry)
+  pool_keys$coverage <- "family_requested"; pool_keys$n_in_geometry <- NA_integer_; invisible(pool_keys)
+}
+
+test_that("taxa_to_pool_keys: context, lineage_family and up to 3 binomials go in; an unplaced genus stops unless allowed", {
+  skip_if_not(requireNamespace("TaxaFetch", quietly = TRUE) && "pool_family_keys" %in% getNamespaceExports("TaxaFetch"), "TaxaFetch without pool_family_keys")
+  seen <- new.env()
+  testthat::local_mocked_bindings(pool_family_keys = .wr_pfk(seen), check_pool_family_coverage = .wr_cov(seen), .package = "TaxaFetch")
+  run <- new.env(parent = globalenv()); run$taxa <- .wr_taxa()
+  # default allow list (none): Nogenus stops the run, named with its status
+  expect_error(suppressMessages(eval(.wr_snippet("taxa_to_pool_keys", list(taxonomy_cache_dir = "NULL", pool_unresolved_allow = "character(0)", lat = "0", lon = "0", search_radius_deg = "2"), "taxa"), envir = run)),
+               "Nogenus \\(no_match\\)")
+  inp <- seen$input
+  expect_identical(sort(inp$genus), c("Embiotoca", "Epinephelus", "Lepidogobius", "Nogenus"))
+  expect_true(all(c("kingdom", "phylum", "lineage_family", "species") %in% names(inp)))
+  expect_identical(inp$species[inp$genus == "Epinephelus"], "Epinephelus itajara;Epinephelus labriformis")
+  expect_identical(inp$lineage_family[inp$genus == "Epinephelus"], "Serranidae")
+  expect_true(is.na(inp$species[inp$genus == "Nogenus"]))
+  # allowed: the placed statuses are kept (ok, ok_genus_key, ok_via_species), the unplaced list saved, the check run on them
+  run2 <- new.env(parent = globalenv()); run2$taxa <- .wr_taxa()
+  suppressMessages(eval(.wr_snippet("taxa_to_pool_keys", list(taxonomy_cache_dir = "NULL", pool_unresolved_allow = '"Nogenus"', lat = "0", lon = "0", search_radius_deg = "2"), "taxa"), envir = run2))
+  expect_identical(sort(run2$pool_keys$genus), c("Embiotoca", "Epinephelus", "Lepidogobius"))
+  expect_identical(run2$pool_family_unresolved$genus, "Nogenus")
+  expect_identical(sort(seen$cov$requested), sort(c("F1", "F2", run2$pool_keys$genus_key[run2$pool_keys$genus == "Lepidogobius"])))
+  expect_match(seen$cov$geometry, "^POLYGON")
+})
+
+test_that("taxa_to_occ requests the placed genera by family key and the rest by their own key; without pool_keys, own keys only", {
+  skip_if_not(requireNamespace("TaxaFetch", quietly = TRUE) && "pool_family_keys" %in% getNamespaceExports("TaxaFetch"), "TaxaFetch without pool_family_keys")
+  seen <- new.env()
+  km <- function(hierarchy_df, return_keys = FALSE, cache_dir = NULL) {
+    data.frame(hierarchy_df, usageKey = paste0("K", seq_len(nrow(hierarchy_df))), matchType = "EXACT", stringsAsFactors = FALSE)
+  }
+  testthat::local_mocked_bindings(
+    get_keys_from_context = km,
+    fetch_gbif_occurrences = function(keys, ...) { seen$keys <- keys; data.frame(taxon_name = character(0)) },
+    filter_gbif_quality = function(x, ...) x, dedupe_occurrences = function(x, ...) x, .package = "TaxaFetch")
+  code <- .wr_snippet("taxa_to_occ", list(taxonomy_cache_dir = "NULL", gbif_cache_dir = "NULL", lat = "0", lon = "0", search_radius_deg = "2",
+                                          year_range = '"2000,2020"', gbif_limit = "NULL"), "taxa")
+  run <- new.env(parent = globalenv()); run$taxa <- .wr_taxa()
+  run$pool_keys <- data.frame(genus = c("Epinephelus", "Embiotoca", "Lepidogobius"), family_key = c("F1", "F2", "G3"), stringsAsFactors = FALSE)
+  suppressMessages(eval(code, envir = run))
+  # Nogenus (allowed, unplaced) row 5 and the order-level row 6 keep their own keys; no species key beside its family's
+  expect_identical(sort(seen$keys), sort(c("F1", "F2", "G3", "K5", "K6")))
+  run0 <- new.env(parent = globalenv()); run0$taxa <- .wr_taxa()
+  suppressMessages(eval(code, envir = run0))
+  expect_identical(sort(seen$keys), sort(paste0("K", 1:7)))
+})
+
+test_that("tables_to_name_links splits the priors and relabels the likelihoods to one label, reporting the rows it cannot pool", {
+  skip_if_not(requireNamespace("TaxaTools", quietly = TRUE) && all(c("taxaid_split_prior_mass", "taxaid_link_names") %in% getNamespaceExports("TaxaTools")),
+              "TaxaTools without name_links")
+  seen <- new.env()
+  links <- data.frame(name = c("Pelvetia fastigiata", "Silvetia compressa", "Ulva lactuca"), group = c("Silvetia compressa", "Silvetia compressa", "Ulva lactuca"),
+                      candidate = c("Silvetia compressa", "Silvetia compressa", "Ulva lactuca"), stringsAsFactors = FALSE)
+  testthat::local_mocked_bindings(taxaid_name_links = function(names, ...) { seen$names <- names; links }, .package = "TaxaTools")
+  run <- new.env(parent = globalenv())
+  run$reference_df <- data.frame(species = c("Pelvetia fastigiata", "Ulva lactuca"))
+  run$std_occurrences <- data.frame(taxon_name = c("Silvetia compressa", "Ulva lactuca"))
+  run$likelihoods <- data.frame(observation_id = "o1", taxon_name = c("Pelvetia fastigiata", "Ulva lactuca"), taxon_name_rank = "species")
+  run$priors <- data.frame(taxon_name = c("Pelvetia fastigiata", "Silvetia compressa", "Ulva lactuca", NA), grid_id = "S1", main_habitat = "marine",
+                           sampling_group = "algae", prior_branch = c(rep("kernel_estimated", 3), "resident_undetected"),
+                           alpha = c(1, 2, 1, 1), beta = c(9, 8, 9, 9), taxon_name_rank = "species", stringsAsFactors = FALSE)
+  run$SITE_CHECKLIST <- data.frame(taxon_name = "Ulva lactuca")
+  suppressMessages(eval(.wr_snippet("tables_to_name_links", list(taxonomy_cache_dir = "NULL", name_reference_authority = '"ncbi"',
+                                                          name_decisions = "NULL", sampling_group_col = '"sampling_group"')), envir = run))
+  expect_identical(seen$names, c("Pelvetia fastigiata", "Silvetia compressa", "Ulva lactuca"))
+  pr <- run$priors
+  sil <- pr[pr$taxon_name %in% "Silvetia compressa", , drop = FALSE]
+  expect_identical(nrow(sil), 1L)                                              # the two names' mass pooled under one label
+  expect_equal(sil$alpha / (sil$alpha + sil$beta), 0.3)
+  expect_identical(run$likelihoods$taxon_name, c("Silvetia compressa", "Ulva lactuca"))
+  expect_identical(run$likelihoods$taxon_name_verbatim, c("Pelvetia fastigiata", "Ulva lactuca"))
+  expect_true(all(stats::na.omit(run$likelihoods$taxon_name) %in% pr$taxon_name))  # join_priors() meets one label
+  expect_identical(run$prior_rows_not_pooled$cause, "NA name")                 # the unnamed row, passed through and reported
+  expect_identical(sum(is.na(pr$taxon_name)), 1L)
+  expect_identical(run$name_links, links)
+})
