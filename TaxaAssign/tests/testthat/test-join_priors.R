@@ -1028,3 +1028,45 @@ test_that("likelihoods with no lineage columns stop with a readable error, with 
   expect_s3_class(suppressWarnings(suppressMessages(join_priors(lab, pri, site = list(grid_id = "s1", main_habitat = "Rocky"),
     taxonomy_lookup = tl, rank_system = c("family", "genus", "species"), backbone_id = 11))), "data.frame")
 })
+
+# ---- singleton-mirror lineage: a priors table that carries rank columns (2026-12-31) -------------------------------------
+# join_priors() merged the singleton-mirror rows, which keep the priors table's own rank columns, with singleton_taxonomy,
+# so R renamed both copies (genus.x / genus.y) and .compute_dark_diversity_groups() found no rank in common: every unmodelled
+# candidate was labelled "no_phylum" and kept the flat floor, with no message. CI v8's priors carry phylum..genus, so none of
+# its 12,242 unmodelled species was group-priced. The unit tests called the pricer directly and never reached the merge.
+test_that(".jp_singleton_lineage gives plain rank columns when the priors rows carry their own (CI v8 shape)", {
+  sr <- data.frame(taxon_name = c("m1", "m2", "m3"), source_taxon_name = c("Gb b", "Ga a", "Gz z"), alpha = 1, beta = 999,
+                   genus = c("OWN_Gb", "OWN_Ga", "Gz"), family = c("Fb", "", "Fz"), stringsAsFactors = FALSE)
+  stx <- data.frame(taxon_name = c("Ga a", "Gb b"), genus = c("Ga", "Gb"), family = c("Fa", NA), stringsAsFactors = FALSE)
+  out <- .jp_singleton_lineage(sr, stx, c("genus", "family"))
+  expect_false(any(grepl("\\.(x|y)$", names(out))))                       # no renamed copies
+  expect_identical(out$taxon_name, sr$taxon_name)                          # row order kept
+  expect_identical(out$genus, c("Gb", "Ga", "Gz"))                         # singleton_taxonomy first; own rank where it has none
+  expect_identical(out$family, c("Fb", "Fa", "Fz"))                        # NA in singleton_taxonomy -> own; "" own -> stx
+  expect_identical(nrow(.jp_singleton_lineage(sr[0, ], stx, c("genus", "family"))), 0L)
+  # the shape the old merge() produced makes the pricer find no rank at all -- and it now says so
+  cand <- data.frame(taxon_name = c("Ga x", "Ga y"), genus = "Ga", family = "Fa")
+  merged <- merge(sr, stx, by.x = "source_taxon_name", by.y = "taxon_name", all.x = TRUE)
+  expect_true(all(c("genus.x", "genus.y") %in% names(merged)))
+  expect_warning(bad <- .compute_dark_diversity_groups(cand, merged, global_singleton_mean = 1e-5), "no rank column")
+  expect_true(all(bad$dark_diversity_group == "no_phylum"))
+  good <- expect_silent(.compute_dark_diversity_groups(cand, out, global_singleton_mean = 1e-5))
+  expect_true(all(good$dark_diversity_group == "genus:Ga"))
+})
+
+test_that("join_priors group-prices unmodelled candidates in their genus through singleton_taxonomy", {
+  lik <- tibble(observation_id = "ESV_1", taxon_name = c("Fundulus parvipinnis", "Gillichthys mirabilis", "Gillichthys seta"),
+    taxon_name_rank = "species", hypothesis_type = "specific_candidate", score_likelihood = 0.5, score_likelihood_mean = 0.5,
+    score_likelihood_sd = 0.05, species = c("Fundulus parvipinnis", "Gillichthys mirabilis", "Gillichthys seta"),
+    genus = c("Fundulus", "Gillichthys", "Gillichthys"), family = c("Fundulidae", "Gobiidae", "Gobiidae"))
+  pri <- tibble(taxon_name = c("Fundulus parvipinnis", "mirror_1", NA_character_), taxon_name_rank = "species",
+    grid_id = c("G1", NA, NA), main_habitat = c("Estuarine", NA, NA), alpha = c(5, 1, 1), beta = c(5, 999, 99999),
+    undetected_type = c(NA, "singleton_mirror", "global_floor"), source_taxon_name = c(NA, "Gillichthys detectus", NA))
+  stx <- tibble(taxon_name = c("Fundulus parvipinnis", "Gillichthys detectus"), genus = c("Fundulus", "Gillichthys"),
+    family = c("Fundulidae", "Gobiidae"))
+  out <- suppressWarnings(suppressMessages(join_priors(lik, pri, site = list(grid_id = "G1", main_habitat = "Estuarine"),
+    singleton_taxonomy = stx, backbone_id = 11L)))
+  g <- out$dark_diversity_group[out$taxon_name %in% c("Gillichthys mirabilis", "Gillichthys seta")]
+  expect_identical(g, c("genus:Gillichthys", "genus:Gillichthys"))
+  expect_true(is.na(out$dark_diversity_group[out$taxon_name == "Fundulus parvipinnis"]))
+})
