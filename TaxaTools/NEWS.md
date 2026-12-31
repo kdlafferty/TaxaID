@@ -197,3 +197,14 @@
   stored as `TANACYTCNGGRTGNCCRAARAAYCA` with each inosine as `N`. Meyer's
   `dgHCO2198`, which binds the same site, missed the reverse site on public
   COI records that jgHCO2198 finds.
+* `taxaid_name_links()` cross-family guard: the two families of an edge are read
+  from ONE classification (the Catalogue of Life's when it places both names,
+  else the edge source's own placement of each). Before, a COL family on one
+  side could be compared with the source's family on the other, and
+  classifications that name families differently (NCBI Gobiidae vs COL
+  Oxudercidae; Cystoseiraceae vs Sargassaceae) made a same-family synonym pair
+  look cross-family, so it was kept as two candidates with a warning. A
+  cross-family edge whose names are linked anyway through another followed
+  edge is listed in `conflicts` ("linked through another edge") and is no
+  longer warned about as "kept SEPARATE". Inputs: the lookups already made; no
+  extra lookups or cost.

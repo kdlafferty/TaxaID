@@ -20,7 +20,8 @@
 #
 # GUARDS (each can fail; tests plant a failing and an empty case for each):
 # a cross-family edge is NOT followed (names kept separate, classed warning,
-# conflicts row; coordinator 12-30); a group larger than max_group STOPS; an edge
+# conflicts row; coordinator 12-30; families read from ONE classification per
+# edge, review rc1 F2); a group larger than max_group STOPS; an edge
 # joining two names the reference authority holds as distinct taxa is NOT
 # followed and is reported as a conflict; a chain joining two such taxa through other names
 # STOPS; a "separate" decision whose names stay connected STOPS; misapplied,
@@ -753,6 +754,19 @@ taxaid_specialist_sources <- function() {
   }, character(1))
 }
 
+#' Each source's own family per (source, asked-name key), from its followable answers for that name; NA where the
+#' source gives two families for the name. Keyed paste(source, key, sep = "\r").
+#' @noRd
+.nl_source_family <- function(a) {
+  ok <- a$found & a$status %in% .NL_FOLLOW & a$match_type %in% .NL_MATCH_OK & !is.na(a$family) & !is.na(a$query)
+  r <- a[ok, , drop = FALSE]
+  if (!nrow(r)) return(stats::setNames(character(0), character(0)))
+  vapply(split(tolower(r$family), paste(r$source, .nl_key(r$query), sep = "\r")), function(z) {
+    u <- unique(z)
+    if (length(u) == 1L) u else NA_character_
+  }, character(1))
+}
+
 #' Connected components (union-find) over name keys; each key's component is its smallest member key
 #' @noRd
 .nl_components <- function(keys, from, to) {
@@ -867,12 +881,17 @@ taxaid_specialist_sources <- function() {
 #' are reported. An edge joining names of different rank levels (species and
 #' genus) is not followed. An edge joining two names the reference authority
 #' holds as DISTINCT taxa is not followed: it is listed in `conflicts` and needs
-#' a decision row. An edge between two families (by the Catalogue of Life's
-#' classification, else the edge source's own; e.g. a genus moved across
-#' families) is not followed either: the names stay separate, the pair is
-#' listed in `conflicts` (`kind = "cross_family"`) and an undecided pair
-#' raises a warning of class `taxaid_cross_family_link`; a "lump" decision row
-#' links them. These stop the run (classed errors): a group of more than
+#' a decision row. An edge between two families (e.g. a genus moved across
+#' families) is not followed either. The two families are always read from ONE
+#' classification: the Catalogue of Life's when it places both names, else
+#' the edge source's own placement of each name (classifications name
+#' families differently, e.g. NCBI Gobiidae vs COL Oxudercidae, so a COL
+#' family is never compared with another source's). The names stay separate,
+#' the pair is listed in `conflicts` (`kind = "cross_family"`) and an
+#' undecided pair raises a warning of class `taxaid_cross_family_link`; a
+#' "lump" decision row links them. A cross-family edge whose names are linked
+#' anyway through another followed edge is listed with "linked through another
+#' edge" in `detail` and is not warned about. These stop the run (classed errors): a group of more than
 #' `max_group` names (`taxaid_name_links_group_too_large`: a long chain
 #' usually means a bad edge); a chain joining two reference taxa through other
 #' names (`taxaid_name_links_conflict_chain`); a "separate" decision whose
@@ -1076,12 +1095,24 @@ taxaid_name_links <- function(names,
   # an edge between two families is never followed: the names stay separate, the pair is listed as a conflict and
   # warned about (coordinator 12-30: a genus moved across families must not stop the run); a "lump" decision row
   # links them (decision edges are not checked: the decision is the user's)
+  # families are compared in ONE classification per edge (review rc1 F2): COL's when COL places both names; else the
+  # edge source's own placement of each name (its answer for that name, else the family on the edge's own row).
+  # Classifications name families differently (NCBI Gobiidae vs COL Oxudercidae), so a COL family is never compared
+  # with another source's family.
   fe <- which(e$followed & e$kind != "decision")
-  fa <- unname(colfam[.nl_key(e$from[fe])])
-  fb <- unname(colfam[.nl_key(e$to[fe])])
+  ca <- unname(colfam[.nl_key(e$from[fe])])
+  cb <- unname(colfam[.nl_key(e$to[fe])])
+  both_col <- !is.na(ca) & !is.na(cb)
+  srcfam <- .nl_source_family(answers)
   ef <- tolower(e$family[fe])
-  fa[is.na(fa)] <- ef[is.na(fa)]
-  fb[is.na(fb)] <- ef[is.na(fb)]
+  sfam <- function(nm) {
+    k <- paste(e$source[fe], .nl_key(nm), sep = "\r")
+    f <- unname(srcfam[k])
+    f[is.na(f)] <- ef[is.na(f)]
+    f
+  }
+  fa <- ifelse(both_col, ca, sfam(e$from[fe]))
+  fb <- ifelse(both_col, cb, sfam(e$to[fe]))
   xf <- !is.na(fa) & !is.na(fb) & fa != fb
   cross <- fe[xf]
   if (length(cross)) {
@@ -1095,7 +1126,24 @@ taxaid_name_links <- function(names,
                       stringsAsFactors = FALSE)
     cfr <- cfr[!duplicated(.nl_pair_key(cfr$name_a, cfr$name_b)), , drop = FALSE]
     conflicts <- rbind(conflicts, cfr)
-    und <- cfr[is.na(cfr$decided), , drop = FALSE]
+  }
+
+  # ---- groups (all followed edges) and candidates (without decision lumps) ----
+  fo <- e[e$followed, , drop = FALSE]
+  nodes <- .nl_unique(c(asked, fo$from, fo$to))
+  nk <- .nl_key(nodes)
+  disp <- stats::setNames(nodes, nk)
+  comp <- .nl_components(nk, .nl_key(fo$from), .nl_key(fo$to))
+  # a cross-family edge whose names are joined anyway through another followed edge (e.g. NCBI links them in one
+  # family while WoRMS's edge straddles two) is listed, but not warned about as "kept SEPARATE", which would be false
+  cfi <- which(conflicts$kind == "cross_family")
+  if (length(cfi)) {
+    ga <- comp[match(.nl_key(conflicts$name_a[cfi]), nk)]
+    gb <- comp[match(.nl_key(conflicts$name_b[cfi]), nk)]
+    linked <- !is.na(ga) & !is.na(gb) & ga == gb & is.na(conflicts$decided[cfi])
+    conflicts$detail[cfi[linked]] <- paste0(conflicts$detail[cfi[linked]], "; linked through another edge")
+    und <- conflicts[cfi[is.na(conflicts$decided[cfi]) & !linked], , drop = FALSE]
+    rownames(und) <- NULL
     if (nrow(und)) {
       warning(structure(class = c("taxaid_cross_family_link", "warning", "condition"), list(
         message = sprintf(paste0(
@@ -1106,13 +1154,6 @@ taxaid_name_links <- function(names,
         call = NULL, pairs = und)))
     }
   }
-
-  # ---- groups (all followed edges) and candidates (without decision lumps) ----
-  fo <- e[e$followed, , drop = FALSE]
-  nodes <- .nl_unique(c(asked, fo$from, fo$to))
-  nk <- .nl_key(nodes)
-  disp <- stats::setNames(nodes, nk)
-  comp <- .nl_components(nk, .nl_key(fo$from), .nl_key(fo$to))
   nd <- fo[fo$kind != "decision", , drop = FALSE]
   cand <- .nl_components(nk, .nl_key(nd$from), .nl_key(nd$to))
   sz <- table(comp)
