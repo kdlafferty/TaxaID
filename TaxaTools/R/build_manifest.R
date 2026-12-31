@@ -163,6 +163,11 @@ write_taxaid_manifest <- function(path, packages = NULL) {
 #' @return Invisibly, a list with `ok`, `missing`, `changed`, `extra` and
 #'   `manifest` (the freshly built one).
 #' @seealso [write_taxaid_manifest()]
+#' @section Loading .rds files:
+#' `check_taxaid_manifest()` reads `path` with `readRDS()`. In R before
+#' 4.4.0, loading a crafted `.rds` file can run code (CVE-2024-27322). Load
+#' only `.rds` files that you or TaxaID wrote, or that come from someone you
+#' trust, and use R 4.4.0 or later to load files from others.
 #' @export
 #' @examples
 #' \dontrun{

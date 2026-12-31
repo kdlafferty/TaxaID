@@ -149,6 +149,12 @@
 #'   \code{taxon_name}, \code{spatial_flag}, \code{main_habitat},
 #'   \code{habitat_reassigned}, \code{decided_at}).
 #' @seealso \code{\link{apply_spatial_review_decisions}}
+#' @section Loading .rds files:
+#' \code{save_spatial_review_decisions()} reads an existing \code{path} with
+#' \code{readRDS()} before it adds to it. In R before 4.4.0, loading a crafted
+#' \code{.rds} file can run code (CVE-2024-27322). Load only \code{.rds} files
+#' that you or TaxaID wrote, or that come from someone you trust, and use R
+#' 4.4.0 or later to load files from others.
 #' @export
 #'
 #' @examples
@@ -319,6 +325,12 @@ save_spatial_review_decisions <- function(reviewed, path, before = NULL,
 #'   was not resolved by a decision this call -- including a point left
 #'   ambiguous, see Details) and \code{pending_point_ids}.
 #' @seealso \code{\link{save_spatial_review_decisions}}
+#' @section Loading .rds files:
+#' \code{apply_spatial_review_decisions()} reads \code{path} with
+#' \code{readRDS()}. In R before 4.4.0, loading a crafted \code{.rds} file can
+#' run code (CVE-2024-27322). Load only \code{.rds} files that you or TaxaID
+#' wrote, or that come from someone you trust (a decisions file shared by a
+#' colleague included), and use R 4.4.0 or later to load files from others.
 #' @export
 #'
 #' @examples

@@ -1122,6 +1122,12 @@ readRDS <- NULL
 #'   \item{\code{evidence}}{Character scalar explaining the call.}
 #' }
 #' @seealso \code{\link{workflow_check}}
+#' @section Loading .rds files:
+#' For an \code{.rds} file (under the size limit), \code{sniff_input()} reads
+#' it with \code{readRDS()} to see what it holds. In R before 4.4.0, loading a
+#' crafted \code{.rds} file can run code (CVE-2024-27322). Point it only at
+#' \code{.rds} files that you or TaxaID wrote, or that come from someone you
+#' trust, and use R 4.4.0 or later for files from others.
 #' @export
 #' @examples
 #' tmp <- tempfile(fileext = ".fasta")
