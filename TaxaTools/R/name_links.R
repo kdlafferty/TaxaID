@@ -1413,6 +1413,20 @@ taxaid_link_names <- function(x, links, name_col = "taxon_name", level = c("grou
 #' row in a cell gets one, copied from the group's largest row (its `genus`
 #' and `species` columns, where present, set from its label).
 #'
+#' \strong{Columns rewritten on a pooled or split row.} `name_col`,
+#' `alpha_col`, `beta_col`, `genus`/`species` (created rows only), and, where
+#' present, the provenance columns of TaxaExpect's kernel prior schema, so
+#' they describe the row itself and not the row it was copied from:
+#' `theta_mean` is set to the row's new share (`prior_mass`) and `theta_sd` to
+#' the Beta standard deviation of its new `alpha`/`beta`; `effective_records`
+#' and `records_col` are the group's counts in that cell, summed over its rows
+#' and apportioned with the same weights as the mass (so they are conserved
+#' per cell x group; `NA` when every member's count is `NA`). A candidate of a
+#' decided lump therefore carries its share of the group's records, not
+#' another candidate's. Every other column (`prior_branch`, `sampling_group`,
+#' ...) is the template row's. A row passed through unchanged (a lone row of a
+#' one-candidate group, or a row not pooled) keeps every column as it was.
+#'
 #' @param prior Data frame of priors, one row per name per cell, with Beta
 #'   parameters (`alpha_col`, `beta_col`): the mass of a row is
 #'   `alpha / (alpha + beta)`, a share, and each output row keeps its template
@@ -1559,6 +1573,17 @@ taxaid_split_prior_mass <- function(prior, links, name_col = "taxon_name", by = 
       if (!length(own)) {
         if (!is.null(r[["genus"]]) && grepl(" ", cl[m], fixed = TRUE)) r[["genus"]] <- sub(" .*$", "", cl[m])
         if (!is.null(r[["species"]])) r[["species"]] <- cl[m]
+      }
+      # provenance columns describe THIS row, not the template it was copied from (review rc1 F5): the share columns
+      # of TaxaExpect's kernel schema follow the new alpha/beta; record counts are the group's in this cell, pooled
+      # and apportioned with the same weights as the mass (so they are conserved per cell x group, as the mass is)
+      sn <- s[tmpl]
+      if (!is.null(r[["theta_mean"]])) r[["theta_mean"]] <- mnew
+      if (!is.null(r[["theta_sd"]])) r[["theta_sd"]] <- sqrt(mnew * (1 - mnew) / (sn + 1))
+      for (rc in unique(c("effective_records", records_col))) {
+        if (is.null(r[[rc]])) next
+        rv <- as.numeric(prior[[rc]][idx])
+        r[[rc]] <- if (all(is.na(rv))) NA_real_ else sum(rv, na.rm = TRUE) * w[m]
       }
       r$name_group <- grp[idx[1L]]
       r$name_group_k <- kk

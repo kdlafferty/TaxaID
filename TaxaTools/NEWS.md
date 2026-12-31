@@ -208,3 +208,12 @@
   edge is listed in `conflicts` ("linked through another edge") and is no
   longer warned about as "kept SEPARATE". Inputs: the lookups already made; no
   extra lookups or cost.
+* `taxaid_split_prior_mass()`: a pooled or created row no longer inherits
+  another row's provenance. Where present, `theta_mean` is the row's new share
+  and `theta_sd` the Beta sd of its new `alpha`/`beta`; `effective_records` and
+  `records_col` are the group's counts in that cell, apportioned with the same
+  weights as the mass (conserved per cell x group). Before, a candidate created
+  for a decided lump copied the other candidate's `theta_mean` and
+  `effective_records`, so it could pass `posterior_consensus(min_effective_records
+  =)` on records that were not its own. Rows passed through unchanged are
+  untouched; a prior without these columns gains none. No extra cost.
