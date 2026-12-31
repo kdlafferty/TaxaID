@@ -636,3 +636,58 @@ test_that("tables_to_name_links splits the priors and relabels the likelihoods t
   expect_identical(sum(is.na(pr$taxon_name)), 1L)
   expect_identical(run$name_links, links)
 })
+
+# GBIF_LIMIT caps records PER KEY (a whole family under the pool step): a capped key must warn, never truncate silently.
+.wr_occ_run <- function(records, totals, limit = "3") {
+  seen <- new.env(); seen$urls <- character(0)
+  testthat::local_mocked_bindings(
+    get_keys_from_context = function(hierarchy_df, return_keys = FALSE, cache_dir = NULL)
+      data.frame(hierarchy_df, usageKey = paste0("K", seq_len(nrow(hierarchy_df))), matchType = "EXACT", stringsAsFactors = FALSE),
+    fetch_gbif_occurrences = function(keys, ...) records,
+    filter_gbif_quality = function(x, ...) x, dedupe_occurrences = function(x, ...) x, .package = "TaxaFetch", .env = parent.frame())
+  testthat::local_mocked_bindings(
+    fromJSON = function(txt, ...) { seen$urls <- c(seen$urls, txt); k <- sub("^.*[?&]taxonKey=([^&]+).*$", "\\1", txt); list(count = totals[[k]]) },
+    .package = "jsonlite", .env = parent.frame())
+  run <- new.env(parent = globalenv())
+  run$taxa <- data.frame(kingdom = "Animalia", genus = c("Epinephelus", "Embiotoca"), species = c("Epinephelus itajara", "Embiotoca jacksoni"),
+                         taxon_name = c("Epinephelus itajara", "Embiotoca jacksoni"), stringsAsFactors = FALSE)
+  run$pool_keys <- data.frame(genus = c("Epinephelus", "Embiotoca"), family_key = c("F1", "F2"), stringsAsFactors = FALSE)
+  code <- .wr_snippet("taxa_to_occ", list(taxonomy_cache_dir = "NULL", gbif_cache_dir = "NULL", lat = "0", lon = "0", search_radius_deg = "2",
+                                          year_range = '"2000,2020"', gbif_limit = limit), "taxa")
+  list(run = run, code = code, seen = seen)
+}
+.wr_recs <- function(n1, n2) data.frame(taxonKey = c(rep("S1", n1), rep("S2", n2)), familyKey = c(rep("F1", n1), rep("F2", n2)),
+                                        genusKey = c(rep("G1", n1), rep("G2", n2)), stringsAsFactors = FALSE)
+
+test_that("PLANTED: a family key that returned GBIF_LIMIT records and holds more raises taxaid_gbif_limit_capped with its GBIF total", {
+  skip_if_not(requireNamespace("TaxaFetch", quietly = TRUE) && "pool_family_keys" %in% getNamespaceExports("TaxaFetch"), "TaxaFetch without pool_family_keys")
+  skip_if_not_installed("jsonlite")
+  x <- .wr_occ_run(.wr_recs(3, 1), list(F1 = 120L, F2 = 1L))
+  w <- expect_warning(suppressMessages(eval(x$code, envir = x$run)), class = "taxaid_gbif_limit_capped")
+  expect_identical(w$capped$key, "F1")
+  expect_identical(w$capped$gbif_total, 120L)
+  expect_match(conditionMessage(w), "F1 \\(GBIF total 120\\)")
+  expect_match(conditionMessage(w), "download_gbif_occurrences", fixed = TRUE)
+  expect_identical(x$run$gbif_capped_keys$key, "F1")
+  expect_identical(attr(x$run$occurrences, "capped_keys"), "F1")
+  expect_identical(attr(x$run$occurrences, "report_params")$capped_keys$key, "F1")
+  expect_length(x$seen$urls, 1L)                                    # only the key at the limit is counted
+  expect_match(x$seen$urls, "checklistKey=", fixed = TRUE)
+  expect_match(x$seen$urls, "limit=0", fixed = TRUE)
+})
+
+test_that("uncapped keys, and a key at the limit whose GBIF total is the limit, raise no cap warning", {
+  skip_if_not(requireNamespace("TaxaFetch", quietly = TRUE) && "pool_family_keys" %in% getNamespaceExports("TaxaFetch"), "TaxaFetch without pool_family_keys")
+  skip_if_not_installed("jsonlite")
+  x <- .wr_occ_run(.wr_recs(2, 1), list(F1 = 2L, F2 = 1L))
+  expect_no_warning(suppressMessages(eval(x$code, envir = x$run)))
+  expect_identical(nrow(x$run$gbif_capped_keys), 0L)
+  expect_length(x$seen$urls, 0L)                                    # nothing at the limit: no count request
+  y <- .wr_occ_run(.wr_recs(3, 1), list(F1 = 3L, F2 = 1L))           # at the limit, and GBIF holds exactly that many
+  expect_no_warning(suppressMessages(eval(y$code, envir = y$run)))
+  expect_identical(nrow(y$run$gbif_capped_keys), 0L)
+  expect_length(y$seen$urls, 1L)
+  z <- .wr_occ_run(.wr_recs(3, 1), list(F1 = 120L, F2 = 1L), limit = "NULL")   # GBIF_LIMIT = NULL: no cap, no check
+  expect_no_warning(suppressMessages(eval(z$code, envir = z$run)))
+  expect_length(z$seen$urls, 0L)
+})
