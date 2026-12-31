@@ -68,16 +68,15 @@ message(
 # three columns in Step 2 for this purpose.
 #
 # Rings and the label set: with the classifier's label set (reference_species)
-# the default rings = "auto" builds one genus ring per matched genus and one
-# family ring per matched family ("per_clade"), none above family. The
-# iNaturalist vision model's label set is NOT available locally (it is not
-# published as a list), so this section passes no reference_species and "auto"
-# falls back to rings = "all_ranks", printing why: rings at every rank of
-# rank_system, with the labels returned as candidates taken as a lower bound on
-# the label set. On this three-rank system that is the same genus and family
-# rings; with an order (or coarser) column it would add order rings, whose
-# calls the prior decides (posterior_consensus() counts them). If you hold a
-# label list for your classifier, pass it as reference_species.
+# the default rings = "auto" builds a ring at every rank of rank_system for
+# every matched clade ("all_ranks"), because the species missing from the label
+# set can then be told apart. The iNaturalist vision model's label set is NOT
+# available locally (it is not published as a list), so this section passes no
+# reference_species and "auto" gives rings = "anchor", printing why: the genus
+# and family rings of each observation's best candidate, the rows before
+# 30 Dec 2026. Pass rings = "all_ranks" to build rings at every rank anyway
+# (their calls the prior decides; posterior_consensus() counts them). If you
+# hold a label list for your classifier, pass it as reference_species.
 # ==============================================================================
 
 message("\n--- Step 1b: unreferenced_candidates() ---")
@@ -257,9 +256,9 @@ message(sprintf(
 # columns TaxaMatch's script populated -- plus BirdNET's label set, which IS
 # published: the BirdNET_GLOBAL_6K_V2.4_Labels.txt file shipped with BirdNET,
 # one "Scientific name_Common name" per line. With it, rings = "auto" resolves
-# to "per_clade" (genus and family rings of every matched clade, none above
-# family). Set BIRDNET_LABELS_PATH to your copy; without the file the call
-# falls back to rings = "all_ranks" and prints why.
+# to "all_ranks" (a ring at every rank of every matched clade; on this
+# family/genus/species system, genus and family rings). Set BIRDNET_LABELS_PATH
+# to your copy; without the file the call uses rings = "anchor" and prints why.
 # ==============================================================================
 
 message("\n--- Step 2b: unreferenced_candidates() ---")
@@ -269,7 +268,7 @@ birdnet_label_set <- if (file.exists(BIRDNET_LABELS_PATH)) {
   sub("_.*$", "", readLines(BIRDNET_LABELS_PATH, warn = FALSE))
 } else {
   message("  BirdNET label file not found at ", BIRDNET_LABELS_PATH,
-          "; the label set is unknown here, so rings fall back to all_ranks.")
+          "; the label set is unknown here, so rings = \"auto\" gives the anchor rings.")
   NULL
 }
 

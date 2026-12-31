@@ -114,3 +114,14 @@
   `TaxaTools::fill_higher_ranks()`). This is the rule `add_mimic_candidates()` uses. Before, every rank column of an
   added row was `NA`, so the mimic belonged to no family or coarser node while its weight was counted in every node's
   total, and a family call could be lost. Sequence models are unaffected. No extra cost.
+* `unreferenced_candidates(rings = "auto")` (the default) chooses the rings from one fact, whether you give
+  `reference_species` (Kevin Lafferty, 30 Dec 2026). In plain words: when a classifier label may be a species that is not
+  in your reference set, TaxaID adds "unreferenced" hypotheses: another species of the same genus, of the same family,
+  and so on up. By default it adds the rings next to the best label (`"anchor"`, one genus ring and one family ring per
+  observation: the rows TaxaID gave before 30 Dec 2026, so an existing image, acoustic or no-score call without
+  `reference_species` gives exactly the output it gave before). If you give `reference_species` (the species your
+  classifier or reference actually covers), it adds rings at every rank (`"all_ranks"`), because it can then tell which
+  relatives are missing. You can set `rings = "all_ranks"`, `"anchor"` or `"per_clade"` explicitly. A message says which
+  mode was chosen and why; an explicit value that differs from the auto choice is used, with a line naming that choice.
+  Inputs: `reference_species` only. Cost: `"all_ranks"` adds at most one row per observation per clade per rank.
+  `TaxaAssign::generate_report()`'s methods sentence for `"all_ranks"` no longer says the label set was unavailable.

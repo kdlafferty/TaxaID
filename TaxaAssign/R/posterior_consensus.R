@@ -726,8 +726,9 @@
 #'       `posterior_df` carries `rings_mode` (written by
 #'       `TaxaLikely::unreferenced_candidates()`). `rings_mode` is the
 #'       observation's ring mode (`"per_clade"`, `"anchor"`, `"all_ranks"`).
-#'       `fallback_ring_call` is `TRUE` when the mode is `"all_ranks"` (the
-#'       fallback used when no label set is available) and the call landed on
+#'       `fallback_ring_call` is `TRUE` when the mode is `"all_ranks"` (rings
+#'       at every rank: `unreferenced_candidates()`'s auto choice when the
+#'       label set is supplied, or given explicitly) and the call landed on
 #'       a ring at order or coarser: such a ring is valued at its clade's
 #'       median and wins on prior mass, so the prior decided the call. A
 #'       message counts them, and `attr(result, "rings_fallback")` holds
@@ -1849,8 +1850,8 @@ posterior_consensus <- function(posterior_df,
 
 # Ring mode of each call, and the calls that land on a FALLBACK ring.
 #
-# TaxaLikely::unreferenced_candidates(rings = "all_ranks") is the fallback for
-# data without a label set: it builds a ring at every rank, and a ring at order
+# TaxaLikely::unreferenced_candidates(rings = "all_ranks") (its auto choice when the label set is supplied, or
+# given explicitly) builds a ring at every rank, and a ring at order
 # or coarser, valued at its clade's median, competes on prior mass alone, so the
 # prior decides such a call. Every row carries rings_mode; this copies it onto
 # the consensus row (the observation's modes, "|"-joined when mixed) and marks

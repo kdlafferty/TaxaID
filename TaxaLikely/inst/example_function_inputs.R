@@ -330,9 +330,9 @@ make_uc_match <- function() {
     stringsAsFactors = FALSE
   )
 }
-# The label set (reference_species) makes rings = "auto" per-clade; here the
-# fixture's own species stand in for it. Without it the call falls back to
-# rings = "all_ranks" and prints why.
+# The label set (reference_species) makes rings = "auto" all_ranks; here the
+# fixture's own species stand in for it. Without it the call uses
+# rings = "anchor" (the rows before 30 Dec 2026) and prints why.
 hyp_df <- unreferenced_candidates(make_uc_match(), rank_system = c("family", "genus", "species"),
   reference_species = make_uc_match()$species)
 table(hyp_df$hypothesis_type)

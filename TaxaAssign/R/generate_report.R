@@ -866,10 +866,9 @@ generate_report <- function(result,
     n_fb <- if ("fallback_ring_call" %in% names(consensus)) sum(consensus$fallback_ring_call %in% TRUE) else NA_integer_
     txt <- c(txt, sprintf(
       paste0(
-        "Because the classifier's label set was not available, unreferenced hypotheses were built at ",
-        "every rank (genus, family and coarser), with the labels returned as candidates taken as a ",
-        "lower bound on the label set; %s call(s) landed on a ring at order or coarser, where the ",
-        "prior, not the evidence, decided the call."
+        "Unreferenced hypotheses were built at every rank (genus, family and coarser), one ring per ",
+        "clade among each observation's candidates; %s call(s) landed on a ring at order or coarser, ",
+        "where the prior, not the evidence, decided the call."
       ),
       if (is.na(n_fb)) "an unknown number of" else as.character(n_fb)
     ))
