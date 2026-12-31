@@ -68,6 +68,36 @@
   `"phylogeny_or_profile"` still stops on a table not marked as a classifier
   table.
 
+* New `classifier_validation_to_raw_df()`: turns an image or sound
+  classifier's scores on a labelled validation set into training pairs for
+  `train_likelihood_model()`, marked `attr(, "evidence_type") = "classifier"`
+  (an empty table gives 0 rows). Under `expected_confusion =
+  "phylogeny_or_profile"` the reference-consistency screen reads independence
+  from the table's own `independence_group` column and treats a label a
+  species' items regularly score as as its measured confusion profile
+  (`Confusion_Lookup`), not as a mislabel. `evaluate_likelihoods(confusion_profile
+  = TRUE)` then adds one row per lookup species whose partner label is a
+  candidate (`evidence_source`, `confusion_partner` columns).
+* New `add_mimic_candidates()`: given a confusion-pairs table
+  (`TaxaMatch::as_confusion_pairs()` schema: the user's own pairs, reviewed
+  pairs, or a model's measured lookup), each observation holding taxon A as a
+  candidate, and not its listed partner B, gets one restored row for B.
+* `unreferenced_candidates()` gains `rings` (`"auto"` default, `"per_clade"`,
+  `"anchor"`, `"all_ranks"`) and `reference_species` (both last). `"auto"` is
+  `"per_clade"` (one genus and one family ring per candidate clade) when the
+  label set is given and `"all_ranks"` (a ring at every coarser rank, so a
+  plausible unreferenced species with no relative among the candidates is
+  still reachable) when it is not; `"anchor"` gives the 1.0 rows. Every row
+  carries `rings_mode`, and `attr(, "referenced_names")` holds the label set.
+  `assign_scores()` values the coarser rings from their own clade.
+  `expand_unreferenced_hypotheses()` lists the species no ring reaches in
+  `attr(, "unreferenced_unreachable")`.
+* `classifier_validation_to_raw_df()`, `evaluate_likelihoods()` and
+  `add_mimic_candidates()` gain `name_groups` as their last argument (default
+  `NULL`, output unchanged): given `TaxaTools::taxaid_name_links()` groups,
+  their label joins compare `TaxaTools::taxaid_name_label()` labels, so a
+  name held under a synonym still meets its partner.
+
 * `assign_scores()` gains `unreferenced_evidence` (default `"median"`, which
   is unchanged). On the `"probability"` and `"similarity_softmax"` paths an
   unreferenced species or genus gets the median likelihood ratio of its listed

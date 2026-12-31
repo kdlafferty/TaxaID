@@ -30,8 +30,9 @@
   its ids are keys of (`meta$key_provenance`). The functions that read a
   registry refuse one built under another taxonomy than the session's (class
   `taxaid_gbif_key_wrong_taxonomy`), with a message to rebuild it. A registry
-  built before this release is read by its key authority (the default, 11, is
-  the GBIF Backbone), so under the Catalogue of Life it must be rebuilt.
+  built before this release is read by its key authority (11, the GBIF
+  Backbone, the default of earlier builds), so under the Catalogue of Life it
+  must be rebuilt.
   `build_taxon_registry()` itself stops, before any request, when
   `key_backbone_id` (11 or 1) names another taxonomy than the session's.
 * New export `taxaid_gbif_accepted_key()`: the GBIF key to use for a matched
@@ -65,7 +66,7 @@
   COL release GBIF currently serves (resolved from the DOI on GBIF's COL
   record); rgbif's name functions answer only for the GBIF Backbone. New
   exports `taxaid_col_search()` and `taxaid_col_release()`. Under the Backbone
-  (the default) nothing changes.
+  (`taxaid_gbif_taxonomy("backbone")`) nothing changes.
 * Under the Catalogue of Life, `census_genus_species()` reads all species below a
   taxon with one paged ChecklistBank search (synonyms are never counted;
   "provisionally accepted" is reported as DOUBTFUL), and falls back to walking
@@ -75,7 +76,8 @@
 * `census_genus_species()` keeps GBIF keys as character (it no longer coerces
   them to numbers) and refuses a key that is not a GBIF Backbone key.
 * `taxaid_gbif_taxonomy()` is the one source of the GBIF checklist keys TaxaID
-  uses (the Backbone by default; option `TaxaID.gbif_taxonomy`). TaxaFetch
+  uses (the Catalogue of Life Extended Release by default; option
+  `TaxaID.gbif_taxonomy`). TaxaFetch
   and TaxaExpect read the key from it instead of keeping their own copies.
 * Cleans, verifies and standardizes taxonomic names, including spell-checking
   and correcting species names, and building standardized labels at any rank.
@@ -88,7 +90,8 @@
   packages to extend.
 * A taxon registry, so that tables are joined on a taxon identifier rather
   than on a name: `build_taxon_registry()` resolves every name a run uses once,
-  under one key authority (by default the GBIF Backbone), and records how each
+  under one key authority (by default the session taxonomy's: the Catalogue of
+  Life, or the GBIF Backbone under `taxaid_gbif_taxonomy("backbone")`), and records how each
   name got its identifier; `freeze_taxon_registry()`, `attach_taxon_ids()`,
   `join_by_taxon()`, `taxon_in()` and `parent_at()` stamp tables with those
   identifiers and join and test membership on them; `check_taxon_registry()`
@@ -147,8 +150,9 @@
 * `check_taxon_registry(export = TRUE)` holds output tables to the export
   rules: no taxon under two display names and no display name on two taxa,
   both error-class.
-* `pool_keys` are GBIF Backbone keys: `build_taxon_registry()` accepts them
-  only with `key_backbone_id = 11` and stops otherwise.
+* `pool_keys` are GBIF keys of the session taxonomy: under the GBIF Backbone
+  `build_taxon_registry()` accepts them only with `key_backbone_id = 11`, under
+  the Catalogue of Life only with `key_backbone_id = 1`, and stops otherwise.
 * `attach_taxon_ids()` refuses a table whose `taxon_id` column it did not
   stamp; a table that carries another source's ids there (OBIS AphiaIDs, say)
   must rename that column before stamping.
@@ -175,6 +179,28 @@
   passed to the LLM.
 ## Changes since the first 1.0.0 build (19 November 2026)
 
+* Name links: six new exports for one taxon that carries different names in
+  the reference library, the occurrence pool and survey lists.
+  `taxaid_name_links()` groups names from the Catalogue of Life release GBIF
+  serves (synonym to accepted), the reference authority (`reference_authority`:
+  NCBI, iNaturalist, eBird/Clements, or a user `crosswalk`), specialist
+  checklists asked only when the Catalogue of Life's answer is weak
+  (`taxaid_specialist_sources()`: WoRMS, ChecklistBank datasets for fungi and
+  birds), and a `decisions` table. Misapplied, pro parte, homonym and fuzzy
+  answers are not followed; a cross-family link is not followed either (a
+  warning of class `taxaid_cross_family_link` and a `conflicts` row, unless a
+  lump decision links the pair); a group larger than `max_group`, a conflict
+  chain or a violated `separate` decision stops the run. Every link records its
+  source and version and every cached answer its retrieval date (no expiry);
+  offline runs say which sources were missing. `taxaid_name_label()` and
+  `taxaid_link_names()` route a join through the groups;
+  `taxaid_split_prior_mass()` pools a group's prior mass per cell and splits
+  it among the group's candidates (`split = "even"` by default, or
+  `"own_records"` in the decision row); rows with no name, no cell or no valid share pass through
+  unpooled. `taxaid_split_detector()` reports possible splits that no link
+  source records (report only). `taxatools_clear_cache()` lists the
+  name-link cache. The groups reach TaxaLikely and TaxaAssign through a new
+  last argument `name_groups` (default `NULL`, output unchanged).
 * `barcode_primer_defaults`: `amplicon_range` is now the insert between the
   primers, primers excluded, for every entry, as `trim_to_amplicon()`,
   `TaxaMatch::trim_query_to_amplicon()` and

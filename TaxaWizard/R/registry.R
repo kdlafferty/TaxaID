@@ -69,7 +69,7 @@ REGISTRY_SCHEMA <- 6L
 #' Results are cached per package under
 #' \code{tools::R_user_dir("TaxaWizard", "cache")}, keyed on both the
 #' package's version AND its \code{packageDescription()$Built} timestamp
-#' (all TaxaID packages currently report version \code{0.1.0}, so version
+#' (every TaxaID package reports version \code{1.0.0}, so version
 #' alone cannot distinguish a stale build from a fresh one).
 #'
 #' @param packages Character vector of package names to introspect. Default

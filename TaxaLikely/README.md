@@ -396,7 +396,16 @@ Model training (DNA):
 -   `train_likelihood_model()`: fit hierarchical Bayesian model (pair-
     coverage floor and empirical Bayes shrinkage on by default; see
     "Reference Coverage Quality Filtering" and "Statistical Design"
-    below)
+    below). `expected_confusion = "auto"` (default) screens a
+    classifier validation table against each species' measured
+    confusion profile (`"phylogeny_or_profile"`) and a sequence library
+    by relatedness (`"phylogeny"`)
+-   `classifier_validation_to_raw_df()`: reshape an image or sound
+    classifier's scores on a labelled validation set into training
+    pairs for `train_likelihood_model()`, marked as a classifier table
+-   `reference_fetch_scope()`: the taxa a reference fetch covers: the
+    genera or families the matches hit (default), or also those of
+    every species in a prior table (`scope = "pool"`)
 -   `compute_rank_thresholds()`: derive marker-specific percent-identity
     thresholds at each taxonomic rank from a pairwise distance matrix,
     using per-rank Youden's J
@@ -408,11 +417,21 @@ Inference:
     optional `evidence_col` also establishes a baseline for
     `evaluate_likelihoods(evidence_col=)`'s gated sigma rescale
 -   `evaluate_likelihoods()`: convert match scores to likelihoods using
-    a trained model
+    a trained model. With a classifier model that carries a measured
+    confusion profile, the default `confusion_profile = NULL` (auto)
+    adds each measured look-alike as a candidate wherever its partner
+    label is scored; a sequence model is evaluated as with
+    `confusion_profile = FALSE`
 -   `filter_top_hypotheses()`: keep finest-rank candidates per query
 -   `unreferenced_candidates()`: expand a consensus assignment with
     H2/H3 placeholder rows (no model required; used in no-score and
-    acoustic/image pathways)
+    acoustic/image pathways). `rings = "auto"` (default) builds one ring
+    per candidate clade when `reference_species` (the label set) is
+    given, and rings at every rank otherwise; `rings_mode` on each row
+    records the choice
+-   `add_mimic_candidates()`: add the listed look-alike of each
+    candidate (a Batesian or vocal mimic, a cryptic pair; the
+    `TaxaMatch::as_confusion_pairs()` schema) as a restored candidate row
 -   `detect_suppressed_candidates()`: detect whether an upstream tool
     suppressed lower-scoring candidate rows in a match object
 -   `restore_suppressed_candidates()`: check whether a top candidate's
@@ -958,7 +977,7 @@ AI-assisted coding tools (generative AI) were used to develop this
 package: Anthropic
 Claude models (Opus 4.6, 5 and 5.5; Sonnet 4.6, 5 and 5.5; Fable 5, 5.1
 and 5.2; Haiku 5.5) through Claude Code (Anthropic PBC, San Francisco, California),
-from 20 May 2026 to 16 December 2026, for code, tests, documentation and
+from 20 May 2026 to 30 December 2026, for code, tests, documentation and
 review. The root README gives each model and the dates it was used. All code was reviewed, tested and validated by
 the author to ensure correctness and reproducibility, and was also
 subject to a human code review.

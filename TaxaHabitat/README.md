@@ -156,6 +156,24 @@ Custom schemes:
 
 -   `example_habitat_scheme`: example custom scheme for reference (a data
     frame, not a function)
+-   `apply_habitat_overrides()`: set named habitat weights for named
+    taxa after the LLM, logged, without touching the LLM cache
+
+Habitat trees (realm, then zone, then substrate):
+
+-   `habitat_tree()`: build and validate a tree (one row per node;
+    hierarchical node ids such as `"marine.shallow.hard"`)
+-   `default_habitat_tree()`: the default tree (marine, estuarine,
+    freshwater and terrestrial realms, with zones and substrates)
+-   `as_habitat_tree()`: convert a flat scheme to a tree
+-   `tree_ancestors()` / `tree_tips()`: a node's ancestors, and the tips
+    of a tree or of one node
+-   `habitat_matches()`: whether a point's deepest node is one of a set
+    of nodes or lies below one
+-   `habitat_point_zones()`: physical zone of each occurrence point (on
+    land, coastal buffer, distance to coast, elevation)
+-   `habitat_site_weights()`: per-record site weights from a habitat
+    lookup, the weight a taxon's records carry in a site prior
 
 Spatial QC:
 
@@ -364,7 +382,7 @@ AI-assisted coding tools (generative AI) were used to develop this
 package: Anthropic
 Claude models (Opus 4.6, 5 and 5.5; Sonnet 4.6, 5 and 5.5; Fable 5, 5.1
 and 5.2; Haiku 5.5) through Claude Code (Anthropic PBC, San Francisco, California),
-from 20 May 2026 to 16 December 2026, for code, tests, documentation and
+from 20 May 2026 to 30 December 2026, for code, tests, documentation and
 review. The root README gives each model and the dates it was used. All code was reviewed, tested and validated by
 the author to ensure correctness and reproducibility, and was also
 subject to a human code review.

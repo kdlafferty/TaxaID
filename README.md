@@ -301,7 +301,8 @@ reference state a call used.
 Optionally, TaxaID can join its tables on taxon identifiers rather than
 names. `TaxaTools::build_taxon_registry()` resolves every
 name a run uses, once, to an identifier under one key authority (by
-default the GBIF Backbone), recording how each name got there (accepted,
+default the session taxonomy, the Catalogue of Life; see
+`TaxaTools::taxaid_gbif_taxonomy()`), recording how each name got there (accepted,
 synonym, gender variant, run-local). `freeze_taxon_registry()` then fixes
 its contents, and `attach_taxon_ids()` stamps each table with the
 registry's identifiers. The 13 functions across the packages that take a
@@ -311,6 +312,22 @@ unedited, and every table must carry its stamp. `check_taxon_registry()`
 lists the names that share an identifier and any lineage that
 contradicts the registry. The TaxaTools README describes the registry
 in full.
+
+One taxon can carry different names in the reference library, the
+occurrence pool and a survey list. `TaxaTools::taxaid_name_links()`
+groups such names from the Catalogue of Life release GBIF serves, the
+reference library's own taxonomy (NCBI, iNaturalist, eBird/Clements or a
+user crosswalk), specialist checklists asked only when the Catalogue of
+Life's answer is weak (`taxaid_specialist_sources()`), and the user's
+decisions. `taxaid_name_label()` and `taxaid_link_names()` route a join
+through those groups, `taxaid_split_prior_mass()` pools a group's prior
+mass and splits it among the group's candidates, and
+`taxaid_split_detector()` reports names that may be one taxon split
+between references and occurrences. Four functions take the groups as
+`name_groups =` (default `NULL`, names as given):
+`TaxaLikely::classifier_validation_to_raw_df()`,
+`TaxaLikely::evaluate_likelihoods()`, `TaxaLikely::add_mimic_candidates()`
+and `TaxaAssign::posterior_consensus()`.
 
 See each package's README.md file for more details.
 
@@ -835,7 +852,8 @@ flowchart TD
     F3["camera trap classifier output\nAniml · iNat CV · SpeciesNet"] -->|read_animl/inat/speciesnet_output| MD
     MD(["match_df"])
 
-    %% Reference library building → model_params (DNA only)
+    %% Reference library building → model_params (DNA, or a classifier's labelled validation set)
+    R3["labelled validation set\n(image / sound classifier)"] -->|"classifier_validation_to_raw_df\n+ train_likelihood_model"| MP
     R1["taxa names"] -->|"fetch_ncbi_reference_sequences\n+ audit_barcode_coverage"| RD
     R2["CRABS / local FASTA"] -->|"read_crabs_output
 read_reference_fasta"| RD
@@ -847,8 +865,8 @@ read_reference_fasta"| RD
 + TaxaExpect"| PR(["prior_df"])
 
     %% Likelihoods: three entry points
-    MD & MP -->|"evaluate_likelihoods\n(DNA: uses model_params)"| LK
-    MD -->|"assign_scores\n(acoustic / image: no model)"| LK
+    MD & MP -->|"evaluate_likelihoods\n(uses model_params)"| LK
+    MD -->|"assign_scores\n(acoustic / image without a validation set: no model)"| LK
     CON["consensus_df\n(morphology / expert IDs)"] -->|"unreferenced_candidates\n+ assign_scores"| LK
     LK(["likelihoods"])
 

@@ -47,13 +47,15 @@
 * Supports a CLI (readline) and a Shiny chat interface over a stateless LLM
   engine.
 * The workflow snippets build one frozen taxon registry per run
-  (`USE_TAXON_REGISTRY`, default `TRUE`) through the GBIF Backbone once the
+  (`USE_TAXON_REGISTRY`, default `TRUE`) through GBIF's name match in the
+  session taxonomy (the Catalogue of Life by default; the GBIF Backbone under
+  `TaxaTools::taxaid_gbif_taxonomy("backbone")`) once the
   priors are built, registering the finished prior table's names, stamp the
   likelihoods and priors, and pass it to `join_priors()` and
   `posterior_consensus()`, so taxa are matched by identifier and outputs carry
-  GBIF accepted names. This applies whatever `backbone_id` the match data
-  use: with `USE_TAXON_REGISTRY = TRUE` the template makes GBIF Backbone
-  lookups and reports GBIF accepted names for NCBI-based (`backbone_id = 4`)
+  that taxonomy's accepted names. This applies whatever `backbone_id` the match data
+  use: with `USE_TAXON_REGISTRY = TRUE` the template makes GBIF
+  lookups and reports accepted names for NCBI-based (`backbone_id = 4`)
   data too. `FALSE` keeps the names as given and matches tables by name.
 * The single-site posterior step names the site by the kernel fit's own site
   id (`kernel_priors_fit$params$site_id`) or, without a kernel fit, by the one

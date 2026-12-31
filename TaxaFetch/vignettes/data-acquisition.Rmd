@@ -149,6 +149,11 @@ previewed <- preview_dataone_occurrences(catalog[1, ])
 occurrences <- fetch_dataone_occurrences(catalog[1, ])
 ```
 
+A table larger than the download cap (option `TaxaFetch.d1_max_bytes`) is
+not downloaded. The skip is reported with a message and a warning, and
+`attr(occurrences, "skipped_too_large")` lists each refused table
+(dataset, entity, URL, size and cap), so a missing table is never silent.
+
 ### Literature search
 
 ```{r literature, eval = FALSE, purl = FALSE}

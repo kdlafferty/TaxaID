@@ -177,6 +177,21 @@ The output is ready for `expand_unreferenced_hypotheses()` (also in
 TaxaLikely, once a TaxaExpect-derived unreferenced-species list is
 available) and then TaxaAssign: `join_priors()` → `compute_posterior()`.
 
+### Image and sound classifiers
+
+The walkthrough above is for DNA sequences. An image or sound classifier
+can be trained the same way when a labelled validation set exists:
+`classifier_validation_to_raw_df()` turns the classifier's scores on the
+validation items into training pairs, marked as a classifier table, for
+`train_likelihood_model()`. Its default `expected_confusion = "auto"` then
+reads a label that a species' independent items regularly score as (a
+hoverfly whose images score as a wasp) as that species' measured confusion
+profile rather than a mislabel, and `evaluate_likelihoods()`'s default
+`confusion_profile = NULL` (auto) adds such a look-alike as a candidate
+wherever its partner label is scored. Both defaults key on the classifier
+mark, so a sequence library and its model are processed as above. Without
+a validation set, `assign_scores()` converts classifier scores directly.
+
 ## Why a trained likelihood model rather than a softmax
 
 A simpler way to turn match scores into likelihoods is a softmax: each

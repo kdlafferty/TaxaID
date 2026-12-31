@@ -728,7 +728,7 @@ AI-assisted coding tools (generative AI) were used to develop this
 package: Anthropic
 Claude models (Opus 4.6, 5 and 5.5; Sonnet 4.6, 5 and 5.5; Fable 5, 5.1
 and 5.2; Haiku 5.5) through Claude Code (Anthropic PBC, San Francisco, California),
-from 20 May 2026 to 16 December 2026, for code, tests, documentation and
+from 20 May 2026 to 30 December 2026, for code, tests, documentation and
 review. The root README gives each model and the dates it was used. All code was reviewed, tested and validated by
 the author to ensure correctness and reproducibility, and was also
 subject to a human code review.
@@ -737,6 +737,10 @@ Any use of trade, firm, or product names is for descriptive purposes
 only and does not imply endorsement by the U.S. Government.
 
 ## References
+
+Darling, J.A., Jerde, C.L. and Sepulveda, A.J. (2021). What do you mean
+by false positive? *Environmental DNA*, 3(5), 879--883.
+<https://doi.org/10.1002/edn3.194>
 
 R Core Team (2025). R: A Language and Environment for Statistical
 Computing. V.4.5.2. R Foundation for Statistical Computing, Vienna,

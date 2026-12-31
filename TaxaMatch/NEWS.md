@@ -19,6 +19,24 @@
 
 ## Changes since the first 1.0.0 build (19 November 2026)
 
+* A confusion-pairs store for expected confusion between two taxa ("items of
+  `taxon_a` are expected to score as `taxon_b`": a Batesian or song mimic, a
+  cryptic pair, a marker that cannot separate them). New exports
+  `as_confusion_pairs()` (validate the schema and fill default columns),
+  `read_confusion_pairs()`, `write_confusion_pairs()`,
+  `confusion_pairs_from_review()` (adjudicated "systematic confusion" reviews
+  to store rows) and `confusion_summary()` (which clades each species'
+  references hit in the sequence screen: systematic or one-off).
+  `TaxaLikely::add_mimic_candidates()` reads the store.
+* `review_flagged_accessions()` gains `data_type` (`"sequence"` default,
+  unchanged; `"image"`, `"acoustic"`) as its last argument: for an image or
+  sound validation table the prompt judges a flagged item against its
+  species' measured confusion profile, with categories `"genuine_mislabel"`,
+  `"systematic_confusion"`, `"poor_item_quality"` and `"uncertain"`. The cache
+  key carries the data type. `resolve_review_overrides()` keeps the new
+  categories. The help of `evaluate_reference_accessions()` states that its
+  screen is for sequences.
+
 * Image likelihoods no longer carry iNaturalist's geographic prior by
   default. `score_image_inat()` gains `score_source` (default `"vision"`):
   `score_original` is iNaturalist's image-only `vision_score`, and the image is
