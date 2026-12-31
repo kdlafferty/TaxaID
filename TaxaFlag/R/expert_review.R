@@ -1223,13 +1223,24 @@ review_prompt_template <- function(mode = c("observation", "list", "assign"),
   # Rows with no taxon were never asked: their expert columns are NA, and the
   # bookkeeping columns say nothing either.
   add$expert_cached[is.na(k)] <- NA
-  add$expert_verdict <- ifelse(is.na(add$expert_action), NA_character_,
-    ifelse(add$expert_action == "keep", "plausible", "implausible")
-  )
+  # The verdict as the expert gave it (Kevin, 30 Dec 2026): keep / remove / coarsen / replace, never lumped into
+  # plausible / implausible (a coarsen says the name is right at a coarser rank, not that it is wrong). The call
+  # as reviewed sits beside the expert's name and rank; no input column (a posterior included) is changed.
+  add$expert_verdict <- add$expert_action
+  add$expert_original_taxon <- ifelse(is.na(k), NA_character_, tx)
+  add$expert_original_rank <- ifelse(is.na(k), NA_character_, rk)
   add$expert_mode <- ifelse(is.na(k), NA_character_, mode)
   if (identical(mode, "list")) add$expert_list <- group_of_row
   out <- input_df
   for (nm in names(add)) out[[nm]] <- add[[nm]]
+
+  if (verbose) {
+    vc <- vapply(.expert_actions, function(a) sum(add$expert_verdict %in% a), integer(1))
+    message(sprintf(
+      "review_assignments (expert action set): expert verdicts: keep %d, coarsen %d, replace %d, remove %d; %d row(s) with no verdict.",
+      vc[["keep"]], vc[["coarsen"]], vc[["replace"]], vc[["remove"]], sum(is.na(add$expert_verdict))
+    ))
+  }
 
   miss_keys <- attr(res, "missing_keys")
   miss_rows <- which(!is.na(row_key) & row_key %in% miss_keys)

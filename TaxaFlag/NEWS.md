@@ -48,8 +48,10 @@ cache keys and returns rc1's columns (pinned against rc1's own fixture).
   knowledge) -- with a reason and a confidence. New columns `expert_action`,
   `expert_taxon`, `expert_rank`, `expert_replacement_source` (the model's
   claim), `expert_in_evidence` (the code's own check), `expert_confidence`,
-  `expert_reason`, `expert_verdict` (plausible for keep, implausible
-  otherwise) and reproducibility columns (`expert_model`,
+  `expert_reason`, `expert_verdict` (the verdict as given: keep, remove,
+  coarsen or replace, never lumped into plausible / implausible; Kevin,
+  30 Dec 2026), `expert_original_taxon` and `expert_original_rank` (the call
+  as reviewed) and reproducibility columns (`expert_model`,
   `expert_model_label`, `expert_temperature`, `expert_prompt_hash`,
   `expert_template_version`, `expert_package_version`, `expert_cache_key`,
   `expert_cached`, `expert_mode`). `evidence =` shows each row its

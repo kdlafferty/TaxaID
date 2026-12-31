@@ -194,8 +194,10 @@ facts about how the data were produced in a fixed block of the prompt.
   one action: `keep`, `remove`, `coarsen` (to a named coarser taxon) or
   `replace` (with a named taxon, which may come from the expert's local
   knowledge, recorded in `expert_replacement_source`), with a reason and a
-  confidence. `expert_verdict` (plausible / implausible) is derived from the
-  action.
+  confidence. `expert_verdict` is the verdict as given (a coarsen is not
+  counted as implausible), `expert_original_taxon` / `expert_original_rank`
+  hold the call as reviewed, and no input column (the posterior included) is
+  changed.
 - `review_assignments(mode = "list")` shows the expert each site's whole list
   of reported names in one call, with read or detection counts if
   `count_col` is given, as a human expert curating a species list would see
