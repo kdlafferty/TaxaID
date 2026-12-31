@@ -33,3 +33,42 @@
   `freeze_taxon_registry()`, as `attach_taxon_ids()` does, through the shared
   check `TaxaTools::registry_ids_for_names()` (error class
   `taxon_registry_invalid`).
+
+## Changes since 1.0.0-rc1 (30 December 2026)
+
+Expert review of any method's output, for the paper-3 evaluation of expert
+review as a stand-alone method and as an add-on (handoff proposal of
+15 December 2026). Every addition is off by default: with the new arguments
+at their defaults, `review_assignments()` sends rc1's prompt, writes rc1's
+cache keys and returns rc1's columns (pinned against rc1's own fixture).
+
+* `review_assignments(action_set = TRUE)` asks for an action per reported
+  name -- `keep`, `remove`, `coarsen` (to a named coarser taxon) or `replace`
+  (with a named taxon and rank, which may come from the expert's local
+  knowledge) -- with a reason and a confidence. New columns `expert_action`,
+  `expert_taxon`, `expert_rank`, `expert_replacement_source` (the model's
+  claim), `expert_in_evidence` (the code's own check), `expert_confidence`,
+  `expert_reason`, `expert_verdict` (plausible for keep, implausible
+  otherwise) and reproducibility columns (`expert_model`,
+  `expert_model_label`, `expert_temperature`, `expert_prompt_hash`,
+  `expert_template_version`, `expert_package_version`, `expert_cache_key`,
+  `expert_cached`, `expert_mode`). `evidence =` shows each row its
+  observation's top hits (`observation_col`, `evidence_cols`, `top_n`).
+* `review_assignments(mode = "list")` reviews each site's whole list of
+  reported names in one call, with counts from `count_col`, and returns the
+  same action set (plus `expert_list`).
+* `review_assignments(method_blind = TRUE)` prompts from the required columns
+  only, so no pipeline column can reach the probability review whatever its
+  name; the input's columns are returned unchanged.
+* `review_assignments(data_details = )` adds a fixed `DATA DETAILS` block
+  (marker, amplicon length, platform; call type; view or life stage) to the
+  prompt, and to the cache key only when supplied.
+* New `expert_assign()`: the expert as the assigner, from each observation's
+  top hits and raw scores plus the context, never a posterior, prior or
+  flag. It may name a taxon not among the hits (`expert_replacement_source =
+  "local_knowledge"`).
+* New `review_prompt_template()`: the exact, versioned template per mode and
+  data type, with the hash every output row carries, for publication.
+* LLM output from these modes is parsed as data and checked field by field;
+  an unusable answer is re-asked, never cached, and reported. Caches end
+  `_expert_review.rds` and are managed by `taxaflag_clear_cache()`.

@@ -118,3 +118,11 @@
   clade, and how many calls the prior decided at order or coarser; it no longer says the classifier's label set was
   unavailable, because `TaxaLikely::unreferenced_candidates(rings = "auto")` now chooses `"all_ranks"` when the label set
   IS supplied (and `"anchor"` when it is not).
+
+## Changes since 1.0.0-rc1 (30 December 2026)
+
+* New `posterior_reliability()`: given which calls were right, the share
+  correct in each posterior band beside the band's mean posterior, with a
+  (cluster) bootstrap interval and the gap between them. Correctness is
+  supplied by the caller, so it works for any method and data type. It
+  changes no other function's output.

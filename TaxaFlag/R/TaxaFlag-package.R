@@ -54,7 +54,14 @@
 #'
 #' @section Expert review:
 #' \itemize{
-#'   \item \code{\link{review_assignments}} -- LLM-based plausibility review
+#'   \item \code{\link{review_assignments}} -- LLM-based plausibility review;
+#'     with \code{action_set = TRUE} or \code{mode = "list"}, a method-blind
+#'     review of any method's calls that returns keep / remove / coarsen /
+#'     replace
+#'   \item \code{\link{expert_assign}} -- the expert as the assigner, from the
+#'     raw hits and context alone
+#'   \item \code{\link{review_prompt_template}} -- the exact, versioned
+#'     prompt templates, for publication
 #' }
 #'
 #' @section Reporting:

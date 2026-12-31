@@ -1167,8 +1167,8 @@ describe each in full.
 | Occurrence records standardized to Darwin Core columns, with habitat assignments and spatial quality flags | TaxaFetch `stack_occurrences()`; TaxaHabitat `assign_habitat_biological()`, `flag_habitat_inconsistencies()` |
 | Reference-library assessment: mislabel verdicts, coverage audits, model diagnostics | TaxaMatch `corroborate_references_locally()`, `evaluate_reference_accessions()`; TaxaLikely `audit_barcode_coverage()`, `interpret_model()` |
 | Priors: a Beta prior per taxon at the focal site, including undetected diversity, and the prior field as a map or data frame | TaxaExpect `estimate_kernel_priors()`, `generate_undetected_diversity()`, `plot_theta_surface()` |
-| Assignment: likelihoods calibrated on reference comparisons, posterior probabilities with uncertainty relative to the hypotheses offered, and a consensus taxon per detection with every competing candidate retained | TaxaLikely `evaluate_likelihoods()`; TaxaAssign `compute_posterior()`, `posterior_consensus()`, `score_consensus()` |
-| Quality flags and a Methods and Results report | TaxaFlag `flag_contaminant()`, `flag_handler()`, `review_assignments()`; TaxaAssign `generate_report()`; TaxaTools `assemble_report()` |
+| Assignment: likelihoods calibrated on reference comparisons, posterior probabilities with uncertainty relative to the hypotheses offered, and a consensus taxon per detection with every competing candidate retained; how often calls in each posterior band were right, given a truth set | TaxaLikely `evaluate_likelihoods()`; TaxaAssign `compute_posterior()`, `posterior_consensus()`, `score_consensus()`, `posterior_reliability()` |
+| Quality flags, expert review of any method's calls (or the expert as the assigner) and a Methods and Results report | TaxaFlag `flag_contaminant()`, `flag_handler()`, `review_assignments()`, `expert_assign()`, `review_prompt_template()`; TaxaAssign `generate_report()`; TaxaTools `assemble_report()` |
 
 # Software Inventory
 
@@ -1180,11 +1180,11 @@ describe each in full.
 | TaxaMatch   | 35                 | 30         | Yes      |
 | TaxaLikely  | 36                 | 62         | Yes      |
 | TaxaExpect  | 19                 | 30         | Yes      |
-| TaxaAssign  | 13                 | 45         | Yes      |
-| TaxaFlag    | 17                 | 29         | Yes      |
+| TaxaAssign  | 14                 | 46         | Yes      |
+| TaxaFlag    | 19                 | 34         | Yes      |
 | TaxaWizard  | 9                  | 17         | No       |
 
-**Export surface: 270 = 264 functions + 6 data objects.** The per-package counts
+**Export surface: 273 = 267 functions + 6 data objects.** The per-package counts
 above are checked against the packages themselves whenever the test suite is run
 from a repository checkout, so this table and the code do not drift apart
 silently.
