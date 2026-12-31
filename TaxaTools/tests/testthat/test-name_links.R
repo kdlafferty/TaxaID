@@ -521,6 +521,103 @@ test_that("cross-family edge whose names are linked through ANOTHER followed edg
   expect_match(cf$detail, "linked through another edge")
 })
 
+test_that("placeholder names (coordinator 12-30): which names are not real binomials, with the token that says so", {
+  ok <- c("Aus bus", "Aus bus cus", "Aus bus subsp. cus", "Aus bus var. cus", "Aus x bus", "Aus bus-cus", "Aus", "Actiniidae", NA)
+  expect_true(all(is.na(.nl_placeholder_reason(ok))))
+  bad <- c("Aus sp.", "Aus sp. 2", "Aus cf. bus", "Aus aff. bus", "Actiniidae gen. n. sp. c EB-2024", " Actiniidae gen. n. sp. c EB-2024",
+           "uncultured bacterium", "Uncultured bacterium", "environmental sample", "Aus bus BOLD:AAA1234", "Aus CMC01",
+           "Aus sp2", "Aus nr. bus", "Aus bus 1")
+  r <- .nl_placeholder_reason(bad)
+  expect_false(any(is.na(r)))
+  expect_true(all(grepl("^placeholder name", r)))
+  expect_identical(.nl_placeholder_reason(character(0)), character(0))
+})
+
+test_that("PLANTED placeholder name (Urtibrina, CI 12-30): an NCBI placeholder never makes an edge or a label; reported as not followed", {
+  col <- .rows(.ans("Urtibrina clandestina", "col", "col", family = "Tealidae", n_syn = 1L))
+  ph <- "Actiniidae gen. n. sp. c EB-2024"
+  ref <- .rows(.ans("Urtibrina clandestina", "ncbi", "reference", "synonym", ph, id = "3228956", family = "Actiniidae"),
+               .ans(ph, "ncbi", "reference", id = "3228956", family = "Actiniidae"))
+  nos <- taxaid_specialist_sources()[0, ]
+  expect_no_warning(x <- .links(c("Urtibrina clandestina", ph), col = col, ref = ref, specialist_sources = nos))
+  expect_false(.same(x, "Urtibrina clandestina", ph))
+  pe <- x$edges[x$edges$from %in% ph | x$edges$to %in% ph, ]
+  expect_gte(nrow(pe), 1L)
+  expect_false(any(pe$followed))
+  expect_true(all(grepl("placeholder name", pe$reason)))
+  expect_identical(nrow(x$conflicts), 0L)
+  expect_identical(.grp(x, "Urtibrina clandestina"), "Urtibrina clandestina")
+  # empty case: the same edge to a real binomial links
+  ref2 <- ref
+  ref2$accepted_name[1] <- "Urtibrina bus"; ref2$query[2] <- "Urtibrina bus"; ref2$usage_name[2] <- "Urtibrina bus"
+  ref2$accepted_name[2] <- "Urtibrina bus"
+  y <- .links(c("Urtibrina clandestina", "Urtibrina bus"), col = col, ref = ref2, specialist_sources = nos)
+  expect_true(.same(y, "Urtibrina clandestina", "Urtibrina bus"))
+})
+
+test_that("PLANTED placeholder in a decided lump: the group label is never the placeholder", {
+  nf <- function(n) .ans(n, "col", "col", found = FALSE, match_type = "none", status = "none", accepted = NA)
+  dec <- data.frame(name_a = "Aaa sp. 1", name_b = "Bus cus", action = "lump", split = "even", reason = "test", stringsAsFactors = FALSE)
+  x <- .links(c("Aaa sp. 1", "Bus cus"), col = .rows(nf("Aaa sp. 1"), nf("Bus cus")), decisions = dec,
+              specialist_sources = taxaid_specialist_sources()[0, ])
+  expect_true(.same(x, "Aaa sp. 1", "Bus cus"))
+  expect_identical(.grp(x, "Aaa sp. 1"), "Bus cus")
+})
+
+# kingdom/phylum lineages as the sources give them (CI cache 12-30): COL holds an "Agarum fimbriatum" in Rhodophyta, while
+# WoRMS and NCBI hold the kelp (Ochrophyta) and its current name Neoagarum fimbriatum. Two more names give each source the
+# other's phylum names (its vocabulary).
+.lin_red <- "kingdom:Plantae|phylum:Rhodophyta|class:Florideophyceae"
+.lin_brown <- "kingdom:Chromista|phylum:Ochrophyta|class:Phaeophyceae"
+.agarum <- function() {
+  col <- .rows(.ans("Agarum fimbriatum", "col", "col", "provisionally accepted", family = "Delesseriaceae", lineage = .lin_red, n_syn = 1L),
+               .ans("Neoagarum fimbriatum", "col", "col", found = FALSE, match_type = "none", status = "none", accepted = NA),
+               .ans("Eisenia arborea", "col", "col", family = "Alariaceae", lineage = .lin_brown, n_syn = 1L),
+               .ans("Gigartina agardhii", "col", "col", family = "Gigartinaceae", lineage = .lin_red, n_syn = 1L))
+  col$sector <- "2144"
+  worms <- .rows(.ans("Agarum fimbriatum", "worms", "specialist", "synonym", "Neoagarum fimbriatum", family = "Agaraceae", lineage = .lin_brown),
+                 .ans("Neoagarum fimbriatum", "worms", "specialist", family = "Agaraceae", lineage = .lin_brown),
+                 .ans("Eisenia arborea", "worms", "specialist", family = "Lessoniaceae", lineage = .lin_brown),
+                 .ans("Gigartina agardhii", "worms", "specialist", family = "Gigartinaceae", lineage = .lin_red))
+  list(col = col, worms = worms, names = c("Agarum fimbriatum", "Neoagarum fimbriatum", "Eisenia arborea", "Gigartina agardhii"))
+}
+
+test_that("PLANTED cross-phylum edge (Agarum, coordinator 12-30): not followed, listed as kind cross_phylum, classed warning; a lump decides it", {
+  a <- .agarum()
+  expect_warning(x <- .links(a$names, col = a$col, worms = a$worms), class = "taxaid_cross_phylum_link")
+  expect_false(.same(x, "Agarum fimbriatum", "Neoagarum fimbriatum"))
+  cp <- x$conflicts[x$conflicts$kind == "cross_phylum", ]
+  expect_identical(nrow(cp), 1L)
+  expect_match(cp$detail, "Rhodophyta")
+  expect_match(cp$detail, "Ochrophyta")
+  expect_false(any(x$conflicts$kind == "cross_family"))   # the families are WoRMS's on both sides (F2): one family
+  expect_match(x$edges$reason[x$edges$from == "Agarum fimbriatum"], "cross-phylum")
+  lump <- data.frame(name_a = "Agarum fimbriatum", name_b = "Neoagarum fimbriatum", action = "lump", split = "even", reason = "test")
+  expect_no_warning(y <- .links(a$names, col = a$col, worms = a$worms, decisions = lump))
+  expect_true(.same(y, "Agarum fimbriatum", "Neoagarum fimbriatum"))
+  expect_identical(y$conflicts$decided[y$conflicts$kind == "cross_phylum"], "lump")
+})
+
+test_that("cross-phylum guard compares only names both classifications use (Bacillariophyta vs Ochrophyta; Metazoa vs Animalia)", {
+  # NCBI files diatoms in phylum Bacillariophyta, COL in Ochrophyta: neither uses the other's name, so no comparison
+  col <- .rows(.ans("Aus bus", "col", "col", family = "Naviculaceae", lineage = "kingdom:Chromista|phylum:Ochrophyta", n_syn = 1L),
+               .ans("Cus dus", "col", "col", found = FALSE, match_type = "none", status = "none", accepted = NA))
+  ref <- .rows(.ans("Aus bus", "ncbi", "reference", "synonym", "Cus dus", id = "9", family = "Naviculaceae", lineage = "phylum:Bacillariophyta"),
+               .ans("Cus dus", "ncbi", "reference", id = "9", family = "Naviculaceae", lineage = "phylum:Bacillariophyta"))
+  nos <- taxaid_specialist_sources()[0, ]
+  expect_no_warning(x <- .links(c("Aus bus", "Cus dus"), col = col, ref = ref, specialist_sources = nos))
+  expect_true(.same(x, "Aus bus", "Cus dus"))
+  expect_identical(nrow(x$conflicts), 0L)
+  col$lineage[1] <- "kingdom:Animalia|phylum:Chordata"
+  ref$lineage <- "kingdom:Metazoa|phylum:Chordata"
+  expect_no_warning(y <- .links(c("Aus bus", "Cus dus"), col = col, ref = ref, specialist_sources = nos))
+  expect_true(.same(y, "Aus bus", "Cus dus"))
+  # empty case: no lineage anywhere -> nothing to compare
+  col$lineage <- NA_character_; ref$lineage <- NA_character_
+  expect_no_warning(z <- .links(c("Aus bus", "Cus dus"), col = col, ref = ref, specialist_sources = nos))
+  expect_true(.same(z, "Aus bus", "Cus dus"))
+})
+
 test_that("PLANTED 6-name chain STOPS at max_group = 5; a 5-name chain passes", {
   nm <- paste("Aus", letters[1:6])
   chain <- function(n) do.call(rbind, lapply(seq_len(n - 1L), function(i) .ans(nm[i], "col", "col", "synonym", nm[i + 1L], n_syn = 1L)))
