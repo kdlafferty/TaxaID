@@ -174,7 +174,8 @@ posterior_reliability <- function(calls,
     unname(stats::quantile(q, c(alpha, 1 - alpha), names = FALSE, type = 7))
   }
 
-  fmt <- function(b) format(b, scientific = FALSE, trim = TRUE, digits = 15)
+  # one edge at a time: format() of a vector pads every element to common decimals ("0.90", "0.990")
+  fmt <- function(b) vapply(b, format, character(1), scientific = FALSE, trim = TRUE, digits = 15)
   labs <- c(
     paste0("<", fmt(breaks[1L])),
     if (length(breaks) > 1L) paste0(fmt(breaks[-length(breaks)]), "-", fmt(breaks[-1L])),
