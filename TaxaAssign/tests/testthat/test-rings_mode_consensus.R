@@ -114,9 +114,9 @@ test_that("generate_report's methods sentence states the mode and the fallback c
   list(hyp = hyp, jm = jm, post = post)
 }
 
-test_that("T-fallback: all_ranks (auto, no label set): M is claimed by the Oformes ring, the call is the Oformes ring, counted", {
+test_that("T-fallback: all_ranks with no label set (explicit; auto gives anchor there): M is claimed by the Oformes ring, the call is the Oformes ring, counted", {
   skip_if_not_installed("TaxaLikely")
-  r <- .tf_run()
+  r <- .tf_run(rings = "all_ranks")
   expect_identical(attr(r$hyp, "referenced_names_source"), "observed_labels")
   orw <- r$jm[r$jm$taxon_name == "Oformes", ]
   expect_equal(orw$prior_mean, 0.050 + 1e-4, tolerance = 1e-9)
@@ -135,9 +135,9 @@ test_that("T-fallback: all_ranks (auto, no label set): M is claimed by the Oform
   expect_true(all(r$post$rings_mode[!is.na(r$post$rings_mode)] == "all_ranks"))
 })
 
-test_that("T-fallback: auto WITH the label set is per_clade: no Oformes ring, M withheld, the call is genus Aus", {
+test_that("T-fallback: per_clade WITH the label set: no Oformes ring, M withheld, the call is genus Aus", {
   skip_if_not_installed("TaxaLikely")
-  r <- .tf_run(reference_species = c("Aus alpha", "Bus beta", "Mus musicus"))
+  r <- .tf_run(rings = "per_clade", reference_species = c("Aus alpha", "Bus beta", "Mus musicus"))
   expect_false("Oformes" %in% r$post$taxon_name)
   cons <- suppressWarnings(suppressMessages(posterior_consensus(r$post, rank_system = .tf_rs, cumulative_threshold = 0.9)))
   expect_identical(cons$consensus_taxon, "Aus")

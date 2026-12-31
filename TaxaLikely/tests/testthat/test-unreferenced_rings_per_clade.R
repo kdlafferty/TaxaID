@@ -133,10 +133,10 @@ test_that("T3: genus-only rank_system (BirdNET without fill_higher_ranks) gives 
     expect_setequal(r$taxon_name, c("Aus", "Bus"))
     expect_true(all(r$hypothesis_type == "unreferenced_species"))
   }
-  # rings = "auto" with no reference_species falls to the same genus rings, with both messages
-  msgs <- testthat::capture_messages(unreferenced_candidates(m, rank_system = c("genus", "species")))
-  expect_true(any(grepl("rings = all_ranks: no reference_species", msgs)))
-  expect_true(any(grepl("genus rings only", msgs)))
+  # rings = "auto" with no reference_species (BirdNET publishes no label list) is the pre-12-30 anchor path, and says so
+  msgs <- testthat::capture_messages(a <- unreferenced_candidates(m, rank_system = c("genus", "species")))
+  expect_true(any(grepl("rings = \"auto\" chose \"anchor\"", msgs, fixed = TRUE)))
+  expect_identical(a, suppressMessages(unreferenced_candidates(m, rank_system = c("genus", "species"), rings = "anchor")))
 })
 
 test_that("T3: a candidate whose genus is a placeholder seeds no genus ring", {
@@ -188,24 +188,30 @@ test_that("T6: one ring per (observation, rank, clade); a two-member clade is an
 
 # ---- rings = "auto" resolution (r3 8b) -------------------------------------------------------
 
-test_that("auto resolves to per_clade with reference_species and to all_ranks without, printing the reason", {
+test_that("auto (Kevin 12-30 '#4 b'): all_ranks WITH reference_species, anchor (the pre-12-30 rows) without; the message says which and why", {
   m <- .ur_row("W3", "Aus alpha", 0.9)
-  expect_message(a <- unreferenced_candidates(m, .ur_rs4, reference_species = .ur_label_set), "rings = per_clade")
-  expect_identical(unique(a$rings_mode), "per_clade")
-  expect_false("Oformes" %in% a$taxon_name)
-  expect_message(b <- unreferenced_candidates(m, .ur_rs4), "rings = all_ranks: no reference_species")
-  expect_identical(unique(b$rings_mode), "all_ranks")
-  expect_identical(.v10_strip(b, attrs = character(0)), .v10_strip(.ur_uc(m, rings = "all_ranks")))
+  expect_message(a <- unreferenced_candidates(m, .ur_rs4, reference_species = .ur_label_set),
+                 "rings = \"auto\" chose \"all_ranks\".*reference_species")
+  expect_identical(unique(a$rings_mode), "all_ranks")
+  expect_true("Oformes" %in% a$taxon_name)
+  expect_identical(a, .ur_uc(m, rings = "all_ranks", reference_species = .ur_label_set))
+  expect_message(b <- unreferenced_candidates(m, .ur_rs4), "rings = \"auto\" chose \"anchor\".*no reference_species")
+  expect_identical(unique(b$rings_mode), "anchor")
+  expect_false("Oformes" %in% b$taxon_name)
+  expect_identical(b, .ur_uc(m, rings = "anchor"))
 })
 
-test_that("all_ranks requested WITH reference_species is honoured and printed as an override", {
+test_that("an explicit rings value is honoured; when it differs from auto's choice the message names that choice", {
   m <- .ur_row("W3", "Aus alpha", 0.9)
-  expect_message(
-    out <- unreferenced_candidates(m, .ur_rs4, rings = "all_ranks", reference_species = .ur_label_set),
-    "explicit override"
-  )
-  expect_true("Oformes" %in% out$taxon_name)
-  expect_identical(unique(out$rings_mode), "all_ranks")
+  expect_message(out <- unreferenced_candidates(m, .ur_rs4, rings = "per_clade", reference_species = .ur_label_set),
+                 "rings = \"per_clade\" given.*auto would choose \"all_ranks\"")
+  expect_identical(unique(out$rings_mode), "per_clade")
+  expect_false("Oformes" %in% out$taxon_name)
+  expect_message(o2 <- unreferenced_candidates(m, .ur_rs4, rings = "all_ranks"), "auto would choose \"anchor\"")
+  expect_true("Oformes" %in% o2$taxon_name)
+  # empty case: an explicit value equal to auto's choice prints no such line
+  msgs <- testthat::capture_messages(unreferenced_candidates(m, .ur_rs4, rings = "anchor"))
+  expect_false(any(grepl("auto would choose", msgs, fixed = TRUE)))
 })
 
 test_that("referenced_names: the label set when supplied, the observed species labels (a lower bound) otherwise", {
@@ -213,7 +219,7 @@ test_that("referenced_names: the label set when supplied, the observed species l
   a <- .ur_uc(m, reference_species = .ur_label_set)
   expect_identical(attr(a, "referenced_names"), .ur_label_set)
   expect_identical(attr(a, "referenced_names_source"), "reference_species")
-  expect_message(b <- unreferenced_candidates(m, .ur_rs4), "LOWER bound")
+  expect_message(b <- unreferenced_candidates(m, .ur_rs4, rings = "all_ranks"), "LOWER bound")
   expect_identical(attr(b, "referenced_names"), c("Aus alpha", "Bus beta"))
   expect_identical(attr(b, "referenced_names_source"), "observed_labels")
 })
@@ -293,10 +299,26 @@ test_that("T7: rings = anchor equals the 1.0 function byte for byte (rings_mode 
   }
 })
 
-test_that("T7 planted: the pin can fail: the new default differs from 1.0 on a three-genus observation", {
+test_that("T7 (Kevin 12-30 '#4 b'): a DEFAULT call without reference_species is the anchor path exactly, so pre-12-30 image and acoustic calls are unchanged", {
+  v10 <- .v10_env("unreferenced_candidates.R")
+  img <- rbind(.ur_row("W1", "Aus alpha", 0.8), .ur_row("W1", "Bus beta", 0.4), .ur_row("W2", "Bus beta", 0.6))
+  snd <- img[, c("observation_id", "taxon_name", "taxon_name_rank", "genus", "species", "score_original")] # BirdNET: genus only
+  fx <- list(list(.ur_v1_match(), .ur_rs3), list(img, .ur_rs3), list(img, .ur_rs4), list(snd, c("genus", "species")),
+             list({ d <- .ur_v1_match(); d$score_original <- NULL; d }, .ur_rs3))
+  for (f in fx) {
+    def <- suppressMessages(unreferenced_candidates(f[[1]], rank_system = f[[2]]))
+    anc <- suppressMessages(unreferenced_candidates(f[[1]], rank_system = f[[2]], rings = "anchor"))
+    expect_identical(def, anc)
+    old <- v10$unreferenced_candidates(f[[1]], rank_system = f[[2]])
+    expect_identical(.v10_strip(def, cols = "rings_mode", attrs = c("referenced_names", "referenced_names_source")), old)
+  }
+})
+
+test_that("T7 planted: the pin can fail: the default WITH reference_species (all_ranks) differs from 1.0 on a three-genus observation", {
   v10 <- .v10_env("unreferenced_candidates.R")
   old <- v10$unreferenced_candidates(.ur_v1_match(), rank_system = .ur_rs3)
-  new <- suppressMessages(unreferenced_candidates(.ur_v1_match(), rank_system = .ur_rs3))
+  new <- suppressMessages(unreferenced_candidates(.ur_v1_match(), rank_system = .ur_rs3, reference_species = .ur_v1_match()$species))
+  expect_identical(unique(new$rings_mode), "all_ranks")
   expect_false(identical(.v10_strip(new, cols = "rings_mode", attrs = c("referenced_names", "referenced_names_source")), old))
   expect_gt(sum(new$hypothesis_type == "unreferenced_species"), sum(old$hypothesis_type == "unreferenced_species"))
 })
