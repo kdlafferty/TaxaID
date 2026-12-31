@@ -16,7 +16,7 @@
 # real paths. Edit Section 0, supply your own inputs, and run top to bottom.
 #
 # The path it demonstrates (from the graph, sequences -> reviewed):
-#   seq_to_match -> match_to_taxa -> taxa_to_refs -> refs_to_matrix -> matrix_to_model -> model_match_to_lik -> taxa_to_occ -> occ_to_std -> dist_to_priors_by_group -> tables_to_registry -> lik_prior_to_post -> post_to_consensus -> taxa_to_context -> consensus_to_reviewed
+#   seq_to_match -> match_to_taxa -> taxa_to_refs -> refs_to_matrix -> matrix_to_model -> model_match_to_lik -> taxa_to_pool_keys -> taxa_to_occ -> occ_to_std -> dist_to_priors_by_group -> tables_to_name_links -> tables_to_registry -> lik_prior_to_post -> post_to_consensus -> taxa_to_context -> consensus_to_reviewed
 # =============================================================================
 
 library(TaxaTools);  library(TaxaFetch);  library(TaxaHabitat)
@@ -26,7 +26,7 @@ library(TaxaAssign); library(TaxaFlag)
 # --- Step 0: does this machine have what the path needs? ---------------------
 # Stops here rather than failing deep inside a stage.
 .setup <- TaxaWizard::workflow_check(
-  edges = c("seq_to_match", "match_to_taxa", "taxa_to_refs", "refs_to_matrix", "matrix_to_model", "model_match_to_lik", "taxa_to_occ", "occ_to_std", "dist_to_priors_by_group", "tables_to_registry", "lik_prior_to_post", "post_to_consensus", "taxa_to_context", "consensus_to_reviewed"),
+  edges = c("seq_to_match", "match_to_taxa", "taxa_to_refs", "refs_to_matrix", "matrix_to_model", "model_match_to_lik", "taxa_to_pool_keys", "taxa_to_occ", "occ_to_std", "dist_to_priors_by_group", "tables_to_name_links", "tables_to_registry", "lik_prior_to_post", "post_to_consensus", "taxa_to_context", "consensus_to_reviewed"),
   verbose = TRUE
 )
 if (any(.setup$status == "missing")) stop("Setup incomplete -- see the fix column above.")
@@ -61,7 +61,7 @@ GEOGRAPHIC_HINT            <- "the study region"                     # Plain-lan
 SAMPLING_DATE              <- Sys.Date()                             # Sampling date, or Sys.Date() if not recorded
 YEAR_RANGE                 <- "1995,2025"                            # Occurrence year window; set it, do not inherit a default
 SEARCH_RADIUS_DEG          <- 2                                      # Occurrence search radius around the site, degrees
-GBIF_LIMIT                 <- 50000                                  # Cap on occurrence records fetched
+GBIF_LIMIT                 <- 50000                                  # Cap on records fetched PER KEY (per family under the pool step); a capped key warns (taxaid_gbif_limit_capped). Quick-start only: for production and durable outputs use TaxaFetch::download_gbif_occurrences() (a GBIF download, no cap), as the study drivers do
 BACKBONE_ID                <- 11                                     # Source taxonomic backbone id
 TARGET_BACKBONE_ID         <- 11                                     # Backbone to harmonise onto
 RANK_SYSTEM                <- NULL                                   # Rank columns; NULL auto-detects
@@ -94,6 +94,9 @@ HABITAT_OVERRIDES          <- NULL                                   # Analyst h
 SITE_CHECKLIST             <- NULL                                   # Taxa known at the site (name-matched, with a rank column), or NULL
 SITE_CHECKLIST_COLUMNS     <- NULL                                   # The checklist's source-code columns
 SITE_CHECKLIST_CODE_KEY    <- c("<integer>" = "published reference") # What each checklist source code means; codes not listed stop the run
+POOL_UNRESOLVED_ALLOW      <- character(0)                           # Genera allowed to stay unplaced by pool_family_keys(); default none: an unplaced genus stops the run
+NAME_REFERENCE_AUTHORITY   <- "ncbi"                                 # Name links: the reference library's own taxonomy ("ncbi" for sequences; "inaturalist", "clements", "crosswalk", "none")
+NAME_DECISIONS             <- NULL                                   # Name-link decision rows (name_a, name_b, action, reason), or NULL
 
 # sampling_group_col identifies the DETECTION PROCESS a record came from, not
 # a taxonomic group. Priors and kernel bandwidth are both estimated within it,
@@ -104,13 +107,13 @@ if (is.null(sequences)) stop("Set SEQUENCES in Section 0 before running.", call.
 
 # Objects that a later step looks up with exists() are cleared first, so a run uses only what it built itself,
 # never one left in the session by an earlier run (another site's kernel fit, another marker's unresolved set).
-# An object of yours under one of these names is removed too, and named in the message: rename it to keep it.
+.cleared <- intersect(c("kernel_priors_fit", "lik_unresolved", "name_links", "pool_keys", "taxon_registry"), ls())
 .cleared <- intersect(c("kernel_priors_fit", "lik_unresolved", "taxon_registry"), ls())
 if (length(.cleared)) message("Cleared from the session before step 1: ", paste(.cleared, collapse = ", "))
 rm(list = .cleared)
 
 # =============================================================================
-# STEP 1 of 14 -- BLAST sequences against reference database
+# STEP 1 of 16 -- BLAST sequences against reference database
 #   edge: seq_to_match    sequences -> match_df
 # =============================================================================
 # Edge: sequences -> match_df
@@ -214,7 +217,7 @@ match_df
 match_df <- match_df
 
 # =============================================================================
-# STEP 2 of 14 -- Extract unique taxa from match data
+# STEP 2 of 16 -- Extract unique taxa from match data
 #   edge: match_to_taxa    match_df -> taxa
 # =============================================================================
 # Edge: match_df -> taxa
@@ -265,7 +268,7 @@ taxa_df
 taxa <- taxa_df
 
 # =============================================================================
-# STEP 3 of 14 -- Fetch reference sequences from NCBI
+# STEP 3 of 16 -- Fetch reference sequences from NCBI
 #   edge: taxa_to_refs    taxa -> reference_df
 # =============================================================================
 # Edge: taxa -> reference_df
@@ -362,7 +365,7 @@ reference_df
 reference_df <- reference_df
 
 # =============================================================================
-# STEP 4 of 14 -- Build pairwise distance matrix
+# STEP 4 of 16 -- Build pairwise distance matrix
 #   edge: refs_to_matrix    reference_df -> reference_matrix
 # =============================================================================
 # Edge: reference_df -> reference_matrix
@@ -398,7 +401,7 @@ ref_matrix
 reference_matrix <- ref_matrix
 
 # =============================================================================
-# STEP 5 of 14 -- Train likelihood model
+# STEP 5 of 16 -- Train likelihood model
 #   edge: matrix_to_model    reference_matrix -> model_params
 # =============================================================================
 # Edge: reference_matrix -> model_params
@@ -417,7 +420,7 @@ model_params
 model_params <- model_params
 
 # =============================================================================
-# STEP 6 of 14 -- Evaluate likelihoods from trained model
+# STEP 6 of 16 -- Evaluate likelihoods from trained model
 #   edge: model_match_to_lik    match_df + model_params -> likelihoods
 # =============================================================================
 # Edge: match_df + model_params -> likelihoods
@@ -465,11 +468,15 @@ if (!"taxon_name" %in% names(match_df)) {
 # ring, and would name a reference identified only at such a rank there instead of returning its observation in
 # $unresolved. A model that records no rank system falls back to detection from the match table.
 lik_rank_system <- model_params$Rank_System
+# name_groups: the run's name links (tables_to_name_links) when they exist before this step. They are read only for a
+# measured confusion profile (a classifier model); for a sequence model they change nothing, and in the single-site
+# template the name links are built later (they need the occurrence pool), so this is NULL there.
 lik_result <- TaxaLikely::evaluate_likelihoods(
   match_df     = match_df,
   model_params = model_params,
   rank_system  = lik_rank_system,
-  n_sims       = 200L
+  n_sims       = 200L,
+  name_groups  = if (exists("name_links")) name_links else NULL
 )
 
 # evaluate_likelihoods() also reports the match on its own absolute scale, as
@@ -500,7 +507,105 @@ likelihoods
 likelihoods <- likelihoods
 
 # =============================================================================
-# STEP 7 of 14 -- Fetch occurrence records from GBIF
+# STEP 7 of 16 -- Choose the occurrence pool's family keys (GBIF's own family of every candidate genus)
+#   edge: taxa_to_pool_keys    taxa -> pool_keys
+# =============================================================================
+# Edge: taxa -> pool_keys
+# Source: TaxaFetch pool_family_keys() + check_pool_family_coverage()
+#
+# The occurrence pool is requested by FAMILY keys: for every genus the match
+# names, the key of the family GBIF's occurrence index files that genus under, in
+# the session taxonomy (TaxaTools::taxaid_gbif_taxonomy(): the Catalogue of Life
+# unless set otherwise). Family NAMES from the match lineage do not choose the
+# keys: under the Catalogue of Life a lineage can name a family the index no
+# longer uses for the genus (Epinephelus: Serranidae by name, Epinephelidae in the
+# index), and every record of the genus is then missed without a word.
+#
+# Each genus goes in with the kingdom/phylum/class/order context the match
+# carries (the Catalogue of Life holds cross-phylum homonyms). The family the
+# match lineage gives is passed as lineage_family, read only to retry a genus
+# whose first answer is a homonym above genus rank. Up to 3 matched binomials per
+# genus let a genus with no genus-rank match be placed through its species.
+# Placed statuses (request the row's family_key):
+#   ok                            the genus and its FAMILY entry
+#   ok_genus_key                  no FAMILY entry: requested by its own genus key
+#   ok_via_species                placed through one of its binomials
+#   ok_via_species_genus_changed  the taxonomy files that species under another
+#                                 genus (a rename); the new genus's key is used
+# A genus GBIF cannot place STOPS the run unless it is listed in
+# POOL_UNRESOLVED_ALLOW (errors over silent loss). The full unplaced list is
+# kept as pool_family_unresolved (attr(, "pool_family_unresolved")): save it
+# with the run's outputs. check_pool_family_coverage() then counts, in the search
+# polygon, every placed genus the requested keys do not cover, and stops (class
+# taxaid_pool_family_gap) when GBIF holds records for one. Answers are cached in
+# TAXONOMY_CACHE_DIR.
+#
+# The occurrence step (taxa_to_occ) requests these family keys in place of the
+# own key of every taxon whose genus is placed here; with no genus in the
+# taxa, nothing is placed and every taxon is requested by its own key.
+.PF_OK <- c("ok", "ok_genus_key", "ok_via_species", "ok_via_species_genus_changed")
+.pf_src <- as.data.frame(taxa, stringsAsFactors = FALSE)
+if (!"genus" %in% names(.pf_src)) .pf_src$genus <- rep(NA_character_, nrow(.pf_src))
+.pf_src$genus <- trimws(as.character(.pf_src$genus))
+.pf_src <- .pf_src[!is.na(.pf_src$genus) & nzchar(.pf_src$genus), , drop = FALSE]
+.pf_in <- .pf_src[!duplicated(.pf_src$genus), intersect(c("genus", "kingdom", "phylum", "class", "order"), names(.pf_src)), drop = FALSE]
+if ("family" %in% names(.pf_src)) {
+  .pf_fam <- .pf_src[!is.na(.pf_src$family) & nzchar(trimws(as.character(.pf_src$family))), , drop = FALSE]
+  .pf_in$lineage_family <- as.character(.pf_fam$family)[match(.pf_in$genus, .pf_fam$genus)]
+}
+if ("species" %in% names(.pf_src)) {
+  .pf_sp <- unique(data.frame(genus = .pf_src$genus, species = as.character(.pf_src$species), stringsAsFactors = FALSE))
+  .pf_sp <- .pf_sp[!is.na(.pf_sp$species) & grepl("^[A-Z][a-z]+ [a-z-]+$", .pf_sp$species) &
+                     sub(" .*$", "", .pf_sp$species) == .pf_sp$genus, , drop = FALSE]
+  .pf_sp <- .pf_sp[order(.pf_sp$genus, .pf_sp$species), , drop = FALSE]
+  .pf_sp3 <- vapply(split(.pf_sp$species, .pf_sp$genus), function(s) paste(utils::head(s, 3L), collapse = ";"), "")
+  .pf_in$species <- unname(.pf_sp3[.pf_in$genus])
+}
+pool_keys <- NULL
+pool_family_unresolved <- NULL
+pool_family_coverage <- NULL
+if (nrow(.pf_in) > 0L) {
+  .pf_all <- withCallingHandlers(
+    TaxaFetch::pool_family_keys(.pf_in, cache_dir = TAXONOMY_CACHE_DIR),
+    taxaid_pool_family_unresolved = function(w) { message("  ", conditionMessage(w)); invokeRestart("muffleWarning") }
+  )
+  pool_family_unresolved <- attr(.pf_all, "pool_family_unresolved")
+  if (is.null(pool_family_unresolved)) {
+    stop("pool_family_keys() returned no 'pool_family_unresolved' attribute: update TaxaFetch.", call. = FALSE)
+  }
+  .pf_bad <- !.pf_all$pool_family_status %in% .PF_OK
+  .pf_stop <- .pf_bad & !.pf_all$genus %in% POOL_UNRESOLVED_ALLOW
+  message(sprintf("Pool families: %d genera; %d placed, %d unplaced (%d allowed)",
+                  nrow(.pf_all), sum(!.pf_bad), sum(.pf_bad), sum(.pf_bad & !.pf_stop)))
+  if (any(.pf_stop)) {
+    stop("Genera GBIF cannot place (no family key): ",
+         paste(sprintf("%s (%s)", .pf_all$genus[.pf_stop], .pf_all$pool_family_status[.pf_stop]), collapse = ", "),
+         ". Fix the names or their kingdom/phylum context, or list them in the allow list of unplaced genera.",
+         call. = FALSE)
+  }
+  pool_keys <- .pf_all[!.pf_bad, , drop = FALSE]
+  # an ok_genus_key row has family = NA: it is requested by its genus key, named here
+  message("  family keys for: ", paste(sort(unique(stats::na.omit(pool_keys$family))), collapse = ", "),
+          if (any(is.na(pool_keys$family))) paste0("; by genus key: ", paste(pool_keys$genus[is.na(pool_keys$family)], collapse = ", ")) else "")
+  .pool_wkt <- TaxaFetch::make_bbox_wkt(
+    lat = SITE_LAT, lon = SITE_LON,
+    radius_deg = SEARCH_RADIUS_DEG
+  )
+  pool_family_coverage <- TaxaFetch::check_pool_family_coverage(
+    pool_keys,
+    requested_keys = sort(unique(as.character(pool_keys$family_key))),
+    geometry       = .pool_wkt
+  )
+  message("Pool coverage (GBIF counts in the search polygon): ",
+          paste(names(table(pool_family_coverage$coverage)), table(pool_family_coverage$coverage), collapse = "; "))
+} else {
+  message("Pool families: no genus in the taxa; every taxon is requested by its own key")
+}
+pool_keys
+pool_keys <- pool_keys
+
+# =============================================================================
+# STEP 8 of 16 -- Fetch occurrence records from GBIF
 #   edge: taxa_to_occ    taxa -> occurrences
 # =============================================================================
 # Edge: taxa -> occurrences
@@ -558,6 +663,23 @@ if (any(.suspect | .unresolved)) {
     call. = FALSE
   )
 }
+# --- The pool request: family keys from taxa_to_pool_keys --------------------
+# When the pool step ran (pool_keys: one row per placed genus), every taxon
+# whose genus it placed is requested through that genus's family key, so the
+# pool holds the candidate families whole (relatives the match missed get
+# occurrences and priors too). A taxon with no placed genus (a family- or
+# order-level row, an allowed unplaced genus) keeps its own key. A taxon's own
+# key is never requested beside its family's: the fetch asks key by key, so its
+# records would arrive twice. Without the pool step, every taxon is requested by
+# its own key.
+if (exists("pool_keys") && is.data.frame(pool_keys) && nrow(pool_keys) > 0L) {
+  .km_genus_col <- names(key_matches)[tolower(names(key_matches)) == "genus"]
+  .km_genus <- if (length(.km_genus_col)) trimws(as.character(key_matches[[.km_genus_col[1L]]])) else rep(NA_character_, nrow(key_matches))
+  .own <- !is.na(key_matches$usageKey) & !(.km_genus %in% pool_keys$genus)
+  keys <- sort(unique(c(as.character(pool_keys$family_key), as.character(key_matches$usageKey[.own]))))
+  message(sprintf("Occurrence request: %d family/genus key(s) for %d placed genera, plus %d own key(s) of taxa with no placed genus",
+                  length(unique(pool_keys$family_key)), nrow(pool_keys), length(unique(key_matches$usageKey[.own]))))
+}
 bbox_wkt <- TaxaFetch::make_bbox_wkt(
   lat = SITE_LAT, lon = SITE_LON,
   radius_deg = SEARCH_RADIUS_DEG
@@ -571,7 +693,8 @@ bbox_wkt <- TaxaFetch::make_bbox_wkt(
 # 104-104, against 81-217 for uncapped taxa). Both abundance and spatial pattern
 # were then truncation artifacts. Prefer GBIF_LIMIT = NULL. Note this
 # function has no on_cap guard -- TaxaFetch::get_gbif_occurrences() does, but it
-# routes to the download API above 50 keys, which needs a GBIF account.
+# routes to the download API above 50 keys, which needs a GBIF account. The
+# capped-key check after the fetch below warns instead of truncating silently.
 occurrences <- TaxaFetch::fetch_gbif_occurrences(
   keys       = keys,
   geometry   = bbox_wkt,
@@ -584,14 +707,72 @@ occurrences <- TaxaFetch::fetch_gbif_occurrences(
   # and being invisible from the project is why they went unnoticed.
   cache_dir  = GBIF_CACHE_DIR
 )
+# --- Capped keys: a key that returned GBIF_LIMIT records is a truncated subset ---
+# fetch_gbif_occurrences() keeps GBIF's return order up to `limit` records PER
+# KEY. Under the pool step a key is a whole FAMILY, so a capped family keeps a
+# non-random subset of its genera's records and skews the priors among them.
+# Each requested key's returned records are counted (a record belongs to a key
+# when the key is in its taxonomic hierarchy, as the fetch itself checks); a key
+# at the limit is asked for its GBIF total with the fetch's own filters (one
+# count request, limit = 0), and every key whose total exceeds the limit (or
+# whose count could not be had) raises a warning of class
+# taxaid_gbif_limit_capped naming the keys and their totals. They are kept as
+# gbif_capped_keys, in attr(occurrences, "capped_keys") and in the occurrence
+# table's report_params (capped_keys) for the run report (report_fetch() does
+# not print them yet). For
+# production and durable outputs use TaxaFetch::download_gbif_occurrences() (a
+# GBIF download, no cap; needs a GBIF account), as the study drivers do.
+gbif_capped_keys <- data.frame(key = character(0), n_returned = integer(0), gbif_total = integer(0), stringsAsFactors = FALSE)
+.cap_limit <- GBIF_LIMIT
+if (!is.null(.cap_limit) && is.finite(.cap_limit) && nrow(occurrences) > 0L) {
+  .key_chr <- function(v) format(v, scientific = FALSE, trim = TRUE)
+  .hier_cols <- intersect(c("taxonKey", "acceptedTaxonKey", "speciesKey", "genusKey", "familyKey", "orderKey", "classKey",
+                            "phylumKey", "kingdomKey"), names(occurrences))
+  .hier <- vapply(.hier_cols, function(cc) .key_chr(occurrences[[cc]]), character(nrow(occurrences)))
+  .hier <- matrix(.hier, nrow = nrow(occurrences))
+  .req <- unique(.key_chr(keys))
+  .n_ret <- vapply(.req, function(k) sum(rowSums(.hier == k, na.rm = TRUE) > 0), integer(1))
+  .at_cap <- .req[.n_ret >= .cap_limit]
+  if (length(.at_cap)) {
+    .gbif_total <- function(k) {
+      q <- c(taxonKey = k, checklistKey = TaxaTools::taxaid_gbif_taxonomy(), hasCoordinate = "true",
+             occurrenceStatus = "PRESENT", year = YEAR_RANGE, geometry = bbox_wkt, limit = "0")
+      url <- paste0("https://api.gbif.org/v1/occurrence/search?",
+                    paste(names(q), vapply(q, utils::URLencode, "", reserved = TRUE), sep = "=", collapse = "&"))
+      tryCatch({ .n <- suppressWarnings(as.integer(jsonlite::fromJSON(url)$count)); if (length(.n) == 1L) .n else NA_integer_ },
+               error = function(e) { message("  GBIF count failed for key ", k, ": ", conditionMessage(e)); NA_integer_ })
+    }
+    .tot <- vapply(.at_cap, .gbif_total, integer(1))
+    .capped <- is.na(.tot) | .tot > .cap_limit
+    gbif_capped_keys <- data.frame(key = .at_cap[.capped], n_returned = unname(.n_ret[.at_cap][.capped]),
+                                   gbif_total = unname(.tot[.capped]), stringsAsFactors = FALSE)
+  }
+}
 occurrences <- TaxaFetch::filter_gbif_quality(occurrences)
 occurrences <- TaxaFetch::dedupe_occurrences(occurrences)
+.occ_rp <- attr(occurrences, "report_params")
+if (is.null(.occ_rp)) .occ_rp <- list()
+.occ_rp$capped_keys <- gbif_capped_keys
+attr(occurrences, "report_params") <- .occ_rp
+attr(occurrences, "capped_keys") <- gbif_capped_keys$key
+if (nrow(gbif_capped_keys) > 0L) {
+  .cap_msg <- sprintf(paste0("%d GBIF key(s) returned the per-key limit (%s) and hold more records: %s. Their records are a ",
+                             "truncated, non-random subset (priors among their genera are skewed). Use ",
+                             "TaxaFetch::download_gbif_occurrences() (no cap) for production and durable outputs."),
+                      nrow(gbif_capped_keys), format(.cap_limit),
+                      paste(sprintf("%s (GBIF total %s)", gbif_capped_keys$key,
+                                    ifelse(is.na(gbif_capped_keys$gbif_total), "unknown", format(gbif_capped_keys$gbif_total, big.mark = ","))),
+                            collapse = ", "))
+  message(.cap_msg)   # also as a message: Rscript prints warnings only at exit
+  warning(structure(class = c("taxaid_gbif_limit_capped", "warning", "condition"),
+                    list(message = .cap_msg, call = NULL, capped = gbif_capped_keys)))
+}
 message("Fetched ", nrow(occurrences), " occurrence records")
 occurrences
 occurrences <- occurrences
 
 # =============================================================================
-# STEP 8 of 14 -- Standardize occurrences and assign habitat
+# STEP 9 of 16 -- Standardize occurrences and assign habitat
 #   edge: occ_to_std    occurrences -> std_occurrences
 # =============================================================================
 # Edge: occurrences -> std_occurrences
@@ -658,7 +839,7 @@ std_occurrences
 std_occurrences <- std_occurrences
 
 # =============================================================================
-# STEP 9 of 14 -- Build priors from standardized occurrences, grouped by sampling/detection process (kernel path)
+# STEP 10 of 16 -- Build priors from standardized occurrences, grouped by sampling/detection process (kernel path)
 #   edge: dist_to_priors_by_group    std_occurrences -> priors
 # =============================================================================
 # Edge: std_occurrences -> priors (grouped by sampling/detection process, kernel path)
@@ -948,7 +1129,85 @@ priors
 priors <- priors
 
 # =============================================================================
-# STEP 10 of 14 -- Build the run's taxon registry (one GBIF id per taxon)
+# STEP 11 of 16 -- Link names across references, pool and surveys; split the priors among each group's candidates
+#   edge: tables_to_name_links    reference_df + std_occurrences + likelihoods + priors -> name_links
+# =============================================================================
+# Edge: reference_df + std_occurrences + likelihoods + priors -> name_links
+# Source: TaxaTools taxaid_name_links() + taxaid_split_prior_mass() +
+#         taxaid_link_names()
+#
+# One taxon can reach a run under two names: the references carry the reference
+# library's own taxonomy (NCBI for sequences), the occurrence pool and survey
+# lists carry Catalogue of Life names. Where the Catalogue of Life does not list
+# the two as synonyms, the taxon becomes two candidates: one with references and
+# no prior, one with a prior and no references. taxaid_name_links() links every
+# name the run joins -- the candidates (the likelihoods' names), the reference
+# species, the pool (the standardized occurrences) and the survey list
+# (SITE_CHECKLIST) -- through the Catalogue of Life, the reference authority
+# (NAME_REFERENCE_AUTHORITY), specialist checklists and your decision rows
+# (NAME_DECISIONS). Answers are cached in TAXONOMY_CACHE_DIR; without
+# network the run uses what the cache holds and says which sources were missing.
+#
+# THE SUPPORTED ROUTE IN 1.0 is this two-step, BEFORE join_priors() (the
+# posterior step), which joins on names (or registry ids) and takes no name
+# groups of its own:
+#   1. taxaid_split_prior_mass() pools each name group's prior mass in each cell
+#      and splits it among the group's candidates (1/k each for a decided lump of
+#      k taxa the references keep apart), so every prior row carries its
+#      candidate's label;
+#   2. taxaid_link_names(level = "candidate") relabels the likelihoods' names to
+#      the same candidate labels (each row keeps its own in taxon_name_verbatim).
+# join_priors() then meets one label on both sides. The run's taxon registry is
+# built after this step, from the relabelled tables. posterior_consensus() reads
+# name_links as its name_groups (and so do evaluate_likelihoods() and
+# add_mimic_candidates() for a classifier model, when name_links exists before
+# them).
+#
+# A cell is the site, habitat, detection process and prior branch, so two
+# sampling groups' rows of one taxon are never pooled into one. A prior row
+# whose alpha/beta give no share, with no name (the undetected-diversity rows)
+# or in an NA cell passes through unchanged: they are kept in
+# prior_rows_not_pooled (attr(, "invalid_prior_rows")) and counted by cause
+# below. A group of more than 5 names, a chain joining two reference taxa, or a
+# "separate" decision whose names stay connected stops the run (classed errors);
+# the fix for each is a decision row.
+.nl_col <- function(x, col) if (is.null(x) || !col %in% names(x)) character(0) else as.character(x[[col]])
+.nl_ask <- sort(unique(stats::na.omit(c(
+  .nl_col(likelihoods, "taxon_name"),
+  .nl_col(reference_df, "species"),
+  .nl_col(std_occurrences, "taxon_name"),
+  .nl_col(SITE_CHECKLIST, "taxon_name")
+))))
+.nl_ask <- .nl_ask[nzchar(trimws(.nl_ask))]
+name_links <- TaxaTools::taxaid_name_links(
+  .nl_ask,
+  reference_authority = NAME_REFERENCE_AUTHORITY,
+  decisions           = NAME_DECISIONS,
+  cache_dir           = TAXONOMY_CACHE_DIR
+)
+# 1. the priors: pooled per name group and cell, split among the candidates
+.prior_cells <- intersect(c("grid_id", "main_habitat", SAMPLING_GROUP_COL, "prior_branch"), names(priors))
+priors <- withCallingHandlers(
+  TaxaTools::taxaid_split_prior_mass(priors, name_links, by = .prior_cells),
+  taxaid_name_links_prior_not_pooled = function(w) { message("  ", conditionMessage(w)); invokeRestart("muffleWarning") }
+)
+prior_rows_not_pooled <- attr(priors, "invalid_prior_rows")
+if (is.null(prior_rows_not_pooled)) {
+  stop("taxaid_split_prior_mass() returned no 'invalid_prior_rows' attribute: update TaxaTools.", call. = FALSE)
+}
+.np_tab <- table(prior_rows_not_pooled$cause)
+message(sprintf("Prior rows not pooled (passed through unchanged): %d%s", nrow(prior_rows_not_pooled),
+                if (length(.np_tab)) paste0(" (", paste(names(.np_tab), as.integer(.np_tab), collapse = ", "), ")") else ""))
+# 2. the candidates: the likelihoods take the same candidate labels
+likelihoods <- TaxaTools::taxaid_link_names(likelihoods, name_links, level = "candidate")
+message(sprintf("Name links: %d likelihood row(s) and %d prior row(s) now under a group's candidate label",
+                attr(likelihoods, "name_links_relabelled"),
+                sum(!is.na(priors$taxon_name) & priors$taxon_name != priors$taxon_name_verbatim, na.rm = TRUE)))
+name_links
+name_links <- name_links
+
+# =============================================================================
+# STEP 12 of 16 -- Build the run's taxon registry (one GBIF id per taxon)
 #   edge: tables_to_registry    match_df + likelihoods + reference_df + std_occurrences + priors -> taxon_registry
 # =============================================================================
 # Edge: match_df + likelihoods + reference_df + std_occurrences + priors -> taxon_registry
@@ -956,7 +1215,8 @@ priors <- priors
 #         check_taxon_registry() + attach_taxon_ids(); TaxaFetch lookup_gbif_taxa()
 #
 # One taxon registry for the run. Every name the later steps join on is resolved
-# ONCE to a GBIF Backbone taxon id: the match object's names and lineage columns,
+# ONCE to a GBIF taxon id in the session taxonomy (TaxaTools::taxaid_gbif_taxonomy(),
+# the Catalogue of Life unless set otherwise): the match object's names and lineage columns,
 # the likelihoods' names (candidates and the clades their placeholder rows name),
 # the reference database's species, the standardized occurrences, and the FINISHED
 # prior table. This step runs after the priors are built, so the names it registers
@@ -1034,14 +1294,14 @@ if (isTRUE(USE_TAXON_REGISTRY)) {
   ))
   taxon_registry_report <- TaxaTools::check_taxon_registry(taxon_registry, mode = "error")
   std_occurrences <- TaxaTools::attach_taxon_ids(std_occurrences, taxon_registry, "taxon_name", "occurrences")
-  message(sprintf("Taxon registry: %d names -> %d taxa (GBIF Backbone); frozen.",
+  message(sprintf("Taxon registry: %d names -> %d taxa (GBIF, session taxonomy); frozen.",
                   length(unique(.reg_names$verbatim_name)), nrow(taxon_registry$taxa)))
 }
 taxon_registry
 taxon_registry <- taxon_registry
 
 # =============================================================================
-# STEP 11 of 14 -- Join priors and compute Bayesian posteriors (single site)
+# STEP 13 of 16 -- Join priors and compute Bayesian posteriors (single site)
 #   edge: lik_prior_to_post    likelihoods + priors -> posteriors
 # =============================================================================
 # Edge: likelihoods + priors -> posteriors
@@ -1145,7 +1405,7 @@ posteriors
 posteriors <- posteriors
 
 # =============================================================================
-# STEP 12 of 14 -- Posterior consensus via LCA
+# STEP 14 of 16 -- Posterior consensus via LCA
 #   edge: post_to_consensus    posteriors -> consensus
 # =============================================================================
 # Edge: posteriors -> consensus
@@ -1261,7 +1521,9 @@ consensus <- TaxaAssign::posterior_consensus(
   cross_phylum_eps        = 0,
   taxonomy_cache_dir      = TAXONOMY_CACHE_DIR,
   # the run's taxon registry when the posterior step built one: lineage from its tree, no name lookups
-  registry                = if (exists("taxon_registry")) taxon_registry else NULL
+  registry                = if (exists("taxon_registry")) taxon_registry else NULL,
+  # the run's name links (tables_to_name_links): two names of one taxon count as one candidate in a scope
+  name_groups             = if (exists("name_links")) name_links else NULL
 )
 
 consensus_final <- consensus |> TaxaAssign::add_slash_taxon()
@@ -1314,7 +1576,7 @@ consensus_final
 consensus <- consensus_final
 
 # =============================================================================
-# STEP 13 of 14 -- Infer ecological context via LLM
+# STEP 15 of 16 -- Infer ecological context via LLM
 #   edge: taxa_to_context    taxa -> context_df
 # =============================================================================
 # Edge: taxa -> context_df
@@ -1334,7 +1596,7 @@ context_df
 context_df <- context_df
 
 # =============================================================================
-# STEP 14 of 14 -- LLM expert review of assignments
+# STEP 16 of 16 -- LLM expert review of assignments
 #   edge: consensus_to_reviewed    consensus + context_df -> reviewed
 # =============================================================================
 # Edge: consensus + context_df -> reviewed

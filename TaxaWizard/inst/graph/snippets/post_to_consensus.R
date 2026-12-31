@@ -111,7 +111,9 @@ consensus <- TaxaAssign::posterior_consensus(
   cross_phylum_eps        = 0,
   taxonomy_cache_dir      = {{taxonomy_cache_dir}},
   # the run's taxon registry when the posterior step built one: lineage from its tree, no name lookups
-  registry                = if (exists("taxon_registry")) taxon_registry else NULL
+  registry                = if (exists("taxon_registry")) taxon_registry else NULL,
+  # the run's name links (tables_to_name_links): two names of one taxon count as one candidate in a scope
+  name_groups             = if (exists("name_links")) name_links else NULL
 )
 
 consensus_final <- consensus |> TaxaAssign::add_slash_taxon()

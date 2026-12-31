@@ -31,11 +31,15 @@ OUT  <- Sys.getenv("TAXAID_TEMPLATE_OUT",
 
 # The canonical single-site path: raw sequences through to reviewed assignments.
 # Taken from the graph rather than typed: .compute_paths("sequences","reviewed")
-# returns this as the kernel-priors, per-group route.
+# returns this as the kernel-priors, per-group route, plus two side steps whose
+# output nodes the later snippets read from the session (wizard-routes, 12-30):
+# taxa_to_pool_keys before taxa_to_occ (the pool is requested by GBIF family keys)
+# and tables_to_name_links after the priors and before the registry and
+# join_priors() (names linked across references, pool and surveys; priors split).
 CANONICAL_PATH <- c(
   "seq_to_match", "match_to_taxa", "taxa_to_refs", "refs_to_matrix",
-  "matrix_to_model", "model_match_to_lik", "taxa_to_occ", "occ_to_std",
-  "dist_to_priors_by_group", "tables_to_registry", "lik_prior_to_post", "post_to_consensus",
+  "matrix_to_model", "model_match_to_lik", "taxa_to_pool_keys", "taxa_to_occ", "occ_to_std",
+  "dist_to_priors_by_group", "tables_to_name_links", "tables_to_registry", "lik_prior_to_post", "post_to_consensus",
   "taxa_to_context", "consensus_to_reviewed"
 )
 
@@ -67,7 +71,7 @@ CONFIG <- list(
   date              = list("SAMPLING_DATE",     "Sys.Date()",        "Sampling date, or Sys.Date() if not recorded"),
   year_range        = list("YEAR_RANGE",        '"1995,2025"',       "Occurrence year window; set it, do not inherit a default"),
   search_radius_deg = list("SEARCH_RADIUS_DEG", "2",                 "Occurrence search radius around the site, degrees"),
-  gbif_limit        = list("GBIF_LIMIT",        "50000",             "Cap on occurrence records fetched"),
+  gbif_limit        = list("GBIF_LIMIT",        "50000",             "Cap on records fetched PER KEY (per family under the pool step); a capped key warns (taxaid_gbif_limit_capped). Quick-start only: for production and durable outputs use TaxaFetch::download_gbif_occurrences() (a GBIF download, no cap), as the study drivers do"),
   backbone_id       = list("BACKBONE_ID",       "11",                "Source taxonomic backbone id"),
   target_backbone_id= list("TARGET_BACKBONE_ID","11",                "Backbone to harmonise onto"),
   rank_system       = list("RANK_SYSTEM",       "NULL",              "Rank columns; NULL auto-detects"),
@@ -106,7 +110,10 @@ CONFIG <- list(
   habitat_overrides = list("HABITAT_OVERRIDES", "NULL",              "Analyst habitat overrides (data frame, frozen before the run), or NULL"),
   site_checklist    = list("SITE_CHECKLIST",    "NULL",              "Taxa known at the site (name-matched, with a rank column), or NULL"),
   site_checklist_columns = list("SITE_CHECKLIST_COLUMNS", "NULL",    "The checklist's source-code columns"),
-  site_checklist_code_key = list("SITE_CHECKLIST_CODE_KEY", 'c("<integer>" = "published reference")', "What each checklist source code means; codes not listed stop the run")
+  site_checklist_code_key = list("SITE_CHECKLIST_CODE_KEY", 'c("<integer>" = "published reference")', "What each checklist source code means; codes not listed stop the run"),
+  pool_unresolved_allow = list("POOL_UNRESOLVED_ALLOW", "character(0)",  "Genera allowed to stay unplaced by pool_family_keys(); default none: an unplaced genus stops the run"),
+  name_reference_authority = list("NAME_REFERENCE_AUTHORITY", "\"ncbi\"",  "Name links: the reference library's own taxonomy (\"ncbi\" for sequences; \"inaturalist\", \"clements\", \"crosswalk\", \"none\")"),
+  name_decisions    = list("NAME_DECISIONS",    "NULL",              "Name-link decision rows (name_a, name_b, action, reason), or NULL")
 )
 
 # Dataflow placeholders: resolved from the graph's own edge wiring, never typed.
