@@ -84,10 +84,11 @@
   candidate, and not its listed partner B, gets one restored row for B.
 * `unreferenced_candidates()` gains `rings` (`"auto"` default, `"per_clade"`,
   `"anchor"`, `"all_ranks"`) and `reference_species` (both last). `"auto"` is
-  `"per_clade"` (one genus and one family ring per candidate clade) when the
-  label set is given and `"all_ranks"` (a ring at every coarser rank, so a
-  plausible unreferenced species with no relative among the candidates is
-  still reachable) when it is not; `"anchor"` gives the 1.0 rows. Every row
+  `"all_ranks"` (a ring at every coarser rank, so a plausible unreferenced
+  species with no relative among the candidates is still reachable) when
+  `reference_species` is given and `"anchor"` (the 1.0 rows) when it is not
+  (see the 30 December 2026 entry below); `"per_clade"` gives one genus and
+  one family ring per candidate clade. Every row
   carries `rings_mode`, and `attr(, "referenced_names")` holds the label set.
   `assign_scores()` values the coarser rings from their own clade.
   `expand_unreferenced_hypotheses()` lists the species no ring reaches in

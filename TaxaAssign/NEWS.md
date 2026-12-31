@@ -106,8 +106,8 @@
   `attr(, "consensus_settings")` only when given.
 * When the posterior table carries `rings_mode` (written by
   `TaxaLikely::unreferenced_candidates()`), `posterior_consensus()` copies it
-  and adds `fallback_ring_call`: `TRUE` when the mode is `"all_ranks"` (no
-  label set) and the call landed on a ring at order or coarser, which the
+  and adds `fallback_ring_call`: `TRUE` when the mode is `"all_ranks"` (rings
+  at every rank) and the call landed on a ring at order or coarser, which the
   prior decided. A message counts them and `attr(, "rings_fallback")` holds
   the counts. `generate_report()` adds one Methods sentence naming the ring
   mode. Without the column, output and report are unchanged.

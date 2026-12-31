@@ -106,6 +106,9 @@ GBIF pipeline:
     `lineage_family`, one with no family entry is requested by its own
     genus key (`ok_genus_key`), and one with no genus-rank match is
     placed from up to three of its binomials (`species` column).
+    A genus GBIF matches only FUZZY (another spelling) is not placed
+    by default (status `"fuzzy_match"`, listed in
+    `attr(, "pool_family_fuzzy")`); `accept_fuzzy = TRUE` places it.
     Unplaced genera are kept and listed in a warning
 -   `check_pool_family_coverage()` / `check_pool_genus_presence()`:
     check, before and after the download, that the pool covers every

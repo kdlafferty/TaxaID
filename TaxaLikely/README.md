@@ -425,9 +425,10 @@ Inference:
 -   `filter_top_hypotheses()`: keep finest-rank candidates per query
 -   `unreferenced_candidates()`: expand a consensus assignment with
     H2/H3 placeholder rows (no model required; used in no-score and
-    acoustic/image pathways). `rings = "auto"` (default) builds one ring
-    per candidate clade when `reference_species` (the label set) is
-    given, and rings at every rank otherwise; `rings_mode` on each row
+    acoustic/image pathways). `rings = "auto"` (default) builds rings at every rank
+    (`"all_ranks"`) when `reference_species` (the label set) is given,
+    and one genus and one family ring next to the best label
+    (`"anchor"`, the 1.0 rows) otherwise; `rings_mode` on each row
     records the choice
 -   `add_mimic_candidates()`: add the listed look-alike of each
     candidate (a Batesian or vocal mimic, a cryptic pair; the
@@ -820,8 +821,8 @@ birdnet_df <- data.frame(
 # Step 1: add H2/H3 placeholder rows: one genus ring per matched genus and one
 # family ring per matched family. BirdNET's label set is published
 # (BirdNET_GLOBAL_6K_V2.4_Labels.txt, "Scientific_Common" per line); passing it
-# makes rings = "auto" resolve to "per_clade". Without it the call falls back to
-# rings = "all_ranks" and prints why.
+# makes rings = "auto" resolve to "all_ranks" (a ring at every rank). Without it
+# the call uses rings = "anchor" (one genus and one family ring) and prints why.
 birdnet_labels <- sub("_.*$", "", readLines("BirdNET_GLOBAL_6K_V2.4_Labels.txt"))
 hyp_df <- unreferenced_candidates(birdnet_df,
             rank_system = c("family", "genus", "species"),
@@ -908,8 +909,8 @@ consensus_df <- data.frame(
 )
 
 # Step 1: add H2/H3 placeholder rows. Expert IDs have no label set, so
-# rings = "auto" falls back to "all_ranks" (and says so); on this
-# family/genus/species system that is the same genus and family rings.
+# rings = "auto" uses "anchor" (and says so): one genus and one family ring
+# next to the best label.
 hyp_df <- unreferenced_candidates(
   match_df    = consensus_df,
   rank_system = c("family", "genus", "species")
