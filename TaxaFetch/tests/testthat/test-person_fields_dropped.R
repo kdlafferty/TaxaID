@@ -12,7 +12,7 @@ skip_if_not_installed("zip")
 
 PLANT_NAMES <- c("Planted Observer A", "Planted Observer B", "Planted Verifier", "Planted Holder", "planted.person@example.org")
 PERSON_COLS <- c("recordedBy", "identifiedBy", "rightsHolder", "recordedByID", "observer_2", "contact_email",
-                 "occurrenceRemarks", "eventRemarks")
+                 "occurrenceRemarks", "eventRemarks", "notes", "Comments")
 .planted <- function(n = 2L) {
   i <- seq_len(n)
   data.frame(
@@ -24,6 +24,10 @@ PERSON_COLS <- c("recordedBy", "identifiedBy", "rightsHolder", "recordedByID", "
     observer_2 = rep_len(PLANT_NAMES[2], n), contact_email = rep_len(PLANT_NAMES[5], n),
     occurrenceRemarks = rep_len(c("eDNA metabarcoding survey; Planted Observer A", "seen by Planted Observer B"), n),
     eventRemarks = rep_len("led by Planted Verifier", n),
+    # free-text DataONE-style columns (coordinator 12-30): dropped too; an eDNA word here or in eventRemarks does NOT set
+    # remarks_edna, because filter_gbif_quality() never read these columns
+    notes = rep_len(c("diver Planted Observer B", "eDNA sample taken"), n),
+    Comments = rep_len("entered by Planted Holder", n),
     stringsAsFactors = FALSE
   )[i, , drop = FALSE]
 }
@@ -74,6 +78,20 @@ test_that("sec2-5: the output schema helper matches what the drop does", {
   expect_identical(TaxaFetch:::.person_fields_schema(cols, keep = FALSE), c("gbifID", "species", "remarks_edna"))
   expect_identical(TaxaFetch:::.person_fields_schema(cols, keep = TRUE), cols)
   expect_identical(TaxaFetch:::.person_fields_schema(c("gbifID", "species"), keep = FALSE), c("gbifID", "species"))
+  expect_identical(TaxaFetch:::.person_fields_schema(c("gbifID", "notes", "eventRemarks"), keep = FALSE), "gbifID")
+})
+
+test_that("PLANTED sec2-5: notes/comments are dropped; only occurrenceRemarks feeds remarks_edna (the filter's old input)", {
+  d <- data.frame(id = 1:2, notes = c("eDNA", "x"), comment = "y", eventRemarks = c("metabarcoding", NA),
+                  stringsAsFactors = FALSE)
+  o <- TaxaFetch:::.drop_person_fields(d, keep = FALSE)
+  expect_identical(names(o), "id")
+  o$decimalLatitude <- 60; o$decimalLongitude <- 2
+  f <- suppressMessages(TaxaFetch::filter_gbif_quality(o, basis_keep = character(0), bad_issues = character(0),
+    max_coord_uncertainty = Inf, exclude_equal_coords = FALSE, exclude_near_zero = FALSE, exclude_near_gbif_hq = FALSE,
+    exclude_country_centroid = FALSE, exclude_capital = FALSE, flag_institution = FALSE))
+  expect_identical(nrow(f), 2L)   # nothing newly removed
+  expect_false("remarks_edna" %in% names(o))
 })
 
 # ---- filter_gbif_quality keeps removing the same eDNA records ------------------------------------------------------
