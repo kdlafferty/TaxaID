@@ -334,6 +334,45 @@ test_that("PLANTED invalid alpha/beta (CI run 12-30): such rows and their group 
   expect_identical(nrow(attr(ok, "invalid_prior_rows")), 0L)
 })
 
+test_that("PLANTED provenance columns (review rc1 F5): a created or pooled row carries its OWN theta and records, not a template's", {
+  bsd <- function(a, b) sqrt(a * b / ((a + b)^2 * (a + b + 1)))
+  # decided lump: only N. emarginata has a row in this cell (theta 0.30, 400 effective records); N. ostrina is created
+  x <- .nucella()
+  pr <- .prior("Nucella emarginata", 30, 70, rec = 12)
+  pr$theta_mean <- 0.30
+  pr$theta_sd <- bsd(30, 70)
+  pr$effective_records <- 400
+  sp <- taxaid_split_prior_mass(pr, x, records_col = "n_records")
+  expect_identical(nrow(sp), 2L)
+  o <- sp[sp$taxon_name == "Nucella ostrina", ]
+  expect_equal(o$prior_mass, 0.15)
+  expect_equal(o$theta_mean, 0.15)
+  expect_equal(o$theta_sd, bsd(o$alpha, o$beta))
+  expect_equal(o$effective_records, 200)
+  expect_equal(o$n_records, 6)
+  expect_equal(sp$theta_mean, sp$prior_mass)
+  # the group's records are conserved per cell, as its mass is
+  expect_equal(sum(sp$effective_records), 400)
+  expect_equal(sum(sp$n_records), 12)
+  # synonym group pooled into one row: the pooled share and the members' summed records
+  y <- .links(c("Neogobius melanostomus", "Apollonia melanostoma", "Aus bus"),
+              col = .rows(.ans("Apollonia melanostoma", "col", "col", "synonym", "Neogobius melanostomus", n_syn = 1L),
+                          .ans("Neogobius melanostomus", "col", "col", n_syn = 1L), .ans("Aus bus", "col", "col", n_syn = 1L)),
+              specialist_sources = taxaid_specialist_sources()[0, ])
+  pg <- .prior(c("Apollonia melanostoma", "Neogobius melanostomus", "Aus bus"), c(5, 15, 1), c(95, 85, 99))
+  pg$theta_mean <- c(0.05, 0.15, 0.5) # Aus bus: deliberately inconsistent, to show an untouched row is untouched
+  pg$effective_records <- c(10, 30, 7)
+  sg <- taxaid_split_prior_mass(pg, y)
+  ng <- sg[sg$taxon_name == "Neogobius melanostomus", ]
+  expect_equal(ng$theta_mean, 0.2)
+  expect_equal(ng$effective_records, 40)
+  expect_equal(sg$theta_mean[sg$taxon_name == "Aus bus"], 0.5)
+  expect_equal(sg$effective_records[sg$taxon_name == "Aus bus"], 7)
+  # empty case: a prior without these columns gains none of them
+  e <- taxaid_split_prior_mass(.prior(c("Apollonia melanostoma", "Neogobius melanostomus"), c(5, 15), c(95, 85)), y)
+  expect_false(any(c("theta_mean", "theta_sd", "effective_records") %in% names(e)))
+})
+
 test_that("taxaid_link_names relabels a table's names, keeps the verbatim name and the reference name and id", {
   x <- .nucella()
   occ <- data.frame(taxon_name = c("Nucella ostrina", "Other name"), n = 1:2, stringsAsFactors = FALSE)
