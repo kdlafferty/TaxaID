@@ -1107,10 +1107,13 @@ remove); \code{expert_replacement_source} (the MODEL's claim for replace,
 (this function's own check that the reported taxon is among the evidence
 shown -- the hit names, or the list in list mode; \code{NA} with no
 evidence or nothing reported); \code{expert_confidence} (a probability);
-\code{expert_reason}; \code{expert_verdict}, derived in code:
-\code{"plausible"} for keep and \code{"implausible"} for remove, coarsen
-and replace (the name as reported is not accepted); and the
-reproducibility columns \code{expert_model} (the model the provider
+\code{expert_reason}; \code{expert_verdict}, the verdict as the expert
+gave it (\code{keep}, \code{remove}, \code{coarsen} or \code{replace},
+equal to \code{expert_action}; never lumped into plausible / implausible,
+since a coarsen says the name is right at a coarser rank);
+\code{expert_original_taxon} and \code{expert_original_rank} (the call as
+reviewed, beside the expert's \code{expert_taxon} and
+\code{expert_rank}); and the reproducibility columns \code{expert_model} (the model the provider
 reported, e.g. the \code{"model"} attribute \code{TaxaTools::call_api()}
 sets), \code{expert_model_label} (the reviewer identity in the cache key),
 \code{expert_temperature} (the response's \code{"temperature"} attribute,
@@ -1121,6 +1124,11 @@ else \code{NA}: no temperature is set here), \code{expert_prompt_hash}
 \code{expert_cached} and \code{expert_mode}; in list mode also
 \code{expert_list} (the list a row was reviewed in). Attributes:
 \code{llm_prompts}, \code{unreviewed_items} and \code{n_unreviewed_rows}.
+No input column is changed: a coarsen or any other verdict leaves the
+posterior (and every column of \code{input_df}) as it was; applying a
+verdict to the call is the caller's step. With \code{verbose = TRUE} the
+verdicts are counted as given (keep, coarsen, replace, remove) in one
+message.
 
 What the model returns is data: parsed as JSON, never evaluated, and
 checked field by field. An answer is unusable -- re-asked, never cached,
