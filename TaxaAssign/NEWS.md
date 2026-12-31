@@ -114,3 +114,11 @@
   alignment. Restored rows are found by the `is_restored` column, which
   `join_priors()` and `add_unreferenced_prior_mass()` set to `FALSE` on the
   rows they create. New column `restored_call_barred`.
+
+## Changes since 1.0.0-rc1 (30 December 2026)
+
+* New `posterior_reliability()`: given which calls were right, the share
+  correct in each posterior band beside the band's mean posterior, with a
+  (cluster) bootstrap interval and the gap between them. Correctness is
+  supplied by the caller, so it works for any method and data type. It
+  changes no other function's output.

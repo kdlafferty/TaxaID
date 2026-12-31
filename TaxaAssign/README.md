@@ -107,6 +107,11 @@ Consensus:
     benchmarking against a fixed-threshold pipeline (it reproduces that
     pipeline's known limits on purpose)
 
+-   `posterior_reliability()`: given which calls were right (from held-out
+    references, a curated list or a referee), the share correct in each
+    posterior band beside the band's mean posterior, with a bootstrap
+    interval, so a stated posterior can be checked against the record
+
 -   `add_slash_taxon()`: label ambiguous candidate sets with slash-taxon
     notation and flag which of them are irreducible
 

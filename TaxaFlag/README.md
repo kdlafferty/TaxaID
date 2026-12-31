@@ -38,6 +38,9 @@ of lines by eye is tedious, so TaxaFlag provides three independent
 | Contamination | `flag_contaminant()` | Detection counts + control samples |
 | Handler artifacts | `flag_handler()` | Timestamps + setup/retrieval times |
 | Expert review | `review_assignments()` | Assignments + LLM API key (+ site coordinates for site-aware geography) |
+| Expert review of any method's calls, as an action set | `review_assignments(action_set = TRUE)`, `review_assignments(mode = "list")` | Any method's calls (taxon, rank, site) + LLM API key (+ a hit table, or counts for site lists) |
+| The expert as the assigner | `expert_assign()` | A hit table (taxon + raw scores per observation) + LLM API key |
+| The exact prompt templates | `review_prompt_template()` | Nothing (mode and data type) |
 | Identity and presence screen | `screen_assignments()` | Reviewed assignments (+ posterior table) |
 | Resolution across the evidence | `screen_assignments(resolve = TRUE)` | adds `flag_resolution`, `flag_resolution_basis`, `flag_consistency_score` |
 
@@ -176,6 +179,39 @@ taxon, the LLM then says where in the study area it is plausible
 per row as `llm_geographic_plausibility_site`. A site verdict is never
 more plausible than the taxon's study-wide verdict. Without `sites`, the
 review is unchanged.
+
+### Expert review of any method's calls
+
+Three additions, all off unless called, evaluate expert review the way it is
+practised: as a check on another method's calls, and as the identifier
+itself. They are general across data types (`data_type = "eDNA"`,
+`"acoustic"` or `"image"`), and `data_details` (for example
+`list(marker = "12S", amplicon_length = 170, platform = "MiSeq")`) puts the
+facts about how the data were produced in a fixed block of the prompt.
+
+- `review_assignments(action_set = TRUE)` reviews each reported name (taxon,
+  rank, site, and the observation's hits if `evidence =` is given) and returns
+  one action: `keep`, `remove`, `coarsen` (to a named coarser taxon) or
+  `replace` (with a named taxon, which may come from the expert's local
+  knowledge, recorded in `expert_replacement_source`), with a reason and a
+  confidence. `expert_verdict` (plausible / implausible) is derived from the
+  action.
+- `review_assignments(mode = "list")` shows the expert each site's whole list
+  of reported names in one call, with read or detection counts if
+  `count_col` is given, as a human expert curating a species list would see
+  them.
+- `expert_assign()` is the expert as the assigner: from each observation's top
+  hits (taxon, identity, coverage, score; or a classifier's scores), the
+  context and `data_details`, it names a taxon and rank, or nothing. It never
+  sees a TaxaID posterior, prior or flag.
+
+These prompts are method-blind: they read only the columns named in their
+arguments, so nothing that identifies the method or carries a pipeline
+quantity is sent. `method_blind = TRUE` does the same for the probability
+review, which otherwise reads several pipeline columns by name when present.
+Every output row carries the model, the prompt-template hash, the package
+version and the cache key, and `review_prompt_template()` returns the exact
+template for publication.
 
 ### Screening reviewed assignments
 

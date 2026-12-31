@@ -129,7 +129,7 @@ test_that("method_blind = TRUE sends no pipeline column, and returns every input
     consensus_discrimination = c("indistinguishable", NA),
     poor_absolute_fit = c(TRUE, FALSE),
     winner_rank_expanded = c(TRUE, FALSE),
-    consensus_hypothesis_type = c("unreferenced", "named"),
+    consensus_hypothesis_type = c("named", "unreferenced_species"),
     stringsAsFactors = FALSE
   )
   run <- function(mb) {
@@ -146,6 +146,7 @@ test_that("method_blind = TRUE sends no pipeline column, and returns every input
   # The planted columns DO reach the default prompt, so the blind check can fail.
   expect_match(p_open, "91.2", fixed = TRUE)
   expect_match(p_open, "INDISTINGUISHABLE", fixed = TRUE)
+  expect_match(p_open, "NO reference sequence", fixed = TRUE)
   for (s in c("91.2", "99.9", "INDISTINGUISHABLE", "poor absolute fit",
               "NO reference sequence", "resolve this call to species")) {
     expect_false(grepl(s, p_blind, fixed = TRUE), info = s)
