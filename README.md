@@ -450,12 +450,30 @@ the repository, with their sources and terms, are listed in
 TaxaID uses large language models in three distinct ways, and they
 should not be confused.
 
-In the software: several functions call an LLM as part of the analysis.
-TaxaHabitat assigns habitat categories by biological consensus, TaxaFlag
-reviews assignments for ecological plausibility, and TaxaWizard generates
-workflow scripts. All of these route through a common provider interface
-(`TaxaTools::call_api()`), so any supported provider can be used, and
-every one of them except TaxaWizard has a non-LLM alternative. Functions
+In the software: these functions call an LLM as part of the analysis:
+
+- TaxaHabitat `build_habitat_lookup()` assigns habitat categories by
+  biological consensus;
+- TaxaFlag `review_assignments()` and `review_sample_identity()` review
+  assignments and sample identity for ecological plausibility;
+- TaxaMatch `review_flagged_accessions()` gives a second look at flagged
+  reference accessions;
+- TaxaAssign `build_context()` infers site context from taxon names, and
+  `generate_report()` drafts its results text when `llm_fn` is given;
+- TaxaLikely `suggest_unreferenced_species()` suggests species missing
+  from the reference library;
+- TaxaFetch `screen_pdf_structure()` and `call_api_pdf()` read
+  literature PDFs;
+- TaxaTools `common_to_scientific()`, `scientific_to_common()` (with
+  `use_llm = TRUE`), `draft_methods_text()` and `draft_results_text()`;
+- TaxaWizard `workflow_engine()` (used by `workflow_create()` and
+  `workflow_fix()`) generates workflow scripts, and
+  `annotate_script(mode = "llm")` annotates them.
+
+All of these route through a common provider interface
+(`TaxaTools::call_api()`, or an `llm_fn` you supply), so any supported
+provider can be used. The TaxaHabitat and TaxaFlag steps have non-LLM
+alternatives; TaxaWizard's script generation does not. Functions
 that make billed API calls cache their results to disk, so re-running a
 workflow does not pay for the same call twice. A study that uses these
 functions is using generative AI in its analysis, and should disclose
@@ -1058,6 +1076,34 @@ to a fetch/evaluate/review function) is meant to be reused across runs
 and projects; a workflow's own per-run output directory is not a cache
 and should not be treated as one.
 
+# Security
+
+Loading `.rds` files. TaxaID reads its caches and several stores with
+`readRDS()`: confusion-pairs stores (`TaxaMatch::read_confusion_pairs()`),
+saved keys (`TaxaTools::taxaid_read_keys()`), manifests
+(`TaxaTools::check_taxaid_manifest()`), NCBI homonym decisions
+(`TaxaTools::verify_taxon_names(decisions = )`), spatial review decisions
+(`TaxaHabitat::save_spatial_review_decisions()`,
+`apply_spatial_review_decisions()`), the DataONE catalog cache
+(`TaxaFetch::harvest_dataone_catalog()`), `.rds` inputs checked by
+`TaxaWizard::sniff_input()`, and every `cache_dir`. In R before 4.4.0, loading a
+crafted `.rds` file can run code (CVE-2024-27322). Load only `.rds` files
+and cache directories that you or TaxaID wrote, or that come from someone
+you trust, and use R 4.4.0 or later when you load files from others.
+TaxaID itself runs on R 4.1.0 or later.
+
+Person names in occurrence records. GBIF and DataONE records can name the
+people who made, identified or own them. By default the occurrence readers
+(`TaxaFetch::download_gbif_occurrences()`, `fetch_gbif_occurrences()`,
+`get_gbif_occurrences()`, `fetch_dataone_occurrences()` and
+`preview_dataone_occurrences()`) leave person-name columns (`recordedBy`,
+`identifiedBy`, `rightsHolder` and the like) and free-text remarks
+(`occurrenceRemarks`, `eventRemarks`) out of the tables they return, and
+TaxaID never prints them; `keep_person_fields = TRUE` keeps them. The GBIF
+download zip kept in `cache_dir`, and DataONE tables kept in a
+`cache_dir`, still hold every column as published; use them under GBIF's
+data-user agreement and each dataset's licence.
+
 # Troubleshooting
 
 "No LLM provider configured" or an LLM call silently returns a
@@ -1144,16 +1190,15 @@ silently.
 
 # U.S. Geological Survey Disclaimer
 
-This software has been approved for release by the U.S. Geological
-Survey (USGS). Although the software has been subjected to rigorous
-review, the USGS reserves the right to update the software as needed
-pursuant to further analysis and review. No warranty, expressed or
-implied, is made by the USGS or the U.S. Government as to the
-functionality of the software and related material nor shall the fact of
-release constitute any such warranty. Furthermore, the software is
-released on condition that neither the USGS nor the U.S. Government
-shall be held liable for any damages resulting from its authorized or
-unauthorized use.
+This software is preliminary or provisional and is subject to revision.
+It is being provided to meet the need for timely best science. The
+software has not received final approval by the U.S. Geological Survey
+(USGS). No warranty, expressed or implied, is made by the USGS or the
+U.S. Government as to the functionality of the software and related
+material nor shall the fact of release constitute any such warranty. The
+software is provided on the condition that neither the USGS nor the U.S.
+Government shall be held liable for any damages resulting from the
+authorized or unauthorized use of the software.
 
 Non-endorsement of commercial products and services: Any use of trade,
 firm, or product names is for descriptive purposes only and does not
