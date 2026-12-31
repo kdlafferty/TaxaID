@@ -356,9 +356,10 @@ test_that("a DWCA zip is read from occurrence.txt only, with the effort and even
   expect_equal(as.numeric(out$organismQuantity), 12)
 })
 
-test_that("DWCA is the default format and the new arguments are LAST", {
+test_that("DWCA is the default format and the new arguments are LAST (before sec2-5's keep_person_fields)", {
+  # sec-fixes-2 (sec2-5) added keep_person_fields after them, as the new LAST formal
   f <- names(formals(download_gbif_occurrences))
-  expect_identical(utils::tail(f, 3L), c("format", "count_ratio", "allow_empty"))
+  expect_identical(utils::tail(f, 4L), c("format", "count_ratio", "allow_empty", "keep_person_fields"))
   expect_identical(eval(formals(download_gbif_occurrences)$format)[1], "DWCA")
   expect_equal(eval(formals(download_gbif_occurrences)$count_ratio), c(0.9, 1.1))
   expect_false(eval(formals(download_gbif_occurrences)$allow_empty))

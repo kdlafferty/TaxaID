@@ -85,9 +85,10 @@ test_that("ARRIVAL: exclude_absent = FALSE sends no status filter (occurrenceSta
   expect_null(seen$a[[1L]]$occurrenceStatus)
 })
 
-test_that("exclude_absent is the LAST formal of fetch_gbif_occurrences, default TRUE", {
+test_that("exclude_absent is the LAST formal of fetch_gbif_occurrences before sec2-5's keep_person_fields, default TRUE", {
+  # sec-fixes-2 (sec2-5) added keep_person_fields after it, as the new LAST formal (pinned in test-person_fields_dropped.R)
   f <- formals(fetch_gbif_occurrences)
-  expect_identical(utils::tail(names(f), 1L), "exclude_absent")
+  expect_identical(utils::tail(names(f), 2L), c("exclude_absent", "keep_person_fields"))
   expect_true(isTRUE(f$exclude_absent))
 })
 

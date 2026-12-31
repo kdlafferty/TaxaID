@@ -32,10 +32,11 @@ HEAD_BYTES <- 20000
 }
 fish <- utils::read.csv(testthat::test_path("fixtures", "dataone", "pisco_fish_head.csv"), colClasses = "character")
 
-test_that("formals: the four S7 arguments are LAST, defaults leave behaviour unchanged; describe_dataone_package is exported", {
+test_that("formals: the four S7 arguments are LAST (before sec2-5's keep_person_fields), defaults leave behaviour unchanged; describe_dataone_package is exported", {
+  # sec-fixes-2 (sec2-5) added keep_person_fields after the S7 arguments, as the new LAST formal
   f <- formals(TaxaFetch::fetch_dataone_occurrences)
   expect_identical(names(f), c("dataset_ids", "bbox", "extra_dwc_map", "timeout", "site_lookup", "odm_variable", "verbose",
-                               "relational", "join_map", "observation_entities", "cache_dir"))
+                               "relational", "join_map", "observation_entities", "cache_dir", "keep_person_fields"))
   expect_false(f$relational); expect_null(f$join_map); expect_null(f$observation_entities); expect_null(f$cache_dir)
   expect_true("describe_dataone_package" %in% getNamespaceExports("TaxaFetch"))
 })
