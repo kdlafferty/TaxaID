@@ -712,7 +712,8 @@ review_prompt_template <- function(mode = c("observation", "list", "assign"),
     k <- match(id, ids)
     if (is.na(k) || id %in% seen) next
     seen <- c(seen, id)
-    out[[k]] <- .expert_check_answer(o, mode, called_taxon[k], called_rank[k])
+    # out[k] <- list(): `out[[k]] <- NULL` (an unusable answer) would DELETE element k and shift every later answer
+    out[k] <- list(.expert_check_answer(o, mode, called_taxon[k], called_rank[k]))
   }
   out
 }
@@ -967,7 +968,9 @@ review_prompt_template <- function(mode = c("observation", "list", "assign"),
     expert_cached = cached,
     stringsAsFactors = FALSE
   )
-  attr(res, "llm_prompts") <- as.list(prompt_log)[order(names(as.list(prompt_log)), method = "radix")]
+  # sorted by label; mget() of an empty ls() is an empty list (a run served wholly from the cache asks nothing, and
+  # order(names(list())) = order(NULL) is an error)
+  attr(res, "llm_prompts") <- mget(sort(ls(prompt_log), method = "radix"), envir = prompt_log)
   attr(res, "missing_keys") <- items$.key[sort(unique(missing_rows))]
   res
 }
