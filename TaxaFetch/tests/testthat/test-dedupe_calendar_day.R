@@ -76,3 +76,37 @@ test_that("empty case: a 0-row table returns 0 rows with no date message", {
   expect_equal(nrow(res), 0L)
   expect_false(any(grepl("not an ISO calendar date", msgs)))
 })
+
+test_that("PLANTED POSIXct time zone (review rc1): the day is read in the column's own tz, else UTC -- never the session tz", {
+  old_tz <- Sys.getenv("TZ", unset = NA)
+  on.exit(if (is.na(old_tz)) Sys.unsetenv("TZ") else Sys.setenv(TZ = old_tz), add = TRUE)
+  df <- .day_occ("x")[c(1, 1), ]
+  # 2026-06-01 23:30 UTC and 2026-06-02 06:00 UTC: two UTC days, ONE Pacific day (16:30 and 23:00 PDT)
+  t_utc <- c(as.numeric(as.POSIXct("2026-06-01 23:30:00", tz = "UTC")), as.numeric(as.POSIXct("2026-06-02 06:00:00", tz = "UTC")))
+  df$eventDate <- .POSIXct(t_utc)           # no tzone attribute: keyed in UTC
+  attr(df$eventDate, "tzone") <- NULL
+  Sys.setenv(TZ = "America/Los_Angeles")
+  n_pacific <- nrow(suppressMessages(dedupe_occurrences(df)))
+  Sys.setenv(TZ = "UTC")
+  n_utc <- nrow(suppressMessages(dedupe_occurrences(df)))
+  expect_identical(n_pacific, 2L)           # before the fix: 1 (the session's Pacific day)
+  expect_identical(n_utc, 2L)
+  attr(df$eventDate, "tzone") <- ""         # an empty tzone is unset too
+  Sys.setenv(TZ = "America/Los_Angeles")
+  expect_identical(nrow(suppressMessages(dedupe_occurrences(df))), 2L)
+  # the column's own tzone is used when it has one: in Pacific time the two are one day, whatever the session tz
+  attr(df$eventDate, "tzone") <- "America/Los_Angeles"
+  Sys.setenv(TZ = "UTC")
+  expect_identical(nrow(suppressMessages(dedupe_occurrences(df))), 1L)
+  # POSIXlt is read the same way
+  df$eventDate <- as.POSIXlt(.POSIXct(t_utc, tz = "UTC"))
+  Sys.setenv(TZ = "America/Los_Angeles")
+  expect_identical(nrow(suppressMessages(dedupe_occurrences(df))), 2L)
+  # empty case: a same-UTC-day pair collapses under any session tz
+  df$eventDate <- .POSIXct(t_utc[c(2, 2)] - c(0, 3600))
+  attr(df$eventDate, "tzone") <- NULL
+  for (tz in c("UTC", "America/Los_Angeles", "Asia/Tokyo")) {
+    Sys.setenv(TZ = tz)
+    expect_identical(nrow(suppressMessages(dedupe_occurrences(df))), 1L)
+  }
+})

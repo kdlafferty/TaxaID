@@ -19,6 +19,15 @@
 #' }
 #'
 #' @section Which rings are built (`rings`):
+#' In plain words: when a classifier label may be a species that is not in
+#' your reference set, TaxaID adds "unreferenced" hypotheses: another species
+#' of the same genus, of the same family, and so on up. By default it adds
+#' the rings next to the best label (`"anchor"`). If you give
+#' `reference_species` (the species your classifier or reference actually
+#' covers), it adds rings at every rank (`"all_ranks"`), because it can then
+#' tell which relatives are missing. You can set `rings = "all_ranks"`,
+#' `"anchor"` or `"per_clade"` explicitly; a message says which mode was
+#' used and why.
 #' \describe{
 #'   \item{`"per_clade"`}{One genus ring per distinct usable genus among the
 #'     observation's `specific_candidate` rows and one family ring per
@@ -29,27 +38,36 @@
 #'     there is no measured value for how an unreferenced species of another
 #'     family scores. Usable = non-missing, non-blank and not a placeholder
 #'     such as `"unclassified"`.}
-#'   \item{`"anchor"`}{The rows of TaxaLikely 1.0: one genus ring and one
-#'     family ring per observation, both from the observation's single best
-#'     candidate.}
-#'   \item{`"all_ranks"`}{The fallback for when the label set (the reference
-#'     library, or the classifier's list of classes) is not available: one
-#'     ring per distinct usable clade at EVERY rank of `rank_system` coarser
-#'     than the finest, each anchored on that clade's best candidate. A
-#'     plausible unreferenced species with no relative among the candidates
-#'     is then still reachable, through the ring at its lowest common rank
-#'     with them. The cost: a coarse ring valued at its clade's median
-#'     competes on prior mass alone, so the prior decides such calls. Every
-#'     row carries `rings_mode = "all_ranks"`, and
-#'     `TaxaAssign::posterior_consensus()` counts the calls that land on a
-#'     ring at order or coarser.}
-#'   \item{`"auto"` (default)}{`"per_clade"` when `reference_species` is
-#'     supplied, `"all_ranks"` when it is not. The resolution and its reason
-#'     are printed. Any explicit value overrides it.}
+#'   \item{`"anchor"`}{The rows of TaxaLikely 1.0 (and of every call before
+#'     30 Dec 2026): one genus ring and one family ring per observation,
+#'     both from the observation's single best candidate.}
+#'   \item{`"all_ranks"`}{One ring per distinct usable clade at EVERY rank of
+#'     `rank_system` coarser than the finest, each anchored on that clade's
+#'     best candidate. A plausible unreferenced species with no relative
+#'     among the candidates is then still reachable, through the ring at its
+#'     lowest common rank with them; with the label set known,
+#'     `TaxaAssign::add_unreferenced_prior_mass()` gives each ring the prior
+#'     mass of exactly the species missing from it. The cost: a coarse ring
+#'     valued at its clade's median competes on prior mass alone, so the
+#'     prior decides such calls. Every row carries `rings_mode =
+#'     "all_ranks"`, and `TaxaAssign::posterior_consensus()` counts the
+#'     calls that land on a ring at order or coarser. On a
+#'     family/genus/species `rank_system` it builds the same rings as
+#'     `"per_clade"`.}
+#'   \item{`"auto"` (default)}{`"all_ranks"` when `reference_species` is
+#'     supplied, `"anchor"` when it is not (Kevin Lafferty, 30 Dec 2026), so
+#'     a call that passes no label set gives the same rows as before. The
+#'     choice and its reason are printed. Any explicit value is used as
+#'     given; when it differs from the auto choice, a message names that
+#'     choice.}
 #' }
 #' The genus and family rings take the hypothesis types
 #' `"unreferenced_species"` and `"unreferenced_genus"` in every mode, so
 #' nothing downstream sees a new type except the coarser `"all_ranks"` rings.
+#' Inputs: `rings` needs nothing more; `"all_ranks"` and `"per_clade"` read
+#' the rank columns of `match_df` (family and coarser rings need family and
+#' coarser columns). Cost: one row per ring; `"all_ranks"` adds at most one
+#' row per observation per clade per rank.
 #'
 #' @section Valuation and the sister-species tie:
 #' [assign_scores()] values each ring from its OWN clade (the median ratio of
@@ -94,7 +112,8 @@
 #' @param reference_species Character vector or \code{NULL} (default). The
 #'   label set: every species the reference library or the classifier can
 #'   return (the same vector [audit_acoustic_coverage()] takes). Decides
-#'   \code{rings = "auto"} and becomes \code{attr(result,
+#'   \code{rings = "auto"} (supplied: \code{"all_ranks"}; \code{NULL}:
+#'   \code{"anchor"}) and becomes \code{attr(result,
 #'   "referenced_names")}.
 #' @return A data frame with the same columns as \code{match_df}, plus
 #'   \code{hypothesis_type} (\code{"specific_candidate"} for original rows;
@@ -187,29 +206,31 @@ unreferenced_candidates <- function(match_df,
   rank_cols <- tolower(rank_system)
 
   # ---- resolve rings = "auto" -------------------------------------------------
-  # One fact about the inputs decides it: is the label set known?
+  # One fact about the inputs decides it: is the label set known? (Kevin 12-30, review rc1 F4 "#4 b": all_ranks
+  # only when it is; without it the pre-12-30 anchor rows, so existing calls are unchanged.)
+  auto_choice <- if (is.null(reference_species)) "anchor" else "all_ranks"
   if (rings == "auto") {
-    if (is.null(reference_species)) {
-      rings <- "all_ranks"
+    rings <- auto_choice
+    if (rings == "all_ranks") {
       message(
-        "unreferenced_candidates: rings = all_ranks: no reference_species supplied, so ",
-        "unreferenced status is unknown; relatives of returned species would be the only ",
-        "reachable unreferenced taxa. Supply reference_species (the label set) for ",
-        "per-clade genus and family rings, or pass rings explicitly."
+        "unreferenced_candidates: rings = \"auto\" chose \"all_ranks\" because reference_species was supplied (",
+        length(reference_species), " species): with the label set known, the species missing from it can be ",
+        "told apart, so a ring is added at every rank above species. Pass rings = \"anchor\" for the one ring ",
+        "per rank next to the best candidate."
       )
     } else {
-      rings <- "per_clade"
       message(
-        "unreferenced_candidates: rings = per_clade: reference_species supplied (",
-        length(reference_species), " species); genus and family rings per matched clade, ",
-        "none above family."
+        "unreferenced_candidates: rings = \"auto\" chose \"anchor\" because no reference_species was supplied: ",
+        "the label set is unknown, so only the rings next to the best candidate are added (the rows before ",
+        "30 Dec 2026). Supply reference_species (the species your classifier or reference covers) for rings at ",
+        "every rank, or pass rings explicitly."
       )
     }
-  } else if (rings_explicit && rings == "all_ranks" && !is.null(reference_species)) {
-    message(
-      "unreferenced_candidates: rings = all_ranks requested with reference_species supplied: ",
-      "honoured as an explicit override (auto would give per_clade)."
-    )
+  } else if (rings_explicit && rings != auto_choice) {
+    message(sprintf(
+      "unreferenced_candidates: rings = \"%s\" given and used; auto would choose \"%s\" (%s).",
+      rings, auto_choice, if (is.null(reference_species)) "no reference_species" else "reference_species supplied"
+    ))
   }
 
   # ---- mark original rows as specific_candidate ------------------------------

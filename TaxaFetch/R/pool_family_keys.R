@@ -23,7 +23,7 @@
 }
 
 .POOL_CONTEXT_RANKS <- c("kingdom", "phylum", "class", "order")
-.POOL_PLACED <- c("ok", "ok_genus_key", "ok_via_species", "ok_via_species_genus_changed")   # every placed status: request its family_key
+.POOL_PLACED <- c("ok", "ok_genus_key", "ok_via_species", "ok_via_species_genus_changed", "ok_fuzzy")   # every placed status: request its family_key
 
 #' Family keys for an occurrence pool, from GBIF's own classification of each genus
 #'
@@ -56,6 +56,18 @@
 #' reported in one warning of class \code{taxaid_pool_family_unresolved}. It is never
 #' dropped silently.
 #'
+#' A genus matched only FUZZY (GBIF matched a different spelling) is NOT placed by
+#' default: status \code{"fuzzy_match"}, no keys, listed in the unresolved warning
+#' and attribute -- unless a binomial in \code{species} places it (an EXACT species
+#' match is tried first). A fuzzy answer is a typo corrected (\code{"Grateloupa"} ->
+#' Grateloupia) or a genus the taxonomy does not hold matched to a near-homonym that
+#' can sit in another family (\code{"Sebastas"} -> Sebastapistes, Scorpaenidae, when
+#' Sebastes, Sebastidae, was meant); in the second case requesting its family misses
+#' every record of the genus meant, and the coverage and presence checks then check
+#' the wrong genus, so the loss would be silent. Not placing it turns that into a
+#' warning the user resolves. Every fuzzy answer is counted in a message and listed
+#' in \code{attr(, "pool_family_fuzzy")}.
+#'
 #' @param genus_df Data frame with a \code{genus} column; optional context columns
 #'   \code{kingdom}, \code{phylum}, \code{class}, \code{order} (strongly recommended
 #'   under the Catalogue of Life, which holds cross-phylum homonyms).
@@ -68,7 +80,7 @@
 #' longer uses for the genus. The column is returned unchanged.
 #' An optional \code{species} column (up to 3 matched binomials of the genus,
 #' separated by \code{";"}, tried in the order given; later ones are ignored) is used only
-#' when the genus itself gets no genus-rank match: each binomial is matched in the
+#' when the genus itself gets no genus-rank match, or only a FUZZY one: each binomial is matched in the
 #' session taxonomy with the same context until one is placed; when that match is EXACT and resolves
 #' to a SPECIES, the GENUS and FAMILY entries of its classification are taken --
 #' status \code{"ok_via_species"}, or \code{"ok_via_species_genus_changed"} when the
@@ -79,23 +91,33 @@
 #'   the taxonomy, the genus and its context, under the corrected \code{taxonRank} request:
 #'   cache key v2), so a rerun asks GBIF only for new genera. A cached genus answer is
 #'   reused only when it was an EXACT or FUZZY match at GENUS rank; anything else is asked
-#'   again.
+#'   again. A cached FUZZY answer is treated as a fresh one (see \code{accept_fuzzy}).
+#' @param accept_fuzzy \code{FALSE} (default) or \code{TRUE}: place a genus GBIF matched
+#'   only FUZZY by that match (status \code{"ok_fuzzy"}, its family key requested). Use
+#'   it after checking the fuzzy answers in \code{attr(, "pool_family_fuzzy")}.
 #' @return \code{genus_df} (as a data frame) with columns \code{genus_key},
 #'   \code{family}, \code{family_key} (character) and \code{pool_family_status}
 #'   (\code{"ok"}, \code{"ok_genus_key"}, \code{"ok_via_species"},
-#'   \code{"ok_via_species_genus_changed"}, \code{"no_match"}, \code{"higher_rank"},
+#'   \code{"ok_via_species_genus_changed"}, \code{"ok_fuzzy"} (\code{accept_fuzzy = TRUE}
+#'   only), \code{"no_match"}, \code{"higher_rank"}, \code{"fuzzy_match"},
 #'   \code{"no_family"} (Backbone only: a matched genus with no \code{familyKey}) or
 #'   \code{"species_unresolved"}) appended. Every status starting \code{"ok"} is placed:
 #'   request its \code{family_key}. Attribute \code{pool_family_unresolved}: the FULL
 #'   list of unplaced genera (columns \code{genus}, \code{pool_family_status}; 0 rows when
-#'   none); the warning names at most 10 of them and gives the count.
+#'   none); the warning names at most 10 of them and gives the count. Attribute
+#'   \code{pool_family_fuzzy}: every genus GBIF matched only FUZZY (columns \code{genus},
+#'   \code{matched_name}, \code{family}, \code{family_key} of the fuzzy answer, and the
+#'   \code{pool_family_status} the genus ended with; 0 rows when none).
 #' @seealso \code{\link{check_pool_family_coverage}}
 #' @export
-pool_family_keys <- function(genus_df, cache_dir = NULL) {
+pool_family_keys <- function(genus_df, cache_dir = NULL, accept_fuzzy = FALSE) {
   if (!is.data.frame(genus_df)) stop("pool_family_keys: 'genus_df' must be a data frame with a 'genus' column.", call. = FALSE)
   if (!"genus" %in% names(genus_df)) stop("pool_family_keys: 'genus_df' has no 'genus' column.", call. = FALSE)
   if (!is.null(cache_dir) && (!is.character(cache_dir) || length(cache_dir) != 1L || is.na(cache_dir))) {
     stop("pool_family_keys: 'cache_dir' must be NULL or a single directory path.", call. = FALSE)
+  }
+  if (!is.logical(accept_fuzzy) || length(accept_fuzzy) != 1L || is.na(accept_fuzzy)) {
+    stop("pool_family_keys: 'accept_fuzzy' must be TRUE or FALSE.", call. = FALSE)
   }
   df <- as.data.frame(genus_df, stringsAsFactors = FALSE)
   rownames(df) <- NULL
@@ -105,23 +127,29 @@ pool_family_keys <- function(genus_df, cache_dir = NULL) {
   has_lf <- "lineage_family" %in% names(df)
   res <- lapply(seq_len(nrow(df)), function(i) {
     ctx <- lapply(stats::setNames(ctx_cols, ctx_cols), function(cc) { v <- as.character(df[[cc]][i]); if (is.na(v) || !nzchar(v)) NULL else v })
-    out <- .pool_family_one(as.character(df$genus[i]), ctx, taxonomy, cache_dir)
+    out <- .pool_family_fuzzy(.pool_family_one(as.character(df$genus[i]), ctx, taxonomy, cache_dir), accept_fuzzy)
     # col-pool-context (12-30): a HIGHERRANK genus is a homonym inside the given context; retry ONCE with the lineage family
     lf <- if (has_lf) as.character(df$lineage_family[i]) else NA_character_
     if (identical(out$status, "higher_rank") && !is.na(lf) && nzchar(lf)) {
-      out2 <- .pool_family_one(as.character(df$genus[i]), c(ctx, list(family = lf)), taxonomy, cache_dir)
-      if (out2$status %in% .POOL_PLACED) out <- c(out2, list(via_lineage_family = lf))
+      out2 <- .pool_family_fuzzy(.pool_family_one(as.character(df$genus[i]), c(ctx, list(family = lf)), taxonomy, cache_dir), accept_fuzzy)
+      if (out2$status %in% .POOL_PLACED) out <- c(out2, list(via_lineage_family = lf)) else if (!is.null(out2$fuzzy)) out <- out2
     }
     # v3 (12-17): a genus GBIF cannot place at genus rank is resolved from a matched binomial's classification;
-    # col-pool-context (12-30): up to 3 binomials (';'-separated), in the order given, until one is placed
+    # col-pool-context (12-30): up to 3 binomials (';'-separated), in the order given, until one is placed.
+    # review rc1 F7: a FUZZY genus answer (placed or not) is tried through the binomials too -- an EXACT species match is
+    # better evidence than a different spelling -- and is kept when no binomial places the genus
     sps <- if (has_sp && !is.na(df$species[i])) trimws(strsplit(as.character(df$species[i]), ";", fixed = TRUE)[[1]]) else character(0)
     sps <- utils::head(unique(sps[nzchar(sps)]), 3L)
-    if (out$status %in% c("no_match", "higher_rank") && length(sps)) {
+    fz <- out$fuzzy
+    if (out$status %in% c("no_match", "higher_rank", "fuzzy_match", "ok_fuzzy") && length(sps)) {
+      keep <- out
       for (sp in sps) {
         out <- .pool_family_via_species(as.character(df$genus[i]), sp, ctx, taxonomy, cache_dir)
         if (out$status %in% .POOL_PLACED) { out$via_species <- sp; break }
       }
+      if (!out$status %in% .POOL_PLACED && !is.null(fz)) out <- keep
     }
+    if (!is.null(fz)) out$fuzzy <- fz
     out
   })
   df$genus_key <- vapply(res, `[[`, "", "genus_key")
@@ -142,6 +170,19 @@ pool_family_keys <- function(genus_df, cache_dir = NULL) {
                     sum(via), paste(ifelse(df$pool_family_status[via] == "ok_via_species_genus_changed",
                                            sprintf("%s -> %s (genus changed: %s is filed under %s; its key is used)", df$genus[via], nw[via], vs[via], nw[via]),
                                            sprintf("%s (via %s)", df$genus[via], vs[via])), collapse = "; ")))
+  }
+  isfz <- vapply(res, function(r) !is.null(r$fuzzy), logical(1))
+  fzv <- function(f) vapply(res[isfz], function(r) as.character(r$fuzzy[[f]] %||% NA_character_), "")
+  fuzzy_tab <- data.frame(genus = as.character(df$genus[isfz]), matched_name = fzv("matched_name"), family = fzv("family"),
+                          family_key = fzv("family_key"), pool_family_status = df$pool_family_status[isfz], stringsAsFactors = FALSE)
+  attr(df, "pool_family_fuzzy") <- fuzzy_tab
+  if (any(isfz)) {
+    message(sprintf(paste0("pool_family_keys: %d genus/genera matched only FUZZY (a different spelling, possibly a genus of another family): %s. ",
+                           "%s The full list is attr(<result>, \"pool_family_fuzzy\")."),
+                    sum(isfz), paste(sprintf("%s -> %s (%s) [%s]", fuzzy_tab$genus, fuzzy_tab$matched_name, fuzzy_tab$family,
+                                             fuzzy_tab$pool_family_status), collapse = ", "),
+                    if (accept_fuzzy) "accept_fuzzy = TRUE: those left on the fuzzy answer are placed by it (ok_fuzzy); check the spelling." else
+                      "They are NOT placed (fuzzy_match) unless a binomial placed them; fix the spelling, or set accept_fuzzy = TRUE to accept the fuzzy answers."))
   }
   bad <- !df$pool_family_status %in% .POOL_PLACED
   attr(df, "pool_family_unresolved") <- data.frame(genus = as.character(df$genus[bad]), pool_family_status = df$pool_family_status[bad], stringsAsFactors = FALSE)
@@ -235,8 +276,11 @@ pool_family_keys <- function(genus_df, cache_dir = NULL) {
   acc <- m$acceptedUsage
   gkey <- as.character(if (!is.null(acc) && !is.null(acc$key)) acc$key else u$key)
   fam <- Filter(function(e) identical(toupper(as.character(e$rank %||% "")), "FAMILY"), m$classification %||% list())
-  if (!length(fam)) return(list(genus_key = gkey, family = NA_character_, family_key = gkey, status = "ok_genus_key", match_type = mt, usage_rank = "GENUS"))   # no FAMILY entry: the genus's own key
-  list(genus_key = gkey, family = as.character(fam[[1]]$name), family_key = as.character(fam[[1]]$key), status = "ok", match_type = mt, usage_rank = "GENUS")
+  nm <- as.character(u$name %||% NA_character_)
+  if (!length(fam)) return(list(genus_key = gkey, family = NA_character_, family_key = gkey, status = "ok_genus_key", match_type = mt, usage_rank = "GENUS",
+                                matched_name = nm))   # no FAMILY entry: the genus's own key
+  list(genus_key = gkey, family = as.character(fam[[1]]$name), family_key = as.character(fam[[1]]$key), status = "ok", match_type = mt, usage_rank = "GENUS",
+       matched_name = nm)
 }
 
 .pool_family_backbone <- function(genus, ctx, taxonomy) {
@@ -249,7 +293,20 @@ pool_family_keys <- function(genus_df, cache_dir = NULL) {
   gkey <- TaxaTools::taxaid_gbif_accepted_key(own, .gbif_taxon_key(f("acceptedUsageKey"), "pool_family_keys", taxonomy), f("status"))
   fkey <- .gbif_taxon_key(f("familyKey"), "pool_family_keys", taxonomy)
   if (!length(fkey) || is.na(fkey)) return(.pool_family_na("no_family", gkey))
-  list(genus_key = gkey, family = as.character(f("family")), family_key = fkey, status = "ok", match_type = mt, usage_rank = "GENUS")
+  list(genus_key = gkey, family = as.character(f("family")), family_key = fkey, status = "ok", match_type = mt, usage_rank = "GENUS",
+       matched_name = as.character(f("canonicalName")))
+}
+
+# review rc1 F7: a genus matched only FUZZY (a different spelling: a typo, or a genus the taxonomy does not hold matched to a
+# near-homonym that may sit in another family) is never placed silently. Applied to every genus answer, fresh or cached (an
+# rc1 cache entry holds a FUZZY answer under status "ok"). Default: not placed ("fuzzy_match", no keys); accept_fuzzy = TRUE:
+# placed ("ok_fuzzy"). The answer itself is kept in `fuzzy` for the pool_family_fuzzy attribute.
+.pool_family_fuzzy <- function(out, accept_fuzzy) {
+  if (!isTRUE(out$status %in% c("ok", "ok_genus_key")) || !identical(toupper(as.character(out$match_type %||% "")), "FUZZY")) return(out)
+  fz <- list(matched_name = as.character(out$matched_name %||% NA_character_), family = as.character(out$family),
+             family_key = as.character(out$family_key))
+  if (accept_fuzzy) { out$status <- "ok_fuzzy"; out$fuzzy <- fz; return(out) }
+  c(.pool_family_na("fuzzy_match"), list(match_type = "FUZZY", fuzzy = fz))
 }
 
 #' Check that an occurrence-pool request covers every genus GBIF holds records for

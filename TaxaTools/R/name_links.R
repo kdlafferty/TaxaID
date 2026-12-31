@@ -20,7 +20,9 @@
 #
 # GUARDS (each can fail; tests plant a failing and an empty case for each):
 # a cross-family edge is NOT followed (names kept separate, classed warning,
-# conflicts row; coordinator 12-30); a group larger than max_group STOPS; an edge
+# conflicts row; coordinator 12-30; families read from ONE classification per
+# edge, review rc1 F2); a cross-phylum or cross-kingdom edge is NOT followed (kind cross_phylum); a
+# placeholder name never makes an edge or a label (12-30); a group larger than max_group STOPS; an edge
 # joining two names the reference authority holds as distinct taxa is NOT
 # followed and is reported as a conflict; a chain joining two such taxa through other names
 # STOPS; a "separate" decision whose names stay connected STOPS; misapplied,
@@ -87,6 +89,82 @@
   out[is.na(out)] <- sh[is.na(out)]
   as.character(out)
 }
+#' Why a name is a placeholder, not a real Latin name (NA: it is not one). A name of two or more words must be a Latin
+#' genus word followed by lowercase Latin epithets (hyphens allowed) or rank / hybrid tokens, and pass
+#' is_plausible_binomial() (no sp., cf., aff., uncultured, environmental, metagenome). So "Actiniidae gen. n. sp. c
+#' EB-2024", "Aus sp. 2", "Aus nr. bus", "Aus bus BOLD:AAA1234" are placeholders; a one-word name is never one.
+#' @noRd
+.NL_EPITHET_TOKENS <- c("subsp.", "ssp.", "var.", "subvar.", "f.", "forma", "subf.", "x", "×")
+.nl_placeholder_reason <- function(x) {
+  n <- .nl_norm(x)
+  out <- rep(NA_character_, length(n))
+  multi <- !is.na(n) & grepl(" ", n, fixed = TRUE)
+  if (!any(multi)) return(out)
+  tok <- vapply(strsplit(n[multi], " ", fixed = TRUE), function(w) {
+    if (!grepl("^[A-Z][a-z-]+$", w[1L])) return(w[1L])
+    rest <- w[-1L]
+    ok <- grepl("^[a-z][a-z-]*$", rest) | tolower(rest) %in% .NL_EPITHET_TOKENS
+    if (all(ok)) NA_character_ else rest[!ok][1L]
+  }, character(1))
+  implaus <- !is_plausible_binomial(n[multi])
+  out[multi] <- ifelse(!is.na(tok), sprintf("placeholder name: \"%s\" (\"%s\" is not part of a Latin name)", n[multi], tok),
+                       ifelse(implaus, sprintf("placeholder name: \"%s\" (not a plausible binomial)", n[multi]), NA_character_))
+  out
+}
+
+#' The value of one rank in an answer's lineage string ("kingdom:Plantae|phylum:Rhodophyta|...")
+#' @noRd
+.nl_lineage_value <- function(lineage, rank) {
+  out <- rep(NA_character_, length(lineage))
+  pat <- paste0("(^|\\|)", rank, ":")
+  h <- !is.na(lineage) & grepl(pat, lineage)
+  out[h] <- trimws(sub(paste0("^(.*\\|)?", rank, ":([^|]*).*$"), "\\2", lineage[h]))
+  out[!is.na(out) & !nzchar(out)] <- NA_character_
+  out
+}
+
+#' Every source's placement of each asked name at one rank (followable answers only): source, key, value
+#' @noRd
+.nl_placements <- function(a, rank) {
+  ok <- a$found & a$status %in% .NL_FOLLOW & a$match_type %in% .NL_MATCH_OK & !is.na(a$lineage) & !is.na(a$query)
+  r <- a[ok, , drop = FALSE]
+  v <- .nl_lineage_value(r$lineage, rank)
+  keep <- !is.na(v)
+  data.frame(source = r$source[keep], key = .nl_key(r$query[keep]), value = v[keep], stringsAsFactors = FALSE)
+}
+
+#' Edges whose two names sit in different phyla or kingdoms: for each edge, the first pair of placements (one of each
+#' name, by any two sources) whose values differ, where EACH value is a name the other placement's source itself uses
+#' somewhere in the answers -- so names one classification never uses (NCBI Bacillariophyta vs COL Ochrophyta,
+#' Metazoa vs Animalia) are never compared. Phylum first, then kingdom. Returns the detail per edge (NA: none).
+#' @noRd
+.nl_cross_phylum <- function(from, to, answers) {
+  out <- rep(NA_character_, length(from))
+  for (rk in c("phylum", "kingdom")) {
+    P <- .nl_placements(answers, rk)
+    if (!nrow(P)) next
+    voc <- lapply(split(tolower(P$value), P$source), unique)
+    byk <- split(seq_len(nrow(P)), P$key)
+    for (j in which(is.na(out))) {
+      ia <- byk[[.nl_key(from[j])]]
+      ib <- byk[[.nl_key(to[j])]]
+      if (!length(ia) || !length(ib)) next
+      for (x in ia) {
+        for (y in ib) {
+          va <- tolower(P$value[x])
+          vb <- tolower(P$value[y])
+          if (va != vb && va %in% voc[[P$source[y]]] && vb %in% voc[[P$source[x]]]) {
+            out[j] <- sprintf("%s %s (%s) vs %s (%s)", rk, P$value[x], P$source[x], P$value[y], P$source[y])
+            break
+          }
+        }
+        if (!is.na(out[j])) break
+      }
+    }
+  }
+  out
+}
+
 .nl_level_differs <- function(a, b) {
   !is.na(a) & !is.na(b) & ((a == "species") != (b == "species") | (a != "higher" & b != "higher" & a != b))
 }
@@ -725,6 +803,12 @@ taxaid_specialist_sources <- function() {
   r[bad_st] <- paste("status", e$from_status[bad_st])
   bad_rk <- is.na(r) & .nl_level_differs(e$level_from, e$level_to)
   r[bad_rk] <- "rank differs"
+  # a placeholder name (not a real Latin name) never makes an edge (coordinator 12-30: "Actiniidae gen. n. sp. c EB-2024")
+  ph <- .nl_placeholder_reason(e$from)
+  pt <- .nl_placeholder_reason(e$to)
+  ph[is.na(ph)] <- pt[is.na(ph)]
+  bad_ph <- is.na(r) & !is.na(ph)
+  r[bad_ph] <- ph[bad_ph]
   r
 }
 
@@ -748,6 +832,19 @@ taxaid_specialist_sources <- function() {
   f <- c(tolower(r$family), tolower(r$family))
   keep <- !is.na(k)
   vapply(split(f[keep], k[keep]), function(z) {
+    u <- unique(z)
+    if (length(u) == 1L) u else NA_character_
+  }, character(1))
+}
+
+#' Each source's own family per (source, asked-name key), from its followable answers for that name; NA where the
+#' source gives two families for the name. Keyed paste(source, key, sep = "\r").
+#' @noRd
+.nl_source_family <- function(a) {
+  ok <- a$found & a$status %in% .NL_FOLLOW & a$match_type %in% .NL_MATCH_OK & !is.na(a$family) & !is.na(a$query)
+  r <- a[ok, , drop = FALSE]
+  if (!nrow(r)) return(stats::setNames(character(0), character(0)))
+  vapply(split(tolower(r$family), paste(r$source, .nl_key(r$query), sep = "\r")), function(z) {
     u <- unique(z)
     if (length(u) == 1L) u else NA_character_
   }, character(1))
@@ -785,6 +882,10 @@ taxaid_specialist_sources <- function() {
 #' @noRd
 .nl_label <- function(mk, a, disp) {
   a <- a[.nl_key(a$query) %in% mk & .nl_key(a$accepted_name) %in% mk, , drop = FALSE]
+  # a placeholder name is never a label while the group holds a real name (coordinator 12-30)
+  a <- a[is.na(.nl_placeholder_reason(a$accepted_name)), , drop = FALSE]
+  real <- mk[is.na(.nl_placeholder_reason(unname(disp[mk])))]
+  if (length(real)) mk <- real
   votes <- table(.nl_key(a$accepted_name))
   col_key_of <- function(name) {
     z <- a$taxon_id[a$role == "col" & .nl_key(a$accepted_name) == .nl_key(name)]
@@ -867,12 +968,17 @@ taxaid_specialist_sources <- function() {
 #' are reported. An edge joining names of different rank levels (species and
 #' genus) is not followed. An edge joining two names the reference authority
 #' holds as DISTINCT taxa is not followed: it is listed in `conflicts` and needs
-#' a decision row. An edge between two families (by the Catalogue of Life's
-#' classification, else the edge source's own; e.g. a genus moved across
-#' families) is not followed either: the names stay separate, the pair is
-#' listed in `conflicts` (`kind = "cross_family"`) and an undecided pair
-#' raises a warning of class `taxaid_cross_family_link`; a "lump" decision row
-#' links them. These stop the run (classed errors): a group of more than
+#' a decision row. An edge between two families (e.g. a genus moved across
+#' families) is not followed either. The two families are always read from ONE
+#' classification: the Catalogue of Life's when it places both names, else
+#' the edge source's own placement of each name (classifications name
+#' families differently, e.g. NCBI Gobiidae vs COL Oxudercidae, so a COL
+#' family is never compared with another source's). The names stay separate,
+#' the pair is listed in `conflicts` (`kind = "cross_family"`) and an
+#' undecided pair raises a warning of class `taxaid_cross_family_link`; a
+#' "lump" decision row links them. A cross-family edge whose names are linked
+#' anyway through another followed edge is listed with "linked through another
+#' edge" in `detail` and is not warned about. An edge whose two names sit in different phyla or kingdoms (COL's "Agarum fimbriatum", a red alga, vs the kelp's Ochrophyta in WoRMS) is not followed: listed as `kind = "cross_phylum"`, warned (class `taxaid_cross_phylum_link`), linked only by a "lump" decision; any two sources' placements of the two names are compared, but only phylum or kingdom names that BOTH sources use somewhere in the run (so NCBI Bacillariophyta vs COL Ochrophyta, or Metazoa vs Animalia, are never compared). A placeholder name (not a Latin name: "Actiniidae gen. n. sp. c EB-2024", "Aus sp. 2", cf., aff., nr., voucher codes, uncultured or environmental names; see `TaxaTools::is_plausible_binomial()`) never makes an edge (reason "placeholder name: ...") and is never a group label. These stop the run (classed errors): a group of more than
 #' `max_group` names (`taxaid_name_links_group_too_large`: a long chain
 #' usually means a bad edge); a chain joining two reference taxa through other
 #' names (`taxaid_name_links_conflict_chain`); a "separate" decision whose
@@ -928,7 +1034,7 @@ taxaid_specialist_sources <- function() {
 #'     `reason` (why not followed).}
 #'   \item{`conflicts`}{Edges not followed because the reference authority
 #'     holds the two names as distinct taxa (`kind = "reference"`) or because
-#'     they join two families (`kind = "cross_family"`): `name_a`, `name_b`,
+#'     they join two families (`kind = "cross_family"`) or two phyla or kingdoms (`kind = "cross_phylum"`): `name_a`, `name_b`,
 #'     `source`, `reference_id_a`, `reference_id_b`, `decided` (`NA`,
 #'     `"lump"` or `"separate"`), `kind`, `detail`.}
 #'   \item{`answers`}{Every answer from every source (columns `query`,
@@ -1076,12 +1182,24 @@ taxaid_name_links <- function(names,
   # an edge between two families is never followed: the names stay separate, the pair is listed as a conflict and
   # warned about (coordinator 12-30: a genus moved across families must not stop the run); a "lump" decision row
   # links them (decision edges are not checked: the decision is the user's)
+  # families are compared in ONE classification per edge (review rc1 F2): COL's when COL places both names; else the
+  # edge source's own placement of each name (its answer for that name, else the family on the edge's own row).
+  # Classifications name families differently (NCBI Gobiidae vs COL Oxudercidae), so a COL family is never compared
+  # with another source's family.
   fe <- which(e$followed & e$kind != "decision")
-  fa <- unname(colfam[.nl_key(e$from[fe])])
-  fb <- unname(colfam[.nl_key(e$to[fe])])
+  ca <- unname(colfam[.nl_key(e$from[fe])])
+  cb <- unname(colfam[.nl_key(e$to[fe])])
+  both_col <- !is.na(ca) & !is.na(cb)
+  srcfam <- .nl_source_family(answers)
   ef <- tolower(e$family[fe])
-  fa[is.na(fa)] <- ef[is.na(fa)]
-  fb[is.na(fb)] <- ef[is.na(fb)]
+  sfam <- function(nm) {
+    k <- paste(e$source[fe], .nl_key(nm), sep = "\r")
+    f <- unname(srcfam[k])
+    f[is.na(f)] <- ef[is.na(f)]
+    f
+  }
+  fa <- ifelse(both_col, ca, sfam(e$from[fe]))
+  fb <- ifelse(both_col, cb, sfam(e$to[fe]))
   xf <- !is.na(fa) & !is.na(fb) & fa != fb
   cross <- fe[xf]
   if (length(cross)) {
@@ -1095,16 +1213,24 @@ taxaid_name_links <- function(names,
                       stringsAsFactors = FALSE)
     cfr <- cfr[!duplicated(.nl_pair_key(cfr$name_a, cfr$name_b)), , drop = FALSE]
     conflicts <- rbind(conflicts, cfr)
-    und <- cfr[is.na(cfr$decided), , drop = FALSE]
-    if (nrow(und)) {
-      warning(structure(class = c("taxaid_cross_family_link", "warning", "condition"), list(
-        message = sprintf(paste0(
-          "taxaid_name_links: %d name pair(s) linked by a source across two families were kept SEPARATE: %s. ",
-          "Add a decisions row (action = \"lump\") for a pair that is one taxon, or \"separate\" to record that it is not."),
-          nrow(und), paste(utils::head(sprintf("%s / %s (%s; %s)", und$name_a, und$name_b, und$detail, und$source), 10L),
-                           collapse = "; ")),
-        call = NULL, pairs = und)))
-    }
+  }
+  # an edge whose two names sit in different phyla or kingdoms (coordinator 12-30: COL's "Agarum fimbriatum" is a red
+  # alga, the kelp's sources file it in Ochrophyta) is not followed either: listed as kind "cross_phylum", warned
+  # about; a "lump" decision row links them
+  pe <- which(e$followed & e$kind != "decision")
+  xp <- .nl_cross_phylum(e$from[pe], e$to[pe], answers)
+  hp <- pe[!is.na(xp)]
+  if (length(hp)) {
+    dp <- xp[!is.na(xp)]
+    e$followed[hp] <- FALSE
+    e$reason[hp] <- paste("cross-phylum:", dp)
+    d <- match(.nl_pair_key(e$from[hp], e$to[hp]), dec_key)
+    cpr <- data.frame(name_a = e$from[hp], name_b = e$to[hp], source = e$source[hp],
+                      reference_id_a = NA_character_, reference_id_b = NA_character_,
+                      decided = ifelse(is.na(d), NA_character_, decisions$action[d]), kind = "cross_phylum",
+                      detail = dp, stringsAsFactors = FALSE)
+    cpr <- cpr[!duplicated(.nl_pair_key(cpr$name_a, cpr$name_b)), , drop = FALSE]
+    conflicts <- rbind(conflicts, cpr)
   }
 
   # ---- groups (all followed edges) and candidates (without decision lumps) ----
@@ -1113,6 +1239,28 @@ taxaid_name_links <- function(names,
   nk <- .nl_key(nodes)
   disp <- stats::setNames(nodes, nk)
   comp <- .nl_components(nk, .nl_key(fo$from), .nl_key(fo$to))
+  # a cross-family edge whose names are joined anyway through another followed edge (e.g. NCBI links them in one
+  # family while WoRMS's edge straddles two) is listed, but not warned about as "kept SEPARATE", which would be false
+  for (kd in c("cross_family", "cross_phylum")) {
+    cfi <- which(conflicts$kind == kd)
+    if (!length(cfi)) next
+    ga <- comp[match(.nl_key(conflicts$name_a[cfi]), nk)]
+    gb <- comp[match(.nl_key(conflicts$name_b[cfi]), nk)]
+    linked <- !is.na(ga) & !is.na(gb) & ga == gb & is.na(conflicts$decided[cfi])
+    conflicts$detail[cfi[linked]] <- paste0(conflicts$detail[cfi[linked]], "; linked through another edge")
+    und <- conflicts[cfi[is.na(conflicts$decided[cfi]) & !linked], , drop = FALSE]
+    rownames(und) <- NULL
+    if (nrow(und)) {
+      warning(structure(class = c(paste0("taxaid_", kd, "_link"), "warning", "condition"), list(
+        message = sprintf(paste0(
+          "taxaid_name_links: %d name pair(s) linked by a source across two %s were kept SEPARATE: %s. ",
+          "Add a decisions row (action = \"lump\") for a pair that is one taxon, or \"separate\" to record that it is not."),
+          nrow(und), if (kd == "cross_family") "families" else "phyla or kingdoms",
+          paste(utils::head(sprintf("%s / %s (%s; %s)", und$name_a, und$name_b, und$detail, und$source), 10L),
+                collapse = "; ")),
+        call = NULL, pairs = und)))
+    }
+  }
   nd <- fo[fo$kind != "decision", , drop = FALSE]
   cand <- .nl_components(nk, .nl_key(nd$from), .nl_key(nd$to))
   sz <- table(comp)
@@ -1244,10 +1392,10 @@ taxaid_name_links <- function(names,
   ma <- groups[!is.na(groups$col_accepted) & grepl("|", groups$col_accepted, fixed = TRUE), c("group", "col_accepted"), drop = FALSE]
   rownames(ma) <- NULL
   if (isTRUE(verbose)) {
-    message(sprintf("taxaid_name_links: %s. %d name(s) in %d group(s) of 2+ names; %d edge(s) followed, %d not; %d conflict(s) (%d reference, %d cross-family; %d undecided).",
+    message(sprintf("taxaid_name_links: %s. %d name(s) in %d group(s) of 2+ names; %d edge(s) followed, %d not; %d conflict(s) (%d reference, %d cross-family, %d cross-phylum; %d undecided; %d placeholder edge(s) not followed).",
                     links_line, sum(names_tbl$n_members > 1L), sum(groups$n_members > 1L), sum(e$followed), sum(!e$followed),
-                    nrow(conflicts), sum(conflicts$kind == "reference"), sum(conflicts$kind == "cross_family"),
-                    sum(is.na(conflicts$decided))))
+                    nrow(conflicts), sum(conflicts$kind == "reference"), sum(conflicts$kind == "cross_family"), sum(conflicts$kind == "cross_phylum"),
+                    sum(is.na(conflicts$decided)), sum(grepl("^placeholder name", e$reason))))
   }
   out_cols <- c("from", "to", "source", "role", "source_version", "kind", "from_status", "match_type", "followed", "reason")
   edges <- e[, out_cols, drop = FALSE]
@@ -1372,6 +1520,20 @@ taxaid_link_names <- function(x, links, name_col = "taxon_name", level = c("grou
 #' row in a cell gets one, copied from the group's largest row (its `genus`
 #' and `species` columns, where present, set from its label).
 #'
+#' \strong{Columns rewritten on a pooled or split row.} `name_col`,
+#' `alpha_col`, `beta_col`, `genus`/`species` (created rows only), and, where
+#' present, the provenance columns of TaxaExpect's kernel prior schema, so
+#' they describe the row itself and not the row it was copied from:
+#' `theta_mean` is set to the row's new share (`prior_mass`) and `theta_sd` to
+#' the Beta standard deviation of its new `alpha`/`beta`; `effective_records`
+#' and `records_col` are the group's counts in that cell, summed over its rows
+#' and apportioned with the same weights as the mass (so they are conserved
+#' per cell x group; `NA` when every member's count is `NA`). A candidate of a
+#' decided lump therefore carries its share of the group's records, not
+#' another candidate's. Every other column (`prior_branch`, `sampling_group`,
+#' ...) is the template row's. A row passed through unchanged (a lone row of a
+#' one-candidate group, or a row not pooled) keeps every column as it was.
+#'
 #' @param prior Data frame of priors, one row per name per cell, with Beta
 #'   parameters (`alpha_col`, `beta_col`): the mass of a row is
 #'   `alpha / (alpha + beta)`, a share, and each output row keeps its template
@@ -1393,8 +1555,14 @@ taxaid_link_names <- function(x, links, name_col = "taxon_name", level = c("grou
 #'   has an `NA` in a `by` column is not pooled or split: it passes through
 #'   unchanged (`prior_mass` `NA` where there is no share), as does every row
 #'   of its group in that cell (`name_split = "not pooled: invalid
-#'   alpha/beta"`, `"not pooled: NA name"` or `"not pooled: NA cell"`); the
-#'   rows are
+#'   alpha/beta"`, `"not pooled: NA name"` or `"not pooled: NA cell"`). In
+#'   such a cell the invalid rows keep their verbatim names; each valid row is
+#'   relabelled to its candidate label, as in every pooled cell, unless that
+#'   would put two rows of the cell under one name (a valid synonym row beside
+#'   the invalid row of its accepted name): then those rows keep their
+#'   verbatim names, so a join at the candidate label finds the invalid row,
+#'   whose prior is unknown, and never two rows. `<name_col>_verbatim` always
+#'   holds the original name. The invalid rows are
 #'   listed in `attr(, "invalid_prior_rows")` (`row`, `cause`, `name`) and
 #'   counted by cause in a warning of class `taxaid_name_links_prior_not_pooled`.
 #'   A tibble `prior` comes back as a tibble.
@@ -1463,7 +1631,17 @@ taxaid_split_prior_mass <- function(prior, links, name_col = "taxon_name", by = 
   bad_key <- key %in% unique(key[invalid])
   simple <- (n_key == 1L & kk_row == 1L) | bad_key
   pass <- prior[simple, , drop = FALSE]
-  pass[[name_col]] <- ifelse(bad_key[simple], v[simple], cnd[simple])
+  # names in a not-pooled cell x group (review rc1 F6): an invalid row keeps its verbatim name (it has no share); a
+  # valid row takes its candidate label, as it does in every pooled cell, unless that would put two rows of the cell
+  # under one name (e.g. a valid synonym beside the invalid accepted-name row): those rows keep their verbatim names
+  nm_out <- ifelse(bad_key & !invalid, cnd, v)
+  nm_out[!bad_key] <- cnd[!bad_key]
+  if (any(bad_key)) {
+    ck <- paste(key, .nl_key(nm_out), sep = "\n")
+    clash <- bad_key & !invalid & ck %in% ck[duplicated(ck) & bad_key]
+    nm_out[clash] <- v[clash]
+  }
+  pass[[name_col]] <- nm_out[simple]
   pass$name_group <- grp[simple]
   pass$name_group_k <- ifelse(bad_key[simple], kk_row[simple], 1L)
   first_bad <- which(invalid)[!duplicated(key[invalid])]
@@ -1518,6 +1696,17 @@ taxaid_split_prior_mass <- function(prior, links, name_col = "taxon_name", by = 
       if (!length(own)) {
         if (!is.null(r[["genus"]]) && grepl(" ", cl[m], fixed = TRUE)) r[["genus"]] <- sub(" .*$", "", cl[m])
         if (!is.null(r[["species"]])) r[["species"]] <- cl[m]
+      }
+      # provenance columns describe THIS row, not the template it was copied from (review rc1 F5): the share columns
+      # of TaxaExpect's kernel schema follow the new alpha/beta; record counts are the group's in this cell, pooled
+      # and apportioned with the same weights as the mass (so they are conserved per cell x group, as the mass is)
+      sn <- s[tmpl]
+      if (!is.null(r[["theta_mean"]])) r[["theta_mean"]] <- mnew
+      if (!is.null(r[["theta_sd"]])) r[["theta_sd"]] <- sqrt(mnew * (1 - mnew) / (sn + 1))
+      for (rc in unique(c("effective_records", records_col))) {
+        if (is.null(r[[rc]])) next
+        rv <- as.numeric(prior[[rc]][idx])
+        r[[rc]] <- if (all(is.na(rv))) NA_real_ else sum(rv, na.rm = TRUE) * w[m]
       }
       r$name_group <- grp[idx[1L]]
       r$name_group_k <- kk

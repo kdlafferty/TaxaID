@@ -334,6 +334,98 @@ test_that("PLANTED invalid alpha/beta (CI run 12-30): such rows and their group 
   expect_identical(nrow(attr(ok, "invalid_prior_rows")), 0L)
 })
 
+test_that("PLANTED provenance columns (review rc1 F5): a created or pooled row carries its OWN theta and records, not a template's", {
+  bsd <- function(a, b) sqrt(a * b / ((a + b)^2 * (a + b + 1)))
+  # decided lump: only N. emarginata has a row in this cell (theta 0.30, 400 effective records); N. ostrina is created
+  x <- .nucella()
+  pr <- .prior("Nucella emarginata", 30, 70, rec = 12)
+  pr$theta_mean <- 0.30
+  pr$theta_sd <- bsd(30, 70)
+  pr$effective_records <- 400
+  sp <- taxaid_split_prior_mass(pr, x, records_col = "n_records")
+  expect_identical(nrow(sp), 2L)
+  o <- sp[sp$taxon_name == "Nucella ostrina", ]
+  expect_equal(o$prior_mass, 0.15)
+  expect_equal(o$theta_mean, 0.15)
+  expect_equal(o$theta_sd, bsd(o$alpha, o$beta))
+  expect_equal(o$effective_records, 200)
+  expect_equal(o$n_records, 6)
+  expect_equal(sp$theta_mean, sp$prior_mass)
+  # the group's records are conserved per cell, as its mass is
+  expect_equal(sum(sp$effective_records), 400)
+  expect_equal(sum(sp$n_records), 12)
+  # synonym group pooled into one row: the pooled share and the members' summed records
+  y <- .links(c("Neogobius melanostomus", "Apollonia melanostoma", "Aus bus"),
+              col = .rows(.ans("Apollonia melanostoma", "col", "col", "synonym", "Neogobius melanostomus", n_syn = 1L),
+                          .ans("Neogobius melanostomus", "col", "col", n_syn = 1L), .ans("Aus bus", "col", "col", n_syn = 1L)),
+              specialist_sources = taxaid_specialist_sources()[0, ])
+  pg <- .prior(c("Apollonia melanostoma", "Neogobius melanostomus", "Aus bus"), c(5, 15, 1), c(95, 85, 99))
+  pg$theta_mean <- c(0.05, 0.15, 0.5) # Aus bus: deliberately inconsistent, to show an untouched row is untouched
+  pg$effective_records <- c(10, 30, 7)
+  sg <- taxaid_split_prior_mass(pg, y)
+  ng <- sg[sg$taxon_name == "Neogobius melanostomus", ]
+  expect_equal(ng$theta_mean, 0.2)
+  expect_equal(ng$effective_records, 40)
+  expect_equal(sg$theta_mean[sg$taxon_name == "Aus bus"], 0.5)
+  expect_equal(sg$effective_records[sg$taxon_name == "Aus bus"], 7)
+  # empty case: a prior without these columns gains none of them
+  e <- taxaid_split_prior_mass(.prior(c("Apollonia melanostoma", "Neogobius melanostomus"), c(5, 15), c(95, 85)), y)
+  expect_false(any(c("theta_mean", "theta_sd", "effective_records") %in% names(e)))
+})
+
+test_that("PLANTED not-pooled cell (review rc1 F6): a valid row takes its candidate label unless that would put two rows under one name", {
+  nm <- c("Apollonia melanostoma", "Neogobius melanostomus", "Aus bus")
+  x <- .links(nm, col = .rows(.ans("Apollonia melanostoma", "col", "col", "synonym", "Neogobius melanostomus", n_syn = 1L),
+                              .ans("Neogobius melanostomus", "col", "col", n_syn = 1L), .ans("Aus bus", "col", "col", n_syn = 1L)),
+              specialist_sources = taxaid_specialist_sources()[0, ])
+  # g1: the synonym row is valid, Aus bus (another group) is invalid -> the synonym is relabelled as in every other cell
+  # g2: the synonym row is valid but the accepted-name row is invalid -> relabelling would make two rows "Neogobius
+  #     melanostomus" in one cell, so both keep their verbatim names (the candidate's prior there is not known)
+  # g3: the synonym row alone, valid -> pooled path, relabelled
+  pr <- rbind(.prior(c("Apollonia melanostoma", "Aus bus"), c(5, NA), c(95, 99)),
+              .prior(c("Apollonia melanostoma", "Neogobius melanostomus"), c(5, NA), c(95, 85)),
+              .prior("Apollonia melanostoma", 5, 95))
+  pr$grid_id <- c("g1", "g1", "g2", "g2", "g3")
+  # (g1's Apollonia shares its cell x group with no invalid row -- Aus bus is another group -- so it is relabelled)
+  expect_warning(sp <- taxaid_split_prior_mass(pr, x), class = "taxaid_name_links_prior_not_pooled")
+  expect_identical(sp$taxon_name[sp$grid_id == "g1"], c("Neogobius melanostomus", "Aus bus"))
+  expect_identical(sp$taxon_name[sp$grid_id == "g3"], "Neogobius melanostomus")
+  g2 <- sp[sp$grid_id == "g2", ]
+  expect_identical(g2$taxon_name, c("Apollonia melanostoma", "Neogobius melanostomus"))
+  expect_false(anyDuplicated(paste(sp$grid_id, sp$taxon_name)) > 0L)
+  # the same cell with the accepted-name row valid and the SYNONYM row invalid: the valid row's label is its own name,
+  # and the invalid synonym row keeps its verbatim name -> no collision
+  pr2 <- .prior(c("Apollonia melanostoma", "Neogobius melanostomus"), c(NA, 15), c(95, 85))
+  expect_warning(s2 <- taxaid_split_prior_mass(pr2, x), class = "taxaid_name_links_prior_not_pooled")
+  expect_identical(s2$taxon_name, c("Apollonia melanostoma", "Neogobius melanostomus"))
+  # one synonym row per cell, invalid in g2: the invalid row keeps its verbatim name
+  pr3 <- rbind(.prior("Apollonia melanostoma", 5, 95), .prior("Apollonia melanostoma", NA, 95))
+  pr3$grid_id <- c("g1", "g2")
+  expect_warning(s3 <- taxaid_split_prior_mass(pr3, x), class = "taxaid_name_links_prior_not_pooled")
+  # the invalid row keeps its verbatim name; the valid one in g1 (pooled path) is relabelled
+  expect_identical(s3$taxon_name, c("Neogobius melanostomus", "Apollonia melanostoma"))
+  expect_identical(s3$taxon_name_verbatim, c("Apollonia melanostoma", "Apollonia melanostoma"))
+})
+
+test_that("PLANTED not-pooled cell, valid synonym beside an invalid unrelated-label member: the valid synonym is relabelled", {
+  # one group of three names under one candidate (Cus dus): Aus bus (synonym, valid), Bus cus (synonym, invalid)
+  x <- .links(c("Aus bus", "Bus cus", "Cus dus"),
+              col = .rows(.ans("Aus bus", "col", "col", "synonym", "Cus dus", n_syn = 2L),
+                          .ans("Bus cus", "col", "col", "synonym", "Cus dus", n_syn = 2L),
+                          .ans("Cus dus", "col", "col", n_syn = 2L)),
+              specialist_sources = taxaid_specialist_sources()[0, ])
+  pr <- .prior(c("Aus bus", "Bus cus"), c(5, NA), c(95, 95))
+  expect_warning(sp <- taxaid_split_prior_mass(pr, x), class = "taxaid_name_links_prior_not_pooled")
+  # before the fix: "Aus bus" stayed verbatim here while it is "Cus dus" in every pooled cell
+  expect_identical(sp$taxon_name, c("Cus dus", "Bus cus"))
+  expect_identical(sp$taxon_name_verbatim, c("Aus bus", "Bus cus"))
+  expect_identical(unique(sp$name_split), "not pooled: invalid alpha/beta")
+  expect_equal(sp$alpha[1], 5)
+  # empty case: no invalid row -> pooled, one row under the candidate label, no warning
+  expect_no_warning(ok <- taxaid_split_prior_mass(.prior(c("Aus bus", "Bus cus"), c(5, 5), c(95, 95)), x))
+  expect_identical(ok$taxon_name, "Cus dus")
+})
+
 test_that("taxaid_link_names relabels a table's names, keeps the verbatim name and the reference name and id", {
   x <- .nucella()
   occ <- data.frame(taxon_name = c("Nucella ostrina", "Other name"), n = 1:2, stringsAsFactors = FALSE)
@@ -374,6 +466,156 @@ test_that("PLANTED cross-family edge (coordinator 12-30): names kept SEPARATE, c
   expect_identical(nrow(e$edges), 0L)
   expect_identical(nrow(e$conflicts), 0L)
   expect_true(is.character(e$report$links_line))
+})
+
+test_that("PLANTED mixed classifications (review rc1 F2): COL family on one side, the source's on the other, never compared", {
+  # Clevelandia ios case: COL places "Aus bus" in Oxudercidae and does not know "Cus dus"; NCBI files both under one
+  # taxid in Gobiidae. One classification per edge: COL only when COL places BOTH names, else the edge source's own.
+  col <- .rows(.ans("Aus bus", "col", "col", family = "Oxudercidae", n_syn = 1L),
+               .ans("Cus dus", "col", "col", found = FALSE, match_type = "none", status = "none", accepted = NA))
+  ref <- .rows(.ans("Aus bus", "ncbi", "reference", "synonym", "Cus dus", id = "7", family = "Gobiidae"),
+               .ans("Cus dus", "ncbi", "reference", id = "7", family = "Gobiidae"))
+  nos <- taxaid_specialist_sources()[0, ]
+  expect_no_warning(x <- .links(c("Aus bus", "Cus dus"), col = col, ref = ref, specialist_sources = nos))
+  expect_true(.same(x, "Aus bus", "Cus dus"))
+  expect_identical(sum(x$conflicts$kind == "cross_family"), 0L)
+  expect_false(any(grepl("cross-family", x$edges$reason)))
+  # PLANTED: the edge source itself places the two names in two families -> still kept separate, warned, listed
+  ref2 <- ref
+  ref2$family[ref2$query == "Cus dus"] <- "Fucaceae"
+  expect_warning(y <- .links(c("Aus bus", "Cus dus"), col = col, ref = ref2, specialist_sources = nos),
+                 class = "taxaid_cross_family_link")
+  expect_false(.same(y, "Aus bus", "Cus dus"))
+  cf <- y$conflicts[y$conflicts$kind == "cross_family", ]
+  expect_identical(nrow(cf), 1L)
+  expect_match(cf$detail, "gobiidae vs fucaceae|fucaceae vs gobiidae")
+  # COL places BOTH names: COL's families decide, the source's are not read (two COL families -> separate)
+  col3 <- .rows(.ans("Aus bus", "col", "col", family = "Oxudercidae", n_syn = 1L),
+                .ans("Cus dus", "col", "col", family = "Fucaceae", n_syn = 1L))
+  expect_warning(z <- .links(c("Aus bus", "Cus dus"), col = col3, ref = ref, specialist_sources = nos),
+                 class = "taxaid_cross_family_link")
+  expect_false(.same(z, "Aus bus", "Cus dus"))
+  # empty case: no family anywhere -> nothing to compare, linked, no conflicts
+  col4 <- col
+  col4$family <- NA_character_
+  ref4 <- ref
+  ref4$family <- NA_character_
+  expect_no_warning(w <- .links(c("Aus bus", "Cus dus"), col = col4, ref = ref4, specialist_sources = nos))
+  expect_true(.same(w, "Aus bus", "Cus dus"))
+  expect_identical(nrow(w$conflicts), 0L)
+})
+
+test_that("cross-family edge whose names are linked through ANOTHER followed edge is not reported as 'kept SEPARATE'", {
+  # NCBI (one classification) links the pair; a WoRMS edge for the same pair straddles two WoRMS families
+  col <- .rows(.ans("Aus bus", "col", "col", family = "Oxudercidae", n_syn = 1L),
+               .ans("Cus dus", "col", "col", found = FALSE, match_type = "none", status = "none", accepted = NA))
+  ref <- .rows(.ans("Aus bus", "ncbi", "reference", "synonym", "Cus dus", id = "7", family = "Gobiidae"),
+               .ans("Cus dus", "ncbi", "reference", id = "7", family = "Gobiidae"))
+  worms <- .rows(.ans("Aus bus", "worms", "specialist", "synonym", "Cus dus", family = "Oxudercidae"),
+                 .ans("Cus dus", "worms", "specialist", family = "Gobiidae"))
+  col$sector <- "2144"
+  expect_no_warning(x <- .links(c("Aus bus", "Cus dus"), col = col, ref = ref, worms = worms))
+  expect_true(.same(x, "Aus bus", "Cus dus"))
+  cf <- x$conflicts[x$conflicts$kind == "cross_family", ]
+  expect_identical(nrow(cf), 1L)
+  expect_match(cf$detail, "linked through another edge")
+})
+
+test_that("placeholder names (coordinator 12-30): which names are not real binomials, with the token that says so", {
+  ok <- c("Aus bus", "Aus bus cus", "Aus bus subsp. cus", "Aus bus var. cus", "Aus x bus", "Aus bus-cus", "Aus", "Actiniidae", NA)
+  expect_true(all(is.na(.nl_placeholder_reason(ok))))
+  bad <- c("Aus sp.", "Aus sp. 2", "Aus cf. bus", "Aus aff. bus", "Actiniidae gen. n. sp. c EB-2024", " Actiniidae gen. n. sp. c EB-2024",
+           "uncultured bacterium", "Uncultured bacterium", "environmental sample", "Aus bus BOLD:AAA1234", "Aus CMC01",
+           "Aus sp2", "Aus nr. bus", "Aus bus 1")
+  r <- .nl_placeholder_reason(bad)
+  expect_false(any(is.na(r)))
+  expect_true(all(grepl("^placeholder name", r)))
+  expect_identical(.nl_placeholder_reason(character(0)), character(0))
+})
+
+test_that("PLANTED placeholder name (Urtibrina, CI 12-30): an NCBI placeholder never makes an edge or a label; reported as not followed", {
+  col <- .rows(.ans("Urtibrina clandestina", "col", "col", family = "Tealidae", n_syn = 1L))
+  ph <- "Actiniidae gen. n. sp. c EB-2024"
+  ref <- .rows(.ans("Urtibrina clandestina", "ncbi", "reference", "synonym", ph, id = "3228956", family = "Actiniidae"),
+               .ans(ph, "ncbi", "reference", id = "3228956", family = "Actiniidae"))
+  nos <- taxaid_specialist_sources()[0, ]
+  expect_no_warning(x <- .links(c("Urtibrina clandestina", ph), col = col, ref = ref, specialist_sources = nos))
+  expect_false(.same(x, "Urtibrina clandestina", ph))
+  pe <- x$edges[x$edges$from %in% ph | x$edges$to %in% ph, ]
+  expect_gte(nrow(pe), 1L)
+  expect_false(any(pe$followed))
+  expect_true(all(grepl("placeholder name", pe$reason)))
+  expect_identical(nrow(x$conflicts), 0L)
+  expect_identical(.grp(x, "Urtibrina clandestina"), "Urtibrina clandestina")
+  # empty case: the same edge to a real binomial links
+  ref2 <- ref
+  ref2$accepted_name[1] <- "Urtibrina bus"; ref2$query[2] <- "Urtibrina bus"; ref2$usage_name[2] <- "Urtibrina bus"
+  ref2$accepted_name[2] <- "Urtibrina bus"
+  y <- .links(c("Urtibrina clandestina", "Urtibrina bus"), col = col, ref = ref2, specialist_sources = nos)
+  expect_true(.same(y, "Urtibrina clandestina", "Urtibrina bus"))
+})
+
+test_that("PLANTED placeholder in a decided lump: the group label is never the placeholder", {
+  nf <- function(n) .ans(n, "col", "col", found = FALSE, match_type = "none", status = "none", accepted = NA)
+  dec <- data.frame(name_a = "Aaa sp. 1", name_b = "Bus cus", action = "lump", split = "even", reason = "test", stringsAsFactors = FALSE)
+  x <- .links(c("Aaa sp. 1", "Bus cus"), col = .rows(nf("Aaa sp. 1"), nf("Bus cus")), decisions = dec,
+              specialist_sources = taxaid_specialist_sources()[0, ])
+  expect_true(.same(x, "Aaa sp. 1", "Bus cus"))
+  expect_identical(.grp(x, "Aaa sp. 1"), "Bus cus")
+})
+
+# kingdom/phylum lineages as the sources give them (CI cache 12-30): COL holds an "Agarum fimbriatum" in Rhodophyta, while
+# WoRMS and NCBI hold the kelp (Ochrophyta) and its current name Neoagarum fimbriatum. Two more names give each source the
+# other's phylum names (its vocabulary).
+.lin_red <- "kingdom:Plantae|phylum:Rhodophyta|class:Florideophyceae"
+.lin_brown <- "kingdom:Chromista|phylum:Ochrophyta|class:Phaeophyceae"
+.agarum <- function() {
+  col <- .rows(.ans("Agarum fimbriatum", "col", "col", "provisionally accepted", family = "Delesseriaceae", lineage = .lin_red, n_syn = 1L),
+               .ans("Neoagarum fimbriatum", "col", "col", found = FALSE, match_type = "none", status = "none", accepted = NA),
+               .ans("Eisenia arborea", "col", "col", family = "Alariaceae", lineage = .lin_brown, n_syn = 1L),
+               .ans("Gigartina agardhii", "col", "col", family = "Gigartinaceae", lineage = .lin_red, n_syn = 1L))
+  col$sector <- "2144"
+  worms <- .rows(.ans("Agarum fimbriatum", "worms", "specialist", "synonym", "Neoagarum fimbriatum", family = "Agaraceae", lineage = .lin_brown),
+                 .ans("Neoagarum fimbriatum", "worms", "specialist", family = "Agaraceae", lineage = .lin_brown),
+                 .ans("Eisenia arborea", "worms", "specialist", family = "Lessoniaceae", lineage = .lin_brown),
+                 .ans("Gigartina agardhii", "worms", "specialist", family = "Gigartinaceae", lineage = .lin_red))
+  list(col = col, worms = worms, names = c("Agarum fimbriatum", "Neoagarum fimbriatum", "Eisenia arborea", "Gigartina agardhii"))
+}
+
+test_that("PLANTED cross-phylum edge (Agarum, coordinator 12-30): not followed, listed as kind cross_phylum, classed warning; a lump decides it", {
+  a <- .agarum()
+  expect_warning(x <- .links(a$names, col = a$col, worms = a$worms), class = "taxaid_cross_phylum_link")
+  expect_false(.same(x, "Agarum fimbriatum", "Neoagarum fimbriatum"))
+  cp <- x$conflicts[x$conflicts$kind == "cross_phylum", ]
+  expect_identical(nrow(cp), 1L)
+  expect_match(cp$detail, "Rhodophyta")
+  expect_match(cp$detail, "Ochrophyta")
+  expect_false(any(x$conflicts$kind == "cross_family"))   # the families are WoRMS's on both sides (F2): one family
+  expect_match(x$edges$reason[x$edges$from == "Agarum fimbriatum"], "cross-phylum")
+  lump <- data.frame(name_a = "Agarum fimbriatum", name_b = "Neoagarum fimbriatum", action = "lump", split = "even", reason = "test")
+  expect_no_warning(y <- .links(a$names, col = a$col, worms = a$worms, decisions = lump))
+  expect_true(.same(y, "Agarum fimbriatum", "Neoagarum fimbriatum"))
+  expect_identical(y$conflicts$decided[y$conflicts$kind == "cross_phylum"], "lump")
+})
+
+test_that("cross-phylum guard compares only names both classifications use (Bacillariophyta vs Ochrophyta; Metazoa vs Animalia)", {
+  # NCBI files diatoms in phylum Bacillariophyta, COL in Ochrophyta: neither uses the other's name, so no comparison
+  col <- .rows(.ans("Aus bus", "col", "col", family = "Naviculaceae", lineage = "kingdom:Chromista|phylum:Ochrophyta", n_syn = 1L),
+               .ans("Cus dus", "col", "col", found = FALSE, match_type = "none", status = "none", accepted = NA))
+  ref <- .rows(.ans("Aus bus", "ncbi", "reference", "synonym", "Cus dus", id = "9", family = "Naviculaceae", lineage = "phylum:Bacillariophyta"),
+               .ans("Cus dus", "ncbi", "reference", id = "9", family = "Naviculaceae", lineage = "phylum:Bacillariophyta"))
+  nos <- taxaid_specialist_sources()[0, ]
+  expect_no_warning(x <- .links(c("Aus bus", "Cus dus"), col = col, ref = ref, specialist_sources = nos))
+  expect_true(.same(x, "Aus bus", "Cus dus"))
+  expect_identical(nrow(x$conflicts), 0L)
+  col$lineage[1] <- "kingdom:Animalia|phylum:Chordata"
+  ref$lineage <- "kingdom:Metazoa|phylum:Chordata"
+  expect_no_warning(y <- .links(c("Aus bus", "Cus dus"), col = col, ref = ref, specialist_sources = nos))
+  expect_true(.same(y, "Aus bus", "Cus dus"))
+  # empty case: no lineage anywhere -> nothing to compare
+  col$lineage <- NA_character_; ref$lineage <- NA_character_
+  expect_no_warning(z <- .links(c("Aus bus", "Cus dus"), col = col, ref = ref, specialist_sources = nos))
+  expect_true(.same(z, "Aus bus", "Cus dus"))
 })
 
 test_that("PLANTED 6-name chain STOPS at max_group = 5; a 5-name chain passes", {

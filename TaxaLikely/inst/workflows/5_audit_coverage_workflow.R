@@ -236,7 +236,7 @@ cat("Total unreferenced:", length(coverage_c$unreferenced), "\n")
 # unref_df <- data.frame(species = coverage_c$unreferenced)
 #
 # Pass the same classifier label set to unreferenced_candidates() so that its
-# default rings = "auto" builds per-clade genus and family rings:
+# default rings = "auto" builds rings at every rank ("all_ranks"):
 # hyp_df <- unreferenced_candidates(birdnet_match_df,
 #   rank_system = c("family", "genus", "species"),
 #   reference_species = reference_species)

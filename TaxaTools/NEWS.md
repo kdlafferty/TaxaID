@@ -197,3 +197,41 @@
   stored as `TANACYTCNGGRTGNCCRAARAAYCA` with each inosine as `N`. Meyer's
   `dgHCO2198`, which binds the same site, missed the reverse site on public
   COI records that jgHCO2198 finds.
+* `taxaid_name_links()` cross-family guard: the two families of an edge are read
+  from ONE classification (the Catalogue of Life's when it places both names,
+  else the edge source's own placement of each). Before, a COL family on one
+  side could be compared with the source's family on the other, and
+  classifications that name families differently (NCBI Gobiidae vs COL
+  Oxudercidae; Cystoseiraceae vs Sargassaceae) made a same-family synonym pair
+  look cross-family, so it was kept as two candidates with a warning. A
+  cross-family edge whose names are linked anyway through another followed
+  edge is listed in `conflicts` ("linked through another edge") and is no
+  longer warned about as "kept SEPARATE". Inputs: the lookups already made; no
+  extra lookups or cost.
+* `taxaid_split_prior_mass()`: a pooled or created row no longer inherits
+  another row's provenance. Where present, `theta_mean` is the row's new share
+  and `theta_sd` the Beta sd of its new `alpha`/`beta`; `effective_records` and
+  `records_col` are the group's counts in that cell, apportioned with the same
+  weights as the mass (conserved per cell x group). Before, a candidate created
+  for a decided lump copied the other candidate's `theta_mean` and
+  `effective_records`, so it could pass `posterior_consensus(min_effective_records
+  =)` on records that were not its own. Rows passed through unchanged are
+  untouched; a prior without these columns gains none. No extra cost.
+* `taxaid_split_prior_mass()`: in a cell x group left unpooled because it holds
+  an invalid row (`NA`, negative or both-0 `alpha`/`beta`, `NA` name or cell),
+  each valid row now takes its candidate label, as in every pooled cell, so a
+  join at the candidate label finds the taxon in every cell. Invalid rows keep
+  their verbatim names; a valid row whose label would put two rows of one cell
+  under one name keeps its verbatim name too (documented; `<name>_verbatim`
+  always holds the original). Before, every row of such a cell kept its
+  verbatim name. No extra cost.
+* `taxaid_name_links()`, two new guards. (1) A placeholder name that is not a real Latin name (e.g. NCBI's
+  "Actiniidae gen. n. sp. c EB-2024", "Aus sp. 2", cf., aff., nr., voucher codes or digits in the epithet, uncultured or
+  environmental names; `is_plausible_binomial()` plus a Latin-epithet check) never makes a link edge (the edge is
+  reported as not followed, reason "placeholder name: ...") and is never a group label. (2) An edge whose two names sit
+  in different phyla or kingdoms (COL's "Agarum fimbriatum" is a red alga; the kelp's sources file it in Ochrophyta) is
+  not followed: it is listed in `conflicts` as `kind = "cross_phylum"` and warned about (class
+  `taxaid_cross_phylum_link`); a "lump" decision links it. Every source's placement of each name is compared, but only
+  phylum or kingdom names that both sources use somewhere in the run, so classifications that name a group differently
+  (NCBI Bacillariophyta vs COL Ochrophyta; Metazoa vs Animalia) are never compared. Inputs: the lineages the lookups
+  already return; without lineages nothing is compared. No extra lookups.
