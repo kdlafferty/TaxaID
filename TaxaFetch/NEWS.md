@@ -221,3 +221,7 @@
   ("Sebastas" -> Sebastapistes, Scorpaenidae), whose family request misses every record of the genus meant while the
   coverage and presence checks vouch for the wrong genus. A cached FUZZY answer is read the same way. Workflows that list
   the placed statuses (`.PF_OK`) need `"ok_fuzzy"` only if they set `accept_fuzzy = TRUE`. No extra requests.
+* `dedupe_occurrences()`: a `POSIXct` / `POSIXlt` date column is keyed by its calendar day in the column's own time zone
+  (its `tzone` attribute), or in UTC when it has none; before, a column with no time zone was read in the session's, so the
+  same table could give different occasions on machines in different zones (a 23:30 UTC record fell on the previous
+  Pacific day). Character and `Date` columns are unchanged. No extra cost.

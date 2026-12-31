@@ -117,7 +117,9 @@
 #' count once, while two days, or two places more than about 100 m apart, count
 #' twice. The day is the ISO date part (\code{YYYY-MM-DD}) of \code{date_col},
 #' so same-day reports at different times of day count once; a \code{Date} or
-#' \code{POSIXct} column is keyed by its day. A value that is not an ISO
+#' \code{POSIXct} column is keyed by its day (a \code{POSIXct} day is read in the column's own
+#' time zone, its \code{tzone} attribute, or in UTC when it has none; never in the session's,
+#' so a table gives the same occasions on every machine). A value that is not an ISO
 #' calendar date (a date range, a month, free text, an impossible date) is
 #' matched as written, never cut to a guessed day, and such records are counted
 #' in a message. Verified records added through \code{\link{stack_occurrences}}
@@ -242,8 +244,12 @@ dedupe_occurrences <- function(occurrence_data,
     # free text, an impossible date) is matched as written and counted in a message, never cut to a guessed day.
     date_key <- if (!date_col %in% names(out)) {
       rep(NA_character_, nrow(out))
-    } else if (inherits(out[[date_col]], c("Date", "POSIXt"))) {
+    } else if (inherits(out[[date_col]], "Date")) {
       format(out[[date_col]], "%Y-%m-%d")
+    } else if (inherits(out[[date_col]], "POSIXt")) {
+      # review rc1: the day of an instant depends on the time zone it is read in. Read it in the column's own tzone,
+      # else in UTC -- never the session's, so the same table gives the same occasions on every machine
+      .dedupe_posix_day(out[[date_col]])
     } else {
       .dedupe_day_key(as.character(out[[date_col]]))
     }
@@ -324,6 +330,15 @@ dedupe_occurrences <- function(occurrence_data,
   }
 
   out
+}
+
+#' Calendar day (YYYY-MM-DD) of a POSIXct / POSIXlt column, read in the column's own time zone (its first `tzone`
+#' entry), or in UTC when it has none (`NULL`, `NA` or ""): never the session time zone
+#' @noRd
+.dedupe_posix_day <- function(x) {
+  tz <- attr(x, "tzone")[1L]
+  if (is.null(tz) || is.na(tz) || !nzchar(tz)) tz <- "UTC"
+  format(as.POSIXct(x), "%Y-%m-%d", tz = tz)
 }
 
 #' Calendar-day key for dedupe_occurrences()
