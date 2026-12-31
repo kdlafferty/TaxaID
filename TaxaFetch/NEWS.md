@@ -1,6 +1,12 @@
 # TaxaFetch 1.0.0
 
 * First public release.
+* `pool_family_keys()` checks the rank of the ACCEPTED usage of a genus match, not only the matched usage. A genus
+  synonym can be accepted as another rank (COL XR: Tedania, an ambiguous synonym, is accepted as the subgenus
+  Tedania (Tedania)). Its `genus_key` is then the genus in the match's classification, the key occurrences carry as
+  `genusKey`; with no genus there, the genus is not placed (`"higher_rank"`). Before, the subgenus key was taken, so
+  `check_pool_genus_presence()` reported a genus missing that was in the download, and a genus requested by its own key
+  would have downloaded the subgenus only. Cached answers from before the fix are not read again.
 * Documented: how verified, independent records raise a prior. `stack_occurrences()` and the vignette
   ("Adding verified records to the prior") say which records belong (expert-verified, not classifier-only, not eDNA, not
   an LLM plausibility review), that new records go through `filter_gbif_quality()` first because stacking does not

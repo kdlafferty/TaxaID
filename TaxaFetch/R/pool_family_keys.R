@@ -261,7 +261,7 @@ pool_family_keys <- function(genus_df, cache_dir = NULL, accept_fuzzy = FALSE) {
 # which v2 match does not read, and are never read again). A cached answer is reused only when it is a placed genus answer
 # that was an EXACT or FUZZY match at GENUS rank (fields match_type and usage_rank, written since v2); anything else is re-asked.
 .pool_family_cache_path <- function(cache_dir, taxonomy, genus, ctx)
-  file.path(cache_dir, paste0(rlang::hash(list("pool_family_keys_v2", taxonomy, genus, ctx)), "_pool_family.rds"))
+  file.path(cache_dir, paste0(rlang::hash(list("pool_family_keys_v3", taxonomy, genus, ctx)), "_pool_family.rds"))   # v3 (12-30): accepted-rank fix
 .pool_family_cache_ok <- function(hit) is.list(hit) && isTRUE(hit$status %in% c("ok", "ok_genus_key")) &&
   isTRUE(toupper(as.character(hit$match_type %||% "")) %in% c("EXACT", "FUZZY")) && identical(toupper(as.character(hit$usage_rank %||% "")), "GENUS")
 
@@ -275,6 +275,14 @@ pool_family_keys <- function(genus_df, cache_dir = NULL, accept_fuzzy = FALSE) {
   if (identical(mt, "HIGHERRANK") || !identical(toupper(as.character(u$rank %||% "")), "GENUS")) return(.pool_family_na("higher_rank"))
   acc <- m$acceptedUsage
   gkey <- as.character(if (!is.null(acc) && !is.null(acc$key)) acc$key else u$key)
+  # 12-30: a genus synonym can be accepted as another rank (COL XR: Tedania BDYF9 -> SUBGENUS Tedania (Tedania) 85KWW).
+  # The genus key is then the classification's GENUS entry (BDYF8), the key occurrences carry as genusKey; with no GENUS
+  # entry the genus is not placed, never keyed by the subgenus.
+  if (!is.null(acc) && !is.null(acc$key) && !identical(toupper(as.character(acc$rank %||% "GENUS")), "GENUS")) {
+    ge <- Filter(function(e) identical(toupper(as.character(e$rank %||% "")), "GENUS"), m$classification %||% list())
+    if (!length(ge)) return(.pool_family_na("higher_rank"))
+    gkey <- as.character(ge[[1]]$key)
+  }
   fam <- Filter(function(e) identical(toupper(as.character(e$rank %||% "")), "FAMILY"), m$classification %||% list())
   nm <- as.character(u$name %||% NA_character_)
   if (!length(fam)) return(list(genus_key = gkey, family = NA_character_, family_key = gkey, status = "ok_genus_key", match_type = mt, usage_rank = "GENUS",
