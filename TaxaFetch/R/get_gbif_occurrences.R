@@ -85,6 +85,10 @@
 #'   to \code{\link{fetch_gbif_occurrences}} when that path fires; see its
 #'   own documentation. Ignored on the download path.
 #' @param beep Logical. Forwarded to whichever backend fires. Default \code{FALSE}.
+#' @param keep_person_fields Logical. Forwarded to whichever backend fires,
+#'   and applied to the returned table. Default \code{FALSE}: person-name and
+#'   free-text remarks columns are left out (see Details); \code{TRUE} keeps
+#'   them.
 #'
 #' @details
 #' \strong{Why GBIF, and not a separate fetcher per citizen-science/museum
@@ -143,6 +147,16 @@
 #' download lacks all of them. On either path a column a record does not report is
 #' \code{NA}.
 #'
+#' \strong{Person names and free text (keep_person_fields):} by default the
+#' returned table, on either path and for any \code{columns}, leaves out
+#' columns that name people (\code{recordedBy}, \code{identifiedBy},
+#' \code{rightsHolder} and the like) and free-text remarks
+#' (\code{occurrenceRemarks}, \code{eventRemarks}, ...). The standard schema
+#' therefore returns \code{remarks_edna} (whether \code{occurrenceRemarks}
+#' named eDNA, read by \code{\link{filter_gbif_quality}}) in place of
+#' \code{occurrenceRemarks}. The download zip kept in \code{cache_dir} still
+#' holds every column (see \code{\link{download_gbif_occurrences}}).
+#'
 #' @return A tibble. When \code{columns != "all"}, the column set and order
 #'   are identical regardless of which backend produced the data (missing
 #'   columns are \code{NA}-filled, not dropped) -- see Details for the two
@@ -194,9 +208,11 @@ get_gbif_occurrences <- function(
   pause_between_keys = 0.5,
   max_retries = 4L,
   on_cap = c("warn", "escalate", "error"),
-  beep = FALSE
+  beep = FALSE,
+  keep_person_fields = FALSE
 ) {
   on_cap <- match.arg(on_cap)
+  .check_keep_person_fields(keep_person_fields, "get_gbif_occurrences")
 
   # --- Input checks -------------------------------------------------------
   keys <- unique(.gbif_taxon_key(keys, "get_gbif_occurrences"))
@@ -273,7 +289,8 @@ get_gbif_occurrences <- function(
       gbif_user      = gbif_user,
       gbif_pwd       = gbif_pwd,
       gbif_email     = gbif_email,
-      beep           = beep
+      beep           = beep,
+      keep_person_fields = keep_person_fields
     )
   } else {
     message(sprintf(
@@ -295,7 +312,8 @@ get_gbif_occurrences <- function(
       max_retries        = max_retries,
       cache_dir          = cache_dir,
       beep               = beep,
-      exclude_absent     = exclude_absent
+      exclude_absent     = exclude_absent,
+      keep_person_fields = keep_person_fields
     )
   }
 
@@ -356,7 +374,7 @@ get_gbif_occurrences <- function(
         status_ping = status_ping, exclude_absent = exclude_absent,
         basis_keep = basis_keep, select_cols = select_cols_dl,
         gbif_user = gbif_user, gbif_pwd = gbif_pwd, gbif_email = gbif_email,
-        beep = beep
+        beep = beep, keep_person_fields = keep_person_fields
       ), silent = TRUE)
       if (inherits(.esc, "try-error") || !is.data.frame(.esc) || nrow(.esc) == 0L) {
         warning(
@@ -387,11 +405,15 @@ get_gbif_occurrences <- function(
   }
 
   # --- Standardize columns (fixed schema regardless of backend) -----------
-  if (!is.null(want_cols)) {
-    missing_cols <- setdiff(want_cols, names(raw))
+  # sec-fixes-2 item 5: the returned schema leaves out person-name and remarks columns unless keep_person_fields = TRUE
+  # (the backends already dropped them; remarks_edna stands in for a requested remarks column)
+  out_cols <- .person_fields_schema(want_cols, keep = keep_person_fields)
+  if (!is.null(out_cols)) {
+    missing_cols <- setdiff(out_cols, names(raw))
     for (col in missing_cols) raw[[col]] <- NA
-    raw <- raw[, want_cols, drop = FALSE]
+    raw <- raw[, out_cols, drop = FALSE]
   }
+  raw <- .drop_person_fields(raw, keep = keep_person_fields)
 
   # --- Species-rank filter (post-fetch only -- see @details) ---------------
   if (!isFALSE(rank_filter) && !is.null(rank_filter)) {

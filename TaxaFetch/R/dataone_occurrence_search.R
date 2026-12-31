@@ -210,15 +210,8 @@ search_dataone <- function(bbox,
   }
 
   # -- HTTP request ----------------------------------------------------------
-  resp <- tryCatch(
-    httr2::req_perform(req),
-    error = function(e) {
-      stop("search_dataone: PASTA Solr request failed -- ", conditionMessage(e))
-    }
-  )
-
-  .d1_final_url_ok(req$url, resp, what = "search_dataone", stop_on_refusal = TRUE)   # 1.0 security hardening, fix 1
-  raw_xml <- httr2::resp_body_string(resp)
+  # sec-fixes-2 item 1: through .d1_get() (timeout, byte cap, hand-checked redirects), like every other DataONE read
+  raw_xml <- .d1_get_fixed(req$url, what = "search_dataone: PASTA Solr request failed", timeout = 120)
 
   # -- Parse response --------------------------------------------------------
   docs <- tryCatch(
@@ -360,14 +353,8 @@ fetch_dataone_eml <- function(dataset_id) {
   }
   url <- .pasta_eml_url(dataset_id)
   message("fetch_dataone_eml: fetching ", url)
-  resp <- tryCatch(
-    httr2::request(url) |> httr2::req_perform(),
-    error = function(e) {
-      stop("fetch_dataone_eml: request failed -- ", conditionMessage(e))
-    }
-  )
-  .d1_final_url_ok(url, resp, what = "fetch_dataone_eml", stop_on_refusal = TRUE)   # 1.0 security hardening, fix 1
-  httr2::resp_body_string(resp)
+  # sec-fixes-2 item 1: through .d1_get() (timeout, byte cap, hand-checked redirects), like every other DataONE read
+  .d1_get_fixed(url, what = "fetch_dataone_eml: request failed", timeout = 60)
 }
 
 

@@ -165,6 +165,12 @@ as_confusion_pairs <- function(pairs, source = "user", data_type = NA_character_
 #' @return A validated confusion-pairs data frame (see [as_confusion_pairs()]);
 #'   zero rows, with a message, when the file does not exist.
 #' @seealso [write_confusion_pairs()]
+#' @section Loading .rds files:
+#' `read_confusion_pairs()` reads `path` with `readRDS()` when it is an
+#' `.rds` file. In R before 4.4.0, loading a crafted `.rds` file can run code
+#' (CVE-2024-27322). Load only `.rds` files that you or TaxaID wrote, or that
+#' come from someone you trust (a shared confusion-pairs store included), and
+#' use R 4.4.0 or later to load files from others.
 #' @export
 read_confusion_pairs <- function(path) {
   if (!is.character(path) || length(path) != 1L || is.na(path) || !nzchar(path)) {

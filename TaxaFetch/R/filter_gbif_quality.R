@@ -44,7 +44,11 @@ utils::globalVariables(c(
 #' @param exclude_edna Logical. If \code{TRUE} (default), records whose
 #'   \code{samplingProtocol}, \code{occurrenceRemarks}, or
 #'   \code{preparations} columns contain eDNA or metabarcoding keywords are
-#'   removed. Set to \code{FALSE} if your workflow specifically targets
+#'   removed, as are records whose logical \code{remarks_edna} column is
+#'   \code{TRUE}. The occurrence readers leave the free-text
+#'   \code{occurrenceRemarks} out of their output by default and record in
+#'   \code{remarks_edna} whether it named eDNA, so the same records are
+#'   removed either way. Set to \code{FALSE} if your workflow specifically targets
 #'   eDNA data. This option is sequence-specific by design: it removes GBIF
 #'   records that are themselves eDNA detections so an eDNA study's priors
 #'   are not built from other eDNA detections. It has no image/acoustic
@@ -520,7 +524,10 @@ filter_gbif_quality <- function(
       names(data)
     )
     edna_cols <- edna_cols[vapply(data[edna_cols], is.character, logical(1L))]
-    if (length(edna_cols) == 0L) {
+    # sec-fixes-2 item 5: the readers drop the free-text occurrenceRemarks and keep, as the logical column remarks_edna,
+    # whether it named eDNA (same pattern), so the records removed here are the same as before
+    has_flag <- "remarks_edna" %in% names(data) && is.logical(data[["remarks_edna"]])
+    if (length(edna_cols) == 0L && !has_flag) {
       message("filter_gbif_quality: no eDNA-detectable character columns found -- skipping eDNA filter.")
     } else {
       # "bulk sample"/"water sample" alone are deliberately excluded from
@@ -528,19 +535,23 @@ filter_gbif_quality <- function(
       # non-eDNA methods (plankton tows, water-quality-linked collection
       # remarks) and would over-exclude legitimate presence data. Real GBIF
       # eDNA/metabarcoding datasets consistently self-label with one of the
-      # three terms below.
-      edna_pattern <- paste("edna", "environmental dna", "metabarcod", sep = "|")
-      search_text <- do.call(
-        paste,
-        c(
-          lapply(edna_cols, function(col) {
-            x <- data[[col]]
-            ifelse(is.na(x), "", x)
-          }),
-          sep = " "
+      # three terms in .EDNA_PATTERN.
+      hit <- rep(FALSE, nrow(data))
+      if (length(edna_cols)) {
+        search_text <- do.call(
+          paste,
+          c(
+            lapply(edna_cols, function(col) {
+              x <- data[[col]]
+              ifelse(is.na(x), "", x)
+            }),
+            sep = " "
+          )
         )
-      )
-      keep <- !grepl(edna_pattern, search_text, ignore.case = TRUE)
+        hit <- grepl(.EDNA_PATTERN, search_text, ignore.case = TRUE)
+      }
+      if (has_flag) hit <- hit | (data[["remarks_edna"]] %in% TRUE)
+      keep <- !hit
       removed_list <- .track_removed(
         removed_list, data[!keep, , drop = FALSE],
         "edna_keyword"

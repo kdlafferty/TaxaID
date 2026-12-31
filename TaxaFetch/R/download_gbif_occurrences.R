@@ -200,6 +200,23 @@ utils::globalVariables("taxonKey")
 #'   0 records stops the call (class \code{taxaid_gbif_empty_download}),
 #'   because keys read against the wrong checklist give exactly that. Set
 #'   \code{TRUE} only for a query that truly has no records.
+#' @param keep_person_fields Logical, default \code{FALSE}. By default the
+#'   returned table leaves out columns that name people (Darwin Core
+#'   \code{recordedBy}, \code{identifiedBy}, \code{rightsHolder},
+#'   \code{georeferencedBy} and their \code{*ID} forms, and observer,
+#'   collector, recorder or e-mail columns) and free-text remarks columns
+#'   (\code{occurrenceRemarks}, \code{eventRemarks} and any other name ending
+#'   in \code{Remarks}, and columns named \code{notes} or \code{comments}).
+#'   This is done after the import, the absence and basis
+#'   filters and \code{limit}. Before \code{occurrenceRemarks} is left out,
+#'   whether it names eDNA is kept in the logical column \code{remarks_edna}, which
+#'   \code{\link{filter_gbif_quality}} reads, so its eDNA filter removes the
+#'   same records. \code{TRUE} returns these columns. TaxaID never prints
+#'   their values. The downloaded GBIF zip in \code{cache_dir} (kept unless
+#'   \code{keep_zip = FALSE}) still holds every column GBIF delivered,
+#'   person names included; it is the GBIF download as published, used under
+#'   GBIF's data-user agreement and each dataset's licence, so treat it as
+#'   such and do not share it outside those terms.
 #'
 #' @section Checklist:
 #' A GBIF taxon key means something only together with the checklist
@@ -423,11 +440,13 @@ download_gbif_occurrences <- function(
   beep = FALSE,
   format = c("DWCA", "SIMPLE_CSV"),
   count_ratio = c(0.9, 1.1),
-  allow_empty = FALSE
+  allow_empty = FALSE,
+  keep_person_fields = FALSE
 ) {
   on_cap <- match.arg(on_cap)
   on_submit_failure <- match.arg(on_submit_failure)
   format <- match.arg(format)
+  .check_keep_person_fields(keep_person_fields, "download_gbif_occurrences")
   if (!is.numeric(count_ratio) || length(count_ratio) != 2L || anyNA(count_ratio) ||
     count_ratio[1L] <= 0 || count_ratio[1L] > 1 || count_ratio[2L] < 1) {
     stop("download_gbif_occurrences: 'count_ratio' must be c(lower, upper) with 0 < lower <= 1 <= upper.")
@@ -1185,6 +1204,10 @@ download_gbif_occurrences <- function(
       message(sprintf("  Per-key limit applied in %.0f s.", elapsed_limit))
     }
   }
+
+  # --- Person-name and free-text columns (sec-fixes-2 item 5) ----------------
+  # Left out of the returned table after the import, filters and limit; the zip on disk is unchanged.
+  raw <- .drop_person_fields(raw, keep = keep_person_fields, what = "download_gbif_occurrences")
 
   # --- Bibliographic citation -------------------------------------------------
   # Construct the GBIF download portal URL directly from the key -- avoids an

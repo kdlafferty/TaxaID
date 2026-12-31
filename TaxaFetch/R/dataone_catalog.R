@@ -81,6 +81,12 @@
 #' @importFrom httr2 request req_url_query req_perform resp_body_string
 #' @importFrom xml2 read_xml xml_find_first xml_find_all xml_attr xml_text
 #' @importFrom dplyr tibble bind_rows mutate if_else
+#' @section Loading .rds files:
+#' \code{harvest_dataone_catalog()} reads an existing \code{cache_file} with
+#' \code{readRDS()}. In R before 4.4.0, loading a crafted \code{.rds} file can
+#' run code (CVE-2024-27322). Load only \code{.rds} files that you or TaxaID
+#' wrote, or that come from someone you trust, and use R 4.4.0 or later to
+#' load files from others.
 #' @export
 #'
 #' @examples
@@ -260,9 +266,8 @@ harvest_dataone_catalog <- function(cache_file = "pasta_catalog.rds",
     req <- httr2::req_url_query(req, fq = fq_params, .multi = "explode")
   }
 
-  resp <- req |> httr2::req_perform()
-  .d1_final_url_ok(req$url, resp, what = "harvest_dataone_catalog", stop_on_refusal = TRUE)   # 1.0 security hardening, fix 1
-  xml_doc <- xml2::read_xml(httr2::resp_body_string(resp))
+  # sec-fixes-2 item 1: through .d1_get() (timeout, byte cap, hand-checked redirects), like every other DataONE read
+  xml_doc <- xml2::read_xml(.d1_get_fixed(req$url, what = "harvest_dataone_catalog", timeout = 120))
 
   # <resultset numFound='N' ...>
   resultset <- xml2::xml_find_first(xml_doc, "//resultset")

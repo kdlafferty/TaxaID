@@ -128,6 +128,11 @@ taxaid_save_keys <- function(keys, path) {
 }
 
 #' @rdname taxaid_key_provenance
+#' @section Loading .rds files:
+#' `taxaid_read_keys()` reads `path` with `readRDS()`. In R before 4.4.0,
+#' loading a crafted `.rds` file can run code (CVE-2024-27322). Load only
+#' `.rds` files that you or TaxaID wrote, or that come from someone you
+#' trust, and use R 4.4.0 or later to load files from others.
 #' @export
 taxaid_read_keys <- function(path) {
   x <- readRDS(path)
