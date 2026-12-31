@@ -44,7 +44,7 @@ test_that("a SYNONYM record with no synonym flag is a synonym; the flag-only rul
   skip_if_not_installed("rgbif")
   local_mocked_bindings(name_backbone = .backbone, .package = "rgbif")
   g <- suppressMessages(suppressWarnings(get_keys_from_context(data.frame(species = "Embiotoca caryi"), return_keys = TRUE)))
-  expect_false(isTRUE(g$gbif_synonym))                     # the old rule's input: it reads accepted here
+  expect_true(g$gbif_synonym)                              # rc4: filled from gbif_status (was NA, which a flag-only rule read as accepted)
   x <- suppressMessages(lookup_gbif_taxa("Embiotoca caryi"))
   expect_true(x$is_synonym)
   expect_identical(x$record_id, "2389311")                 # its own record

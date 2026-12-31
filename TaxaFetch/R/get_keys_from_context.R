@@ -15,7 +15,11 @@
 #' @param return_keys Logical, default \code{FALSE}. When \code{TRUE}, the
 #'   identifiers GBIF's backbone match already returns are appended as well
 #'   (prefixed \code{gbif_}): \code{gbif_acceptedUsageKey}, \code{gbif_status},
-#'   \code{gbif_synonym}, \code{gbif_canonicalName}, and for each rank from
+#'   \code{gbif_synonym} (the record's own flag; a Catalogue of Life record
+#'   has none, so it is \code{TRUE} when \code{gbif_status} is a synonym
+#'   status, including \code{AMBIGUOUS_SYNONYM} and \code{MISAPPLIED}, and
+#'   \code{NA} only when the status is missing too),
+#'   \code{gbif_canonicalName}, and for each rank from
 #'   kingdom to species its key and name (\code{gbif_kingdomKey},
 #'   \code{gbif_kingdom}, ..., \code{gbif_speciesKey}, \code{gbif_species}).
 #'   No extra request is made. For a synonym, \code{usageKey} and
@@ -521,6 +525,8 @@ get_keys_from_context <- function(hierarchy_df, return_keys = FALSE, cache_dir =
   row
 }
 
+.GKFC_SYNONYM_STATUS <- c("SYNONYM", "HETEROTYPIC_SYNONYM", "HOMOTYPIC_SYNONYM", "PROPARTE_SYNONYM", "AMBIGUOUS_SYNONYM", "MISAPPLIED")
+
 #' Every row gets every identifier column (NA where the row has none: NO_DATA, ERROR, NONE)
 #' @noRd
 .gkfc_ensure_key_columns <- function(results) {
@@ -529,6 +535,9 @@ get_keys_from_context <- function(hierarchy_df, return_keys = FALSE, cache_dir =
     cc <- .GKFC_KEY_COLUMNS[i]
     if (!cc %in% names(results)) results[[cc]] <- if (cc == "gbif_synonym") NA else NA_character_
   }
+  # A COL (v2) record has no `synonym` field: take the flag from the status where the record gave none (fresh and cached rows)
+  fill <- is.na(results$gbif_synonym) & !is.na(results$gbif_status)
+  results$gbif_synonym[fill] <- toupper(results$gbif_status[fill]) %in% .GKFC_SYNONYM_STATUS
   results[, c(setdiff(names(results), .GKFC_KEY_COLUMNS), .GKFC_KEY_COLUMNS), drop = FALSE]
 }
 

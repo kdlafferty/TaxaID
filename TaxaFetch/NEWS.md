@@ -1,6 +1,12 @@
 # TaxaFetch 1.0.0
 
 * First public release.
+* `get_keys_from_context(return_keys = TRUE)`: `gbif_synonym` is filled from `gbif_status` when the match record has
+  no `synonym` field, which is every Catalogue of Life record. Before, it was `NA` for every COL row, so code reading the
+  flag found no synonyms (a CI pool's synonym table had 0 rows where 905 binomials had a synonym status). A synonym
+  status includes `AMBIGUOUS_SYNONYM` and `MISAPPLIED`; a record's own flag is kept as given; cached rows are filled
+  the same way, with no new request. `lookup_gbif_taxa()` already read the status and is unchanged, except that an
+  ambiguous synonym with no accepted key is now reported as a synonym.
 * `pool_family_keys()` checks the rank of the ACCEPTED usage of a genus match, not only the matched usage. A genus
   synonym can be accepted as another rank (COL XR: Tedania, an ambiguous synonym, is accepted as the subgenus
   Tedania (Tedania)). Its `genus_key` is then the genus in the match's classification, the key occurrences carry as
