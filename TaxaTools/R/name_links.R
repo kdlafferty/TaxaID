@@ -1448,8 +1448,14 @@ taxaid_link_names <- function(x, links, name_col = "taxon_name", level = c("grou
 #'   has an `NA` in a `by` column is not pooled or split: it passes through
 #'   unchanged (`prior_mass` `NA` where there is no share), as does every row
 #'   of its group in that cell (`name_split = "not pooled: invalid
-#'   alpha/beta"`, `"not pooled: NA name"` or `"not pooled: NA cell"`); the
-#'   rows are
+#'   alpha/beta"`, `"not pooled: NA name"` or `"not pooled: NA cell"`). In
+#'   such a cell the invalid rows keep their verbatim names; each valid row is
+#'   relabelled to its candidate label, as in every pooled cell, unless that
+#'   would put two rows of the cell under one name (a valid synonym row beside
+#'   the invalid row of its accepted name): then those rows keep their
+#'   verbatim names, so a join at the candidate label finds the invalid row,
+#'   whose prior is unknown, and never two rows. `<name_col>_verbatim` always
+#'   holds the original name. The invalid rows are
 #'   listed in `attr(, "invalid_prior_rows")` (`row`, `cause`, `name`) and
 #'   counted by cause in a warning of class `taxaid_name_links_prior_not_pooled`.
 #'   A tibble `prior` comes back as a tibble.
@@ -1518,7 +1524,17 @@ taxaid_split_prior_mass <- function(prior, links, name_col = "taxon_name", by = 
   bad_key <- key %in% unique(key[invalid])
   simple <- (n_key == 1L & kk_row == 1L) | bad_key
   pass <- prior[simple, , drop = FALSE]
-  pass[[name_col]] <- ifelse(bad_key[simple], v[simple], cnd[simple])
+  # names in a not-pooled cell x group (review rc1 F6): an invalid row keeps its verbatim name (it has no share); a
+  # valid row takes its candidate label, as it does in every pooled cell, unless that would put two rows of the cell
+  # under one name (e.g. a valid synonym beside the invalid accepted-name row): those rows keep their verbatim names
+  nm_out <- ifelse(bad_key & !invalid, cnd, v)
+  nm_out[!bad_key] <- cnd[!bad_key]
+  if (any(bad_key)) {
+    ck <- paste(key, .nl_key(nm_out), sep = "\n")
+    clash <- bad_key & !invalid & ck %in% ck[duplicated(ck) & bad_key]
+    nm_out[clash] <- v[clash]
+  }
+  pass[[name_col]] <- nm_out[simple]
   pass$name_group <- grp[simple]
   pass$name_group_k <- ifelse(bad_key[simple], kk_row[simple], 1L)
   first_bad <- which(invalid)[!duplicated(key[invalid])]

@@ -217,3 +217,11 @@
   `effective_records`, so it could pass `posterior_consensus(min_effective_records
   =)` on records that were not its own. Rows passed through unchanged are
   untouched; a prior without these columns gains none. No extra cost.
+* `taxaid_split_prior_mass()`: in a cell x group left unpooled because it holds
+  an invalid row (`NA`, negative or both-0 `alpha`/`beta`, `NA` name or cell),
+  each valid row now takes its candidate label, as in every pooled cell, so a
+  join at the candidate label finds the taxon in every cell. Invalid rows keep
+  their verbatim names; a valid row whose label would put two rows of one cell
+  under one name keeps its verbatim name too (documented; `<name>_verbatim`
+  always holds the original). Before, every row of such a cell kept its
+  verbatim name. No extra cost.
