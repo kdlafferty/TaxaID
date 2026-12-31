@@ -213,3 +213,11 @@
   `plan_gbif_fetch()` (`gbif_species_classification.rds`); each is rebuilt on
   the next call that needs it. It checks its arguments before reading the
   directory.
+* `pool_family_keys()`: a genus GBIF matches only FUZZY (a different spelling) is no longer placed silently as `"ok"`. By
+  default it is NOT placed (status `"fuzzy_match"`, no keys, in the unresolved warning and attribute), unless an EXACT
+  binomial in `species` places it; new argument `accept_fuzzy = FALSE` (last) places it by the fuzzy match instead
+  (`"ok_fuzzy"`). Every fuzzy answer is counted in a message and listed in `attr(, "pool_family_fuzzy")` (genus, matched
+  name, family, family key, final status). Why not placed by default: a fuzzy genus can be a near-homonym in another family
+  ("Sebastas" -> Sebastapistes, Scorpaenidae), whose family request misses every record of the genus meant while the
+  coverage and presence checks vouch for the wrong genus. A cached FUZZY answer is read the same way. Workflows that list
+  the placed statuses (`.PF_OK`) need `"ok_fuzzy"` only if they set `accept_fuzzy = TRUE`. No extra requests.
