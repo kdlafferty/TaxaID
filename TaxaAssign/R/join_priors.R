@@ -285,6 +285,23 @@ utils::globalVariables(c(
 # Internal helper: hierarchical dark diversity group priors
 # ==============================================================================
 
+
+# Lineage for the singleton-mirror rows, from singleton_taxonomy (by source_taxon_name), falling back to the priors
+# table's own rank columns where singleton_taxonomy has none. Replaces a merge(): when the priors table carries rank
+# columns (CI v8's does, phylum..genus), merge() renamed both copies to genus.x / genus.y, so the group pricer found no
+# rank in common and priced every unmodelled candidate at the flat floor ("no_phylum"), silently (found 2026-12-31).
+# A left lookup on taxon_name, as the merge was (sing_tax_norm is deduplicated by taxon_name), keeping row order.
+#' @noRd
+.jp_singleton_lineage <- function(sing_rows, sing_tax_norm, st_rank_cols) {
+  idx <- match(sing_rows$source_taxon_name, sing_tax_norm$taxon_name)
+  for (rc in st_rank_cols) {
+    v <- as.character(sing_tax_norm[[rc]][idx])
+    if (rc %in% names(sing_rows)) v <- dplyr::coalesce(v, dplyr::na_if(as.character(sing_rows[[rc]]), ""))
+    sing_rows[[rc]] <- v
+  }
+  sing_rows
+}
+
 # .compute_dark_diversity_groups()
 #
 # Per-clade dark-diversity budget for unmodelled candidates (no occurrence
@@ -318,6 +335,12 @@ utils::globalVariables(c(
     if (!is.null(evidence_df) && col %in% names(evidence_df)) evidence_df[[col]] <- dplyr::na_if(as.character(evidence_df[[col]]), "")
   }
   ranks <- tax_ranks[tax_ranks %in% names(unref_df) & tax_ranks %in% names(singleton_df)]
+  if (n > 0L && !length(ranks)) {
+    cli::cli_warn(c(
+      "Group dark-diversity pricing found no rank column shared by the {n} unmodelled candidate{?s} and the singleton rows; every one keeps the flat floor (dark_diversity_group \"no_phylum\").",
+      "i" = "Candidate columns: {.field {intersect(names(unref_df), c(tax_ranks, outer(tax_ranks, c('.x', '.y'), paste0)))}}; singleton columns: {.field {intersect(names(singleton_df), c(tax_ranks, outer(tax_ranks, c('.x', '.y'), paste0)))}}."
+    ))
+  }
   gsm <- global_singleton_mean
   if (!is.finite(gsm) || gsm <= 0) gsm <- 1 / (n + 1)
   singleton_df$theta_s <- singleton_df$alpha / (singleton_df$alpha + singleton_df$beta)
@@ -1490,12 +1513,7 @@ join_priors <- function(likelihoods,
         drop = FALSE
       ]
       if (nrow(sing_rows) > 0L) {
-        sing_rows <- merge(
-          sing_rows,
-          sing_tax_norm[, c("taxon_name", st_rank_cols), drop = FALSE],
-          by.x = "source_taxon_name", by.y = "taxon_name",
-          all.x = TRUE
-        )
+        sing_rows <- .jp_singleton_lineage(sing_rows, sing_tax_norm, st_rank_cols)
       }
     } else {
       sing_rows <- taxaexpect_priors[integer(0L), , drop = FALSE]
