@@ -122,7 +122,8 @@ test_that("download path standardizes columns and reports 'issues', not 'issue'"
 
   expect_true("issues" %in% names(out))
   expect_false("issue" %in% names(out))
-  expect_setequal(names(out), TaxaFetch:::.gbif_standard_columns())
+  # sec-fixes-2 item 5: the returned schema drops occurrenceRemarks (free text) and carries remarks_edna in its place
+  expect_setequal(names(out), TaxaFetch:::.person_fields_schema(TaxaFetch:::.gbif_standard_columns(), keep = FALSE))
   expect_equal(nrow(out), 1L)
 })
 

@@ -148,7 +148,8 @@ test_that("PLANTED sec-1: preview stream/HEAD and fixed-PASTA reads refuse a FIN
   expect_message(s <- TaxaFetch:::.stream_n_rows(MN, 5L), "not https on a trusted DataONE/PASTA host")
   expect_length(s$lines, 0L)
   expect_true(is.na(suppressMessages(TaxaFetch:::.get_content_length(MN))))
-  expect_error(suppressMessages(TaxaFetch:::fetch_dataone_eml("knb-lter-sbc.17.18")), "redirected to .*not https on a trusted")
+  # sec-fixes-2 item 1: fetch_dataone_eml() now goes through .d1_get() (curl follows no redirect, so a FINAL url cannot
+  # differ from the one asked for); its redirect, cap and timeout checks are in test-pasta_fixed_reads_capped.R
 })
 
 test_that("sec-1 control: an un-redirected final url is used as before (no registry read)", {
