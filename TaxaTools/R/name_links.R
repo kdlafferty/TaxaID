@@ -94,7 +94,7 @@
 #' is_plausible_binomial() (no sp., cf., aff., uncultured, environmental, metagenome). So "Actiniidae gen. n. sp. c
 #' EB-2024", "Aus sp. 2", "Aus nr. bus", "Aus bus BOLD:AAA1234" are placeholders; a one-word name is never one.
 #' @noRd
-.NL_EPITHET_TOKENS <- c("subsp.", "ssp.", "var.", "subvar.", "f.", "forma", "subf.", "x", "×")
+.NL_EPITHET_TOKENS <- c("subsp.", "ssp.", "var.", "subvar.", "f.", "forma", "subf.", "x", "\u00d7")
 .nl_placeholder_reason <- function(x) {
   n <- .nl_norm(x)
   out <- rep(NA_character_, length(n))
