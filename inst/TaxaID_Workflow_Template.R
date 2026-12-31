@@ -107,8 +107,8 @@ if (is.null(sequences)) stop("Set SEQUENCES in Section 0 before running.", call.
 
 # Objects that a later step looks up with exists() are cleared first, so a run uses only what it built itself,
 # never one left in the session by an earlier run (another site's kernel fit, another marker's unresolved set).
+# An object of yours under one of these names is removed too, and named in the message: rename it to keep it.
 .cleared <- intersect(c("kernel_priors_fit", "lik_unresolved", "name_links", "pool_keys", "taxon_registry"), ls())
-.cleared <- intersect(c("kernel_priors_fit", "lik_unresolved", "taxon_registry"), ls())
 if (length(.cleared)) message("Cleared from the session before step 1: ", paste(.cleared, collapse = ", "))
 rm(list = .cleared)
 
