@@ -796,17 +796,5 @@
     "code": "ok <- a$found & a$status %in% .NL_FOLLOW & a$match_type %in% .NL_MATCH_OK & !is.na(a$family) & !is.na(a$query)",
     "verdict": "fp",
     "reason": "not a name join: %in% tests status and match_type against fixed vocabularies; family appears only in !is.na() (.nl_source_family, review rc1 F2 cross-family guard, cd774c8c)"
-  },
-  {
-    "file": "TaxaLikely/R/evaluate.R",
-    "code": "g_i <- match(\"genus\", rank_cols)",
-    "verdict": "fp",
-    "reason": "not a name join: position of the column name \"genus\" among the rank columns (confusion-profile mimic-row lineage, review rc1 F8, e1112a0a)"
-  },
-  {
-    "file": "TaxaLikely/R/evaluate.R",
-    "code": "if (\"genus\" %in% rc) hit <- c(hit[!is.na(src$genus[hit])], hit[is.na(src$genus[hit])])",
-    "verdict": "fp",
-    "reason": "not a name join: tests whether a genus column exists, then orders already-matched rows so one with a genus comes first (review rc1 F8, e1112a0a); the taxon-name match itself is lab(src$taxon_name) == lab(M), through name_groups like the reviewed Confusion_Lookup line"
   }
 ]
