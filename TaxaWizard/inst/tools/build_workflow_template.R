@@ -71,7 +71,7 @@ CONFIG <- list(
   date              = list("SAMPLING_DATE",     "Sys.Date()",        "Sampling date, or Sys.Date() if not recorded"),
   year_range        = list("YEAR_RANGE",        '"1995,2025"',       "Occurrence year window; set it, do not inherit a default"),
   search_radius_deg = list("SEARCH_RADIUS_DEG", "2",                 "Occurrence search radius around the site, degrees"),
-  gbif_limit        = list("GBIF_LIMIT",        "50000",             "Cap on occurrence records fetched"),
+  gbif_limit        = list("GBIF_LIMIT",        "50000",             "Cap on records fetched PER KEY (per family under the pool step); a capped key warns (taxaid_gbif_limit_capped). Quick-start only: for production and durable outputs use TaxaFetch::download_gbif_occurrences() (a GBIF download, no cap), as the study drivers do"),
   backbone_id       = list("BACKBONE_ID",       "11",                "Source taxonomic backbone id"),
   target_backbone_id= list("TARGET_BACKBONE_ID","11",                "Backbone to harmonise onto"),
   rank_system       = list("RANK_SYSTEM",       "NULL",              "Rank columns; NULL auto-detects"),

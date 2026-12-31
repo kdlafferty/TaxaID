@@ -26,7 +26,11 @@
   supported route in 1.0, as `join_priors()` takes no name groups.
   `posterior_consensus()` and `evaluate_likelihoods()` receive the links as
   `name_groups`. New Section-0 constants `POOL_UNRESOLVED_ALLOW`,
-  `NAME_REFERENCE_AUTHORITY`, `NAME_DECISIONS`. The registry step's text names the
+  `NAME_REFERENCE_AUTHORITY`, `NAME_DECISIONS`. `GBIF_LIMIT` (50,000, per key, so per
+  family under the pool step) no longer truncates silently: a key that returned the limit
+  and holds more records raises a `taxaid_gbif_limit_capped` warning naming the keys and
+  their GBIF totals (`gbif_capped_keys`; `report_params$capped_keys`). Section 0 points
+  production and durable outputs to `TaxaFetch::download_gbif_occurrences()`. The registry step's text names the
   session taxonomy, not the GBIF Backbone.
 
 # TaxaWizard 1.0.0
