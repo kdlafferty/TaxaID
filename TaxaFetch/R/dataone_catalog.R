@@ -260,9 +260,8 @@ harvest_dataone_catalog <- function(cache_file = "pasta_catalog.rds",
     req <- httr2::req_url_query(req, fq = fq_params, .multi = "explode")
   }
 
-  resp <- req |> httr2::req_perform()
-  .d1_final_url_ok(req$url, resp, what = "harvest_dataone_catalog", stop_on_refusal = TRUE)   # 1.0 security hardening, fix 1
-  xml_doc <- xml2::read_xml(httr2::resp_body_string(resp))
+  # sec-fixes-2 item 1: through .d1_get() (timeout, byte cap, hand-checked redirects), like every other DataONE read
+  xml_doc <- xml2::read_xml(.d1_get_fixed(req$url, what = "harvest_dataone_catalog", timeout = 120))
 
   # <resultset numFound='N' ...>
   resultset <- xml2::xml_find_first(xml_doc, "//resultset")

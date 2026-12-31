@@ -1768,6 +1768,21 @@ str_trunc_safe <- function(x, width) {
   }
 }
 
+#' A fixed PASTA read (revision list, catalog or search Solr page, EML) through .d1_get(), so it has the same timeout, byte
+#' cap and hand-checked redirects as every other DataONE read (sec-fixes-2 item 1, audit r2 item 9). Returns the body as
+#' one string; any failure is an error that starts with `what` and gives the reason (HTTP status, cap, refused redirect).
+#' @noRd
+.d1_get_fixed <- function(url, what, timeout = 60) {
+  last <- NULL
+  r <- withCallingHandlers(.d1_get(url, follow = TRUE, timeout = timeout),
+                           message = function(m) last <<- trimws(conditionMessage(m)))
+  if (is.null(r)) {
+    stop(sprintf("%s: %s", what, last %||% sprintf("request to %s failed.", str_trunc_safe(url, 80))), call. = FALSE)
+  }
+  if (!identical(r$status, 200L)) stop(sprintf("%s: HTTP %d from %s.", what, r$status, str_trunc_safe(url, 80)), call. = FALSE)
+  r$body
+}
+
 #' The byte cap on one non-Range DataONE response (a full table, EML, a resolve or registry answer): option
 #' `TaxaFetch.d1_max_bytes`, default 1 GiB (1.0 security hardening, fix 2). A table near 1 GiB would need several GB of
 #' memory to decode and parse, so the default bounds memory without refusing any table TaxaID is used on.

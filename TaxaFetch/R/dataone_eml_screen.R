@@ -329,15 +329,8 @@ screen_eml_columns <- function(ids,
   ident <- parts[length(parts)]
 
   url <- sprintf("%s/eml/%s/%s", .pasta_base_url, scope, ident)
-  resp <- tryCatch(
-    httr2::request(url) |> httr2::req_perform(),
-    error = function(e) {
-      stop(sprintf("revision fetch failed for '%s': %s", id, conditionMessage(e)))
-    }
-  )
-  .d1_final_url_ok(url, resp, what = ".resolve_pasta_id", stop_on_refusal = TRUE)   # 1.0 security hardening, fix 1
-
-  body <- trimws(httr2::resp_body_string(resp))
+  # sec-fixes-2 item 1: through .d1_get() (timeout, byte cap, hand-checked redirects), like every other DataONE read
+  body <- trimws(.d1_get_fixed(url, what = sprintf("revision fetch failed for '%s'", id), timeout = 60))
   revs <- strsplit(body, "\n")[[1L]]
   revs <- trimws(revs)
   revs <- revs[nzchar(revs)]
