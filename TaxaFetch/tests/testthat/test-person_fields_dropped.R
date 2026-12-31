@@ -95,7 +95,8 @@ test_that("PLANTED sec2-5: notes/comments are dropped; only occurrenceRemarks fe
 })
 
 # ---- filter_gbif_quality keeps removing the same eDNA records ------------------------------------------------------
-.filter <- function(d, ...) suppressMessages(TaxaFetch::filter_gbif_quality(d, basis_keep = character(0), bad_issues = character(0),
+# basis_keep names the fixture's basis: basis_keep = character(0) keeps NO basis and removed both planted rows (gate integ-rc2)
+.filter <- function(d, ...) suppressMessages(TaxaFetch::filter_gbif_quality(d, basis_keep = "HUMAN_OBSERVATION", bad_issues = character(0),
   max_coord_uncertainty = Inf, exclude_equal_coords = FALSE, exclude_near_zero = FALSE, exclude_near_gbif_hq = FALSE,
   exclude_country_centroid = FALSE, exclude_capital = FALSE, flag_institution = FALSE, ...))
 
