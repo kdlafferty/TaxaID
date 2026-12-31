@@ -49,7 +49,7 @@
   if (!length(drop)) return(df)
   at <- attributes(df)
   at <- at[setdiff(names(at), c("names", "row.names", "class"))]
-  rem <- f$remarks[vapply(df[f$remarks], function(x) is.character(x) || is.factor(x), logical(1))]
+  rem <- f$remarks[vapply(f$remarks, function(col) { x <- df[[col]]; is.character(x) || is.factor(x) }, logical(1))]
   if (length(rem)) {
     hit <- rep(FALSE, nrow(df))
     for (col in rem) {
