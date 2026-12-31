@@ -376,6 +376,59 @@ test_that("PLANTED cross-family edge (coordinator 12-30): names kept SEPARATE, c
   expect_true(is.character(e$report$links_line))
 })
 
+test_that("PLANTED mixed classifications (review rc1 F2): COL family on one side, the source's on the other, never compared", {
+  # Clevelandia ios case: COL places "Aus bus" in Oxudercidae and does not know "Cus dus"; NCBI files both under one
+  # taxid in Gobiidae. One classification per edge: COL only when COL places BOTH names, else the edge source's own.
+  col <- .rows(.ans("Aus bus", "col", "col", family = "Oxudercidae", n_syn = 1L),
+               .ans("Cus dus", "col", "col", found = FALSE, match_type = "none", status = "none", accepted = NA))
+  ref <- .rows(.ans("Aus bus", "ncbi", "reference", "synonym", "Cus dus", id = "7", family = "Gobiidae"),
+               .ans("Cus dus", "ncbi", "reference", id = "7", family = "Gobiidae"))
+  nos <- taxaid_specialist_sources()[0, ]
+  expect_no_warning(x <- .links(c("Aus bus", "Cus dus"), col = col, ref = ref, specialist_sources = nos))
+  expect_true(.same(x, "Aus bus", "Cus dus"))
+  expect_identical(sum(x$conflicts$kind == "cross_family"), 0L)
+  expect_false(any(grepl("cross-family", x$edges$reason)))
+  # PLANTED: the edge source itself places the two names in two families -> still kept separate, warned, listed
+  ref2 <- ref
+  ref2$family[ref2$query == "Cus dus"] <- "Fucaceae"
+  expect_warning(y <- .links(c("Aus bus", "Cus dus"), col = col, ref = ref2, specialist_sources = nos),
+                 class = "taxaid_cross_family_link")
+  expect_false(.same(y, "Aus bus", "Cus dus"))
+  cf <- y$conflicts[y$conflicts$kind == "cross_family", ]
+  expect_identical(nrow(cf), 1L)
+  expect_match(cf$detail, "gobiidae vs fucaceae|fucaceae vs gobiidae")
+  # COL places BOTH names: COL's families decide, the source's are not read (two COL families -> separate)
+  col3 <- .rows(.ans("Aus bus", "col", "col", family = "Oxudercidae", n_syn = 1L),
+                .ans("Cus dus", "col", "col", family = "Fucaceae", n_syn = 1L))
+  expect_warning(z <- .links(c("Aus bus", "Cus dus"), col = col3, ref = ref, specialist_sources = nos),
+                 class = "taxaid_cross_family_link")
+  expect_false(.same(z, "Aus bus", "Cus dus"))
+  # empty case: no family anywhere -> nothing to compare, linked, no conflicts
+  col4 <- col
+  col4$family <- NA_character_
+  ref4 <- ref
+  ref4$family <- NA_character_
+  expect_no_warning(w <- .links(c("Aus bus", "Cus dus"), col = col4, ref = ref4, specialist_sources = nos))
+  expect_true(.same(w, "Aus bus", "Cus dus"))
+  expect_identical(nrow(w$conflicts), 0L)
+})
+
+test_that("cross-family edge whose names are linked through ANOTHER followed edge is not reported as 'kept SEPARATE'", {
+  # NCBI (one classification) links the pair; a WoRMS edge for the same pair straddles two WoRMS families
+  col <- .rows(.ans("Aus bus", "col", "col", family = "Oxudercidae", n_syn = 1L),
+               .ans("Cus dus", "col", "col", found = FALSE, match_type = "none", status = "none", accepted = NA))
+  ref <- .rows(.ans("Aus bus", "ncbi", "reference", "synonym", "Cus dus", id = "7", family = "Gobiidae"),
+               .ans("Cus dus", "ncbi", "reference", id = "7", family = "Gobiidae"))
+  worms <- .rows(.ans("Aus bus", "worms", "specialist", "synonym", "Cus dus", family = "Oxudercidae"),
+                 .ans("Cus dus", "worms", "specialist", family = "Gobiidae"))
+  col$sector <- "2144"
+  expect_no_warning(x <- .links(c("Aus bus", "Cus dus"), col = col, ref = ref, worms = worms))
+  expect_true(.same(x, "Aus bus", "Cus dus"))
+  cf <- x$conflicts[x$conflicts$kind == "cross_family", ]
+  expect_identical(nrow(cf), 1L)
+  expect_match(cf$detail, "linked through another edge")
+})
+
 test_that("PLANTED 6-name chain STOPS at max_group = 5; a 5-name chain passes", {
   nm <- paste("Aus", letters[1:6])
   chain <- function(n) do.call(rbind, lapply(seq_len(n - 1L), function(i) .ans(nm[i], "col", "col", "synonym", nm[i + 1L], n_syn = 1L)))
