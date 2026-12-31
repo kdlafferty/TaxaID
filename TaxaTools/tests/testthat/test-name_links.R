@@ -373,6 +373,59 @@ test_that("PLANTED provenance columns (review rc1 F5): a created or pooled row c
   expect_false(any(c("theta_mean", "theta_sd", "effective_records") %in% names(e)))
 })
 
+test_that("PLANTED not-pooled cell (review rc1 F6): a valid row takes its candidate label unless that would put two rows under one name", {
+  nm <- c("Apollonia melanostoma", "Neogobius melanostomus", "Aus bus")
+  x <- .links(nm, col = .rows(.ans("Apollonia melanostoma", "col", "col", "synonym", "Neogobius melanostomus", n_syn = 1L),
+                              .ans("Neogobius melanostomus", "col", "col", n_syn = 1L), .ans("Aus bus", "col", "col", n_syn = 1L)),
+              specialist_sources = taxaid_specialist_sources()[0, ])
+  # g1: the synonym row is valid, Aus bus (another group) is invalid -> the synonym is relabelled as in every other cell
+  # g2: the synonym row is valid but the accepted-name row is invalid -> relabelling would make two rows "Neogobius
+  #     melanostomus" in one cell, so both keep their verbatim names (the candidate's prior there is not known)
+  # g3: the synonym row alone, valid -> pooled path, relabelled
+  pr <- rbind(.prior(c("Apollonia melanostoma", "Aus bus"), c(5, NA), c(95, 99)),
+              .prior(c("Apollonia melanostoma", "Neogobius melanostomus"), c(5, NA), c(95, 85)),
+              .prior("Apollonia melanostoma", 5, 95))
+  pr$grid_id <- c("g1", "g1", "g2", "g2", "g3")
+  # (g1's Apollonia shares its cell x group with no invalid row -- Aus bus is another group -- so it is relabelled)
+  expect_warning(sp <- taxaid_split_prior_mass(pr, x), class = "taxaid_name_links_prior_not_pooled")
+  expect_identical(sp$taxon_name[sp$grid_id == "g1"], c("Neogobius melanostomus", "Aus bus"))
+  expect_identical(sp$taxon_name[sp$grid_id == "g3"], "Neogobius melanostomus")
+  g2 <- sp[sp$grid_id == "g2", ]
+  expect_identical(g2$taxon_name, c("Apollonia melanostoma", "Neogobius melanostomus"))
+  expect_false(anyDuplicated(paste(sp$grid_id, sp$taxon_name)) > 0L)
+  # the same cell with the accepted-name row valid and the SYNONYM row invalid: the valid row's label is its own name,
+  # and the invalid synonym row keeps its verbatim name -> no collision
+  pr2 <- .prior(c("Apollonia melanostoma", "Neogobius melanostomus"), c(NA, 15), c(95, 85))
+  expect_warning(s2 <- taxaid_split_prior_mass(pr2, x), class = "taxaid_name_links_prior_not_pooled")
+  expect_identical(s2$taxon_name, c("Apollonia melanostoma", "Neogobius melanostomus"))
+  # one synonym row per cell, invalid in g2: the invalid row keeps its verbatim name
+  pr3 <- rbind(.prior("Apollonia melanostoma", 5, 95), .prior("Apollonia melanostoma", NA, 95))
+  pr3$grid_id <- c("g1", "g2")
+  expect_warning(s3 <- taxaid_split_prior_mass(pr3, x), class = "taxaid_name_links_prior_not_pooled")
+  # the invalid row keeps its verbatim name; the valid one in g1 (pooled path) is relabelled
+  expect_identical(s3$taxon_name, c("Neogobius melanostomus", "Apollonia melanostoma"))
+  expect_identical(s3$taxon_name_verbatim, c("Apollonia melanostoma", "Apollonia melanostoma"))
+})
+
+test_that("PLANTED not-pooled cell, valid synonym beside an invalid unrelated-label member: the valid synonym is relabelled", {
+  # one group of three names under one candidate (Cus dus): Aus bus (synonym, valid), Bus cus (synonym, invalid)
+  x <- .links(c("Aus bus", "Bus cus", "Cus dus"),
+              col = .rows(.ans("Aus bus", "col", "col", "synonym", "Cus dus", n_syn = 2L),
+                          .ans("Bus cus", "col", "col", "synonym", "Cus dus", n_syn = 2L),
+                          .ans("Cus dus", "col", "col", n_syn = 2L)),
+              specialist_sources = taxaid_specialist_sources()[0, ])
+  pr <- .prior(c("Aus bus", "Bus cus"), c(5, NA), c(95, 95))
+  expect_warning(sp <- taxaid_split_prior_mass(pr, x), class = "taxaid_name_links_prior_not_pooled")
+  # before the fix: "Aus bus" stayed verbatim here while it is "Cus dus" in every pooled cell
+  expect_identical(sp$taxon_name, c("Cus dus", "Bus cus"))
+  expect_identical(sp$taxon_name_verbatim, c("Aus bus", "Bus cus"))
+  expect_identical(unique(sp$name_split), "not pooled: invalid alpha/beta")
+  expect_equal(sp$alpha[1], 5)
+  # empty case: no invalid row -> pooled, one row under the candidate label, no warning
+  expect_no_warning(ok <- taxaid_split_prior_mass(.prior(c("Aus bus", "Bus cus"), c(5, 5), c(95, 95)), x))
+  expect_identical(ok$taxon_name, "Cus dus")
+})
+
 test_that("taxaid_link_names relabels a table's names, keeps the verbatim name and the reference name and id", {
   x <- .nucella()
   occ <- data.frame(taxon_name = c("Nucella ostrina", "Other name"), n = 1:2, stringsAsFactors = FALSE)
