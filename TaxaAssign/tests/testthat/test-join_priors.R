@@ -1156,6 +1156,34 @@ test_that("likelihoods carrying a column join_priors reads as the prior (alpha, 
   expect_error(join_priors(x$lik, x$pri, site = list(grid_id = "G1", main_habitat = "Estuarine"), backbone_id = 11L), "alpha")
 })
 
+# The join's `by =` stays literal (the name-join source check in TaxaTools reads it); .jp_keys, which the shared-column
+# rule uses, must name the same keys. Read both from the function's own body, so the two cannot drift apart unseen.
+.jp_key_check <- function(txt) {
+  txt <- paste(txt, collapse = "\n")
+  strs <- function(s) gsub('"', "", regmatches(s, gregexpr('"[^"]*"', s))[[1]])
+  k <- regmatches(txt, regexpr("\\.jp_keys <- c\\([^)]*\\)", txt))
+  b <- regmatches(txt, gregexpr("left_join\\([^,]*, taxaexpect_priors,.*?\\bby = c\\([^)]*\\)", txt, perl = TRUE))[[1]]
+  b <- sub("(?s).*\\bby = ", "", b, perl = TRUE)
+  list(keys = if (length(k)) strs(k) else character(0), by = if (length(b) == 1L) strs(b) else character(0), n_by = length(b),
+       same = length(k) == 1L && length(b) == 1L && identical(strs(k), strs(b)))
+}
+
+test_that("the priors join's literal `by =` names the same keys as .jp_keys (read from join_priors' body)", {
+  txt <- deparse(body(join_priors), width.cutoff = 500L)
+  r <- .jp_key_check(txt)
+  expect_identical(r$n_by, 1L)
+  expect_identical(r$keys, c("taxon_name", "taxon_name_rank", "grid_id", "main_habitat"))
+  expect_true(r$same)
+  # PLANTED: the same body with one key of the join changed must report a mismatch
+  lit <- 'by = c("taxon_name", "taxon_name_rank", "grid_id", "main_habitat")'
+  bad <- sub(lit, 'by = c("taxon_name", "taxon_name_rank", "grid_id", "PLANTED_KEY")', paste(txt, collapse = "\n"), fixed = TRUE)
+  expect_false(identical(bad, paste(txt, collapse = "\n")))
+  rb <- .jp_key_check(bad)
+  expect_identical(rb$n_by, 1L)
+  expect_false(rb$same)
+  expect_identical(rb$by[4], "PLANTED_KEY")
+})
+
 test_that("group_dark_diversity must be a single TRUE or FALSE", {
   x <- .gdd_fix()
   for (bad in list(NA, "TRUE", c(TRUE, FALSE), 1L, NULL)) {
