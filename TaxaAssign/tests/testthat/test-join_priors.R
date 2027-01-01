@@ -1126,6 +1126,36 @@ test_that("group_dark_diversity = TRUE group-prices the rank-bearing fixture (th
   expect_identical(on$prior_mean[on$taxon_name == "Fundulus parvipinnis"], flat$prior_mean[flat$taxon_name == "Fundulus parvipinnis"])
 })
 
+# ---- columns both tables carry (2027-01-01, gate r1 RED) --------------------------------------------------------------------
+# The likelihoods x priors left_join suffixed every non-key column both tables carry (genus.x / genus.y), so with
+# rank-bearing priors (every production priors table) and likelihoods carrying their lineage, the lineage check aborted
+# ("needs lineage columns genus and family"). Now: the likelihoods' value is kept, its NAs filled from the prior.
+test_that("rank-bearing priors + likelihoods carrying genus/family: the unmodified join runs and keeps the likelihoods' lineage", {
+  x <- .gdd_fix()
+  out <- .gdd_run(x)
+  expect_false(any(grepl("\\.(x|y|jp_prior)$", names(out))))
+  expect_identical(out$genus[match(x$lik$taxon_name, out$taxon_name)], x$lik$genus)
+  expect_identical(out$family[match(x$lik$taxon_name, out$taxon_name)], x$lik$family)
+})
+
+test_that("PLANTED lineage clash: likelihood genus A vs prior genus B gives A; a likelihood NA takes the prior's value", {
+  x <- .gdd_fix()
+  x$pri$genus[x$pri$taxon_name %in% "Fundulus parvipinnis"] <- "PRIOR_GENUS_B"     # clash on the modelled row
+  x$lik$family[x$lik$taxon_name == "Fundulus parvipinnis"] <- NA                   # likelihood NA -> prior fills
+  x$pri$family[x$pri$taxon_name %in% "Fundulus parvipinnis"] <- "PRIOR_FAMILY"
+  expect_message(out <- suppressWarnings(join_priors(x$lik, x$pri, site = list(grid_id = "G1", main_habitat = "Estuarine"),
+    backbone_id = 11L)), "both .*genus.*family|both .*family.*genus")
+  r <- out[out$taxon_name == "Fundulus parvipinnis", ]
+  expect_identical(r$genus, "Fundulus")                                             # A, not B
+  expect_identical(r$family, "PRIOR_FAMILY")                                        # NA filled from the prior
+})
+
+test_that("likelihoods carrying a column join_priors reads as the prior (alpha, beta, ...) abort, naming it", {
+  x <- .gdd_fix()
+  x$lik$alpha <- 123
+  expect_error(join_priors(x$lik, x$pri, site = list(grid_id = "G1", main_habitat = "Estuarine"), backbone_id = 11L), "alpha")
+})
+
 test_that("group_dark_diversity must be a single TRUE or FALSE", {
   x <- .gdd_fix()
   for (bad in list(NA, "TRUE", c(TRUE, FALSE), 1L, NULL)) {
