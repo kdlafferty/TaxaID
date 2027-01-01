@@ -33,6 +33,15 @@
   group pricing on; it now works when the priors table carries its own rank
   columns (previously a merge renamed them and every candidate silently kept
   the flat floor) and warns when candidates and singleton rows share no rank.
+* `join_priors()`: a column carried by both `likelihoods` and
+  `taxaexpect_priors` (other than the join keys), such as the lineage columns
+  of a rank-bearing priors table, keeps the likelihoods' value, with its
+  `NA`s filled from the prior, and a message names the shared columns.
+  Before, the join renamed both copies (`genus.x` / `genus.y`), so likelihoods
+  carrying their lineage with rank-bearing priors and no `taxonomy_lookup`
+  stopped with "needs lineage columns". Likelihoods carrying a column read
+  as the prior (`alpha`, `beta`, `model_tier`, `prior_branch`,
+  `undetected_type`, `observed_in_habitat`) are refused, naming it.
 * Provides a score-based consensus for comparison, and generates a report of
   the assignment run.
 * `update_prior_from_consensus()`, the second pass of development versions,

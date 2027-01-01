@@ -1164,11 +1164,38 @@ join_priors <- function(likelihoods,
     .jp_base$taxon_name_rank[blocked_ring] <- "\r.ring_takes_no_clade_prior"
   }
 
+  # Columns both tables carry (other than the join keys) would come back suffixed (genus.x / genus.y) and vanish under
+  # their own names: with rank-bearing priors and likelihoods carrying their lineage, the lineage check below aborted.
+  # Rule: the likelihoods' value is kept and only its NAs are filled from the prior. The exception is a column this
+  # function reads AS the prior after the join: a likelihoods table carrying one (e.g. an earlier join_priors() output
+  # passed in again) would override the prior, so it is refused, naming the column.
+  .jp_keys <- c("taxon_name", "taxon_name_rank", "grid_id", "main_habitat")
+  .jp_shared <- setdiff(intersect(names(.jp_base), names(taxaexpect_priors)), .jp_keys)
+  .jp_payload <- intersect(.jp_shared, c("alpha", "beta", "model_tier", "prior_branch", "undetected_type", "observed_in_habitat"))
+  if (length(.jp_payload)) {
+    cli::cli_abort(c(
+      "{.arg likelihoods} carries column{?s} {.field {(.jp_payload)}} that {.fn join_priors} reads from {.arg taxaexpect_priors}.",
+      "i" = "Drop {?it/them} from the likelihoods (is this an earlier {.fn join_priors} output?)."
+    ))
+  }
+  if (length(.jp_shared)) {
+    cli::cli_inform(
+      "join_priors: {length(.jp_shared)} column(s) in both likelihoods and taxaexpect_priors ({paste(.jp_shared, collapse = ', ')}): the likelihoods' value is kept, its NAs filled from the prior."
+    )
+  }
+
   result <- .jp_base |>
     dplyr::left_join(
       taxaexpect_priors,
-      by = c("taxon_name", "taxon_name_rank", "grid_id", "main_habitat")
+      by = .jp_keys,
+      suffix = c("", ".jp_prior")
     )
+  for (.sc in .jp_shared) {
+    .pc <- paste0(.sc, ".jp_prior")
+    .na <- is.na(result[[.sc]])
+    if (any(.na)) result[[.sc]][.na] <- result[[.pc]][.na]
+    result[[.pc]] <- NULL
+  }
 
   result$taxon_name_rank <- .jp_rank_keep[result$.jp_prior_row]
   result$.jp_prior_row <- NULL
