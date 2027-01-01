@@ -172,8 +172,9 @@ describes, and each argument is written as
     species") estimates using this concept; see TaxaExpect's README. For
     species with no prior row from TaxaExpect at all, `join_priors()`
     builds its own fallback from those Tier 3 estimates, site-level or
-    global averaging, or (with `join_priors(singleton_taxonomy = )`)
-    mass-conserving hierarchical group priors. This prevents false
+    global averaging, or (with `join_priors(singleton_taxonomy = ,
+    group_dark_diversity = TRUE)`; off by default in 1.0) mass-conserving
+    hierarchical group priors. This prevents false
     negatives from incomplete occurrence data and allows novel species
     discovery. See `join_priors()`'s own documentation for the full
     mechanism.

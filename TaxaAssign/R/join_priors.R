@@ -589,7 +589,8 @@ utils::globalVariables(c(
 #'   `n_singletons_group`, `n_undetected_group`. Typically the same data frame
 #'   passed as `taxonomy` to `generate_undetected_diversity()` (built from
 #'   `occurrences_std`). Default `NULL` (flat global-floor for all unmodelled
-#'   candidates).
+#'   candidates). Used for pricing only when `group_dark_diversity = TRUE`;
+#'   under the default `FALSE` the flat floor applies even when it is supplied.
 #'
 #' @section Modelled-species floor (scoped by cause):
 #' A modelled species whose prior at the focal habitat falls below the
@@ -694,6 +695,17 @@ utils::globalVariables(c(
 #'   must carry a `taxon_id` column stamped by it
 #'   (`TaxaTools::attach_taxon_ids()`), and every join, match and lineage
 #'   test compares registry taxon ids (see Joining by taxon identifier).
+#' @param group_dark_diversity `FALSE` (default) or `TRUE`. Whether
+#'   `singleton_taxonomy` is used to group-price unmodelled candidates.
+#'   `FALSE` gives every unmodelled candidate the flat global-floor prior,
+#'   as if `singleton_taxonomy` were `NULL`, with no warning; when
+#'   `singleton_taxonomy` is supplied the three diagnostic columns are still
+#'   added, all `NA`. `TRUE` applies the hierarchical group priors described
+#'   under `singleton_taxonomy`, and warns when the candidates and the
+#'   singleton rows share no rank column. Off by default in 1.0: on held-out
+#'   Mugu 12S hidden-reference sets (hidden n1 and sisters-withheld s99.5;
+#'   log score), group pricing scored below the flat floor, CIs wholly below
+#'   zero, so the flat floor is the released behaviour for every dataset.
 #'
 #' @section Joining by taxon identifier:
 #'   With `registry`, a candidate meets its prior when both carry the same
@@ -812,7 +824,8 @@ join_priors <- function(likelihoods,
                         singleton_taxonomy = NULL,
                         backbone_id,
                         taxonomy_cache_dir = NULL,
-                        registry = NULL) {
+                        registry = NULL,
+                        group_dark_diversity = FALSE) {
   # ---- Input validation -----------------------------------------------------
   if (!is.data.frame(likelihoods)) {
     cli::cli_abort("{.arg likelihoods} must be a data frame.")
@@ -827,6 +840,10 @@ join_priors <- function(likelihoods,
       TaxaTools::verify_taxon_names()'s {.arg backbone_id} docs, or \\
       https://verifier.globalnames.org/ for the full list."
     ))
+  }
+
+  if (!is.logical(group_dark_diversity) || length(group_dark_diversity) != 1L || is.na(group_dark_diversity)) {
+    cli::cli_abort("{.arg group_dark_diversity} must be TRUE or FALSE.")
   }
 
   if (!is.null(taxonomy_cache_dir) &&
@@ -1485,7 +1502,15 @@ join_priors <- function(likelihoods,
   # See .compute_dark_diversity_groups() for the algorithm.
   # Adds diagnostic columns: dark_diversity_group, n_singletons_group,
   # n_undetected_group (NA for modelled rows and when singleton_taxonomy = NULL).
-  if (!is.null(singleton_taxonomy)) {
+  # Only with group_dark_diversity = TRUE (default FALSE, 1.0: on held-out Mugu 12S hidden-reference sets, hidden n1 and
+  # sisters-withheld s99.5, log score, group pricing scored below the flat floor, CIs wholly below zero). FALSE keeps
+  # the flat floor and, when singleton_taxonomy is supplied, the same output schema with the diagnostic columns all NA.
+  if (!is.null(singleton_taxonomy) && !group_dark_diversity) {
+    result$dark_diversity_group <- rep(NA_character_, nrow(result))
+    result$n_singletons_group <- rep(NA_integer_, nrow(result))
+    result$n_undetected_group <- rep(NA_integer_, nrow(result))
+  }
+  if (!is.null(singleton_taxonomy) && group_dark_diversity) {
     tax_rank_cols <- c("genus", "family", "order", "class", "phylum")
     st_rank_cols <- intersect(tax_rank_cols, names(singleton_taxonomy))
 

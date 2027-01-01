@@ -23,6 +23,16 @@
   `join_priors()` output, before `compute_posterior()`.
 * `join_priors(taxonomy_cache_dir = )` passes a name cache to the taxonomy
   fallback's lookups, so a rerun with a filled cache makes no name requests.
+* `join_priors(group_dark_diversity = FALSE)`, the new last argument: group
+  dark-diversity pricing is off by default in 1.0. Every unmodelled candidate
+  gets the flat global-floor prior, even when `singleton_taxonomy` is
+  supplied (its three diagnostic columns are then `NA`). On held-out Mugu
+  12S hidden-reference sets (hidden n1 and sisters-withheld s99.5; log
+  score), group pricing scored below the flat floor, CIs wholly below zero,
+  so the flat floor is the released rule for every dataset. `group_dark_diversity = TRUE` turns
+  group pricing on; it now works when the priors table carries its own rank
+  columns (previously a merge renamed them and every candidate silently kept
+  the flat floor) and warns when candidates and singleton rows share no rank.
 * Provides a score-based consensus for comparison, and generates a report of
   the assignment run.
 * `update_prior_from_consensus()`, the second pass of development versions,
