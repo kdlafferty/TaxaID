@@ -4,7 +4,7 @@
 
 Provides helper functions for cleaning, verifying, and standardizing taxonomic names across multiple backbones. Capabilities include spell-checking and correcting species names, translating names between taxonomic backbones (e.g., GBIF, NCBI, WoRMS), retrieving classification hierarchies via API, and creating standardized taxon labels at any rank. Also provides LLM provider functions for calling Anthropic, OpenAI, Gemini, and Ollama APIs, and LLM-assisted text generation for drafting methods and results sections. Part of the TaxaID ecosystem.
 
-Version 1.0.0. 61 exported function(s).
+Version 1.0.0. 76 exported function(s).
 
 ## Functions
 
@@ -35,7 +35,7 @@ Takes any number of 'report_section' objects (typically one per TaxaID package u
 
 **Value:** A length-1 character string containing the full assembled markdown report. Pass to 'writeLines()' to write to a file, or to 'cat()' to view in the console: writeLines(full_report, "methods_report.md")
 
-### assign_sampling_group(taxonomy, scheme = default_sampling_scheme(), rank_cols = c("kingdom", "phylum", "class", "order"), kingdom_guard = TRUE, harmonise = FALSE, backbone_id = 11L, cache_dir = NULL, verbose = TRUE, decisions = NULL)
+### assign_sampling_group(taxonomy, scheme = default_sampling_scheme(), rank_cols = c("kingdom", "phylum", "class", "order"), kingdom_guard = TRUE, harmonise = FALSE, backbone_id = .session_data_source(), cache_dir = NULL, verbose = TRUE, decisions = NULL)
 
 Assign Sampling Groups from Taxonomic Rank Columns
 
@@ -48,7 +48,7 @@ Classifies each row of a taxonomy table into a 'sampling_group' (the shared-effo
 | rank_cols | no | c("kingdom", "phylum", "class", "order") | Character vector of taxonomic rank columns to read, in COARSE-TO-FINE order. Default c("kingdom", "phylum", "class", "order") -- the four ranks every rule in default_sampling_scheme() reads. A column absent from taxonomy is treated as entirely NA (never an error), so a taxonomy table missing e.g. order still classifies on the ranks it does have. |
 | kingdom_guard | no | TRUE | Logical, default TRUE. When a row reaches the catch-all (scheme$catch_all, normally "macroinvertebrates") and its kingdom is NOT one of scheme$kingdom_guard_vocabulary (default c("Animalia", "Metazoa")), the row's sampling_group is set to NA instead of the catch-all. This is the single mechanism that closes the open-ended protist tail: rather than enumerating every non-animal class GBIF's backbone might ever produce (Heliozoa, Amoebozoa, Ascomycota, Chytridiomycota, Foraminifera, ... -- an unbounded and ever-growing list), any row whose kingdom is not plausibly an animal is refused the animal-flavoured catch-all ("macroinvertebrates" literally means "not a vertebrate ANIMAL") and surfaced as NA instead, where it is visible to a caller auditing unmatched rows rather than silently, indefinitely counted as a benthic invertebrate. Where the kingdom cannot settle it -- "Eukaryota" or "Eukarya", which are true of every taxon here and so say nothing, or no usable value at all -- the PHYLUM decides instead, against scheme$animal_phyla, trimmed and case-insensitively. The kingdom comparisons are trimmed and case-insensitive too, so a mis-cased or space-padded kingdom is not mistaken for an unrecognised one. "Bacteria" and "Archaea" are NOT in that set: they settle the question outright, so the allowlist refuses them and the phylum is never consulted. A scheme carrying no animal_phyla borrows default_sampling_scheme()'s list, with a message, rather than treating every phylum as non-animal. A known animal phylum keeps the catch-all; an informative phylum that is not an animal one is refused, which is a conclusion rather than a default because the animal phyla are a closed set; and a phylum that is itself missing or a placeholder is refused with sampling_group_basis = "unknown_phylum", because no decision is possible and saying so is better than guessing either way. A row with no usable taxonomy is therefore visible to a caller auditing unmatched rows, which is what the guard was always for, rather than being counted indefinitely as a benthic invertebrate. A missing kingdom VALUE and a missing kingdom COLUMN are different statements, and are treated differently. A row whose kingdom is NA is decided on its phylum, as above. A taxonomy with no kingdom column at all is still decided on its phylum if it HAS a phylum column; only when BOTH columns are absent -- a class/order-only table, which this function supports -- is there nothing to decide on, and then every unmatched row keeps the catch-all, with one warning naming the columns it could not find. Note for a caller with a DOWNSTREAM gate that drops units whose every candidate is out of scope: a candidate whose only in-scope status would come from a bare domain label is out of scope here, so such a gate can drop a whole unit, and its own identity hold should be set. Set kingdom_guard = FALSE to make every unmatched row (any kingdom, including NA) become the catch-all instead; that disables the phylum fallback with it. |
 | harmonise | no | FALSE | Logical, default FALSE. When TRUE, taxonomy is harmonised to scheme's backbone BEFORE classification, via verify_taxon_names(backbone_id = backbone_id) -> change_backbone(). This lets an NCBI-backbone match object (e.g. one carrying class = "Copepoda", class = "Thalassiosirophyceae", or kingdom "Chromista"/"Protozoa" in vocabulary the default scheme does not otherwise recognise) be classified correctly against a GBIF-vocabulary scheme, at a real cost: one backbone name-verification lookup per unique value at the finest available rank in rank_cols (so, typically, one call per unique order value -- cheap relative to a per-species lookup, but not free, and it is a live API call unless cache_dir serves it from a prior run). harmonise is OFF by default specifically because of this cost -- most callers already have GBIF-vocabulary taxonomy and gain nothing from paying it. A rank name that fails to resolve keeps its ORIGINAL value rather than becoming NA (matches the source and never silently loses taxonomy), and so does one the backbone resolves at the WRONG RANK -- see the Rank agreement section, which is what stops a homonym at another rank from overwriting the row's whole lineage. |
-| backbone_id | no | 11L | Integer backbone ID passed to verify_taxon_names when harmonise = TRUE. Default 11L (GBIF), matching default_sampling_scheme()'s own vocabulary. Ignored when harmonise = FALSE. |
+| backbone_id | no | .session_data_source() | Integer backbone ID passed to verify_taxon_names when harmonise = TRUE. Default: the session taxonomy's name source (1, Catalogue of Life, by default; 11, GBIF, under the Backbone; see taxaid_gbif_taxonomy), which default_sampling_scheme()'s vocabulary covers. Ignored when harmonise = FALSE. |
 | cache_dir | no | NULL | Optional directory for a persistent, content-keyed cache of the harmonisation lookup (one .rds file, keyed on the sorted unique rank names actually resolved) -- only used, and only relevant, when harmonise = TRUE. NULL (default) does no caching, so every call re-resolves every unique name. |
 | verbose | no | TRUE | Logical, default TRUE. Print one table of the resulting sampling_group counts (including the NA count) after classification, and progress messages during harmonisation. |
 | decisions | no | NULL | Only relevant when harmonise = TRUE and backbone_id = 4 (NCBI) -- forwarded verbatim to verify_taxon_names's own decisions parameter. This function grows no prompt or resolution logic of its own for an NCBI name collision. |
@@ -128,7 +128,7 @@ Reuse: Build one context object and pass it to both draft_methods_text() and dra
 
 Pipeline-specific packages can provide helper functions that extract facts from their output objects and pass them here (e.g., a TaxaAssign helper that reads report_params attributes from posterior output and consensus objects).
 
-### build_taxon_registry(names, run_id, key_backbone_id = 11L, pool_keys = NULL, lookup = NULL, cache_dir = NULL, tiebreak = NULL)
+### build_taxon_registry(names, run_id, key_backbone_id = .session_data_source(), pool_keys = NULL, lookup = NULL, cache_dir = NULL, tiebreak = NULL)
 
 Build a run's taxon registry
 
@@ -138,13 +138,13 @@ Resolves every verbatim name the run will use, from every table, ONCE, to a reco
 |---|---|---|---|
 | names | yes |  | A data frame of the names to register, one row per name per source: verbatim_name and source_table (required); source_naming (e.g. "ncbi", "gbif", "user"), rank_given and context (a pipe-delimited higher-taxon string, the homonym gate) optional. |
 | run_id | yes |  | Character scalar identifying the run; part of every stamp. |
-| key_backbone_id | no | 11L | Integer: the key authority's Global Names Verifier data source (11 = GBIF Backbone, 1 = Catalogue of Life, 9 = WoRMS). Default 11L. The registry tree holds the ranks on the key authority's own classification paths: under the GBIF Backbone (the default) its seven major ranks (kingdom to species); under an authority whose paths carry intermediate ranks (WoRMS, for example) those too. A rank the authority's path does not carry gives NA from parent_at(); such ranks come only from the caller's own lineage columns, which pass through unchanged. |
-| pool_keys | no | NULL | NULL or a data frame with verbatim_name and species_key: the occurrence pool's accepted key per name, used as the identifier ahead of any lookup. The keys are GBIF Backbone keys, so pool_keys is accepted only with key_backbone_id = 11; under another key authority it is an error. Optional kingdom ... genus columns give each key's lineage for the tie-break. An optional genus_key column gives each key's own genus key, which checks where a key no lookup described is placed (see Value). |
+| key_backbone_id | no | .session_data_source() | Integer: the key authority's Global Names Verifier data source (11 = GBIF Backbone, 1 = Catalogue of Life, 9 = WoRMS). Default: the session taxonomy's (1, Catalogue of Life, by default; 11 under the Backbone; see taxaid_gbif_taxonomy). The registry tree holds the ranks on the key authority's own classification paths: under the GBIF Backbone its seven major ranks (kingdom to species); under an authority whose paths carry intermediate ranks (WoRMS, for example) those too. A rank the authority's path does not carry gives NA from parent_at(); such ranks come only from the caller's own lineage columns, which pass through unchanged. |
+| pool_keys | no | NULL | NULL or a data frame with verbatim_name and species_key: the occurrence pool's accepted key per name, used as the identifier ahead of any lookup. The keys are GBIF keys of the session taxonomy (taxaid_gbif_taxonomy), so pool_keys is accepted only with the matching key_backbone_id: 11 under the GBIF Backbone, 1 under the Catalogue of Life. Under another key authority it is an error, and a key of the wrong shape for that taxonomy is an error. Optional kingdom ... genus columns give each key's lineage for the tie-break. An optional genus_key column gives each key's own genus key, which checks where a key no lookup described is placed (see Value). |
 | lookup | no | NULL | NULL (default: verify_taxon_names() against key_backbone_id with cache_dir) or a function function(names, rank, context) returning a table shaped like verify_taxon_names(return_ids = TRUE), one row per name, with at least matched_name, matched_rank, is_synonym, classification_path, classification_ranks, verified, matched, current_record_id, classification_ids and match_type; supply one to resolve from recorded answers offline. |
 | cache_dir | no | NULL | Passed to verify_taxon_names() by the default lookup. |
 | tiebreak | no | NULL | NULL (default: no tie-break; 2+ candidate ids stay error-class findings) or a list: gbif_first (logical, default TRUE: for a name the pool holds under 2+ keys, take the lookup's own answer when it is exactly one of them; for a pool_key_conflict, where the lookup's key is one of the two candidates, that key always wins over the pool's, and the overruled pool key is listed as pool_key_tiebroken; pass gbif_first = FALSE to leave the decision to authorities) and authorities, a named, ordered list of functions function(name) returning that authority's pipe-delimited lineage for the name, or NA (e.g. list(ncbi = ..., worms = ...)). Candidate lineages come from the lookup's classification and from optional kingdom ... genus columns of pool_keys. merge_species_duplicates (logical, default FALSE): TRUE merges one accepted species name in one kingdom held under two or more ranked ids that the run's names use onto the id the pool-key tie-break chose for it or, where it chose none, onto the id the lookup gives the bare accepted name at species rank with no context, when that answer is one of the ids. Listed in meta$species_merged (dropped id, kept id, rule) and as a declared_merge finding; otherwise the ids stay apart, listed in meta$species_not_merged with the reason. Genus and higher ranks are never merged. |
 
-**Value:** An object of class 'taxon_registry': a list with 'taxa', 'names' and 'meta', unfrozen. Every node of the key authority has a rank. An answer whose accepted record is a usage below species (not in its own classification path, which ends at a species) takes that species, and 'meta$infraspecific_accepted' lists the lookup's own accepted id. A pool key no lookup described is a species placed under the one genus node its genus word names, or under none when that word names two or more genus nodes or none; 'meta$pool_key_placed' lists each, with its 'genus_key' when 'pool_keys' gives one.
+**Value:** An object of class 'taxon_registry': a list with 'taxa', 'names' and 'meta', unfrozen. Every node of the key authority has a rank. An answer whose accepted record is a usage below species (not in its own classification path, which ends at a species) takes that species, and 'meta$infraspecific_accepted' lists the lookup's own accepted id. A pool key no lookup described is a species placed under the one genus node its genus word names, or under none when that word names two or more genus nodes or none; 'meta$pool_key_placed' lists each, with its 'genus_key' when 'pool_keys' gives one. 'meta$name_source' records where the names were matched (the Global Names Verifier data source and its record dates), and 'meta$key_provenance' which GBIF taxonomy the ids are keys of ('taxaid_key_provenance'; under the Catalogue of Life, the release GBIF serves). 'attach_taxon_ids()', 'registry_ids_for_names()', 'parent_at()' and 'check_taxon_registry()' refuse a registry whose ids belong to another taxonomy than the session's (class 'taxaid_gbif_key_wrong_taxonomy'); a registry built before this was recorded is read by its key authority (11, the default, is the GBIF Backbone). A 'key_backbone_id' of 11 or 1 whose taxonomy is not the session's ('taxaid_gbif_taxonomy') stops before any request.
 
 #### Details
 
@@ -392,13 +392,13 @@ Queries the GBIF backbone taxonomy to enumerate all described species within eac
 
 | Param | Required | Default | Doc |
 |---|---|---|---|
-| genus_keys | yes |  | Named integer vector: names are taxon names (e.g., genus names), values are GBIF usageKeys. Obtain from GBIF occurrence data (genusKey column) or from rgbif::name_backbone(). |
+| genus_keys | yes |  | Named character (or numeric) vector of GBIF Backbone keys, kept as character: names are taxon names (e.g., genus names), values are GBIF usageKeys. Obtain from GBIF occurrence data (genusKey column) or from rgbif::name_backbone(). |
 | match_species | no | NULL | Character vector of species already in the reference database (e.g., unique(match_df$species)). If provided, the function computes per-genus completeness: how many described species are missing from the reference. If NULL (default), only the GBIF census is returned without reference comparison. |
 | rank | no | "genus" | Character string indicating the rank of the input keys. Default "genus". For higher ranks (e.g., "family", "order"), the function recursively enumerates child genera, then species within each genus. |
 | status_filter | no | "ACCEPTED" | Character vector of GBIF taxonomicStatus values to include. Default "ACCEPTED". Set to c("ACCEPTED", "DOUBTFUL") to include taxonomically uncertain species. |
 | verbose | no | TRUE | Logical. If TRUE (default), prints progress messages. |
 
-**Value:** A data frame with one row per queried taxon (genus or higher rank): group Character. Taxon name (genus/family/order). gbif_key Integer. GBIF usageKey used for the query. total_described Integer. Number of accepted species in GBIF backbone. in_reference Integer. Species found in 'match_species' (NA if 'match_species' not provided). n_missing Integer. 'total_described - in_reference' (NA if 'match_species' not provided). missing_species List-column. Character vector of missing species names per genus (empty list if 'match_species' not provided or genus is complete). described_species List-column. Character vector of all described species names per genus. status Character. '"complete"', '"singleton_missing"', or '"incomplete"' (NA if 'match_species' not provided). The complete species list across all queried taxa is available as 'attr(result, "all_species")' (a flat character vector).
+**Value:** A data frame with one row per queried taxon (genus or higher rank): group Character. Taxon name (genus/family/order). gbif_key Integer. GBIF usageKey used for the query. total_described Integer. Number of accepted species in GBIF backbone. in_reference Integer. Species found in 'match_species' (NA if 'match_species' not provided). n_missing Integer. 'total_described - in_reference' (NA if 'match_species' not provided). missing_species List-column. Character vector of missing species names per genus (empty list if 'match_species' not provided or genus is complete). described_species List-column. Character vector of all described species names per genus. status Character. '"complete"', '"singleton_missing"', or '"incomplete"' (NA if 'match_species' not provided). The complete species list across all queried taxa is available as 'attr(result, "all_species")' (a flat character vector). 'attr(result, "key_provenance")' records the taxonomy (and, under the Catalogue of Life, the release) the keys and species lists came from; see 'taxaid_key_provenance()'.
 
 #### Details
 
@@ -489,6 +489,10 @@ Compares the library this session is using against a manifest written by 'write_
 
 Version and Built differences are shown but never fail on their own: rebuilding identical source moves Built and changes nothing that matters, and every TaxaID package sits at 0.1.0 so the version is silent by construction. The code hash is the signal.
 
+#### Loading .rds files
+
+check_taxaid_manifest() reads path with readRDS(). In R before 4.4.0, loading a crafted .rds file can run code (CVE-2024-27322). Load only .rds files that you or TaxaID wrote, or that come from someone you trust, and use R 4.4.0 or later to load files from others.
+
 ### check_taxon_registry(registry, tables = list(), mode = c("report", "error"), verbose = TRUE, export = FALSE)
 
 Check a taxon registry and the tables stamped from it
@@ -530,7 +534,7 @@ This function operates on a plain character vector, not a dataframe. Common patt
 
 # Pattern 2 -- clean the column in place: df <- df |> dplyr::mutate(taxon_name = clean_taxon_names(taxon_name)) ```
 
-### common_to_scientific(common_names, taxon_group = NULL, location = NULL, backbone_id = 11L, verify = TRUE, llm_fn = getOption("TaxaID.llm_fn"), ...)
+### common_to_scientific(common_names, taxon_group = NULL, location = NULL, backbone_id = .session_data_source(), verify = TRUE, llm_fn = getOption("TaxaID.llm_fn"), ...)
 
 Convert Common Names to Scientific Names
 
@@ -541,7 +545,7 @@ Uses a large language model (LLM) to convert a character vector of common names 
 | common_names | yes |  | Character vector of common names to look up. |
 | taxon_group | no | NULL | Character string narrowing the taxonomic search scope (e.g., "birds", "freshwater fish", "mammals"). Strongly recommended when names could apply to multiple groups. Default NULL. |
 | location | no | NULL | Character string providing geographic context for regionally ambiguous names (e.g., "Pacific Northwest, USA", "United Kingdom"). Default NULL. |
-| backbone_id | no | 11L | Integer. Taxonomic backbone for verification. 11 = GBIF (default), 3 = ITIS, 4 = NCBI, 9 = WoRMS, 1 = Catalogue of Life. |
+| backbone_id | no | .session_data_source() | Integer. Taxonomic backbone for verification. 11 = GBIF, 3 = ITIS, 4 = NCBI, 9 = WoRMS, 1 = Catalogue of Life. Default: the session taxonomy's (1 by default, 11 under the Backbone; see taxaid_gbif_taxonomy). |
 | verify | no | TRUE | Logical. If TRUE (default), runs verify_taxon_names on each non-NA LLM suggestion and populates scientific_name_verified and verified. |
 | llm_fn | no | getOption("TaxaID.llm_fn") | Function with signature function(prompt, ...) -> character(1). Default getOption("TaxaID.llm_fn"). |
 | ... | yes |  | Additional arguments passed to llm_fn. |
@@ -610,7 +614,7 @@ rules is evaluated top to bottom, exactly like a dplyr::case_when(): a row is as
 
 Two traps this scheme's clauses are written to avoid:
 
-- Bacillariophyceae (diatoms) -> "phytoplankton". Trap: GBIF places diatoms in phylum Ochrophyta, the SAME phylum as the kelps/rockweeds (Phaeophyceae, classified as "macroalgae" above). A phylum-level rule for either group would be wrong in one direction or the other -- it would either exclude the diatoms or admit the kelps into the wrong group. This MUST be a class-level rule, and it is: the diatom clause names class = "Bacillariophyceae" only, never phylum = "Ochrophyta".
+- Bacillariophyceae (diatoms) -> "phytoplankton". Trap: GBIF places diatoms in phylum Ochrophyta, the SAME phylum as the kelps/rockweeds (Phaeophyceae, classified as "macroalgae" above). A phylum-level rule for either group would be wrong in one direction or the other -- it would either exclude the diatoms or admit the kelps into the wrong group. This MUST be a class-level rule, and it is: the diatom clause names class = "Bacillariophyceae" only, never phylum = "Ochrophyta". The other Ochrophyta classes are named one by one the same way: the unicellular ones (Chrysophyceae, Dictyochophyceae, Raphidophyceae, Pelagophyceae and 13 more) are "phytoplankton", Xanthophyceae and Schizocladiophyceae (mostly filamentous, benthic) are "macroalgae".
 
 - Copepoda -> "zooplankton". GBIF's current backbone names this class "Hexanauplia"; NCBI's backbone names it "Copepoda". Both spellings are added to the SAME zooplankton clause, so the classifier works whichever backbone the input taxonomy came from. "Copepoda" is also found live in real GBIF-backbone occurrence data, not only in NCBI match objects, which is why it is added to the rule directly rather than only handled via harmonise = TRUE.
 
@@ -745,7 +749,7 @@ LLM-derived data caveat. If the data objects contain values that were generated 
 
 LLM stochasticity. The output is generated by an LLM and will vary between runs. Always review for accuracy. The output is a starting point for editing, not a final manuscript.
 
-### escalate_taxonomic_rank(taxon_name, current_rank, rank_system = standard_ranks, max_levels = 2L, backbone_id = 4L, fallback_backbone_id = 11L, verbose = TRUE, decisions = NULL)
+### escalate_taxonomic_rank(taxon_name, current_rank, rank_system = standard_ranks, max_levels = 2L, backbone_id = 4L, fallback_backbone_id = .session_data_source(), verbose = TRUE, decisions = NULL)
 
 Escalate a Taxon to the Next Coarser Rank
 
@@ -758,7 +762,7 @@ Given a taxon name currently being queried at 'current_rank', looks up its full 
 | rank_system | no | standard_ranks | Character vector of rank names, coarse to fine (see standard_ranks). Default standard_ranks. |
 | max_levels | no | 2L | Integer. Maximum number of rank levels to walk up from current_rank in a single call. Default 2L (e.g. genus -> family -> order). |
 | backbone_id | no | 4L | Integer. Primary backbone for the classification lookup. Default 4L (NCBI). Set NULL to skip straight to fallback_backbone_id. |
-| fallback_backbone_id | no | 11L | Integer. Secondary backbone tried if the primary backbone doesn't resolve taxon_name. Default 11L (GBIF). Set NULL or equal to backbone_id to skip. |
+| fallback_backbone_id | no | .session_data_source() | Integer. Secondary backbone tried if the primary backbone doesn't resolve taxon_name. Default: the session taxonomy's name source: 1 (Catalogue of Life) by default, 11 (GBIF) under the Backbone; see taxaid_gbif_taxonomy(). Set NULL or equal to backbone_id to skip. |
 | verbose | no | TRUE | Logical. Print progress messages. Default TRUE. |
 | decisions | no | NULL | Forwarded verbatim to verify_taxon_names()'s own decisions parameter (relevant only when backbone_id = 4) -- this function grows no prompt or resolution logic of its own for an NCBI name collision. |
 
@@ -800,7 +804,7 @@ Absence is part of the filter, and is also its main risk. Cervus elaphus and Zea
 
 Names are used as supplied, apart from whitespace trimming. Pass names that have already been through clean_taxon_names if the source carries open-nomenclature or voucher labels; slash labels and "Genus sp." will not match.
 
-### fill_higher_ranks(taxon_names, input_rank = NULL, local_sources = list(), fill_ranks = "family", record_source = FALSE, backbone_id = 4L, fallback_backbone_id = 11L, verbose = TRUE, decisions = NULL, lineage = NULL, cache_dir = NULL)
+### fill_higher_ranks(taxon_names, input_rank = NULL, local_sources = list(), fill_ranks = "family", record_source = FALSE, backbone_id = 4L, fallback_backbone_id = .session_data_source(), verbose = TRUE, decisions = NULL, lineage = NULL, cache_dir = NULL)
 
 Fill Higher Taxonomic Ranks from Local Data and Backbone APIs
 
@@ -814,7 +818,7 @@ Given a character vector of taxon names (typically species binomials), derives '
 | fill_ranks | no | "family" | Character vector of higher ranks to resolve. Default "family". Any rank label the backbone reports is accepted, e.g. c("family", "class"). "genus" is rejected (it is derived from taxon_names, not looked up) and so is "species". Each rank is resolved down the same chain and recorded in its own column. |
 | record_source | no | FALSE | Logical. FALSE (default) returns only the taxon_name, genus and rank columns. TRUE adds one <rank>_source column per entry in fill_ranks, holding "local", "backbone_<id>", or NA where the rank was never resolved. It is off by default because TaxaAssign::join_priors() joins EVERY non-taxon_name column of its expansion_taxonomy argument onto the priors table, so an unwanted source column would travel into the posteriors. Turn it on when you want provenance, and drop the columns before passing the frame to join_priors(). |
 | backbone_id | no | 4L | Integer. Primary backbone for API fallback. Default 4L (NCBI). Set NULL to skip the API entirely. |
-| fallback_backbone_id | no | 11L | Integer. Secondary backbone used when backbone_id returns no match. Default 11L (GBIF). Set NULL or equal to backbone_id to skip. |
+| fallback_backbone_id | no | .session_data_source() | Integer. Secondary backbone used when backbone_id returns no match. Default: the session taxonomy's name source: 1 (Catalogue of Life) by default, 11 (GBIF) under the Backbone; see taxaid_gbif_taxonomy(). Set NULL or equal to backbone_id to skip. |
 | verbose | no | TRUE | Logical. Print progress messages for API lookups. Default TRUE. |
 | decisions | no | NULL | Forwarded verbatim to verify_taxon_names()'s own decisions parameter for every genus-level lookup this function makes (primary and fallback backbone alike, whichever is 4) -- this function grows no prompt or resolution logic of its own for an NCBI name collision. |
 | lineage | no | NULL | Character vector or NULL (default). One lineage context per element of taxon_names (NA = none), a pipe-delimited string of ancestor names the caller already knows for the taxon (its GBIF phylum, the study's class). Forwarded, per genus, to verify_taxon_names(lineage =) on both backbones: it resolves an NCBI homonym rank alone cannot (two genus-rank nodes in different kingdoms) and rejects a fallback-backbone answer that contradicts it. The genus queries always carry input_rank = "genus". |
@@ -974,7 +978,7 @@ Walks 'parent_id' up the registry's own tree, so ring scope and genus fallback r
 | rank | yes |  | Rank to return, e.g. "genus" or "family". |
 | registry | yes |  | A taxon_registry. |
 
-**Value:** Character vector of taxon identifiers ('NA' where the walk does not reach that rank). A taxon AT 'rank' returns itself. The registry tree holds the ranks on the key authority's own classification paths: under the GBIF Backbone (the default) its seven major ranks (kingdom to species); under an authority whose paths carry intermediate ranks (WoRMS, for example) those too. A rank the authority's path does not carry gives 'NA' from 'parent_at()'; such ranks come only from the caller's own lineage columns, which pass through unchanged.
+**Value:** Character vector of taxon identifiers ('NA' where the walk does not reach that rank). A taxon AT 'rank' returns itself. The registry tree holds the ranks on the key authority's own classification paths: under the GBIF Backbone its seven major ranks (kingdom to species); under an authority whose paths carry intermediate ranks (WoRMS, for example) those too. A rank the authority's path does not carry gives 'NA' from 'parent_at()'; such ranks come only from the caller's own lineage columns, which pass through unchanged.
 
 ### parse_classification_path(path, ranks, target_rank)
 
@@ -1300,7 +1304,7 @@ Looks up English common names for a character vector of scientific names. By def
 | Param | Required | Default | Doc |
 |---|---|---|---|
 | scientific_names | yes |  | Character vector of scientific names to look up. |
-| backbone_id | no | 11L | Integer or NULL. Backbone for structured lookup: 11 = GBIF (default, uses rgbif), 3 = ITIS (uses taxize). Other values trigger a warning and fall through to the LLM. NULL skips backbone lookup entirely. |
+| backbone_id | no | 11L | Integer or NULL. Backbone for structured lookup: 11 = GBIF (default, uses rgbif), 3 = ITIS (uses taxize). Other values trigger a warning and fall through to the LLM. NULL skips backbone lookup entirely. Unlike the name-source defaults of other TaxaTools functions, this default stays 11 under the Catalogue of Life session taxonomy (S6b 6.5): here 11 selects GBIF's vernacular-name service, which already reads the session checklist (taxaid_gbif_taxonomy); 1 is not a vernacular source and would fall through to the LLM. |
 | location | no | NULL | Character string providing geographic context for the LLM (e.g., "Southern California Bight", "Pacific Northwest, USA"). Biases the LLM toward regionally appropriate common names. Has no effect on backbone-sourced results. Default NULL. |
 | use_llm | no | FALSE | Logical. If TRUE, taxa with no backbone result are sent to the LLM in batches of 20 names (one progress line per batch when verbose). Default FALSE: returns NA for unresolved taxa without an LLM call. A name the LLM omits from its batch response is NOT cached -- it is re-asked on a later call rather than silently treated as a confirmed "no common name" answer. |
 | llm_fn | no | getOption("TaxaID.llm_fn") | Function with signature function(prompt, ...) -> character(1). Required when use_llm = TRUE or backbone_id is unsupported / NULL. Default getOption("TaxaID.llm_fn"). |
@@ -1371,11 +1375,309 @@ Counts files recursively, so nested stores such as TaxaLikely's fasta/ subdirect
 
 Two of these caches do not share one shape. The file-per-key caches (TaxaFetch, TaxaFlag, TaxaHabitat, TaxaLikely) are served by report_and_clear_cache(). TaxaMatch's is row-level and TTL'd -- a few files each holding many entries with their own lifetimes -- so deleting at file granularity would discard live rows. That is why TaxaMatch has no clear_cache() function, and why this one only reports. See list_cache_files()'s note on cache shapes.
 
+### taxaid_check_key_provenance(record, what, kind = c("keys", "cache", "snapshot"), taxonomy = taxaid_gbif_taxonomy())
+
+GBIF taxon-key provenance: record, check, save and read keys
+
+A GBIF taxon key means something only together with the taxonomy (checklist) it came from, and a Backbone key can have the same shape as a Catalogue of Life id (both can be four digits). TaxaID therefore records where keys came from whenever it writes them to a file, and checks that record whenever it reads them back.
+
+| Param | Required | Default | Doc |
+|---|---|---|---|
+| record | yes |  | A provenance record from taxaid_key_provenance(), or NULL for a file written before records existed (read as GBIF Backbone). |
+| what | yes |  | A label naming the file or object, used in messages. |
+| kind | no | c("keys", "cache", "snapshot") | "keys" (saved keys or a registry: another taxonomy is an error, another Catalogue of Life release a warning), "snapshot" (a stored GBIF answer that a rerun must reuse, such as a name match, a download or a verdict: another taxonomy is a miss; another Catalogue of Life release warns once per session per what and the file is used), or "cache" (another taxonomy or release is a miss). When the Catalogue of Life release cannot be looked up (e.g. offline), "keys" and "snapshot" warn (class taxaid_col_release_unverified) and use the file; "cache" misses. |
+| taxonomy | no | taxaid_gbif_taxonomy() | A GBIF checklist key; defaults to the session taxonomy, taxaid_gbif_taxonomy(). |
+
+**Value:** 'taxaid_key_provenance()': a list with 'key_taxonomy' (the GBIF checklist key) and, under the Catalogue of Life, 'col_release' (the ChecklistBank release GBIF serves: 'key', 'alias', 'version', 'doi'; see 'taxaid_col_release()'). 'taxaid_check_key_provenance()': 'TRUE' when the record can be used, 'FALSE' for a miss; it stops (class 'taxaid_gbif_key_wrong_taxonomy') for keys from another taxonomy, and warns (class 'taxaid_gbif_key_release_changed') for keys or snapshots from another Catalogue of Life release. 'taxaid_save_keys()': 'path', invisibly. It writes 'list(keys, provenance)'. 'taxaid_read_keys()': the keys as character, after the check. A file holding a bare vector (written by 'saveRDS(valid_keys)' before TaxaID recorded provenance) is read as GBIF Backbone keys, so under the Catalogue of Life it stops.
+
+#### Details
+
+Keys typed by hand are not checked against any record: under the Catalogue of Life a hand-typed key is the user's own assertion that it is a Catalogue of Life id. Only their shape is checked.
+
+#### Loading .rds files
+
+taxaid_read_keys() reads path with readRDS(). In R before 4.4.0, loading a crafted .rds file can run code (CVE-2024-27322). Load only .rds files that you or TaxaID wrote, or that come from someone you trust, and use R 4.4.0 or later to load files from others.
+
+### taxaid_col_classification(ids, dataset_key = .col_release()$key)
+
+Catalogue of Life classification of taxon ids
+
+For each Catalogue of Life id, its own name and rank and its kingdom, phylum, class, order, family and genus, read from ChecklistBank in the release GBIF serves. Used where GBIF's species API cannot answer: it resolves only GBIF Backbone keys.
+
+| Param | Required | Default | Doc |
+|---|---|---|---|
+| ids | yes |  | Character Catalogue of Life ids (e.g. occurrence-count facet keys under the Catalogue of Life). NA gives an NA row. |
+| dataset_key | no | .col_release()$key | The ChecklistBank release; defaults to the one GBIF serves (taxaid_col_release()). |
+
+**Value:** A data frame with one row per id, in order: 'id', 'taxon_name', 'rank' (upper case), 'kingdom', 'phylum', 'class', 'order', 'family', 'genus'. Ranks the Catalogue of Life inserts between these (gigaclass, superclass, suborder, ...) are not returned. An id whose request fails (for example a COL synonym id, which /taxon/{id} does not serve) gives a row of 'NA'; all such ids are named in ONE warning (class 'taxaid_col_classification_failed') and listed in 'attr(, "failed_ids")'.
+
+#### Details
+
+Two requests per distinct id (/taxon/{id} and its /classification, which lists ancestors only). Network: api.checklistbank.org (public, no key).
+
+#### Disclaimer
+
+Any use of trade, firm, or product names is for descriptive purposes only and does not imply endorsement by the U.S. Government. The Catalogue of Life and ChecklistBank are named as data sources.
+
+### taxaid_col_release()
+
+Catalogue of Life name search, and the COL release GBIF serves
+
+'taxaid_col_search()' searches the Catalogue of Life release GBIF currently serves (through ChecklistBank) for a name at a rank; TaxaFetch uses it to recover a key at the expected rank when GBIF's name match lands on a much coarser rank. 'taxaid_col_release()' reports that release.
+
+(no parameters)
+
+**Value:** 'taxaid_col_search()': a list, 'result' (a tibble: 'id', 'accepted_id', 'name', 'rank', 'status', 'kingdom') and 'meta' (a tibble: 'total', 'offset', 'limit'). 'taxaid_col_release()': a list, 'key' (ChecklistBank dataset key), 'alias', 'version', 'doi'.
+
+#### Details
+
+Both read the network (api.gbif.org, doi.org, api.checklistbank.org; public, no key). The release is resolved from the DOI on GBIF's Catalogue of Life dataset record, once per session, so a search reads the same release GBIF matches names against. Only the release's key, alias, version and DOI are kept, for the session; nothing else from GBIF's dataset record is cached or recorded.
+
+#### Disclaimer
+
+Any use of trade, firm, or product names is for descriptive purposes only and does not imply endorsement by the U.S. Government. The Catalogue of Life and ChecklistBank are named as data sources.
+
+### taxaid_col_search(q, rank = NULL, limit = 20L)
+
+Catalogue of Life name search, and the COL release GBIF serves
+
+'taxaid_col_search()' searches the Catalogue of Life release GBIF currently serves (through ChecklistBank) for a name at a rank; TaxaFetch uses it to recover a key at the expected rank when GBIF's name match lands on a much coarser rank. 'taxaid_col_release()' reports that release.
+
+| Param | Required | Default | Doc |
+|---|---|---|---|
+| q | yes |  | Character. The name. |
+| rank | no | NULL | Character or NULL. Restrict to this rank (e.g. "family"). |
+| limit | no | 20L | Integer. Maximum usages returned. Default 20. |
+
+**Value:** 'taxaid_col_search()': a list, 'result' (a tibble: 'id', 'accepted_id', 'name', 'rank', 'status', 'kingdom') and 'meta' (a tibble: 'total', 'offset', 'limit'). 'taxaid_col_release()': a list, 'key' (ChecklistBank dataset key), 'alias', 'version', 'doi'.
+
+#### Details
+
+Both read the network (api.gbif.org, doi.org, api.checklistbank.org; public, no key). The release is resolved from the DOI on GBIF's Catalogue of Life dataset record, once per session, so a search reads the same release GBIF matches names against. Only the release's key, alias, version and DOI are kept, for the session; nothing else from GBIF's dataset record is cached or recorded.
+
+#### Disclaimer
+
+Any use of trade, firm, or product names is for descriptive purposes only and does not imply endorsement by the U.S. Government. The Catalogue of Life and ChecklistBank are named as data sources.
+
+### taxaid_gbif_accepted_key(usage_key, accepted_key, status)
+
+The GBIF key to use for a matched name: the accepted key for a synonym
+
+A GBIF name match for a synonym returns the synonym's OWN key, and an occurrence search by that key returns only the records filed under the synonym, a small fraction of the taxon's records (measured 12-16: Sardinops caeruleus, 519 records under its own Backbone key against 201,197 under the accepted Sardinops sagax). TaxaID therefore uses the accepted key for synonyms and misapplied names, and keeps a name's own key otherwise.
+
+| Param | Required | Default | Doc |
+|---|---|---|---|
+| usage_key | yes |  | Character (or Backbone numeric) keys as matched. |
+| accepted_key | yes |  | The matched record's accepted key (acceptedUsageKey), same length; NA where there is none. |
+| status | yes |  | The matched record's taxonomic status, same length; matched case-insensitively after trimming. |
+
+**Value:** A character vector of keys, the same length as 'usage_key': the accepted key where 'status' is a synonym ('SYNONYM' or any *_SYNONYM) or 'MISAPPLIED', or where the status is missing and the accepted key differs from the own key; the own key otherwise ('ACCEPTED', 'DOUBTFUL', 'PROVISIONALLY_ACCEPTED', or a missing status with no different accepted key). A synonym with no accepted key keeps its own key with a warning (class 'taxaid_gbif_synonym_no_accepted'); an unknown status keeps its own key with a warning (class 'taxaid_gbif_status_unknown'). Keys are checked against the session taxonomy.
+
+### taxaid_gbif_taxonomy(which = NULL)
+
+GBIF checklist keys used by TaxaID
+
+The single source of the GBIF checklist (taxonomy) keys that TaxaID passes to GBIF as 'checklistKey'. A GBIF taxon key means something only together with the checklist it came from: the same request read against another checklist matches different taxa or none, and GBIF reports no error.
+
+| Param | Required | Default | Doc |
+|---|---|---|---|
+| which | no | NULL | NULL (default) for the checklist this session uses, or "backbone" (the GBIF Backbone Taxonomy) or "col" (the Catalogue of Life Extended Release) for that checklist's key. |
+
+**Value:** A character checklist key (a GBIF dataset UUID).
+
+#### Details
+
+The session checklist is getOption("TaxaID.gbif_taxonomy"), which must be one of the two keys above. Unset, it is the Catalogue of Life Extended Release (COL), the taxonomy GBIF now serves. Keys are read against this checklist everywhere (name matching, occurrence downloads, registries); for work that must reproduce GBIF Backbone keys, set options(TaxaID.gbif_taxonomy = taxaid_gbif_taxonomy("backbone")). The name-source defaults of TaxaTools functions (backbone_id, fallback_backbone_id, key_backbone_id) follow it: 1 (COL) under COL, 11 (GBIF Backbone) under the Backbone.
+
+### taxaid_key_provenance(taxonomy = taxaid_gbif_taxonomy())
+
+GBIF taxon-key provenance: record, check, save and read keys
+
+A GBIF taxon key means something only together with the taxonomy (checklist) it came from, and a Backbone key can have the same shape as a Catalogue of Life id (both can be four digits). TaxaID therefore records where keys came from whenever it writes them to a file, and checks that record whenever it reads them back.
+
+| Param | Required | Default | Doc |
+|---|---|---|---|
+| taxonomy | no | taxaid_gbif_taxonomy() | A GBIF checklist key; defaults to the session taxonomy, taxaid_gbif_taxonomy(). |
+
+**Value:** 'taxaid_key_provenance()': a list with 'key_taxonomy' (the GBIF checklist key) and, under the Catalogue of Life, 'col_release' (the ChecklistBank release GBIF serves: 'key', 'alias', 'version', 'doi'; see 'taxaid_col_release()'). 'taxaid_check_key_provenance()': 'TRUE' when the record can be used, 'FALSE' for a miss; it stops (class 'taxaid_gbif_key_wrong_taxonomy') for keys from another taxonomy, and warns (class 'taxaid_gbif_key_release_changed') for keys or snapshots from another Catalogue of Life release. 'taxaid_save_keys()': 'path', invisibly. It writes 'list(keys, provenance)'. 'taxaid_read_keys()': the keys as character, after the check. A file holding a bare vector (written by 'saveRDS(valid_keys)' before TaxaID recorded provenance) is read as GBIF Backbone keys, so under the Catalogue of Life it stops.
+
+#### Details
+
+Keys typed by hand are not checked against any record: under the Catalogue of Life a hand-typed key is the user's own assertion that it is a Catalogue of Life id. Only their shape is checked.
+
+#### Loading .rds files
+
+taxaid_read_keys() reads path with readRDS(). In R before 4.4.0, loading a crafted .rds file can run code (CVE-2024-27322). Load only .rds files that you or TaxaID wrote, or that come from someone you trust, and use R 4.4.0 or later to load files from others.
+
+### taxaid_link_names(x, links, name_col = "taxon_name", level = c("group", "candidate"))
+
+Relabel a table's names to their name groups
+
+For the occurrence pool, survey names and any table whose names should meet the run's other tables: the name column takes its label ('taxaid_name_label()'), the name as it arrived is kept in <name_col>_verbatim (an existing one is kept), and the group label and the reference authority's name and id are added, so every row can be traced.
+
+| Param | Required | Default | Doc |
+|---|---|---|---|
+| x | yes |  | Data frame. |
+| links | yes |  | A taxaid_name_links() result (or a names table). |
+| name_col | no | "taxon_name" | Character. The name column. Default "taxon_name". |
+| level | no | c("group", "candidate") | "group" (default: pool a group's rows under one label) or "candidate". |
+
+**Value:** 'x' with 'name_col' relabelled and <name_col>_verbatim, 'name_group', 'reference_name' and 'reference_id' added; 'attr(, "name_links_relabelled")' counts the rows whose name changed.
+
+### taxaid_name_label(x, links, level = c("candidate", "group"))
+
+The label each name takes under a run's name groups
+
+Routes a name join through the groups of 'taxaid_name_links()': compare 'taxaid_name_label(a, links)' with 'taxaid_name_label(b, links)' instead of 'a' with 'b'. A name in no group comes back unchanged ('NA' stays 'NA'), so with no groups ('NULL' handled by the caller, or a 0-row table) a join is exactly the plain name join.
+
+| Param | Required | Default | Doc |
+|---|---|---|---|
+| x | yes |  | Character vector of names. |
+| links | yes |  | A taxaid_name_links() result, or a data frame with name and candidate and/or group. |
+| level | no | c("candidate", "group") | "candidate" (default): names that are one taxon to the references (synonyms) share a label, members of a decided lump keep their own; "group": every name of a group shares its label (for pooling occurrences and counting a group once). |
+
+**Value:** Character vector, one label per element of 'x'.
+
+### taxaid_name_links(names, reference_authority = c("ncbi", "inaturalist", "clements", "crosswalk", "none"), specialist_sources = taxaid_specialist_sources(), decisions = NULL, crosswalk = NULL, general_sources = c(ITIS = "2144"), max_group = 5L, cache_dir = NULL, offline = FALSE, lookups = NULL, verbose = TRUE)
+
+Link taxon names that name one taxon across sources
+
+Within one run, two names are one taxon when any configured link source lists them as the same taxon. The groups are the connected components of a name graph whose edges come from: (1) the Catalogue of Life release GBIF serves (synonym -> accepted); (2) the reference library's own taxonomy, the "reference authority" ('reference_authority': NCBI for sequences, iNaturalist for images, eBird/Clements for birdsong, or a user 'crosswalk' for any other library), where names filed under one taxon id are one taxon; (3) specialist checklists ('specialist_sources'), asked for a name only when the ...
+
+| Param | Required | Default | Doc |
+|---|---|---|---|
+| names | yes |  | Character vector of names (any rank). Blanks and NA are dropped; case and a subgenus in parentheses are ignored when names are compared. |
+| reference_authority | no | c("ncbi", "inaturalist", "clements", "crosswalk", "none") | The reference library's own taxonomy: "ncbi" (default; sequences), "inaturalist" (ChecklistBank 139831), "clements" (eBird/Clements, ChecklistBank 2013), "crosswalk" (the crosswalk table) or "none". |
+| specialist_sources | no | taxaid_specialist_sources() | Data frame of specialist lists by higher taxon; default taxaid_specialist_sources(); NULL or 0 rows for none. |
+| decisions | no | NULL | NULL or a data frame with name_a, name_b, action ("lump" or "separate"), reason (required; it goes into the output) and optionally split ("even", the default, or "own_records", for a lump whose labels you judge reliable). |
+| crosswalk | no | NULL | NULL or, with reference_authority = "crosswalk", a data frame with name, taxon_id and optionally family: names sharing a taxon_id are linked; the first name listed for an id is its name. |
+| general_sources | no | c(ITIS = "2144") | ChecklistBank keys of general catalogues whose entries in the Catalogue of Life trigger a specialist lookup. Default c(ITIS = "2144"). |
+| max_group | no | 5L | Integer, default 5. A group with more names stops the run. |
+| cache_dir | no | NULL | NULL (no cache) or a directory for one small .rds per name per source (*_name_link.rds, managed by taxatools_clear_cache()). Keys hold the source version (the Catalogue of Life release, the ChecklistBank dataset version, NCBI Taxonomy's last-update date), so a new version is a cache miss. |
+| offline | no | FALSE | Logical, default FALSE. TRUE makes no network request: cached answers (of each source's last version) and supplied lookups only. |
+| lookups | no | NULL | NULL or a named list of functions function(names) replacing a source's network lookup (names "col", "reference" or the reference source's id, "worms", "clb:<key>"), each returning answer rows (see Value, answers) and optionally attr(, "failed"); the version is attr(<function>, "version"). For recorded answers and tests. |
+| verbose | no | TRUE | Logical, default TRUE: one message with the links line. |
+
+**Value:** An object of class 'taxaid_name_links', a list: 'names' One row per name (asked or reached): 'name', 'asked', 'group' (its group's label), 'group_label_source', 'group_col_key', 'candidate' (its candidate's label), 'k' (candidates in its group), 'n_members', 'reference_name', 'reference_id' (the reference authority's name and id), 'family', 'split', 'split_reason'. 'groups' One row per group: 'group', 'label_source', 'col_key', 'n_members', 'members', 'k', 'candidates', 'col_accepted', 'split', 'split_reason'. 'edges' Every candidate edge: 'from', 'to', 'source', 'role', 'source_version', 'kind', 'from_status', 'match_type', 'followed', 'reason' (why not followed). 'conflicts' Edges not followed because the reference authority holds the two names as distinct taxa ('kind = "reference"') or because they join two families ('kind = "cross_family"') or two phyla or kingdoms ('kind = "cross_phylum"'): 'name_a', 'name_b', 'source', 'reference_id_a', 'reference_id_b', 'decided' ('NA', '"lump"' or '"separate"'), 'kind', 'detail'. 'answers' Every answer from every source (columns 'query', 'source', 'role', 'source_version', 'found', 'match_type', 'status', 'usage_name', 'usage_author', 'rank', 'taxon_id', 'accepted_name', 'accepted_author', 'accepted_rank', 'family', 'lineage', 'sector', 'n_synonyms'). 'decisions' The decisions used. 'report' 'links_line' (e.g. '"links: COL only [live]; missing: NCBI (12 names)"'), 'sources' (per source: version, names asked, cached, live, failed, 'state', 'oldest_retrieved': the retrieval date of the oldest answer used, which is what ages for an unversioned source such as the WoRMS REST API; no TTL), 'multi_accepted', 'not_looked_up' (names reached after the last lookup round), 'triggers', 'statuses_not_followed', 'reference_authority'.
+
+#### Details
+
+Specialist trigger. A name is looked up in the specialist lists set for its higher taxon when ANY of these holds: the Catalogue of Life's source for it is a general catalogue (general_sources, default ITIS, ChecklistBank 2144); the Catalogue of Life has it accepted with no author; it has it accepted with no synonyms; it matches only a higher rank or nothing; or the Catalogue of Life could not be asked.
+
+Label. The Catalogue of Life's accepted name (with or without an author), if the group has one; otherwise the specialist list's current name; otherwise the reference authority's name; otherwise the first name alphabetically. Among several candidates the one most answers point to wins, then the first alphabetically; groups holding two or more Catalogue of Life accepted names with authors are allowed and listed in report$multi_accepted.
+
+Candidates. Names linked through a decision row (a lump of taxa the references keep apart, e.g. a cryptic pair) stay separate candidates in one group: k counts them, and taxaid_split_prior_mass() gives each 1/k of the group's pooled prior (or a share by records, split = "own_records").
+
+Guards. An edge needs an accepted or synonym status at its source and an exact (or variant) match; misapplied names, pro parte (ambiguous) synonyms, homonym hits and fuzzy matches are not followed and are reported. An edge joining names of different rank levels (species and genus) is not followed. An edge joining two names the reference authority holds as DISTINCT taxa is not followed: it is listed in conflicts and needs a decision row. An edge between two families (e.g. a genus moved across families) is not followed either. The two families are always read from ONE classification: the Catalogue of Life's when it places both names, else the edge source's own placement of each name (classifications name families differently, e.g. NCBI Gobiidae vs COL Oxudercidae, so a COL family is never compared with another source's). The names stay separate, the pair is listed in conflicts (kind = "cross_family") and an undecided pair raises a warning of class taxaid_cross_family_link; a "lump" decision row links them. A cross-family edge whose names are linked anyway through another followed edge is listed with "linked through another edge" in detail and is not warned about. An edge whose two names sit in different phyla or kingdoms (COL's "Agarum fimbriatum", a red alga, vs the kelp's Ochrophyta in WoRMS) is not followed: listed as kind = "cross_phylum", warned (class taxaid_cross_phylum_link), linked only by a "lump" decision; any two sources' placements of the two names are compared, but only phylum or kingdom names that BOTH sources use somewhere in the run (so NCBI Bacillariophyta vs COL Ochrophyta, or Metazoa vs Animalia, are never compared). A placeholder name (not a Latin name: "Actiniidae gen. n. sp. c EB-2024", "Aus sp. 2", cf., aff., nr., voucher codes, uncultured or environmental names; see TaxaTools::is_plausible_binomial()) never makes an edge (reason "placeholder name: ...") and is never a group label. These stop the run (classed errors): a group of more than max_group names (taxaid_name_links_group_too_large: a long chain usually means a bad edge); a chain joining two reference taxa through other names (taxaid_name_links_conflict_chain); a "separate" decision whose names stay connected (taxaid_name_links_separate_violated). The fix for each is a decision row.
+
+Inputs: the names only; the reference authority and the specialist table have defaults. Without network, or with a source down, the run uses what it can (cached answers of the source's last version) and says which sources were missing; it never fails silently and never mixes cached and live answers without saying so (report$sources$state). Non-sequence data use the same code with another reference authority; no NCBI request is made unless reference_authority = "ncbi". Cost: one cached lookup per name per source (the Catalogue of Life: one search, plus one synonym count for accepted names from a non-general source), three lookup rounds at most (names reached through an edge are looked up in the next round); re-runs are cache hits. No paid service is called. Network: api.checklistbank.org, api.gbif.org, doi.org, eutils.ncbi.nlm.nih.gov, marinespecies.org (public, no key).
+
+#### Disclaimer
+
+Any use of trade, firm, or product names is for descriptive purposes only and does not imply endorsement by the U.S. Government. The Catalogue of Life, ChecklistBank, NCBI Taxonomy, WoRMS, iNaturalist and eBird/Clements are named as data sources.
+
+### taxaid_read_keys(path)
+
+GBIF taxon-key provenance: record, check, save and read keys
+
+A GBIF taxon key means something only together with the taxonomy (checklist) it came from, and a Backbone key can have the same shape as a Catalogue of Life id (both can be four digits). TaxaID therefore records where keys came from whenever it writes them to a file, and checks that record whenever it reads them back.
+
+| Param | Required | Default | Doc |
+|---|---|---|---|
+| path | yes |  | The .rds file to write or read. |
+
+**Value:** 'taxaid_key_provenance()': a list with 'key_taxonomy' (the GBIF checklist key) and, under the Catalogue of Life, 'col_release' (the ChecklistBank release GBIF serves: 'key', 'alias', 'version', 'doi'; see 'taxaid_col_release()'). 'taxaid_check_key_provenance()': 'TRUE' when the record can be used, 'FALSE' for a miss; it stops (class 'taxaid_gbif_key_wrong_taxonomy') for keys from another taxonomy, and warns (class 'taxaid_gbif_key_release_changed') for keys or snapshots from another Catalogue of Life release. 'taxaid_save_keys()': 'path', invisibly. It writes 'list(keys, provenance)'. 'taxaid_read_keys()': the keys as character, after the check. A file holding a bare vector (written by 'saveRDS(valid_keys)' before TaxaID recorded provenance) is read as GBIF Backbone keys, so under the Catalogue of Life it stops.
+
+#### Details
+
+Keys typed by hand are not checked against any record: under the Catalogue of Life a hand-typed key is the user's own assertion that it is a Catalogue of Life id. Only their shape is checked.
+
+#### Loading .rds files
+
+taxaid_read_keys() reads path with readRDS(). In R before 4.4.0, loading a crafted .rds file can run code (CVE-2024-27322). Load only .rds files that you or TaxaID wrote, or that come from someone you trust, and use R 4.4.0 or later to load files from others.
+
+### taxaid_save_keys(keys, path)
+
+GBIF taxon-key provenance: record, check, save and read keys
+
+A GBIF taxon key means something only together with the taxonomy (checklist) it came from, and a Backbone key can have the same shape as a Catalogue of Life id (both can be four digits). TaxaID therefore records where keys came from whenever it writes them to a file, and checks that record whenever it reads them back.
+
+| Param | Required | Default | Doc |
+|---|---|---|---|
+| keys | yes |  | GBIF taxon keys (character; numeric only under the Backbone). |
+| path | yes |  | The .rds file to write or read. |
+
+**Value:** 'taxaid_key_provenance()': a list with 'key_taxonomy' (the GBIF checklist key) and, under the Catalogue of Life, 'col_release' (the ChecklistBank release GBIF serves: 'key', 'alias', 'version', 'doi'; see 'taxaid_col_release()'). 'taxaid_check_key_provenance()': 'TRUE' when the record can be used, 'FALSE' for a miss; it stops (class 'taxaid_gbif_key_wrong_taxonomy') for keys from another taxonomy, and warns (class 'taxaid_gbif_key_release_changed') for keys or snapshots from another Catalogue of Life release. 'taxaid_save_keys()': 'path', invisibly. It writes 'list(keys, provenance)'. 'taxaid_read_keys()': the keys as character, after the check. A file holding a bare vector (written by 'saveRDS(valid_keys)' before TaxaID recorded provenance) is read as GBIF Backbone keys, so under the Catalogue of Life it stops.
+
+#### Details
+
+Keys typed by hand are not checked against any record: under the Catalogue of Life a hand-typed key is the user's own assertion that it is a Catalogue of Life id. Only their shape is checked.
+
+#### Loading .rds files
+
+taxaid_read_keys() reads path with readRDS(). In R before 4.4.0, loading a crafted .rds file can run code (CVE-2024-27322). Load only .rds files that you or TaxaID wrote, or that come from someone you trust, and use R 4.4.0 or later to load files from others.
+
+### taxaid_specialist_sources()
+
+The default specialist checklists, chosen per name by its higher taxon
+
+A specialist list is asked for a name only when the Catalogue of Life's answer for it is weak (see 'taxaid_name_links()'). Each row names a higher taxon ('rank', 'taxon'; 'rank = "any"' with 'taxon = "*"' applies to every name) and the list asked for names under it: '"worms"' (the World Register of Marine Species REST API, through 'fetch_worms_attributes()') or '"clb:<key>"' (a ChecklistBank dataset). Edit the table to add or replace lists; nothing here is tied to a dataset.
+
+(no parameters)
+
+**Value:** A data frame with 'rank', 'taxon', 'source' and 'label': Fungi -> Species Fungorum (ChecklistBank 1028); Aves -> eBird/Clements (ChecklistBank 2013); any name -> WoRMS.
+
+#### Details
+
+WoRMS is read from its own REST API, not from ChecklistBank: the ChecklistBank copy of WoRMS (dataset 2011, version 2026-12-01) holds algal genera but not algal species (checked 30 Dec 2026: Ulva lactuca, Silvetia compressa, Pterocladiella capillacea and Codium simulans all match only at genus), so it cannot link the seaweed names this exists for. AlgaeBase is on ChecklistBank only as a 2021 copy (304756) and is not used.
+
+#### Disclaimer
+
+Any use of trade, firm, or product names is for descriptive purposes only and does not imply endorsement by the U.S. Government. The checklists are named as data sources.
+
+### taxaid_split_detector(x, name_col = "name", family_col = "family", references_col = "has_references", occurrences_col = "has_occurrences")
+
+Report names that may be one taxon split between references and occurrences
+
+Lists every name that has references but no occurrences in a family where another name has occurrences but no references. This catches splits that no link source records (option 3 of SPEC name_links r1). Report only: nothing is linked. Needs no network.
+
+| Param | Required | Default | Doc |
+|---|---|---|---|
+| x | yes |  | Data frame, one row per name. |
+| name_col | no | "name" | Column names: the name, its family, and logical columns (does the name have references / occurrences). Defaults "name", "family", "has_references", "has_occurrences". |
+| family_col | no | "family" | Column names: the name, its family, and logical columns (does the name have references / occurrences). Defaults "name", "family", "has_references", "has_occurrences". |
+| references_col | no | "has_references" | Column names: the name, its family, and logical columns (does the name have references / occurrences). Defaults "name", "family", "has_references", "has_occurrences". |
+| occurrences_col | no | "has_occurrences" | Column names: the name, its family, and logical columns (does the name have references / occurrences). Defaults "name", "family", "has_references", "has_occurrences". |
+
+**Value:** A data frame: 'family', 'name_with_references', 'names_with_occurrences_only' ('|'-joined), 'n_occurrence_only'; a message with the count.
+
+### taxaid_split_prior_mass(prior, links, name_col = "taxon_name", by = c("grid_id", "main_habitat"), alpha_col = "alpha", beta_col = "beta", records_col = NULL)
+
+Pool a group's prior mass and split it among the group's candidates
+
+Within each cell ('by', e.g. site and habitat), the prior mass of every name of a group is pooled. A group that is one taxon under several names becomes one row under its label with the pooled mass. A group whose members the references still separate (a decided lump, 'k > 1') gives each of its 'k' candidates '1/k' of the pooled mass (the default, 'split = "even"'), or a share proportional to 'records_col' ('split = "own_records"' in the decision row). Mass is conserved per group per cell. A candidate with no row in a cell gets one, copied from the group's largest row (its 'genus' and ...
+
+| Param | Required | Default | Doc |
+|---|---|---|---|
+| prior | yes |  | Data frame of priors, one row per name per cell, with Beta parameters (alpha_col, beta_col): the mass of a row is alpha / (alpha + beta), a share, and each output row keeps its template row's alpha + beta. |
+| links | yes |  | A taxaid_name_links() result (or a names table with group, candidate and optionally split). |
+| name_col | no | "taxon_name" | Column names. by default c("grid_id", "main_habitat"). |
+| by | no | c("grid_id", "main_habitat") | Column names. by default c("grid_id", "main_habitat"). |
+| alpha_col | no | "alpha" | Column names. by default c("grid_id", "main_habitat"). |
+| beta_col | no | "beta" | Column names. by default c("grid_id", "main_habitat"). |
+| records_col | no | NULL | NULL or the column of record counts read by split = "own_records" (needed when any group uses it). |
+
+**Value:** 'prior' regrouped, with 'name_group', 'name_group_k', 'name_split' ('NA' for a one-candidate group), 'prior_mass_before' (the candidate's own rows' mass), 'prior_mass' (after) and <name_col>_verbatim (its rows' names, '|'-joined); 'attr(, "name_link_split")' lists every cell x group ('k', rule, pooled mass). Stops (class 'taxaid_name_links_mass_not_share') where a pooled share reaches 1. A row whose 'alpha'/'beta' give no share ('NA', not finite, negative, or both 0), whose name is 'NA' or blank, or whose cell has an 'NA' in a 'by' column is not pooled or split: it passes through unchanged ('prior_mass' 'NA' where there is no share), as does every row of its group in that cell ('name_split = "not pooled: invalid alpha/beta"', '"not pooled: NA name"' or '"not pooled: NA cell"'). In such a cell the invalid rows keep their verbatim names; each valid row is relabelled to its candidate label, as in every pooled cell, unless that would put two rows of the cell under one name (a valid synonym row beside the invalid row of its accepted name): then those rows keep their verbatim names, so a join at the candidate label finds the invalid row, whose prior is unknown, and never two rows. <name_col>_verbatim always holds the original name. The invalid rows are listed in 'attr(, "invalid_prior_rows")' ('row', 'cause', 'name') and counted by cause in a warning of class 'taxaid_name_links_prior_not_pooled'. A tibble 'prior' comes back as a tibble.
+
+#### Details
+
+Columns rewritten on a pooled or split row. name_col, alpha_col, beta_col, genus/species (created rows only), and, where present, the provenance columns of TaxaExpect's kernel prior schema, so they describe the row itself and not the row it was copied from: theta_mean is set to the row's new share (prior_mass) and theta_sd to the Beta standard deviation of its new alpha/beta; effective_records and records_col are the group's counts in that cell, summed over its rows and apportioned with the same weights as the mass (so they are conserved per cell x group; NA when every member's count is NA). A candidate of a decided lump therefore carries its share of the group's records, not another candidate's. Every other column (prior_branch, sampling_group, ...) is the template row's. A row passed through unchanged (a lone row of a one-candidate group, or a row not pooled) keeps every column as it was.
+
 ### taxatools_clear_cache(cache_dir, older_than_days = NULL, dry_run = FALSE, force = FALSE)
 
 Report and clear the TaxaTools on-disk caches
 
-Covers the package's three file-per-key caches: 'scientific_to_common(cache_dir = )' (one '.rds' per looked-up name), 'fetch_worms_attributes(cache_dir = )' (one '.rds' per looked-up taxon) and 'verify_taxon_names(cache_dir = )' (one '.rds' per answered name). This helper reports what the directory holds and deletes it (optionally only files older than 'older_than_days'), via the shared 'report_and_clear_cache' engine - the same shape as 'TaxaFetch::taxafetch_clear_cache()' and 'TaxaFlag::taxaflag_clear_cache()'.
+Covers the package's four file-per-key caches: 'scientific_to_common(cache_dir = )' (one '.rds' per looked-up name), 'fetch_worms_attributes(cache_dir = )' (one '.rds' per looked-up taxon), 'verify_taxon_names(cache_dir = )' (one '.rds' per answered name) and 'taxaid_name_links(cache_dir = )' (one '.rds' per name per source). This helper reports what the directory holds and deletes it (optionally only files older than 'older_than_days'), via the shared 'report_and_clear_cache' engine - the same shape as 'TaxaFetch::taxafetch_clear_cache()' and 'TaxaFlag::taxaflag_clear_cache()'.
 
 | Param | Required | Default | Doc |
 |---|---|---|---|
@@ -1462,7 +1764,7 @@ Returns a data frame of token usage records accumulated since the last call to '
 
 **Value:** A data frame. Columns depend on 'by': '"call"' 'timestamp', 'caller', 'provider', 'model', 'input', 'output', 'total' '"function"' 'caller', 'n_calls', 'input', 'output', 'total' '"provider"' 'provider', 'n_calls', 'input', 'output', 'total' '"session"' 'n_calls', 'input', 'output', 'total' Returns an empty data frame with a message if no calls have been recorded.
 
-### verify_taxon_names(name_list, backbone_id, batch_size = 500, timeout_sec = 30, fallback_backbone_id = 11L, decisions = NULL, cache_dir = NULL, cache_ttl_days = 365, input_rank = NULL, lineage = NULL, return_ids = FALSE)
+### verify_taxon_names(name_list, backbone_id, batch_size = 500, timeout_sec = 30, fallback_backbone_id = .session_data_source(), decisions = NULL, cache_dir = NULL, cache_ttl_days = 365, input_rank = NULL, lineage = NULL, return_ids = FALSE)
 
 Verify Taxon Names Against a Taxonomic Backbone
 
@@ -1474,7 +1776,7 @@ Checks a vector of taxon names against a target taxonomic backbone using the Glo
 | backbone_id | yes |  | Integer. The numeric ID of the target taxonomic backbone. Common options: 1 = Catalogue of Life, 3 = ITIS, 4 = NCBI, 9 = WoRMS, 11 = GBIF. See https://verifier.globalnames.org/ for the full list. |
 | batch_size | no | 500 | Integer. Maximum number of names per API request. The Global Names Verifier API supports up to 1000 names per batch. Default is 500 to stay safely within limits. |
 | timeout_sec | no | 30 | Integer. Seconds to wait before the API request times out. Default is 30. |
-| fallback_backbone_id | no | 11L | Integer. Only used when backbone_id = 4 (NCBI). NCBI's direct lookup is an exact string search with no typo tolerance -- a single misspelled letter returns zero hits even via its own synonym fallback. When that happens, this backbone's Global Names Verifier API is queried instead purely to suggest a corrected spelling, which is then re-resolved through NCBI itself (the correction is never accepted from this backbone directly, so NCBI's own classification -- the reason the direct bypass exists at all -- is preserved). Default 11 (GBIF). Must not be 4. |
+| fallback_backbone_id | no | .session_data_source() | Integer. Only used when backbone_id = 4 (NCBI). NCBI's direct lookup is an exact string search with no typo tolerance -- a single misspelled letter returns zero hits even via its own synonym fallback. When that happens, this backbone's Global Names Verifier API is queried instead purely to suggest a corrected spelling, which is then re-resolved through NCBI itself (the correction is never accepted from this backbone directly, so NCBI's own classification -- the reason the direct bypass exists at all -- is preserved). Default: the session taxonomy's name source (1, Catalogue of Life, by default; 11, GBIF, under the Backbone; see taxaid_gbif_taxonomy). Must not be 4. |
 | decisions | no | NULL | Only used when backbone_id = 4 (NCBI); a supplied value is ignored, with a warning, for any other backbone. A name is not a key -- NCBI can hold several nodes sharing one name in unrelated lineages (a genus of red algae named "Vertebrata" beside the vertebrate clade of the same name; see resolve_ncbi_taxid), and this direct bypass reports such a name as an unresolved AMBIGUITY and never guesses which node was meant -- decisions is how a caller states which candidate is meant. NULL (default): no prior decisions. A data frame with name/taxid columns: use these decisions directly (a row with taxid = NA is an explicit skip -- that name resolves to NA, not "not yet decided"). A character scalar: the path to an .rds file holding such a data frame (read if it exists; new decisions made this call -- interactively, see below -- are merged into it, a newer decision for a name replacing an older one). A name that comes back ambiguous and has no covering decision (in decisions or, for a path, already saved in that file) is handled by session type, never by a silent default: in an interactive session, one prompt covers every such name in this call (never a dialogue per name), tabulating each candidate's rank, division, and a short lineage string; in a non-interactive session (the ordinary Rscript workflow case), the call stops, printing that same table plus a ready-to-paste decisions = data.frame(...) skeleton. No file is ever written unless decisions itself named one. That stop applies only when decisions was supplied and does not cover the name: a non-interactive call with decisions = NULL (the shape of a batch issued from inside another function, which has no way to pass a decision) instead reports the still-ambiguous name alone as verified = FALSE -- never cached, asked again next call, with the candidate table in a warning -- and the rest of the batch proceeds. |
 | cache_dir | no | NULL | Character or NULL (default). A directory for a per-name on-disk cache, so a re-run on the same names reproduces instead of depending on whether the service answered this time. Only names the service actually answered are cached -- matched or genuinely unmatched (verified = TRUE); a name whose lookup FAILED (verified = FALSE) is never written and is asked again next call, because a cached non-answer would be served as an answer indefinitely. Every entry written carries an answered marker; an entry from before the marker existed is served only if it holds a matched name (a failed lookup never produces one) and is otherwise asked once more and rewritten. The key is the name plus everything that can change what it resolves to: backbone_id, fallback_backbone_id, decisions (by content, including a decisions file's contents) and, on the NCBI path when one is given, the name's rank. batch_size and timeout_sec are not in the key; they cannot change a correct answer. Managed by taxatools_clear_cache. NULL keeps the uncached behaviour exactly. |
 | cache_ttl_days | no | 365 | Numeric (default 365). A cached answer older than this is asked again, so backbone updates (renames, new synonymy) eventually reach a long-lived cache. Inf never expires. |
@@ -1491,6 +1793,10 @@ Because this function queries the internet, it can be slow for large name lists.
 #### Synonym resolution and rank correctness (backbone-general, not GBIF-specific)
 
 Verified directly against the live API across five backbones (Catalogue of Life, ITIS, NCBI, WoRMS, GBIF) with the same query: matched_rank (derived from classificationRanks) and isSynonym/currentName (used to prefer the accepted name over a synonym) are fields the Global Names Verifier API itself normalises identically across every backbone it aggregates -- nothing here is GBIF-specific code. What genuinely varies by backbone is the underlying taxonomic opinion (whether a given name counts as a synonym at all), not the mechanism for reading it. Because dataSources scopes every call to exactly one backbone, this always reports that one backbone's own answer -- it never blends or overrides one backbone's judgment with another's. backbone_id = 4 (NCBI) does not go through this API path at all (see .verify_via_ncbi()) and so never gets synonym resolution, but its own matched_rank is populated identically from its own classification lineage.
+
+#### Loading .rds files
+
+When decisions is a file path, verify_taxon_names() reads it with readRDS(). In R before 4.4.0, loading a crafted .rds file can run code (CVE-2024-27322). Load only .rds files that you or TaxaID wrote, or that come from someone you trust, and use R 4.4.0 or later to load files from others.
 
 ### write_taxaid_manifest(path, packages = NULL)
 

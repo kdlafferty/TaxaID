@@ -82,6 +82,15 @@ handled downstream via \code{\link{screen_eml_columns}} (EML
 \code{<boundingCoordinates>}) and record-level bbox filtering in
 \code{\link{fetch_dataone_occurrences}}.
 }
+\section{Loading .rds files}{
+
+\code{harvest_dataone_catalog()} reads an existing \code{cache_file} with
+\code{readRDS()}. In R before 4.4.0, loading a crafted \code{.rds} file can
+run code (CVE-2024-27322). Load only \code{.rds} files that you or TaxaID
+wrote, or that come from someone you trust, and use R 4.4.0 or later to
+load files from others.
+}
+
 \examples{
 \dontrun{
 catalog <- harvest_dataone_catalog(

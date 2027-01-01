@@ -1,5 +1,8 @@
 # --- Input validation ---
 
+.op_bb <- options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c") # S6b 6.5: this file's fixtures are GBIF Backbone keys/ids; restored on the
+# LAST line (test-zzz_taxonomy_option_unset.R fails if it leaks). Unset, the session taxonomy is the Catalogue of Life.
+
 test_that("census_genus_species rejects unnamed keys", {
   expect_error(
     census_genus_species(c(123L, 456L)),
@@ -17,7 +20,7 @@ test_that("census_genus_species rejects empty keys", {
 test_that("census_genus_species rejects non-coercible keys", {
   expect_error(
     census_genus_species(c(Fundulus = "abc")),
-    "must be numeric"
+    class = "taxaid_gbif_key_not_backbone" # S6b: refused as not a Backbone key (was "must be numeric")
   )
 })
 
@@ -37,7 +40,7 @@ test_that("census_genus_species accepts character keys from name_backbone", {
   # Character "123" should be accepted and coerced
   result <- census_genus_species(c(TestGenus = "123"), verbose = FALSE)
   expect_equal(nrow(result), 1L)
-  expect_equal(result$gbif_key, 123L)
+  expect_equal(result$gbif_key, "123")
 })
 
 test_that("census_genus_species rejects non-character match_species", {
@@ -101,7 +104,7 @@ test_that("census returns correct structure for single genus", {
   expect_s3_class(result, "data.frame")
   expect_equal(nrow(result), 1L)
   expect_equal(result$group, "Clevelandia")
-  expect_equal(result$gbif_key, 2394389L)
+  expect_equal(result$gbif_key, "2394389")
   # Default status_filter = "ACCEPTED", so hybrid excluded
 
   expect_equal(result$total_described, 2L)
@@ -352,3 +355,5 @@ test_that("family-level rank recurses through genera", {
   all_sp <- attr(result, "all_species")
   expect_equal(length(all_sp), 3L)
 })
+
+options(.op_bb) # S6b 6.5: restore (see the top of this file)

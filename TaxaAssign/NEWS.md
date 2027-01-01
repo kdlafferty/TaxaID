@@ -17,10 +17,41 @@
   a placeholder hypothesis only at the finest rank where its lineage has a
   referenced taxon for the marker (`withhold = "finest"`, the default);
   `withhold = "genus"` applies that test at genus only.
+* `add_unreferenced_prior_mass()` is optional and off by default in 1.0: no
+  TaxaID template, wizard snippet or other package function calls it. A
+  workflow that wants the placeholder hypothesis calls it explicitly on
+  `join_priors()` output, before `compute_posterior()`.
 * `join_priors(taxonomy_cache_dir = )` passes a name cache to the taxonomy
   fallback's lookups, so a rerun with a filled cache makes no name requests.
-* Provides empirical Bayes prior refinement and a score-based consensus for
-  comparison, and generates a report of the assignment run.
+* `join_priors(group_dark_diversity = FALSE)`, the new last argument: group
+  dark-diversity pricing is off by default in 1.0. Every unmodelled candidate
+  gets the flat global-floor prior, even when `singleton_taxonomy` is
+  supplied (its three diagnostic columns are then `NA`). On held-out Mugu
+  12S hidden-reference sets (hidden n1 and sisters-withheld s99.5; log
+  score), group pricing scored below the flat floor, CIs wholly below zero,
+  so the flat floor is the released rule for every dataset. `group_dark_diversity = TRUE` turns
+  group pricing on; it now works when the priors table carries its own rank
+  columns (previously a merge renamed them and every candidate silently kept
+  the flat floor) and warns when candidates and singleton rows share no rank.
+* `join_priors()`: a column carried by both `likelihoods` and
+  `taxaexpect_priors` (other than the join keys), such as the lineage columns
+  of a rank-bearing priors table, keeps the likelihoods' value, with its
+  `NA`s filled from the prior, and a message names the shared columns.
+  Before, the join renamed both copies (`genus.x` / `genus.y`), so likelihoods
+  carrying their lineage with rank-bearing priors and no `taxonomy_lookup`
+  stopped with "needs lineage columns". Likelihoods carrying a column read
+  as the prior (`alpha`, `beta`, `model_tier`, `prior_branch`,
+  `undetected_type`, `observed_in_habitat`) are refused, naming it.
+* Provides a score-based consensus for comparison, and generates a report of
+  the assignment run.
+* `update_prior_from_consensus()`, the second pass of development versions,
+  is removed. It raised a species' prior from TaxaAssign's own calls,
+  including calls on other sequences of the same marker, and those calls are
+  not independent evidence. Only verified, independent records should raise a
+  prior. To use such records, add them to the occurrence table with
+  `TaxaFetch::stack_occurrences()`, run `TaxaFetch::dedupe_occurrences()`, and
+  re-estimate the priors. Linking markers within one water sample is planned
+  as a separate, optional step.
 * With a frozen taxon registry, `join_priors()`, `add_unreferenced_prior_mass()`
   and `posterior_consensus()` (`registry =`, off by default) match taxa by
   registry identifier instead of by name: a call under a synonym finds the
@@ -84,3 +115,45 @@
   lands on a tied-anchor ring row, whose `unreferenced_scope` is its member
   clades; it counts only the named rows in the call's own scope, never a ring
   row.
+
+## Changes since the first 1.0.0 build (19 November 2026)
+
+* `posterior_consensus()` gains `name_groups` as its last argument (default
+  `NULL`, output unchanged). Given `TaxaTools::taxaid_name_links()` groups,
+  `consensus_scope_n_named` counts the named rows of one name group in one
+  scope once, so two names of one taxon are one candidate. It is recorded in
+  `attr(, "consensus_settings")` only when given.
+* When the posterior table carries `rings_mode` (written by
+  `TaxaLikely::unreferenced_candidates()`), `posterior_consensus()` copies it
+  and adds `fallback_ring_call`: `TRUE` when the mode is `"all_ranks"` (rings
+  at every rank) and the call landed on a ring at order or coarser, which the
+  prior decided. A message counts them and `attr(, "rings_fallback")` holds
+  the counts. `generate_report()` adds one Methods sentence naming the ring
+  mode. Without the column, output and report are unchanged.
+* New `summarize_target_detections()`: one answer per listed target taxon
+  (for example a bait design) per group and replicate set, read from the
+  consensus -- detected in k of n replicates, supported only at a coarser
+  rank, evaluated with nothing found, or not evaluable with the reason -- with
+  off-target calls as rows. A species call on a named unreferenced row counts
+  as a detection, labelled `support_kind = "elimination"`. Reporting only: the
+  target list never enters a likelihood, prior, posterior or call.
+* `posterior_consensus()` gains `bar_restored_species` (default `FALSE`, no
+  change). With `TRUE`, a candidate added by
+  `TaxaLikely::restore_suppressed_candidates()` can inform the back-off to
+  genus but is never the called species, including a dropped-hit replacement
+  scored by the query's own alignment, which can otherwise win on that
+  alignment. Restored rows are found by the `is_restored` column, which
+  `join_priors()` and `add_unreferenced_prior_mass()` set to `FALSE` on the
+  rows they create. New column `restored_call_barred`.
+* `generate_report()`: the methods sentence for `rings_mode = "all_ranks"` says rings were built at every rank, one per
+  clade, and how many calls the prior decided at order or coarser; it no longer says the classifier's label set was
+  unavailable, because `TaxaLikely::unreferenced_candidates(rings = "auto")` now chooses `"all_ranks"` when the label set
+  IS supplied (and `"anchor"` when it is not).
+
+## Changes since 1.0.0-rc1 (30 December 2026)
+
+* New `posterior_reliability()`: given which calls were right, the share
+  correct in each posterior band beside the band's mean posterior, with a
+  (cluster) bootstrap interval and the gap between them. Correctness is
+  supplied by the caller, so it works for any method and data type. It
+  changes no other function's output.

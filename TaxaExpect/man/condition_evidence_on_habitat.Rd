@@ -10,7 +10,8 @@ condition_evidence_on_habitat(
   site_habitat,
   w_floor = 0,
   verbose = TRUE,
-  registry = NULL
+  registry = NULL,
+  site_mix = NULL
 )
 }
 \arguments{
@@ -42,6 +43,13 @@ both tables must carry a \code{taxon_id} column stamped by it
 still finds it. Where the lookup holds one taxon under several names
 with different weights, the row under the registry's accepted name is
 used, else the first.}
+
+\item{site_mix}{\code{NULL} (default) or a habitat-tree site mix, a data frame
+with \code{node_id} and \code{share} (>= 0, summing to 1). The habitat weight
+is then \code{h = sum(share * habitat_lookup[[node_id]])} over the mix (the
+lookup's absolute node ratings), and \code{NA} -- the row left unconditioned --
+when any mixed node is \code{NA}; \code{site_habitat} may then name several
+nodes and only labels the message.}
 }
 \value{
 \code{evidence} with \code{weight} replaced by the conditioned

@@ -33,6 +33,7 @@ unique_taxa <- unique_taxa[!is.na(unique_taxa) & nzchar(unique_taxa)]
 # cache. Force fresh verdicts with TaxaHabitat::taxahabitat_clear_cache(<cache_dir>).
 habitat_lookup <- TaxaHabitat::build_habitat_lookup(
   unique_taxa,
+  habitat_tree       = {{habitat_tree_used}},  # [habitat tree] NULL = the flat scheme below; compound_rule is then ignored
   habitat_scheme     = {{habitat_scheme}},
   llm_fn             = {{llm_fn}},
   geographic_context = {{geographic_hint}},
@@ -52,6 +53,7 @@ habitat_lookup <- TaxaHabitat::build_habitat_lookup(
 # Step 3: Assign habitat to occurrences
 std_occurrences <- TaxaHabitat::assign_habitat_biological(
   occurrence_data = occurrences,
+  habitat_tree = {{habitat_tree_used}},  # [habitat tree] the deepest resolved node per point
   habitats_df = habitat_lookup,
   threshold   = 0.5
 )

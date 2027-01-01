@@ -6,8 +6,11 @@
 \format{
 A named list. Each element is a list with \code{fwd}, \code{rev} (character,
 5'-3', IUPAC-degenerate bases allowed) and \code{amplicon_range} (integer
-vector \code{c(min_bp, max_bp)} as reported in the source publication -- note
-this may differ from the wider, deliberately generous bounds in
+vector \code{c(min_bp, max_bp)}: the insert between the two primers, primers
+EXCLUDED -- the trimming functions add both primers' lengths to it to get
+the primer-to-primer span they accept. A product length reported
+primer-inclusive is entered less the two primers' combined length. This
+may differ from the wider, deliberately generous bounds in
 \link{barcode_length_defaults}).
 }
 \usage{
@@ -84,13 +87,15 @@ likely describes a longer product using the alternative
 implemented here. Not a defect in the entry, just a note that "rbcLa"
 as a term is used loosely across sources for more than one product
 length.}
-\item{No entry for the Geller et al. (2013) \code{jgLCO1490}/\code{jgHCO2198}
-redesign, or for pairing \code{mlCOIintF} with \code{jgHCO2198}}{Both primers
-encode several positions with inosine (dITP), a base analog with no
-representation in \code{Biostrings::DNAString}'s IUPAC alphabet. \code{coi-leray}
-uses Meyer (2003)'s inosine-free \code{dgHCO2198} instead, which binds the
-same site and is a real published alternative to \code{jgHCO2198}, not an
-approximation of it -- see that entry's own reference note.}
+\item{Inosine is stored as \code{N}}{\code{coi-leray}'s reverse primer,
+\code{jgHCO2198} (Geller et al. 2013), carries inosine (dITP) at three
+positions. Inosine has no code in \code{Biostrings::DNAString}'s IUPAC
+alphabet, so every registered primer is written in that alphabet and
+an inosine is entered as \code{N}, which the primer matchers read as any
+base. That is equivalent, not an approximation: Geller et al. (2013)
+place inosine at these sites because it complements all four natural
+nucleotides. No entry exists for Geller et al.'s \code{jgLCO1490} forward
+primer.}
 \item{18S: V9 only; no entries for ITS or ITS2}{None of these has one
 canonical primer pair -- studies target different variable regions
 (18S V4 vs V9) or organism groups -- so a bare \code{"18S"} stays
@@ -141,23 +146,27 @@ Leray M, Yang JY, Meyer CP, Mills SC, Agudelo N, Ranwez V, Boehm JT,
 Machida RJ (2013). A new versatile primer set targeting a short fragment
 of the mitochondrial COI region for metabarcoding metazoan diversity:
 application for characterizing coral reef fish gut contents. Frontiers in
-Zoology 10: 34 (mlCOIintF -- fully IUPAC-standard, no inosine). Meyer CP
-(2003) (unpublished redesign of the Folmer primers; dgHCO2198 -- also
-fully IUPAC-standard). This specific pairing (mlCOIintF forward with
-Meyer's dgHCO2198 reverse, rather than Geller et al. 2013's jgHCO2198) is
-a real, published combination (e.g. Gomez-Rodriguez et al., "Biases in
-bulk", Molecular Ecology 2020) -- chosen deliberately over jgHCO2198,
-which encodes several positions with inosine (dITP), a base analog with
-no representation in \code{Biostrings::DNAString}'s IUPAC alphabet.
-\code{dgHCO2198} cross-checked against two independent sources. Empirically
+Zoology 10: 34. The published Leray pair: mlCOIintF forward
+(\code{GGWACWGGWTGAACWGTWTAYCCYCC}) with jgHCO2198 reverse
+(\code{TAIACYTCIGGRTGICCRAARAAYCA}), both read verbatim from the paper's full
+text. Geller J, Meyer C, Parker M, Hawk H (2013). Redesign of PCR primers
+for mitochondrial cytochrome c oxidase subunit I for marine invertebrates
+and application in all-taxa biotic surveys. Molecular Ecology Resources
+13(5): 851-861 (jgHCO2198, read verbatim from its Table 1: the same
+sequence as in Leray et al. 2013). The registry stores jgHCO2198 with
+each inosine as \code{N} (\code{TANACYTCNGGRTGNCCRAARAAYCA}; see Known
+limitations). It binds the same site as Folmer's HCO2198 and Meyer's dgHCO2198
+(\code{TAAACTTCAGGGTGACCAAARAAYCA}); on public COI records, jgHCO2198 finds
+the reverse site where dgHCO2198 exceeds the default mismatch rate (e.g.
+\emph{Pisaster ochraceus} DQ021906.1: 0 versus 4 mismatches). Empirically
 confirmed against the real \emph{Drosophila melanogaster} mitogenome
-(NC_001709.1): unique hit at positions 1834-2198, a 365bp full PCR
+(NC_001709.1): the pair spans positions 1834-2198, a 365bp full PCR
 product -- 365 minus both primers' combined length (52bp) is exactly
-313bp, reconciling this measurement with the "313bp Leray fragment"
-figure ubiquitous in the metabarcoding literature, which refers to the
-primer-excluded interior, not the primer-inclusive product this registry
-reports (consistent with how \code{coi-folmer}'s 710bp is also
-primer-inclusive). \strong{Known limitations, from the literature (not
+313bp, the "313bp Leray fragment" of the metabarcoding literature, which
+is the primer-excluded insert; \code{amplicon_range} 298-318 bp is the 350-370
+bp product window less the 52 bp of primers. GenBank COI references
+carrying both sites span 359-399 bp primer to primer (inserts 307-347 bp,
+nearly all 308-317). \strong{Known limitations, from the literature (not
 independently re-verified here):} shorter fragments carry fewer
 phylogenetically informative sites than the full Folmer barcode, and
 resolve species less reliably as a result -- one direct comparison found

@@ -209,8 +209,8 @@ is a saturating decay in distance: \code{weight = w_scale *
 exp(-distance_km / d_half)} -- read as P(locally present | nearest record
 at this distance, no in-bbox records)
 in the presence-mixture framing. Presence-claim confidence
-(\code{p_conc}, how much weight the claim carries against future
-evidence -- NOT the static prior's concentration, which is
+(\code{p_conc}, recorded for audit and not used by TaxaID 1.0 -- NOT the
+prior's concentration, which is
 moment-matched by \code{\link{apply_undetected_evidence}}) is a
 saturating decay in record age: \code{p_conc = exp(-age_years /
 age_half)} -- a fresh record counts as one pseudo-observation about

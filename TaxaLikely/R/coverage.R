@@ -130,7 +130,7 @@ utils::globalVariables(c(
 #' @seealso [apply_coverage_constraints()]
 #'
 #' @note For a fully runnable, non-`\dontrun{}` demonstration (including how
-#'   `reference_df` is derived), see `inst/review_function_inputs.R`
+#'   `reference_df` is derived), see `inst/example_function_inputs.R`
 #'   Section 7 in the package source.
 #'
 #' @examples
@@ -484,7 +484,7 @@ audit_reference_coverage <- function(reference_df,
 #' @seealso [audit_reference_coverage()], [apply_coverage_constraints()]
 #'
 #' @note For a fully runnable, non-`\dontrun{}` demonstration (including how
-#'   `match_obj` is derived), see `inst/review_function_inputs.R` Section 7
+#'   `match_obj` is derived), see `inst/example_function_inputs.R` Section 7
 #'   in the package source.
 #'
 #' @examples
@@ -1434,7 +1434,7 @@ audit_acoustic_coverage <- function(plausible_species,
 #'   [evaluate_likelihoods()]
 #'
 #' @note For a fully runnable, non-`\dontrun{}` demonstration (including how
-#'   `result`/`cov` are derived), see `inst/review_function_inputs.R`
+#'   `result`/`cov` are derived), see `inst/example_function_inputs.R`
 #'   Section 7 in the package source.
 #'
 #' @examples

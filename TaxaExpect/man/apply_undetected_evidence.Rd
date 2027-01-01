@@ -16,7 +16,8 @@ apply_undetected_evidence(
   group_fallback = c("pooled_qualifying", "error", "skip"),
   min_group_n_eff = 100,
   min_group_f1 = 1L,
-  registry = NULL
+  registry = NULL,
+  habitat_tree = NULL
 )
 }
 \arguments{
@@ -36,9 +37,9 @@ evidence-generating functions, e.g.
 \code{\link{generate_invasive_watch_evidence}}). Required columns:
 \code{taxon_name} (character), \code{weight} (numeric, 0-1 -- the
 source's probability of local presence), \code{source} (character, for
-audit only). Optional: \code{p_conc} (numeric, > 0; default 1) -- how
-much weight the presence claim carries against future evidence, in
-pseudo-observations -- the Beta concentration itself is always
+audit only). Optional: \code{p_conc} (numeric, > 0; default 1) -- a
+presence-claim confidence in pseudo-observations, recorded for audit;
+not used by TaxaID 1.0 -- the Beta concentration itself is always
 moment-matched, not caller-supplied. Additional source-specific
 columns are ignored by this function.}
 
@@ -120,6 +121,13 @@ the rank columns are the registry's accepted names for that taxon's
 ancestors, so a name filed under a synonym is still placed. The rank
 columns used are those of \code{taxonomy} when supplied, else genus to
 phylum; \code{taxonomy}'s values are not read.}
+
+\item{habitat_tree}{\code{NULL} (default) or a \code{TaxaHabitat::habitat_tree()}.
+With a tree the site's singleton rows are those whose \code{main_habitat}
+key lies at or under the call's \code{main_habitat} key: every
+\code{"+"}-joined node of the row's key (\code{\link{habitat_site_key}}) must lie
+at or under one of the call's nodes. Without a tree the match is string
+equality, as before.}
 }
 \value{
 A tibble with one row per eligible taxon named in \code{evidence}:
@@ -142,17 +150,14 @@ alongside \code{"singleton_mirror"}/\code{"global_floor"}.}
 The presence mixture itself, consumed by
 \code{TaxaAssign::compute_posterior()}'s presence-draw sampler.}
 \item{prior_mix_p_conc}{Combined presence-claim confidence
-(pseudo-observations) -- reserved for the confirmation update; does
-not affect the static prior's marginal moments.}
+(pseudo-observations). Recorded for audit; not used by TaxaID 1.0.
+Does not affect the prior's marginal moments.}
 \item{prior_mix_var_present, prior_mix_var_absent}{Within-state
 variance at the present/absent anchor. Both exactly 0
 under \code{pricing = "curve"} (point-mass states); under
 \code{"blend"}, the singleton-mirror/floor Beta variances that
-already enter this row's own \code{v_mix} above. Carried so a later
-re-moment-match (e.g.
-\code{TaxaAssign::update_prior_from_consensus()}'s confirmation
-update) can reproduce the same variance formula instead of silently
-dropping these two positive terms.}
+already enter this row's own \code{v_mix} above. Recorded for
+audit; not used by TaxaID 1.0.}
 \item{prior_mix_veto_bound}{The weight above which this row could veto
 species-level resolution of a genuinely observed singleton-level
 native (the same bound printed above, at construction time). Only
@@ -160,11 +165,7 @@ ever non-\code{NA} for \code{pricing = "blend"} rows -- under
 \code{"curve"} the bound is a fixed, always-unreachable constant
 (see \verb{The printed veto bound}), so there is
 nothing meaningful to cap against and this column is always
-\code{NA} there. Persisted so
-\code{TaxaAssign::update_prior_from_consensus()}'s confirmation
-update -- which can independently push \code{prior_mix_w} past this
-bound via correlated cross-observation support -- can cap its own
-result against it too, not just this row's construction-time value.}
+\code{NA} there. Recorded for audit; not used by TaxaID 1.0.}
 \item{evidence_sources}{Semicolon-joined distinct \code{source}
 values that contributed to this row (audit column).}
 \item{sampling_group, pricing_basis}{Curve pricing only: the detection
@@ -210,9 +211,10 @@ source function (e.g. an invasive-watch-list generator) never touches
 \code{taxaexpect_priors}, never does Beta-parameter math, and knows
 nothing about the floor/singleton anchors. It only answers, per taxon:
 how probable is local presence (\code{weight} = P(present | this source's
-evidence)) and how much weight that presence claim should carry against
-future evidence (\code{p_conc}, pseudo-observations; optional, default 1)?
-This function is the only consumer that turns those into an actual prior.
+evidence)), plus an optional presence-claim confidence (\code{p_conc},
+pseudo-observations; default 1) that is recorded for audit and not used
+by TaxaID 1.0. This function is the only consumer that turns those into an
+actual prior.
 }
 
 \section{How the elevation works}{
@@ -241,8 +243,7 @@ directly (an explicit Bernoulli presence draw) instead of sampling the
 J-shaped Beta summary; alpha/beta remain the point-path summary.
 \code{prior_mix_p_conc} does NOT affect these marginal moments (for a
 two-point presence mixture, uncertainty about w cancels out of the
-marginal variance) -- it records how much weight the presence claim
-carries against future evidence, for the confirmation update.
+marginal variance) -- it is recorded for audit; not used by TaxaID 1.0.
 Blending toward \code{theta_singleton} gives a ceiling: at
 \code{w_combined = 1} the elevated prior equals the singleton-mirror mean
 exactly, so external evidence -- however strong -- can never make an
@@ -334,8 +335,7 @@ the same signal. It is NOT safe for every pair of sources: a plain maximum
 or probabilistic-OR combination across CORRELATED confirmations (e.g.
 several observations reviewed by one classifier that cannot separate two
 similar species) manufactures spurious confidence that renormalization does
-not undo (see \code{TaxaAssign::update_prior_from_consensus()}'s
-confirmation-quantile design). Before combining a new evidence source with
+not undo. Before combining a new evidence source with
 an existing one, confirm they are independent; two sources both derived
 from the same underlying occurrence database would need this revisited.
 }

@@ -4,9 +4,32 @@
 
 Assigns habitat classifications to taxonomic occurrence records using LLM prompts and performs spatial quality control. Receives occurrence data from TaxaFetch and produces habitat-annotated, spatially screened records for input to TaxaExpect. Part of the TaxaID ecosystem.
 
-Version 1.0.0. 14 exported function(s).
+Version 1.0.0. 22 exported function(s).
 
 ## Functions
+
+### apply_habitat_overrides(lookup, overrides, compounds = NULL, compound_rule = c("sum", "max"), part_cols = NULL, habitat_tree = NULL)
+
+Apply analyst habitat overrides to a habitat lookup
+
+Sets named part weights for named taxa after the LLM, logged, without touching the LLM cache. For each overridden taxon, the listed parts take the override weights, and the taxon's unlisted parts ('Other_weight' included) are rescaled proportionally to fill '1 - sum(listed)'. If the unlisted parts sum to 0, the whole remainder goes to 'Other_weight'. The overridden rows' compound labels are re-derived from their parts with the package's own rule, and their 'habitat_breadth' recomputed. Other rows are returned unchanged.
+
+| Param | Required | Default | Doc |
+|---|---|---|---|
+| lookup | yes |  | Data frame from build_habitat_lookup(). |
+| overrides | yes |  | Data frame with columns taxon_name, part, weight, reason, decided_by and date, one row per (taxon, part), or NULL. |
+| compounds | no | NULL | NULL or a named list (compound label -> part labels), as declared in the habitat scheme. Compounds are not overridable parts. |
+| compound_rule | no | c("sum", "max") | "sum" (default, capped at 1) or "max", as in build_habitat_lookup(). |
+| part_cols | no | NULL | NULL (default: the lookup's habitat_cols attribute minus the compounds) or the part columns, Other_weight included. |
+| habitat_tree | no | NULL | NULL (default: the lookup's habitat_tree attribute, if any) or a habitat_tree(). With a tree, the parts are its tips (the lookup's habitat_cols), an internal node is not overridable, and every internal node of an overridden row is re-derived as the sum of its tips. |
+
+**Value:** The lookup with the overrides applied. Attribute 'overrides': one row per override with 'old_weight' and 'new_weight'. One message per overridden taxon.
+
+#### Details
+
+The overrides file is a general input: the same function and CSV format serve every dataset. Decide every override before the run that uses it, pin the file, and disclose the rows.
+
+Inputs; behaviour without them. With overrides = NULL or zero rows, the lookup is returned identical(). Cost: negligible.
 
 ### apply_spatial_review_decisions(occurrence_data, path, point_id_col = "point_id", flag_col = "spatial_flag", reason_col = "spatial_flag_reason", habitat_col = "main_habitat", taxon_col = "taxon_name")
 
@@ -34,7 +57,23 @@ A saved spatial_flag and a saved reassigned main_habitat are both re-applied AS-
 
 A decisions file saved before save_spatial_review_decisions started recording taxon_name has no way to say which taxon a decision was for. Applying it verbatim by point_id alone would risk handing one taxon's reviewer fix to a different taxon sharing the same coordinates -- so instead, a decision with no recorded taxon is applied only where point_id_col identifies exactly one distinct taxon_col value in occurrence_data. Where the current data has more than one taxon at that point_id, nothing is applied: the point is left pending (it will reappear in pending_point_ids and in review_spatial_flags), a single warning() reports how many such points there are (first 20 ids), and a message() explains that re-reviewing and re-saving those points writes the newer (point_id, taxon_name) key, after which this function applies them normally. The same rule applies to any individual decision row saved without taxon information, even inside an otherwise new-format file.
 
-### assign_habitat_biological(occurrence_data, habitats_df, habitat_cols = NULL, point_id_col = "point_id", taxon_col = "taxon_name", weight_by_abundance = FALSE, threshold = 0.3, min_species_weight = 0)
+#### Loading .rds files
+
+apply_spatial_review_decisions() reads path with readRDS(). In R before 4.4.0, loading a crafted .rds file can run code (CVE-2024-27322). Load only .rds files that you or TaxaID wrote, or that come from someone you trust (a decisions file shared by a colleague included), and use R 4.4.0 or later to load files from others.
+
+### as_habitat_tree(scheme)
+
+Convert a flat habitat scheme to a habitat tree
+
+A flat scheme ('l1_name', no 'parts') becomes a one-level tree whose node ids ARE the labels, so labels and behaviour are unchanged. A scheme with 'parts' becomes a two-level tree (each compound a parent, its parts the children), with a warning of class 'taxaid_habitat_tree_from_parts': tree siblings must be exclusive. A part shared by two compounds cannot sit under two parents: that stops (class 'taxaid_habitat_tree_shared_parts'); use 'default_habitat_tree' instead. A 'habitat_tree' passes through.
+
+| Param | Required | Default | Doc |
+|---|---|---|---|
+| scheme | yes |  | A data frame with l1_name (optional parts, "\|"-separated; optional realm), or a habitat_tree. |
+
+**Value:** A 'habitat_tree'.
+
+### assign_habitat_biological(occurrence_data, habitats_df, habitat_cols = NULL, point_id_col = "point_id", taxon_col = "taxon_name", weight_by_abundance = FALSE, threshold = 0.3, min_species_weight = 0, habitat_tree = NULL, zones = NULL)
 
 Assign Habitat to Points Using Biological Consensus
 
@@ -50,6 +89,8 @@ Infers the habitat of each sampling point from the weighted habitat affinities o
 | weight_by_abundance | no | FALSE | Logical. If FALSE (default), each species contributes equally to the point score regardless of how many occurrence records it has at that point. If TRUE, species are weighted by their record count at the point, so abundant species have more influence. Default FALSE is recommended because record abundance in occurrence datasets is strongly influenced by sampling effort rather than true ecological dominance. |
 | threshold | no | 0.3 | Numeric in (0, 1]. Minimum habitat weight fraction for a habitat to be classified as biologically relevant at a point. At 0.3, a habitat must receive at least 30% of the species-weighted votes to be assigned. Lower values include more marginal habitats; higher values restrict assignment to clearly dominant habitats. For transitional areas (e.g., estuaries), a lower threshold (0.2) may better capture mixed habitats. Default 0.3. Points where no habitat reaches the threshold receive main_habitat = "Uncertain" -- a named sentinel, not NA; see the main_habitat entry under Value. Note: the default is lower than in the single-habitat version because weight is now spread across multiple habitats per species; a threshold of 0.5 may be too strict for generalist communities. |
 | min_species_weight | no | 0 | Numeric in [0, 1). Per-species weight floor. Any weight assigned to a habitat column by a species that is greater than zero but less than this value is set to zero before the consensus calculation. Default 0.0 (no floor, all weights used). Set to e.g. 0.1 to suppress LLM hedging weights -- small non-zero values the LLM assigns to vaguely plausible habitats that dilute the signal from the species' actual primary habitat(s). Has no effect when using the two-stage IUCN pipeline with the commit-at-confident-level prompt, which already discourages sub-0.1 weights by instruction. |
+| habitat_tree | no | NULL | Optional habitat_tree. habitats_df then holds ABSOLUTE node ratings, one column per node id plus Other_weight (as build_habitat_lookup(habitat_tree =) returns them), and each point gets the DEEPEST node its assemblage resolves, with one threshold at every level. Level 1: the realm shares of the species present (each species counted once, or by its record count), the argmax taken over the realms the point's zone admits; inadmissible realms keep their share in the denominator (no renormalisation), so a minority never labels a point, and below threshold the point is "Uncertain" (level 0). Deeper: a child whose point_rule names the point's zone is taken by geography ("zone:marine_deep" matches marine_deep and marine_abyssal); otherwise the conditional shares among the admissible children (child sum / parent sum) resolve the child reaching threshold, else the point stops at the parent. Admissible: a node's (or its nearest ancestor's) admissible_zones, else its realm's rule (marine: not inland; freshwater and terrestrial: inland or coastal); every node when the zone is unknown. Adds habitat_path, habitat_level, habitat_source ("geography", "consensus", "single_species", or "single_species+geography" when a one-species point also took a level from geography), habitat_conflict (TRUE when an inadmissible node, or a sibling of a geography label, held threshold or more) and n_species_at_point; main_habitat_prop and main_habitat_breadth are at the resolved level; the habitat_proportions attribute holds every node and Other as shares of the point's total. Default NULL: the flat rule, unchanged. |
+| zones | no | NULL | Optional habitat_point_zones output for these points, joined on decimalLongitude / decimalLatitude (which occurrence_data must then carry). NULL (default): no geography, the assemblage alone decides. Only with habitat_tree. |
 
 **Value:** The input 'occurrence_data' with four additional columns: main_habitat Character. The winning habitat label at each point, or '"Uncertain"' if no habitat reached 'threshold'. *Not 'NA'*: 'NA' in a 'main_habitat' column already means _habitat-agnostic, matches any habitat_ on the prior side, where 'TaxaExpect::generate_domestic_food_priors()' sets it deliberately and 'TaxaAssign::join_priors()' reads it to build the wildcard tier for domestic and food taxa. An unplaceable occurrence would otherwise be indistinguishable from a chicken and inherit those semantics by accident, rather than being routed to the evidence branch and still counted as regionally present. '"Other"' appears here when the 'Other_weight' column wins, signalling that the community at this point does not fit the scheme. habitat_best_guess Character. Non-empty only when 'main_habitat = "Other"' (or when the leading habitat is listed but Other_weight is substantial). Concatenates the unique 'habitat_best_guess' values from all species at the point that contributed weight to 'Other_weight', separated by '"; "'. Use this to decide whether the habitat scheme needs extending. main_habitat_prop Numeric, 0 to 1. The proportion attained by the leading habitat at that point. Populated *regardless of* 'threshold', so it is defined for points where 'main_habitat' is 'NA' - which is what makes it useful. main_habitat_breadth Numeric. Levins' niche breadth of the point's consensus vector, in effective number of habitats: '1' is an unambiguous point, higher means a genuinely mixed assemblage. '"Other"' is excluded from the calculation. See Details. The full per-point consensus vector is attached as 'attr(result, "habitat_proportions")': one row per point, one column per habitat (including 'Other').
 
@@ -70,7 +111,7 @@ Species not in lookup table: Silently ignored -- they reduce the effective speci
 
 mean(unique(occurrence_data$taxon_name) %in% habitats_df$taxon_name) ```
 
-### build_habitat_lookup(taxon_list, habitat_scheme = NULL, llm_fn = getOption("TaxaID.llm_fn", TaxaTools::call_api), cache_dir = NULL, extra_covariates = character(0), chunk_size = 60L, geographic_context = NULL, cache_tag = "", pause_seconds = 1, verbose = TRUE, compound_rule = c("sum", "max"))
+### build_habitat_lookup(taxon_list, habitat_scheme = NULL, llm_fn = getOption("TaxaID.llm_fn", TaxaTools::call_api), cache_dir = NULL, extra_covariates = character(0), chunk_size = 60L, geographic_context = NULL, cache_tag = "", pause_seconds = 1, verbose = TRUE, compound_rule = c("sum", "max"), habitat_tree = NULL)
 
 Build a per-taxon habitat lookup with an on-disk cache
 
@@ -89,6 +130,7 @@ One call that does what the three-step pattern 'build_habitat_prompt()' -> 'Taxa
 | pause_seconds | no | 1 | Passed to TaxaTools::prompt_api(). |
 | verbose | no | TRUE | Passed to TaxaTools::prompt_api(). |
 | compound_rule | no | c("sum", "max") | Passed to build_habitat_prompt(): "sum" (default) or "max". NOT part of the cache key: the cache holds the parts the model returned and the compound is re-derived from them on every call, so the rule can be changed without a single new model call. |
+| habitat_tree | no | NULL | Optional habitat_tree() (a flat scheme is converted with as_habitat_tree()); habitat_scheme is then not used, and compound_rule is ignored (with a message). LEVEL LOOP: every taxon is asked the level-1 prompt; then, for each internal node P in tree order, the taxa whose absolute rating r(P) is at least r_min (0.10, build_habitat_prompt()'s default) are asked the conditional prompt over P's children, and their absolute child ratings are the conditional weights x r(P). A taxon below r_min, or asked and left out of the answer (warned), gets r(P) / n_children for each child; a taxon with r(P) = 0 gets 0. The result has one numeric column per node (an internal node keeps its own rating, which equals the sum of its children when the answers sum to 1), Other_weight, habitat_best_guess, any level-1 covariates, and rated_at: "model" when every rating of the taxon was asked, "other_only" when level 1 gave every realm 0 (nothing deeper asked), else the "uniform:<P>" entries joined by "; " in tree order. Attributes: habitat_tree, habitat_cols (tips + Other_weight), part_cols (tips), node_cols (every node id, tree order) and cache_summary (adds n_calls_by_level). CACHE: the key carries the token "v3", the parent id and the asked column ids, one entry per (taxon, parent) holding the CONDITIONAL answer, so a flat cache in the same directory is never read and a changed parent rating re-scales a cached answer without a new call. Default NULL: the flat lookup, unchanged. |
 
 **Value:** A data frame with one row per unique taxon in 'taxon_list' (the same shape 'parse_hierarchical_habitat_response()' returns), in 'taxon_list' order, with a 'cache_summary' attribute: 'n_total', 'n_from_cache', 'n_called', 'n_cached_new', 'model' (the model that answered this call, or a description of 'llm_fn' when it reports none), 'models' (every model behind the returned verdicts; more than one is warned about) and 'n_model_unknown' (hits whose entry records no model, so the verdict cannot be traced to one; entries written before the model was recorded are the usual case).
 
@@ -110,7 +152,7 @@ What gets recorded is the model the provider resolved, which TaxaTools::prompt_a
 
 Only a taxon whose parsed row carries a resolved Habitat (at least one non-zero weight) is written. A taxon the LLM skipped, or that sat in a failed chunk, comes back with Habitat = NA and is NOT cached, so it is re-asked on the next run instead of being frozen as unknown.
 
-### build_habitat_prompt(taxon_list, extra_covariates = character(0), chunk_size = 60L, habitat_scheme = NULL, geographic_context = NULL, compound_rule = c("sum", "max"))
+### build_habitat_prompt(taxon_list, extra_covariates = character(0), chunk_size = 60L, habitat_scheme = NULL, geographic_context = NULL, compound_rule = c("sum", "max"), habitat_tree = NULL, parent = NULL, r_min = 0.1)
 
 Build a Habitat Assignment Prompt
 
@@ -124,6 +166,9 @@ Creates a 'habitat_prompt' object containing one or more LLM prompt strings for 
 | habitat_scheme | no | NULL | A dataframe defining the habitat classification to use. An optional parts column declares a COMPOUND label's real parts (pipe-delimited habitat names; see the section Compound labels), the string "IUCN_L1", or NULL. NULL (default) uses a simple three-category scheme: Marine, Freshwater, Terrestrial. This is always a valid starting point and is always interpretable in a model. "IUCN_L1" uses the 18 IUCN Level 1 group names as a single-level scheme. Pass a dataframe for a custom scheme (must contain l1_name; optional: l2_name, l2_code, realm). See example_habitat_scheme for a dataframe template. |
 | geographic_context | no | NULL | Optional character string describing the geographic region where these species were observed (e.g. "Southern California", "Chesapeake Bay watershed"). When non-NULL, the prompt includes a geographic context block and requests an additional ecoregion_best_guess column from the LLM. Default NULL (no geographic context). |
 | compound_rule | no | c("sum", "max") | "sum" (default) or "max": how a compound label's weight is derived from its parts. The parts are disjoint shares of the species' habitat use that sum to 1 with the plain labels, so the union's share is their SUM (capped at 1); "max" takes the largest part instead, which never falls below a component either but discards the other parts' shares. Ignored when no scheme row declares parts. |
+| habitat_tree | no | NULL | Optional habitat_tree (a flat scheme is converted with as_habitat_tree). When given, habitat_scheme is not used: with parent = NULL the prompt is the LEVEL-1 prompt (the tree's level-1 nodes, by node id, each with its label and definition, plus Other_weight and habitat_best_guess as in a flat prompt). Default NULL: the flat prompt, unchanged. |
+| parent | no | NULL | Optional node id of habitat_tree that has children. The prompt is then CONDITIONAL: "Given that" the species occurs in parent (its label and definition are stated), its use within parent is distributed across parent's children only, summing to 1, with no Other_weight, no habitat_best_guess and no extra covariates (those are asked at level 1). parse_hierarchical_habitat_response turns the answer into absolute weights with parent_rating. |
+| r_min | no | 0.1 | Number in [0, 1), default 0.10: the parent rating at or above which a taxon is asked the conditional prompt for that parent. Recorded on the object here; used by the tree lookup that chooses whom to ask. |
 
 **Value:** An object of class 'c("habitat_prompt", "llm_prompt")', which is a named list: prompts List of character strings, one per chunk. taxa Character vector of deduplicated, trimmed taxon names. chunks List of character vectors, taxa per chunk. scheme The validated habitat scheme dataframe. habitat_cols Character vector of habitat column names the LLM will produce (the scheme's working habitat names, in order). Used by 'parse_hierarchical_habitat_response' to identify weight columns. extra_covariates The covariate names used. geographic_context The geographic context string, or 'NULL'. chunk_size The chunk size used. n_chunks Integer. Number of chunks. Print the object for a summary. Pass to 'prompt_api' (Path 1/2) or 'prompt_manual' (Path 3).
 
@@ -148,7 +193,7 @@ hab_tbl <- parse_hierarchical_habitat_response(raw_text, taxa_in_data, habitat_s
 
 Chunking: For lists longer than chunk_size, the taxon list is split into chunks and one prompt string is built per chunk. Each chunk is self-contained. Chunks must be submitted and parsed independently; do not concatenate prompts before submitting.
 
-### consensus_habitat(habitats_df, habitat_cols = NULL, taxon_col = "taxon_name", threshold = 0.3)
+### consensus_habitat(habitats_df, habitat_cols = NULL, taxon_col = "taxon_name", threshold = 0.3, habitat_tree = NULL, zones = NULL)
 
 Compute Assemblage-Level Consensus Habitat
 
@@ -160,6 +205,8 @@ Summarises per-species habitat weights into a single consensus habitat (and opti
 | habitat_cols | no | NULL | Character vector naming the habitat weight columns. If NULL (default), auto-detected (all numeric columns except taxon_col and text columns). |
 | taxon_col | no | "taxon_name" | Character. Name of the taxon name column. Default "taxon_name". |
 | threshold | no | 0.3 | Numeric in (0, 1]. Minimum habitat weight fraction for a habitat to be classified as biologically relevant. At 0.3, a habitat must receive at least 30% of the species-weighted votes to be assigned. Lower values include more marginal habitats; higher values restrict assignment to clearly dominant habitats. For transitional areas (e.g., estuaries), a lower threshold (0.2) may better capture mixed habitats. Default 0.3. |
+| habitat_tree | no | NULL | Optional habitat_tree: the deepest-level rule of assign_habitat_biological over the whole assemblage at one site (each taxon once; habitats_df with absolute node ratings). Below threshold main_habitat is NA, as for the flat rule. Adds habitat_path, habitat_level and habitat_conflict. |
+| zones | no | NULL | Optional one-row habitat_point_zones table for the site (only with habitat_tree); NULL: the assemblage alone decides. |
 
 **Value:** A one-row data frame with columns: main_habitat Character. The consensus habitat, or 'NA' if none reached 'threshold'. *Deliberately 'NA', and deliberately unlike 'assign_habitat_biological'*, which returns the sentinel '"Uncertain"' for the same condition. See Details. ecoregion Character. The modal 'ecoregion_best_guess' value across species, or 'NA' if the column is absent. habitat_best_guess Character. Concatenated free-text guesses when '"Other"' wins, otherwise 'NA'. The full habitat proportion vector is attached as 'attr(result, "habitat_proportions")'.
 
@@ -171,7 +218,7 @@ consensus_habitat() returns a site-level scalar consumed by TaxaAssign::build_co
 
 So the divergence is load-bearing, not an oversight. Anyone changing it must change TaxaAssign::build_context()'s fallback in the same commit.
 
-### flag_habitat_inconsistencies(occurrence_data, lat_col = "decimalLatitude", lon_col = "decimalLongitude", habitat_col = "main_habitat", coast_buffer_m = 1000, marine_questionable_km = 0, depth_neritic_m = 200, depth_oceanic_m = 4000, resolution = 4L, verbose = TRUE, habitat_scheme = NULL)
+### flag_habitat_inconsistencies(occurrence_data, lat_col = "decimalLatitude", lon_col = "decimalLongitude", habitat_col = "main_habitat", coast_buffer_m = 1000, marine_questionable_km = 0, depth_neritic_m = 200, depth_oceanic_m = 4000, resolution = 4L, verbose = TRUE, habitat_scheme = NULL, zones = NULL, habitat_tree = NULL, bathy = NULL, bathy_cache_dir = NULL)
 
 Flag Spatially Inconsistent Habitat Assignments
 
@@ -190,8 +237,12 @@ For each unique occurrence point, derives the physical spatial zone (inland, coa
 | resolution | no | 4L | Integer. Bathymetry resolution in arc-minutes for the NOAA GEBCO download. Used only for depth classification of confirmed marine points -- does not affect land/ocean classification. Default 4. |
 | verbose | no | TRUE | Logical. Print progress messages. Default TRUE. |
 | habitat_scheme | no | NULL | Optional. A habitat_prompt object or habitat scheme dataframe used to resolve habitat names for depth/distance checks. If NULL, checks rely on the habitat_col values directly. |
+| zones | no | NULL | Optional. The output of habitat_point_zones for the same points: the geography is then taken from it, with no Natural Earth or GEBCO call (compute it once and reuse it). Compute zones on the SAME occurrence data: GEBCO and Natural Earth are fetched for the bounding box of the points given, so zones computed on a different point set can differ slightly (resolution, bbox edges). NULL (default) computes it. |
+| habitat_tree | no | NULL | Optional habitat_tree (or a flat scheme, converted with as_habitat_tree). main_habitat values are then node ids, and each point's realm is the tree's (no name matching); a value not in the tree is skipped and named. Two checks are added, both conservative. The DEPTH check is flag-only: a marine.deep* node at a coastal or shelf point, or a *.intertidal* / estuarine* node at a deep point (marine_deep or marine_abyssal, i.e. deeper than depth_neritic_m), is "questionable", never "unlikely". A marine.shallow.water (coastal pelagic) node at a deep point is deliberately NOT flagged: pelagic fishes range offshore. FRESHWATER IN WATER is report-only: a freshwater-realm point in an ocean zone stays "likely" and is counted in the verification message. At a "marine_depth_unknown" point (no bathymetry there) the depth check is skipped and the skipped points are counted. |
+| bathy | no | NULL | Optional local / cached bathymetry, passed to the geography engine when the flagger computes the zones itself (see habitat_point_zones). An error with zones: the zones are then already computed. |
+| bathy_cache_dir | no | NULL | Optional local / cached bathymetry, passed to the geography engine when the flagger computes the zones itself (see habitat_point_zones). An error with zones: the zones are then already computed. |
 
-**Value:** The input 'occurrence_data' dataframe with four additional columns: elevation_m Numeric. GEBCO value at the point: negative values are ocean depth in metres; positive values are approximate land elevation. Diagnostic only - land/ocean classification uses vector polygons, not this value. dist_to_coast_km Numeric. Distance in kilometres to the nearest coastline, rounded to 2 decimal places. spatial_flag Character. One of '"likely"', '"questionable"', or '"unlikely"'. spatial_flag_reason Character. Plain-English explanation including numeric context (e.g. distance inland, depth).
+**Value:** The input 'occurrence_data' dataframe with six additional columns: elevation_m Numeric. GEBCO value at the point: negative values are ocean depth in metres; positive values are approximate land elevation. Diagnostic only - land/ocean classification uses vector polygons, not this value. dist_to_coast_km Numeric. Distance in kilometres to the nearest coastline, rounded to 2 decimal places. spatial_flag Character. One of '"likely"', '"questionable"', or '"unlikely"'. spatial_flag_reason Character. Plain-English explanation including numeric context (e.g. distance inland, depth). physical_zone Character. '"coastal"', '"inland"', '"marine_shallow"', '"marine_deep"' or '"marine_abyssal"' (see 'habitat_point_zones'). in_coastal_buffer Logical. Within 'coast_buffer_m' of the coastline.
 
 #### Details
 
@@ -235,7 +286,94 @@ Classification stage for the records 'TaxaFetch::filter_gbif_quality()' flags as
 
 This is a pure classification step -- no interaction, no rows removed or reordered, mirroring flag_habitat_inconsistencies's role ahead of an interactive review gadget. It adds one column (institution_suspicion) and makes no other change to occurrence_data.
 
-### parse_hierarchical_habitat_response(raw_text, taxon_list, habitat_scheme = NULL, extra_covariates = NULL)
+### habitat_matches(path, nodes)
+
+Does a point's habitat lie within a set of nodes?
+
+TRUE when the point's (deepest) node is one of 'nodes' or lies below one (hierarchical ids: '"marine.shallow.hard"' is below '"marine.shallow"'). A coarser node, '"Uncertain"' and 'NA' are FALSE.
+
+| Param | Required | Default | Doc |
+|---|---|---|---|
+| path | yes |  | Character vector of node ids (one per point). |
+| nodes | yes |  | Character vector of site node ids. |
+
+**Value:** Logical vector, one per 'path'.
+
+### habitat_point_zones(occurrence_data, lat_col = "decimalLatitude", lon_col = "decimalLongitude", coast_buffer_m = 1000, depth_neritic_m = 200, depth_oceanic_m = 4000, resolution = 4L, verbose = TRUE, bathy = NULL, bathy_cache_dir = NULL)
+
+Physical zone of each occurrence point
+
+Computes, once per unique coordinate, whether the point is on land, whether it lies within 'coast_buffer_m' of the coastline (Natural Earth, with the 1:10m minor islands), its distance to the coast, its GEBCO elevation, and its 'physical_zone': '"coastal"' (in the buffer, either side of the shore), '"inland"', or at sea '"marine_shallow"' (to 'depth_neritic_m'), '"marine_deep"' (to 'depth_oceanic_m') or '"marine_abyssal"'. A sea point without a depth (a failed download, no raster value there, or outside a given 'bathy') is '"marine_depth_unknown"', with 'elevation_m' 'NA', a warning ...
+
+| Param | Required | Default | Doc |
+|---|---|---|---|
+| occurrence_data | yes |  | Data frame with coordinate columns. |
+| lat_col | no | "decimalLatitude" | Coordinate column names. |
+| lon_col | no | "decimalLongitude" | Coordinate column names. |
+| coast_buffer_m | no | 1000 | Half-width of the coastal band, metres (default 1000). |
+| depth_neritic_m | no | 200 | Depth cuts, metres (200, 4000). |
+| depth_oceanic_m | no | 4000 | Depth cuts, metres (200, 4000). |
+| resolution | no | 4L | GEBCO resolution, arc-minutes (default 4). |
+| verbose | no | TRUE | Print progress messages. |
+| bathy | no | NULL | Optional bathymetry to use INSTEAD of the download: a one-layer longitude/latitude terra SpatRaster, or the path of a raster file (e.g. a GEBCO or ETOPO GeoTIFF), in metres (negative below sea level). No download is attempted; points outside its extent are "marine_depth_unknown" at sea. |
+| bathy_cache_dir | no | NULL | Optional directory of downloaded bathymetry. A cached GeoTIFF (bathy_r<resolution>_<box>.tif) whose extent covers the points' box is used; otherwise the download is written there (atomically) for later calls. A failed download writes nothing. |
+
+**Value:** One row per unique coordinate: 'lon_col', 'lat_col', 'in_land', 'in_coastal_buffer', 'dist_to_coast_km', 'elevation_m', 'physical_zone'. Rows with a missing coordinate are dropped; none left stops. Attribute 'n_depth_unknown': the number of sea points without a depth.
+
+### habitat_site_weights(occurrence_data, habitat_lookup, site_parts, site_habitat, floor = NULL, missing = c("median", "one"), taxon_col = "taxon_name", habitat_col = "main_habitat", local_radius_km = NULL, site_coords = NULL, site_mix = NULL, declared_mix = NULL)
+
+Per-record site weights from a habitat lookup
+
+The weight a taxon's occurrence records carry in a site prior: its affinity for the site's own habitat. Three ways to give the site's habitat:
+
+| Param | Required | Default | Doc |
+|---|---|---|---|
+| occurrence_data | yes |  | Data frame of occurrence records, with taxon_col and habitat_col. |
+| habitat_lookup | yes |  | Data frame from build_habitat_lookup() (optionally after apply_habitat_overrides()), one row per taxon, with taxon_col and the site_parts columns. |
+| site_parts | yes |  | Character. The lookup columns that make up the site's habitat (for example an estuary site's lagoon and stream-mouth parts), or NULL with a mix or for the local default mix. |
+| site_habitat | yes |  | Character. The site stratum label in habitat_col, used only to choose the taxa the median is taken over. |
+| floor | no | NULL | NULL (default: derived as above) or a number in [0, 1], the user's floor, which overrides the derived one. |
+| missing | no | c("median", "one") | "median" (default) or "one": the weight of a taxon with no score. |
+| taxon_col | no | "taxon_name" | Column names in occurrence_data; taxon_col is also the lookup's taxon column. |
+| habitat_col | no | "main_habitat" | Column names in occurrence_data; taxon_col is also the lookup's taxon column. |
+| local_radius_km | no | NULL | NULL (default: no local rule) or a positive number: the radius, in km, within which a record keeps weight 1. Needs site_coords, and decimalLatitude and decimalLongitude in occurrence_data; coordinateUncertaintyInMeters is used when present (when absent, every record is treated as having no stated uncertainty, with a message). |
+| site_coords | no | NULL | NULL (default) or a data frame with decimalLatitude and decimalLongitude, one row per site location. |
+| site_mix | no | NULL | NULL (default) or a data frame with columns node_id (habitat tree nodes, internal nodes allowed) and share (>= 0, summing to 1): the user's or a declared mix, used as given. With a mix, pass site_parts = NULL: p_site is the share-weighted sum of the taxon's ABSOLUTE node ratings (a build_habitat_lookup() table built with habitat_tree), and site_habitat may be several nodes, a record being in the stratum when its habitat_col node lies at or under one of them (habitat_matches()). An internal node with share 1 gives exactly the old sum over its tips. |
+| declared_mix | no | NULL | NULL (default) or a mix in the same form as site_mix: used only with site_parts = NULL and site_mix = NULL, when the local default mix has fewer than 20 species. |
+
+**Value:** A numeric vector, one weight per row of 'occurrence_data', with attributes 'f' (the floor used; 'NA' without weighting), 'median', 'taxa_no_score' (occurring taxa with no score), 'table' (per occurring taxon: 'p_site', 'weight' and the 'rule' that set it: '"score"', '"floor"', '"missing_median"', '"missing_one"' or '"no_mix"'; with a mix also 'h = p_site / max_share'), 'mix' (the mix used, or 'NULL') and 'floor', a one-row data frame: 'f', 'f_how' ('"site q05"', '"cap 0.30"', '"fallback 0.30 (n < 50)"', '"user"', '"old rule (no mix)"' or '"none (weight 1)"'), 'q05', 'mix_source' ('"site_parts"', '"user"', '"local"', '"declared"' or '"realm stratum at weight 1"'), 'n_records', 'n_excluded' and 'n_species' (the local records q05 is taken over), 'n_mix_species' (the species the local default mix counted), 'max_share' and f_eff = f x max_share. With the local rule, 'table' gains 'n_local' (each taxon's local records) and the vector gains attribute 'local' (one logical per record).
+
+#### Details
+
+- site_parts (flat lookup): p_site is the sum of the taxon's site_parts scores in habitat_lookup, and the weight is max(p_site, f). The floor f is floor when given, else min(0.05, smallest positive p_site in the lookup).
+
+- site_mix (tree lookup; a user or declared mix): p_site is the share-weighted sum of the taxon's absolute node ratings, and the weight is normalised by the mix's largest share: min(max(p_site / max_share, f), 1). p_site / max_share means the same thing under every mix, so one f does too; a one-node mix has max_share 1 and keeps the old weight.
+
+- Neither (site_parts = NULL, site_mix = NULL): the smoothed local default mix. Each species with at least one local record (see below) counts once; its tip vector is normalised to 1, and a tip's share is (sum v + 1/K) / (n + 1), K the lookup's tips and n the local species with a usable vector. With n >= 20 that mix is used; else declared_mix when given; else no habitat weighting (every record at weight 1). The weight is then as for site_mix.
+
+The floor with a mix. f is floor when given ("user"). Otherwise it is the site's own: q05 is the 5th percentile (type 7), over the LOCAL records, of each record's species score p_site / max_share under the mix applied (records whose species has no usable score are excluded and counted). With at least 50 such records, f = min(q05, 0.30) ("site q05" or "cap 0.30"); with fewer, or without the local rule's arguments, f = 0.30 ("fallback 0.30 (n < 50)"). A taxon fully rated to one habitat scores that habitat's share relative to the largest, so q05 is the weight below which only 5% of the real local records fall: a habitat not recorded locally gets about the benefit of the doubt the rarest recorded habitats get, and one vagrant record does not set it. Limits: q05 is relative to the lookup's tip split; the cap 0.30 and the fallback come from two fish eDNA datasets; with the smoothed local mix the floor usually reaches the cap.
+
+A taxon with no score -- no lookup row, or a missing value in any of its site parts or mix nodes -- gets the median score (on the same scale as the weight) over the scored taxa that have a record in site_habitat (missing = "median"; floored and capped at 1 with a mix), or 1 (missing = "one", kept for sensitivity analysis).
+
+Pass the result as a column of occurrence_data to TaxaExpect::estimate_kernel_priors() and TaxaExpect::calibrate_kernel_bandwidth() through their site_weight_col.
+
+Inputs; behaviour without them. Needs a habitat lookup and the site's parts, or a mix, or (for the local default) a tree lookup with the local rule's arguments. Without a lookup no weights are computed and the prior is unweighted. The local default and the site floor need only habitat-tagged occurrence records with coordinates; no sequences. Cost: one pass over the records, plus one distance per record and site location with the local rule.
+
+Local records. With local_radius_km and site_coords, a record within local_radius_km of ANY site location keeps weight 1 whatever its taxon's score: a species recorded at the site is local by definition, and short-distance bleed from adjacent habitat is kept. The same records make the local default mix and the site floor. Pass every sample location of the run; with none, the study centroid as a one-row data frame. Distance is equirectangular, in km. A record counts as local only when its coordinateUncertaintyInMeters is at most 1000 * local_radius_km or missing; a record with no coordinates is not local. Without these arguments the weights do not depend on coordinates.
+
+### habitat_tree(x)
+
+Build and validate a habitat tree
+
+A habitat tree has one row per node. 'node_id' must be CSV-safe and HIERARCHICAL: a child's id is its parent's id, a dot, and a segment ('"marine"' -> '"marine.shallow"' -> '"marine.shallow.hard"'), so a point's deepest node names its whole path. 'realm' ('"marine"', '"freshwater"' or '"terrestrial"') is constant down a branch; estuarine nodes carry '"marine"'. 'point_rule' is a geography rule for a point (only '"zone:marine_deep"' in the default tree), at most one per set of siblings. 'admissible_zones' (optional) restricts where a node may label a point: 'NA' (default) follows the ...
+
+| Param | Required | Default | Doc |
+|---|---|---|---|
+| x | yes |  | Data frame with columns node_id, parent_id (NA at level 1), label, definition, realm and optionally point_rule and admissible_zones. level is derived (and checked if given). |
+
+**Value:** 'x' as a 'habitat_tree' (a data frame) with the columns 'node_id, parent_id, level, label, definition, realm, point_rule, admissible_zones' first.
+
+### parse_hierarchical_habitat_response(raw_text, taxon_list, habitat_scheme = NULL, extra_covariates = NULL, parent_rating = NULL, match_variants = FALSE)
 
 Parse a Weighted Habitat Response from an LLM
 
@@ -247,6 +385,8 @@ Parses the raw text returned by any LLM in response to a 'build_habitat_prompt' 
 | taxon_list | yes |  | Character vector. Species submitted in the prompt. Used to detect taxa missing from the response. |
 | habitat_scheme | no | NULL | A habitat_prompt object from build_habitat_prompt. Always supply this -- its $habitat_cols element is used to identify and validate the weight columns, and its $scheme drives IUCN vs. custom mode. NULL triggers a reduced IUCN-only mode; passing a habitat_prompt object uses the full wide-weighted format instead. |
 | extra_covariates | no | NULL | Character vector. Names of any additional binary covariate columns to retain from the parsed output. Default NULL (no extra columns retained). Ignored when no matching columns are found. |
+| parent_rating | no | NULL | Named numeric vector (taxon name -> absolute weight of the prompt's parent node, in [0, 1]); required when habitat_scheme is a CONDITIONAL tree prompt (build_habitat_prompt(habitat_tree =, parent =)), and an error otherwise. The conditional weights (checked for summing to 1 as given) are multiplied by the taxon's rating, so the children's absolute weights sum to the parent's. Every taxon in taxon_list needs a value. Default NULL. |
+| match_variants | no | FALSE | Logical. TRUE recovers a returned name that is a variant of exactly one requested taxon (case, spacing, an author or year in parentheses or after the name), when no returned row already holds that taxon. Ambiguous variants are not recovered, and returned names that match no requested taxon are named in the missing-taxa warning. Default FALSE (exact match, as before); the habitat-tree lookup passes TRUE. |
 
 **Value:** A data.frame with one row per species and the following columns: taxon_name Character. Species name as returned by the LLM. Numeric. One column per habitat in the scheme, named exactly as in 'prompt$habitat_cols'. Values are 0.0-1.0. Other_weight Numeric. Weight assigned to habitats outside the scheme. 0 for specialists that fit the scheme. habitat_best_guess Character. Free-text description of the actual habitat for species with non-zero 'Other_weight'. Empty string otherwise. Habitat Character. Convenience column: name of the habitat column with the highest weight (argmax), ties broken by column order. '"Other"' when 'Other_weight' is the largest, 'NA' when all weights are zero. *Diagnostic only* - see Details; nothing in the pipeline consumes it as a habitat assignment. habitat_breadth Numeric. Levins' niche breadth, 'B = 1 / sum(p^2)', over the scheme's habitat columns with the weights renormalised to sum to 1, in units of *effective number of habitats*: '1' is a pure specialist and the maximum is the number of habitat columns. 'NA' when all scheme weights are zero. See Details for why it exists and how to read it with 'Other_weight'.
 
@@ -284,7 +424,7 @@ Summarizes the habitat assignment produced by TaxaHabitat into a structured 'rep
 
 **Value:** A 'report_section' object with: methods Template text describing habitat assignment approach. results Template text summarizing habitat assignments. params Named list of habitat parameters. statistics Named list of summary counts.
 
-### resolve_habitat_by_geography(occurrence_data, habitat_col = "main_habitat", lat_col = "decimalLatitude", lon_col = "decimalLongitude", candidate_mass = 0.8, coast_buffer_m = 1000, verbose = TRUE)
+### resolve_habitat_by_geography(occurrence_data, habitat_col = "main_habitat", lat_col = "decimalLatitude", lon_col = "decimalLongitude", candidate_mass = 0.8, coast_buffer_m = 1000, verbose = TRUE, habitat_tree = NULL)
 
 Resolve Unassigned Habitats From Point Geography
 
@@ -299,6 +439,7 @@ Fills in 'main_habitat' for points the assemblage consensus could not resolve, b
 | candidate_mass | no | 0.8 | Passed to the candidate rule; see review_spatial_flags(). |
 | coast_buffer_m | no | 1000 | Half-width of the coastal band, in metres. Points within it are treated as shoreline and left unresolved. Default 1000, matching flag_habitat_inconsistencies(). |
 | verbose | no | TRUE | Logical. Report what was resolved. |
+| habitat_tree | no | NULL | NULL (default) or a habitat_tree(): with a tree the input is returned unchanged, with a message, because the tree's point rule in assign_habitat_biological() already applies geography. |
 
 **Value:** 'occurrence_data' with 'main_habitat' filled in where geography was decisive, plus a 'habitat_source' column. The '"habitat_proportions"' attribute is preserved.
 
@@ -466,6 +607,10 @@ Extracts one row per '(point_id, taxon_name)' from 'review_spatial_flags()''s ou
 
 point_id identifies a coordinate, not an occurrence record -- it is routine for several taxa to share one in an eDNA occurrence table (a gull and a fish detected at the same sampling point). Keying decisions on point_id alone means two taxa at the same point can carry genuinely different spatial_flag/main_habitat values, and a decision saved for one would silently overwrite the file's only record for that point -- discarding whichever taxon's row was not kept. Decisions are therefore keyed on (point_id, taxon_name). When reviewed has no taxon_col column, every decision's taxon_name is recorded as NA (an old-format, point-level decision); see apply_spatial_review_decisions for how such a decision is applied safely.
 
+#### Loading .rds files
+
+save_spatial_review_decisions() reads an existing path with readRDS() before it adds to it. In R before 4.4.0, loading a crafted .rds file can run code (CVE-2024-27322). Load only .rds files that you or TaxaID wrote, or that come from someone you trust, and use R 4.4.0 or later to load files from others.
+
 ### taxahabitat_clear_cache(cache_dir = tools::R_user_dir("TaxaHabitat", "cache"), older_than_days = NULL, dry_run = FALSE, force = FALSE)
 
 Report and clear TaxaHabitat's on-disk habitat-verdict cache
@@ -480,6 +625,32 @@ Lists, and optionally deletes, the per-taxon files written by 'build_habitat_loo
 | force | no | FALSE | Logical (default FALSE). Pass TRUE to clear a cache_dir that holds file(s) matching none of the recognized cache patterns -- see TaxaTools::list_cache_files(). |
 
 **Value:** Invisibly, the inventory data frame ('TaxaTools::list_cache_files()' output) of the files considered.
+
+### tree_ancestors(tree, node)
+
+Ancestors of a node, from the root down to the node itself
+
+Ancestors of a node, from the root down to the node itself
+
+| Param | Required | Default | Doc |
+|---|---|---|---|
+| tree | yes |  | A habitat_tree. |
+| node | yes |  | A node_id. |
+
+**Value:** Character vector, root first, ending with 'node'.
+
+### tree_tips(tree, node = NULL)
+
+Tips of a habitat tree, or of one node
+
+Tips of a habitat tree, or of one node
+
+| Param | Required | Default | Doc |
+|---|---|---|---|
+| tree | yes |  | A habitat_tree. |
+| node | no | NULL | Optional node_id; NULL = every tip of the tree. |
+
+**Value:** Character vector of tip node ids (a tip is its own tip).
 
 ## Quick Start
 

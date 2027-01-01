@@ -467,8 +467,7 @@
 #'   attributes, so after old rows and recomputed rows are combined the
 #'   attribute names one snapshot for both, while the column still says which
 #'   row came from which. It changes no call. `NULL` adds neither, so the
-#'   result is exactly as without the argument. [update_prior_from_consensus()]
-#'   reports a consensus that mixes labelled and unlabelled rows. See the
+#'   result is exactly as without the argument. See the
 #'   "Updating assignments after new reference data" section of
 #'   `vignette("taxonomic-assignment", package = "TaxaAssign")`.
 #'
@@ -488,6 +487,37 @@
 #'   the registry's tree, and groups that land on one id are summed. A name
 #'   with no single id in the registry is an error, as in
 #'   `TaxaTools::attach_taxon_ids()`.
+#' @param bar_restored_species `TRUE` or `FALSE` (default). With
+#'   `consensus_method = "credible_node"` only. `TRUE` bars every candidate
+#'   added by [TaxaLikely::restore_suppressed_candidates()] from being the
+#'   called taxon at any rank finer than genus, whether its score was measured
+#'   from the query's own alignment or imputed. The function restores a
+#'   congener to test whether the anchor's apparent win is real; the restored
+#'   row was not among the read's own hits, so it may inform the back-off to a
+#'   coarser node but is not itself the call. The row keeps its posterior in
+#'   the total and in every node at genus or coarser; only the nodes finer than
+#'   genus are formed without it, and the call is the existing search over what
+#'   remains (no new threshold): the finest node holding
+#'   `cumulative_threshold`, else no call. Restored rows are found by the
+#'   column `is_restored`, which [TaxaLikely::evaluate_likelihoods()] carries
+#'   and [join_priors()], [add_unreferenced_prior_mass()] and
+#'   [compute_posterior()] keep; with `TRUE` it must be present with no `NA`,
+#'   and `rank_system` must include `"genus"`. `TRUE` therefore requires
+#'   [TaxaLikely::restore_suppressed_candidates()] upstream and aborts
+#'   otherwise: a workflow that never restores has nothing to bar and leaves
+#'   the argument `FALSE`. The column `restored_measured` (whether the row's
+#'   score was measured from the query's own alignment) is carried for
+#'   reporting only and is not read here. Nothing may find restored rows by
+#'   `hypothesis_type`: they carry the type of the row they were copied from.
+#'   A call the reference would narrow back onto a barred taxon (see
+#'   `species_reference`) keeps its coarser node. Adds the column
+#'   `restored_call_barred`.
+#' @param name_groups `NULL` (default) or the run's name groups
+#'   ([TaxaTools::taxaid_name_links()], or a data frame with `name` and
+#'   `group`). Given, `consensus_scope_n_named` counts the named rows of one
+#'   name group in one scope once ([TaxaTools::taxaid_name_label()],
+#'   `level = "group"`): two names of one taxon are one candidate the records
+#'   offered. Recorded in `attr(, "consensus_settings")` only when given.
 #' @return A dataframe with one row per `observation_id`:
 #'   \describe{
 #'     \item{`observation_id`}{Sample identifier (same type as input).}
@@ -582,6 +612,11 @@
 #'       runner-up phylum holds at least `cross_phylum_eps` of the posterior;
 #'       the call is the finest node at phylum or coarser holding the
 #'       threshold, or none.}
+#'     \item{`restored_call_barred`}{Present only with
+#'       `bar_restored_species = TRUE`. `TRUE` when the call differs from the
+#'       one made with no row barred: a restored candidate would have been the
+#'       call, or would have formed it, at a rank finer than genus. Computed by
+#'       making the call both ways, never inferred from the call's rank.}
 #'     \item{`robust_lower_posterior`}{With `consensus_method =
 #'       "credible_node"` and `robust_prior_s > 0`: the lower bound of the
 #'       reported taxon's posterior over the imprecise-prior neighbourhood
@@ -623,19 +658,16 @@
 #'       to detect implausible winners (e.g. a low-prior taxon winning due to
 #'       a reference error). `NA` when `prior_mean` is absent from
 #'       `posterior_df` (e.g. a hand-built input) or when
-#'       `consensus_taxon` is `NA`. NOTE: when `prior_mean` was sourced from
-#'       TaxaExpect, this value can be substantially inflated by
-#'       `update_prior_from_consensus()`'s cross-observation confirmation
-#'       boost -- it is NOT interchangeable with `winner_theta_mean` below for
-#'       occurrence-plausibility purposes; see that function's own "Rescaling
-#'       onto the occurrence scale" section.}
+#'       `consensus_taxon` is `NA`. NOTE: `prior_mean` is the prior actually
+#'       used and may differ from the occurrence share, so this value is NOT
+#'       interchangeable with `winner_theta_mean` below for
+#'       occurrence-plausibility purposes.}
 #'     \item{`winner_theta_mean`}{The consensus taxon's raw occurrence-model
 #'       share (`theta_mean`, from TaxaExpect --
 #'       the fraction of local records attributable to this taxon; a
 #'       compositional share, not a presence probability). Unlike
-#'       `winner_prior`, this is immune to `update_prior_from_consensus()`'s
-#'       confirmation boost by construction, since that boost only ever
-#'       modifies `prior_mean`. `NA` when `theta_mean` is absent from
+#'       `winner_prior`, it is the occurrence share itself, whatever prior
+#'       was finally used. `NA` when `theta_mean` is absent from
 #'       `posterior_df` or when `consensus_taxon` is `NA`.}
 #'     \item{`winner_likelihood`}{Point-estimate sequence-match likelihood
 #'       (`score_likelihood`) of the consensus taxon. `NA` when absent from
@@ -690,6 +722,17 @@
 #'       occurrence prior broke a tie among candidates the sequence scores
 #'       identically, which is WEAKER, not stronger. `NA` when the call did
 #'       not land on a named unreferenced row.}
+#'     \item{`rings_mode`, `fallback_ring_call`}{Present only when
+#'       `posterior_df` carries `rings_mode` (written by
+#'       `TaxaLikely::unreferenced_candidates()`). `rings_mode` is the
+#'       observation's ring mode (`"per_clade"`, `"anchor"`, `"all_ranks"`).
+#'       `fallback_ring_call` is `TRUE` when the mode is `"all_ranks"` (rings
+#'       at every rank: `unreferenced_candidates()`'s auto choice when the
+#'       label set is supplied, or given explicitly) and the call landed on
+#'       a ring at order or coarser: such a ring is valued at its clade's
+#'       median and wins on prior mass, so the prior decided the call. A
+#'       message counts them, and `attr(result, "rings_fallback")` holds
+#'       `n_calls`, `n_all_ranks` and `n_fallback_ring_calls`.}
 #'     \item{`winner_rank_expanded`}{Logical. `TRUE` when the winning
 #'       hypothesis was manufactured by `join_priors()`'s coarse-rank
 #'       expansion (`.expand_coarse_rank_rows()`) rather than resolved from a
@@ -798,8 +841,8 @@
 #'       `model_tier` column with no `prior_branch` column is an error (see
 #'       above).
 #'       `consensus_prior` is a \code{theta_mean}-based group share, not
-#'       \code{prior_mean}, because \code{prior_mean} can be inflated by the
-#'       confirmation boost above, which would let one confirmed-elsewhere
+#'       \code{prior_mean}, because \code{prior_mean} is the prior actually
+#'       used and may differ from the occurrence share, which would let one
 #'       candidate make its whole group look occurrence-expected regardless
 #'       of real occurrence support. Requires `group_priors`: when supplied and it has a
 #'       matching (`rank`, `taxon`) row for `consensus_rank`/
@@ -831,11 +874,13 @@
 #'   }
 #'
 #'   Attribute `consensus_settings`: a named list of the arguments this call
-#'   used (everything except `posterior_df`). [update_prior_from_consensus()]
-#'   reads it so that Round 2's species guard uses the same settings. Given a
-#'   registry, `consensus_settings$registry` holds the whole frozen registry
-#'   (`NULL` without one), so Round 2 replays it; a saved consensus therefore
-#'   carries the registry too. Row subsetting keeps it; [merge()],
+#'   used (everything except `posterior_df`), so that
+#'   `do.call(posterior_consensus, c(list(posterior_df), settings))` replays
+#'   the same rule, and [generate_report()] reads `consensus_method` from it.
+#'   Given a registry, `consensus_settings$registry` holds the whole frozen
+#'   registry (`NULL` without one), so a replay uses it; a saved consensus therefore
+#'   carries the registry too. `bar_restored_species` appears in it only when
+#'   `TRUE`. Row subsetting keeps it; [merge()],
 #'   [dplyr::summarise()] or rebuilding the data frame drop it.
 #'
 #'   When `reference_snapshot` is set: attribute `reference_snapshot` and a
@@ -906,8 +951,11 @@ posterior_consensus <- function(posterior_df,
                                 robust_prior_s = 0,
                                 cross_phylum_eps = 0,
                                 reference_snapshot = NULL,
-                                registry = NULL) {
+                                registry = NULL,
+                                bar_restored_species = FALSE,
+                                name_groups = NULL) {
   consensus_method <- match.arg(consensus_method)
+  if (!is.null(name_groups)) TaxaTools::taxaid_name_label(character(0), name_groups) # validates the groups
   if (!is.null(registry)) .registry_check_ids(posterior_df, registry, "posterior_df")
   if (!is.null(reference_snapshot) &&
     (!is.character(reference_snapshot) || length(reference_snapshot) != 1L ||
@@ -918,11 +966,34 @@ posterior_consensus <- function(posterior_df,
     is.na(cross_phylum_eps) || cross_phylum_eps < 0 || cross_phylum_eps >= 0.5) {
     cli::cli_abort("{.arg cross_phylum_eps} must be a single number in [0, 0.5) (0 turns it off).")
   }
-  # This call's own settings, attached to the result for Round 2's species
-  # guard (update_prior_from_consensus() reads them back). Captured AFTER the
+  # This call's own settings, attached to the result so that a consensus can
+  # be replayed with the same rule and generate_report() can read
+  # consensus_method. Captured AFTER the
   # cross_phylum_eps check so an invalid value aborts before it is recorded.
+  if (!is.logical(bar_restored_species) || length(bar_restored_species) != 1L || is.na(bar_restored_species)) {
+    cli::cli_abort("{.arg bar_restored_species} must be TRUE or FALSE.")
+  }
+  if (bar_restored_species && consensus_method != "credible_node") {
+    cli::cli_abort("{.arg bar_restored_species} = TRUE applies to {.code consensus_method = \"credible_node\"} only.")
+  }
+  if (bar_restored_species) {
+    # A missing marker never means "nothing was restored". restored_measured is
+    # reporting only and is not required.
+    for (marker in "is_restored") {
+      if (!marker %in% names(posterior_df)) {
+        cli::cli_abort("{.arg bar_restored_species} = TRUE needs a {.field {marker}} column in {.arg posterior_df}.")
+      }
+      if (!is.logical(posterior_df[[marker]]) || anyNA(posterior_df[[marker]])) {
+        cli::cli_abort("{.arg bar_restored_species} = TRUE needs {.field {marker}} to be logical with no NA.")
+      }
+    }
+  }
+  # Written into the settings only when TRUE, so at the default the attribute
+  # is the one a call without the argument gives.
   consensus_settings <- mget(setdiff(names(formals(posterior_consensus)), "posterior_df"),
     envir = environment())
+  if (!bar_restored_species) consensus_settings[["bar_restored_species"]] <- NULL
+  if (is.null(name_groups)) consensus_settings[["name_groups"]] <- NULL
   if (!is.logical(pool_tail) || length(pool_tail) != 1L || is.na(pool_tail)) {
     cli::cli_abort("{.arg pool_tail} must be TRUE or FALSE.")
   }
@@ -1047,6 +1118,9 @@ posterior_consensus <- function(posterior_df,
     ))
   }
   # The cross-phylum rule needs phylum values; say so when it cannot apply.
+  if (bar_restored_species && !"genus" %in% rank_system_eff) {
+    cli::cli_abort("{.arg bar_restored_species} = TRUE needs {.val genus} in {.arg rank_system}: the bar applies to the ranks finer than genus.")
+  }
   if (consensus_method == "credible_node" && cross_phylum_eps > 0 &&
     (!"phylum" %in% rank_system_eff || "phylum" %in% unsupplied)) {
     message("posterior_consensus: cross_phylum_eps is not applied: rank_system has no \"phylum\" carried by posterior_df.")
@@ -1241,7 +1315,7 @@ posterior_consensus <- function(posterior_df,
       cumulative_threshold, min_posterior, posterior_col,
       group_priors, min_effective_records, pool_tail, unnamed_in_threshold,
       consensus_method, robust_prior_s, unsupplied, cross_phylum_eps,
-      lineage_map = lineage_map
+      lineage_map = lineage_map, bar_restored = bar_restored_species
     )
   })
 
@@ -1304,6 +1378,28 @@ posterior_consensus <- function(posterior_df,
           if ("downranked" %in% names(result)) result$downranked[.moved] <- FALSE
         }
       }
+      # bar_restored_species: a call the reference narrowed onto a barred taxon
+      # (a restored row of the same observation, at a rank finer than genus) keeps its node from before the narrowing, as the
+      # cross-phylum withholding above does.
+      if (bar_restored_species && "downranked" %in% names(result)) {
+        .gi <- match("genus", rank_system_eff)
+        .brw <- posterior_df$is_restored %in% TRUE & !is.na(posterior_df$taxon_name)
+        .keys <- unlist(lapply(rank_system_eff[seq_along(rank_system_eff) > .gi], function(r) {
+          v <- .extract_rank_values(posterior_df, r, rank_system_eff)
+          if (is.null(v)) return(character(0))
+          k <- .brw & !is.na(v)
+          paste(posterior_df$observation_id[k], r, v[k], sep = "\r")
+        }))
+        .onto <- result$downranked %in% TRUE &
+          paste(result$observation_id, result$consensus_rank, result$consensus_taxon, sep = "\r") %in% .keys
+        if (any(.onto)) {
+          result$consensus_taxon[.onto] <- .pre_taxon[.onto]
+          result$consensus_rank[.onto] <- .pre_rank[.onto]
+          result$is_resolved[.onto] <- .pre_resolved[.onto]
+          result$downranked[.onto] <- FALSE
+          result$.restored_call_barred[.onto] <- TRUE
+        }
+      }
     }
   }
 
@@ -1316,8 +1412,21 @@ posterior_consensus <- function(posterior_df,
 
   # Keyed on the FINAL consensus_taxon, so it must run after downranking, the
   # cross-phylum amendment and anything else that can move the call.
-  result <- .add_consensus_row_provenance(result, posterior_df)
+  result <- .add_consensus_row_provenance(result, posterior_df, name_groups = name_groups)
+  # Only when the likelihoods came from TaxaLikely::unreferenced_candidates(),
+  # which writes rings_mode; a table without it gets no new column or attribute.
+  if ("rings_mode" %in% names(posterior_df)) {
+    result <- .add_rings_mode(result, posterior_df, rank_system_eff)
+  }
 
+  if (bar_restored_species) {
+    result$restored_call_barred <- if (".restored_call_barred" %in% names(result)) {
+      result$.restored_call_barred %in% TRUE
+    } else {
+      rep(FALSE, nrow(result))
+    }
+    result$.restored_call_barred <- NULL
+  }
   attr(result, "report_params") <- list(
     cumulative_threshold = cumulative_threshold,
     min_posterior        = min_posterior,
@@ -1474,7 +1583,7 @@ posterior_consensus <- function(posterior_df,
                            unsupplied = character(0), cross_phylum_eps = 0,
                            lineage_map = NULL,
                            robust_variant = "relative_gated", s_records = 1, alpha = NULL, local = NULL,
-                           gate = NULL, member_records = 0) {
+                           gate = NULL, member_records = 0, bar_restored = FALSE) {
   out <- list(taxon = NA_character_, rank = NA_character_, lower = NA_real_, limit = NA_character_,
     cross_phylum_pending = FALSE)
   w[is.na(w) | w < 0] <- 0
@@ -1520,10 +1629,18 @@ posterior_consensus <- function(posterior_df,
     Ls <- if (any(out_ok)) max(L[out_ok]) else 0
     (1 - e) * sum(w[inn]) / ((1 - e) * tot + e * Ls)
   }
-  vals <- lapply(rank_system, function(r) {
+  # bar_restored_species: a restored row (measured or imputed) forms no node
+  # finer than genus. Only the node labels are masked; w, tot, named, local and
+  # alpha are untouched, so the row stays in the total and in every node at
+  # genus or coarser.
+  barred <- if (bar_restored) chunk$is_restored %in% TRUE else rep(FALSE, nrow(chunk))
+  genus_i <- match("genus", rank_system)
+  vals <- lapply(seq_along(rank_system), function(i) {
+    r <- rank_system[i]
     v <- .extract_rank_values(chunk, r, rank_system)
     if (is.null(v)) v <- rep(NA_character_, nrow(chunk))
     v[!named] <- NA_character_
+    if (bar_restored && i > genus_i) v[barred] <- NA_character_
     v
   })
   best_at <- function(i, e) {
@@ -1604,6 +1721,7 @@ posterior_consensus <- function(posterior_df,
   backbone <- vapply(seq_along(finer), function(k) {
     i <- finer[k]
     gap <- named & is.na(vals[[i]]) & (is.na(row_depth) | row_depth >= i)
+    if (bar_restored && i > genus_i) gap <- gap & !barred
     plain[[k]]$p < threshold && any(gap) && plain[[k]]$p + sum(w[gap]) / tot >= threshold
   }, logical(1))
   not_supplied <- rank_system[finer] %in% unsupplied
@@ -1647,7 +1765,7 @@ posterior_consensus <- function(posterior_df,
 # carries its member clades as its scope (`unreferenced_scope ==
 # ring_member_clades`), and is a ring row in the same way. Both kinds are typed
 # `unreferenced_species`, so `hypothesis_type` alone cannot separate them.
-.add_consensus_row_provenance <- function(result, posterior_df) {
+.add_consensus_row_provenance <- function(result, posterior_df, name_groups = NULL) {
   n <- nrow(result)
   has_type <- "hypothesis_type" %in% names(posterior_df)
   has_scope <- all(c("unreferenced_scope", "unreferenced_scope_rank") %in%
@@ -1712,6 +1830,12 @@ posterior_consensus <- function(posterior_df,
     is_ring <- !is.na(sc) & ((!is.na(tax_p) & sc == tax_p) | (!is.na(rmc) & sc == rmc))
     named <- !is.na(sc) & !is.na(tax_p) & !is_ring
     nk <- paste(oid_p, sc, sep = "\r")
+    # name_groups: a name group counts once (two names of one taxon are one candidate the records offered)
+    if (!is.null(name_groups)) {
+      gk <- tolower(TaxaTools::taxaid_name_label(tax_p, name_groups, level = "group"))
+      wn <- which(named)
+      named[wn[duplicated(paste(nk, gk, sep = "\r")[wn])]] <- FALSE
+    }
     tab <- table(nk[named])
     own <- result$consensus_unreferenced_scope
     cnt <- as.integer(tab[paste(oid_r, own, sep = "\r")])
@@ -1721,6 +1845,44 @@ posterior_consensus <- function(posterior_df,
       is.na(own) | is.na(tax_r) | on_ring, NA_integer_, cnt
     )
   }
+  result
+}
+
+# Ring mode of each call, and the calls that land on a FALLBACK ring.
+#
+# TaxaLikely::unreferenced_candidates(rings = "all_ranks") (its auto choice when the label set is supplied, or
+# given explicitly) builds a ring at every rank, and a ring at order
+# or coarser, valued at its clade's median, competes on prior mass alone, so the
+# prior decides such a call. Every row carries rings_mode; this copies it onto
+# the consensus row (the observation's modes, "|"-joined when mixed) and marks
+# `fallback_ring_call`: rings_mode includes "all_ranks" and the call landed on an
+# unreferenced row whose ring sits above family. The count is a message and
+# attr(result, "rings_fallback").
+.add_rings_mode <- function(result, posterior_df, rank_system) {
+  oid_p <- as.character(posterior_df$observation_id)
+  rm <- as.character(posterior_df$rings_mode)
+  modes <- tapply(rm, oid_p, function(v) {
+    v <- sort(unique(v[!is.na(v)]))
+    if (length(v)) paste(v, collapse = "|") else NA_character_
+  })
+  result$rings_mode <- as.character(unname(modes[as.character(result$observation_id)]))
+  ht <- if ("consensus_hypothesis_type" %in% names(result)) as.character(result$consensus_hypothesis_type) else rep(NA_character_, nrow(result))
+  ladder <- .rank_order(rank_system)
+  ring_rank <- .unreferenced_ring_rank(ht, rank_system)
+  above_family <- !is.na(ring_rank) & match(ring_rank, ladder) < match("family", ladder)
+  is_all <- !is.na(result$rings_mode) & grepl("(^|\\|)all_ranks($|\\|)", result$rings_mode)
+  result$fallback_ring_call <- is_all & above_family
+  n_fb <- sum(result$fallback_ring_call)
+  n_called <- sum(!is.na(result$consensus_taxon))
+  if (n_fb > 0L) {
+    message(sprintf(
+      "posterior_consensus: %d of %d calls land on a fallback ring at rank order or coarser (rings_mode = \"all_ranks\"); the prior decided these.",
+      n_fb, n_called
+    ))
+  }
+  attr(result, "rings_fallback") <- list(
+    n_calls = n_called, n_all_ranks = sum(is_all), n_fallback_ring_calls = n_fb
+  )
   result
 }
 
@@ -1877,7 +2039,7 @@ posterior_consensus <- function(posterior_df,
 #   lower(v) = (1 - eps) A_v / ((1 - eps) sum(L pi) + eps max_{h not in v} L_h).
 # Returns the finest node whose lower posterior reaches the threshold.
 .credible_node_robust <- function(chunk, rank_system, s, threshold, unsupplied = character(0),
-                                  cross_phylum_eps = 0, lineage_map = NULL) {
+                                  cross_phylum_eps = 0, lineage_map = NULL, bar_restored = FALSE) {
   L <- chunk$score_likelihood
   L[is.na(L) | L < 0] <- 0
   pi <- chunk$prior_mean
@@ -1916,7 +2078,7 @@ posterior_consensus <- function(posterior_df,
     pr_flat <- pi
     if (any(spec)) pr_flat[spec] <- mean(pi[spec])
     lk <- .credible_node(chunk, L * pr_flat, rank_system, threshold, eps = 0, L = L, unsupplied = unsupplied,
-      lineage_map = lineage_map, cross_phylum_eps = cross_phylum_eps)
+      lineage_map = lineage_map, cross_phylum_eps = cross_phylum_eps, bar_restored = bar_restored)
     gate <- list(i = if (is.na(lk$rank)) NA_integer_ else match(lk$rank, rank_system), taxon = lk$taxon)
   }
   alpha <- if ("prior_alpha" %in% names(chunk)) chunk$prior_alpha else NULL
@@ -1926,7 +2088,7 @@ posterior_consensus <- function(posterior_df,
     lineage_map = lineage_map,
     cross_phylum_eps = cross_phylum_eps,
     robust_variant = robust_variant, s_records = s, alpha = alpha, local = local, gate = gate,
-    member_records = member_records)
+    member_records = member_records, bar_restored = bar_restored)
 }
 
 .row_col_or <- function(row, col, default = NA_real_) {
@@ -1956,7 +2118,8 @@ posterior_consensus <- function(posterior_df,
                                        robust_prior_s = 0,
                                        unsupplied = character(0),
                                        cross_phylum_eps = 0,
-                                       lineage_map = NULL) {
+                                       lineage_map = NULL,
+                                       bar_restored = FALSE) {
   # credible_node sums every hypothesis, so no hypothesis is dropped below
   # min_posterior: the tail is always part of the plausible set.
   if (consensus_method == "credible_node") pool_tail <- TRUE
@@ -1969,26 +2132,7 @@ posterior_consensus <- function(posterior_df,
   unnamed_mass <- sum(chunk[[posterior_col]][is.na(chunk$taxon_name)], na.rm = TRUE)
   extra_denom <- if (unnamed_in_threshold) unnamed_mass else 0
 
-  prior_updated_flag <- if ("prior_updated" %in% names(chunk)) {
-    any(chunk$prior_updated, na.rm = TRUE)
-  } else {
-    NULL
-  }
-
-  .empty_flagged <- function() {
-    row <- .empty_consensus_row(sid)
-    if (!is.null(prior_updated_flag)) row$prior_updated <- prior_updated_flag
-    for (v1_col in c("consensus_taxon_v1", "consensus_rank_v1")) {
-      if (v1_col %in% names(chunk)) {
-        row[[v1_col]] <- chunk[[v1_col]][[1L]]
-      }
-    }
-    if ("consensus_taxon_v1" %in% names(row)) {
-      v1 <- row$consensus_taxon_v1
-      row$taxon_changed <- !is.na(v1) # was assigned before, now unresolvable
-    }
-    row
-  }
+  .empty_flagged <- function() .empty_consensus_row(sid)
 
 
   if (nrow(named_all) == 0L) {
@@ -2075,13 +2219,11 @@ posterior_consensus <- function(posterior_df,
   winner_likelihood_cov <- .row_col_or(winner_row, "score_likelihood_cov")
   # winner_theta_mean: the winner's raw occurrence-model share
   # (TaxaExpect's theta_mean = n_species / n_total_at_site, a compositional
-  # share of local records), distinct from
-  # winner_prior (prior_mean), which can be substantially inflated by
-  # TaxaAssign::update_prior_from_consensus()'s cross-observation confirmation
-  # boost -- a different sample space entirely (see that function's own
-  # "Rescaling onto the occurrence scale" section). Occurrence-plausibility
-  # diagnostics below use this, not winner_prior, so a boost elsewhere in the
-  # dataset cannot make an occurrence-implausible taxon read as "expected".
+  # share of local records), distinct from winner_prior (prior_mean), which is
+  # the prior actually used and may differ from the occurrence share (for
+  # example after a floor, a mixture or a caller's own adjustment).
+  # Occurrence-plausibility diagnostics below use this, not winner_prior, so
+  # they read the occurrence evidence itself.
   winner_theta_mean <- .row_col_or(winner_row, "theta_mean")
 
   # Confusion-risk pass-through (TaxaLikely::evaluate_likelihoods()'s
@@ -2139,11 +2281,12 @@ posterior_consensus <- function(posterior_df,
   robust_skip <- NA_character_
   consensus_limit <- NA_character_
   cross_phylum_pending <- FALSE
+  restored_call_barred <- FALSE
   if (consensus_method == "credible_node") {
     has_cols <- all(c("score_likelihood", "prior_mean", "prior_alpha", "prior_beta") %in% names(chunk))
     can_robust <- robust_prior_s > 0 && has_cols
     node <- if (can_robust) .credible_node_robust(chunk, rank_system, robust_prior_s, cumulative_threshold, unsupplied,
-      cross_phylum_eps, lineage_map = lineage_map)
+      cross_phylum_eps, lineage_map = lineage_map, bar_restored = bar_restored)
     # Record WHY the robust bound did not run, so the caller can be told once
     # per call: the fallback below is a less conservative call than requested.
     if (robust_prior_s > 0 && !has_cols) robust_skip <- "missing_columns"
@@ -2156,7 +2299,19 @@ posterior_consensus <- function(posterior_df,
       # governs the "lca" method only)
       .credible_node(chunk, chunk[[posterior_col]], rank_system, cumulative_threshold, unsupplied = unsupplied,
         lineage_map = lineage_map,
-        cross_phylum_eps = cross_phylum_eps)
+        cross_phylum_eps = cross_phylum_eps, bar_restored = bar_restored)
+    }
+    if (bar_restored) {
+      # The same call with no row barred, on the same path (robust or plain):
+      # restored_call_barred records whether the bar changed the call.
+      node0 <- if (can_robust) {
+        .credible_node_robust(chunk, rank_system, robust_prior_s, cumulative_threshold, unsupplied,
+          cross_phylum_eps, lineage_map = lineage_map, bar_restored = FALSE)
+      } else {
+        .credible_node(chunk, chunk[[posterior_col]], rank_system, cumulative_threshold, unsupplied = unsupplied,
+          lineage_map = lineage_map, cross_phylum_eps = cross_phylum_eps, bar_restored = FALSE)
+      }
+      restored_call_barred <- !identical(node0$taxon, node$taxon) || !identical(node0$rank, node$rank)
     }
     lca$taxon <- node$taxon
     lca$rank <- node$rank
@@ -2288,15 +2443,11 @@ posterior_consensus <- function(posterior_df,
   # not just its candidates. NA when nothing qualifies -- so NA doubles as
   # the consensus-scope "never reported" signal, needing no separate logical.
   #
-  # Reads `theta_mean`, NOT `prior_mean`. `prior_mean`
-  # can be substantially inflated by `update_prior_from_consensus()`'s
-  # cross-observation confirmation boost -- confirmed on real Mugu data: all
-  # 220 `prior_mean >= 0.5` rows in one real dataset were boosts, and the
-  # boost's own natural scale is a posterior probability (bounded ~1), not an
-  # occurrence share (observed ceiling 0.0865 on that dataset). Reading
-  # `prior_mean` here would let one confirmed-elsewhere candidate make its
-  # whole consensus group look occurrence-expected regardless of any real
-  # occurrence support. `theta_mean` is immune to that boost by construction.
+  # Reads `theta_mean`, NOT `prior_mean`. `prior_mean` is the prior actually
+  # used and may differ from the occurrence share; reading it here would let a
+  # candidate whose prior was set on other grounds make its whole consensus
+  # group look occurrence-expected regardless of real occurrence support.
+  # `theta_mean` is the occurrence share itself.
   #
   # Requires `group_priors` (from `compute_group_priors()`): the
   # exact SUM of `theta_mean` over every locally modelled member of the
@@ -2452,25 +2603,8 @@ posterior_consensus <- function(posterior_df,
     stringsAsFactors = FALSE
   )
 
-  # Propagate pass-through columns added by update_prior_from_consensus().
-  # prior_updated: any row TRUE means the observation was updated.
-  # consensus_taxon_v1 / consensus_rank_v1: constant within observation -- take first value.
-  if ("prior_updated" %in% names(chunk)) {
-    out$prior_updated <- any(chunk$prior_updated, na.rm = TRUE)
-  }
-
-  for (v1_col in c("consensus_taxon_v1", "consensus_rank_v1")) {
-    if (v1_col %in% names(chunk)) {
-      out[[v1_col]] <- chunk[[v1_col]][[1L]]
-    }
-  }
-
-  # Derive taxon_changed when v1 columns are present
-  if (all(c("consensus_taxon_v1") %in% names(out))) {
-    v1 <- out$consensus_taxon_v1
-    cur <- out$consensus_taxon
-    out$taxon_changed <- !is.na(v1) & (is.na(cur) | cur != v1)
-  }
+  # internal: posterior_consensus() turns it into restored_call_barred
+  if (bar_restored) out$.restored_call_barred <- restored_call_barred
 
   out
 }

@@ -51,8 +51,10 @@
 #'   (e.g., \code{"Pacific Northwest, USA"}, \code{"United Kingdom"}).
 #'   Default \code{NULL}.
 #' @param backbone_id Integer. Taxonomic backbone for verification.
-#'   \code{11} = GBIF (default), \code{3} = ITIS, \code{4} = NCBI,
-#'   \code{9} = WoRMS, \code{1} = Catalogue of Life.
+#'   \code{11} = GBIF, \code{3} = ITIS, \code{4} = NCBI,
+#'   \code{9} = WoRMS, \code{1} = Catalogue of Life. Default: the session
+#'   taxonomy's (1 by default, 11 under the Backbone; see
+#'   \code{\link{taxaid_gbif_taxonomy}}).
 #' @param verify Logical. If \code{TRUE} (default), runs
 #'   \code{\link{verify_taxon_names}} on each non-\code{NA} LLM suggestion
 #'   and populates \code{scientific_name_verified} and \code{verified}.
@@ -107,7 +109,7 @@
 common_to_scientific <- function(common_names,
                                  taxon_group = NULL,
                                  location = NULL,
-                                 backbone_id = 11L,
+                                 backbone_id = .session_data_source(),
                                  verify = TRUE,
                                  llm_fn = getOption("TaxaID.llm_fn"),
                                  ...) {
@@ -281,15 +283,24 @@ common_to_scientific <- function(common_names,
     )
   }
   .gbif_require_checklist_rgbif("scientific_to_common")
+  tax <- taxaid_gbif_taxonomy()
   bb <- tryCatch(
-    rgbif::name_backbone(name = name, strict = FALSE, checklistKey = .GBIF_BACKBONE_CHECKLIST),
+    rgbif::name_backbone(name = name, strict = FALSE, checklistKey = tax),
     error = function(e) NULL
   )
   if (is.null(bb) || identical(bb$matchType, "NONE")) {
     return(NULL)
   }
-  # Use speciesKey when available; fall back to usageKey for higher ranks
-  key <- if (!is.null(bb$speciesKey) && !is.na(bb$speciesKey)) {
+  # A synonym's vernacular names are filed under its ACCEPTED taxon (S6b 4b): take acceptedUsageKey for a synonym
+  # (the same rule as get_keys_from_context(); under the Catalogue of Life the v2 match may carry no speciesKey for
+  # it). Otherwise use speciesKey when available; fall back to usageKey for higher ranks.
+  fld <- function(f) { v <- bb[[f]]; if (is.null(v) || !length(v)) NA else v[[1L]] }
+  acc_key <- if (!is.na(fld("usageKey"))) {
+    taxaid_gbif_accepted_key(fld("usageKey"), fld("acceptedUsageKey"), as.character(fld("status")))
+  } else NA_character_
+  key <- if (!is.na(acc_key) && !identical(acc_key, .gbif_taxon_key(fld("usageKey"), "scientific_to_common"))) {
+    acc_key
+  } else if (!is.null(bb$speciesKey) && !is.na(bb$speciesKey)) {
     bb$speciesKey
   } else {
     bb$usageKey
@@ -297,9 +308,13 @@ common_to_scientific <- function(common_names,
   if (is.null(key) || is.na(key)) {
     return(NULL)
   }
-  key <- .gbif_backbone_key(key, "scientific_to_common")
+  key <- .gbif_taxon_key(key, "scientific_to_common", tax)
   vn <- tryCatch(
-    .gbif_quiet_backbone_notice(rgbif::name_usage(key = key, data = "vernacularNames")),
+    if (identical(tax, .GBIF_BACKBONE_CHECKLIST)) {
+      .gbif_quiet_backbone_notice(rgbif::name_usage(key = key, data = "vernacularNames"))
+    } else {
+      list(data = .col_vernacular(key)$result) # COL: rgbif's name_usage is Backbone-only (S6b step 3)
+    },
     error = function(e) NULL
   )
   if (is.null(vn) || is.null(vn$data) || nrow(vn$data) == 0L) {
@@ -510,12 +525,13 @@ common_to_scientific <- function(common_names,
 
 #' Report and clear the TaxaTools on-disk caches
 #'
-#' Covers the package's three file-per-key caches:
+#' Covers the package's four file-per-key caches:
 #' \code{scientific_to_common(cache_dir = )} (one \code{.rds} per looked-up
 #' name), \code{\link{fetch_worms_attributes}(cache_dir = )} (one
-#' \code{.rds} per looked-up taxon) and
+#' \code{.rds} per looked-up taxon),
 #' \code{\link{verify_taxon_names}(cache_dir = )} (one \code{.rds} per
-#' answered name). This helper reports what the directory
+#' answered name) and \code{\link{taxaid_name_links}(cache_dir = )} (one
+#' \code{.rds} per name per source). This helper reports what the directory
 #' holds and deletes it (optionally only files older than
 #' \code{older_than_days}), via the shared
 #' \code{\link{report_and_clear_cache}} engine -- the same shape as
@@ -548,7 +564,8 @@ common_to_scientific <- function(common_names,
 #' }
 taxatools_clear_cache <- function(cache_dir, older_than_days = NULL, dry_run = FALSE,
                                   force = FALSE) {
-  inv <- list_cache_files(cache_dir, c("_common_name\\.rds$", "_worms_attr\\.rds$", "_verified_name\\.rds$"),
+  inv <- list_cache_files(cache_dir, c("_common_name\\.rds$", "_worms_attr\\.rds$", "_verified_name\\.rds$",
+                                     "_name_link\\.rds$"),
     force = force
   )
   report_and_clear_cache(inv, "taxatools_clear_cache", cache_dir,
@@ -593,6 +610,11 @@ taxatools_clear_cache <- function(cache_dir, older_than_days = NULL, dry_run = F
 #'   \code{11} = GBIF (default, uses \pkg{rgbif}), \code{3} = ITIS (uses
 #'   \pkg{taxize}).  Other values trigger a warning and fall through to the LLM.
 #'   \code{NULL} skips backbone lookup entirely.
+#'   Unlike the name-source defaults of other TaxaTools functions, this default
+#'   stays \code{11} under the Catalogue of Life session taxonomy (S6b 6.5):
+#'   here 11 selects GBIF's vernacular-name service, which already reads the
+#'   session checklist (\code{\link{taxaid_gbif_taxonomy}}); 1 is not a
+#'   vernacular source and would fall through to the LLM.
 #' @param location Character string providing geographic context for the LLM
 #'   (e.g., \code{"Southern California Bight"}, \code{"Pacific Northwest, USA"}).
 #'   Biases the LLM toward regionally appropriate common names.  Has no effect

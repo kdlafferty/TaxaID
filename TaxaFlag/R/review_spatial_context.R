@@ -948,7 +948,8 @@ review_spatial_context <- function(input_df,
 #' at all and are left unbinned; their own diffuse glow rendering is
 #' already visually larger than classic.point's raw single-pixel dots.
 #' @noRd
-.gbif_tile_url <- function(taxon_key, style, bin_size, year_range) {
+.gbif_tile_url <- function(taxon_key, style, bin_size, year_range,
+                           taxonomy = TaxaTools::taxaid_gbif_taxonomy()) {
   year_q <- if (!is.null(year_range)) sprintf("&year=%s", year_range) else ""
   bin_q <- ""
   if (!is.null(bin_size) && !grepl("Heat\\.point$", style)) {
@@ -956,8 +957,8 @@ review_spatial_context <- function(input_df,
     bin_q <- sprintf("&bin=square&squareSize=%d", bin_size)
   }
   sprintf(
-    "https://api.gbif.org/v2/map/occurrence/density/{z}/{x}/{y}@1x.png?taxonKey=%d&style=%s%s%s",
-    taxon_key, style, year_q, bin_q
+    "https://api.gbif.org/v2/map/occurrence/density/{z}/{x}/{y}@1x.png?taxonKey=%s&checklistKey=%s&style=%s%s%s",
+    taxon_key, taxonomy, style, year_q, bin_q
   )
 }
 
@@ -1048,18 +1049,35 @@ review_spatial_context <- function(input_df,
 }
 
 
-#' Resolve a taxon name to a GBIF backbone usageKey
+#' Resolve a taxon name to a GBIF key in the session taxonomy (the ACCEPTED key for a synonym, S6b 4b)
 #' Direct GBIF species-match call -- same endpoint/approach used to develop
 #' and verify check_gbif_tile_range() itself; no extra dependency beyond
 #' httr2 (already required by this gadget).
 #' @noRd
 .resolve_gbif_taxon_key <- function(name) {
-  resp <- httr2::req_perform(
-    httr2::req_url_query(
-      httr2::request("https://api.gbif.org/v1/species/match"),
-      name = name
+  tax <- TaxaTools::taxaid_gbif_taxonomy()
+  if (identical(tax, TaxaTools::taxaid_gbif_taxonomy("backbone"))) {
+    resp <- httr2::req_perform(
+      httr2::req_url_query(
+        httr2::request("https://api.gbif.org/v1/species/match"),
+        name = name
+      )
     )
-  )
-  key <- httr2::resp_body_json(resp)$usageKey
-  if (is.null(key)) NA_integer_ else as.integer(key)
+    j <- httr2::resp_body_json(resp)
+    own <- j$usageKey; acc <- j$acceptedUsageKey; status <- j$status
+  } else {
+    # COL (S6b step 3): GBIF's v2 match takes the checklist; v1 answers only with Backbone keys
+    resp <- httr2::req_perform(
+      httr2::req_url_query(
+        httr2::request("https://api.gbif.org/v2/species/match"),
+        scientificName = name, checklistKey = tax
+      )
+    )
+    j <- httr2::resp_body_json(resp)
+    own <- j$usage$key; acc <- j$acceptedUsage$key; status <- j$usage$status
+  }
+  if (is.null(own)) return(NA_character_)
+  # S6b 4b: a synonym's own key maps only the records filed under the synonym; map the ACCEPTED taxon
+  txt <- function(k) if (is.null(k)) NA_character_ else format(k, scientific = FALSE, trim = TRUE)
+  TaxaTools::taxaid_gbif_accepted_key(txt(own), txt(acc), if (is.null(status)) NA_character_ else as.character(status))
 }

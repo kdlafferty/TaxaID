@@ -20,8 +20,12 @@ output of \code{\link{get_gbif_occurrences}}, \code{\link{stack_occurrences}},
 or any other TaxaFetch source function.}
 
 \item{collapse_duplicate_occasions}{Logical. Default \code{TRUE}. Collapse
-rows describing the same species x date x location \emph{detection
-occasion} to one row, keeping the first. Unlike the \code{gbifID} check
+rows describing the same species x calendar day x location \emph{detection
+occasion} to one row, keeping the first. When an \code{occurrenceStatus}
+column is present, presence and absence (\code{ABSENT} or
+\code{NOT_DETECTED}) are different occasions: an absent row never replaces
+a present one, and occasions holding both are counted in a message.
+Unlike the \code{gbifID} check
 below (an exact-ID match, unambiguous), this is a content-based match --
 see Details for what it is for and why it defaults on.}
 
@@ -37,7 +41,8 @@ back to a \code{year}/\code{month}/\code{day} triple (constructed as
 \code{"YYYY-MM-DD"}) for any row where \code{date_col} is absent or
 \code{NA} -- needed because \code{get_gbif_occurrences()}'s
 \code{"standard"} column set carries \code{year}/\code{month}/\code{day}
-but not \code{eventDate} itself. Ignored if
+but not \code{eventDate} itself. The key is the calendar day (the ISO
+date part of \code{date_col}; see Details). Ignored if
 \code{collapse_duplicate_occasions = FALSE}.}
 
 \item{lat_col}{Character. Name of the latitude column, used to key
@@ -61,7 +66,7 @@ entry is added.
 \description{
 Removes duplicate occurrence records from a single data frame via two
 independent mechanisms -- an exact-ID match on \code{gbifID}, and a
-content-based match on species x date x coarse location. Deliberately
+content-based match on species x calendar day x coarse location. Deliberately
 separate from \code{\link{stack_occurrences}}: deduplication is relevant
 whether or not you are combining multiple sources, since duplicates can
 occur entirely within a single fetch (see Details) -- a caller with only
@@ -103,8 +108,8 @@ relative detection frequency directly. Collapsing
 to one row per unique combination of \code{taxon_col} (case-insensitive),
 \code{date_col} (or \code{year}/\code{month}/\code{day} when
 \code{date_col} is absent), and \code{lat_col}/\code{lon_col} rounded to
-\code{coord_precision} answers the occupancy-modeling question this
-ecosystem actually wants: \emph{was the species documented here, on this
+\code{coord_precision} answers the question TaxaExpect's composition prior
+asks of each record: \emph{was the species documented here, on this
 occasion} -- not \emph{how many people documented it}.
 
 Only rows with a non-missing value for every key component participate --
@@ -119,7 +124,25 @@ records agreeing on species, date, and location to ~100 m are extremely
 unlikely to be genuinely independent occasions. Set
 \code{collapse_duplicate_occasions = FALSE} to keep one row per raw report
 instead (e.g. if you deliberately want observer-effort/reporting-volume as
-your own signal, rather than TaxaExpect's occupancy framing).
+your own signal, rather than TaxaExpect's one-record-per-occasion framing).
+
+\strong{What one record is:} after this function, one row is one detection
+occasion: the same species (\code{taxon_col}, case-insensitive), the same
+calendar day and the same place (coordinates rounded to
+\code{coord_precision} decimals, about 100 m at the default), with presence
+and absence kept apart. Observer, platform, \code{basisOfRecord} and
+\code{gbifID} are not in the key, so several people reporting one individual
+count once, while two days, or two places more than about 100 m apart, count
+twice. The day is the ISO date part (\code{YYYY-MM-DD}) of \code{date_col},
+so same-day reports at different times of day count once; a \code{Date} or
+\code{POSIXct} column is keyed by its day (a \code{POSIXct} day is read in the column's own
+time zone, its \code{tzone} attribute, or in UTC when it has none; never in the session's,
+so a table gives the same occasions on every machine). A value that is not an ISO
+calendar date (a date range, a month, free text, an impossible date) is
+matched as written, never cut to a guessed day, and such records are counted
+in a message. Verified records added through \code{\link{stack_occurrences}}
+are counted in this unit; see that function's Details for which records
+belong in a prior.
 
 \strong{Missing columns:} \code{occurrence_data} is a data table, and a
 missing key column is a data problem, not something to silently paper

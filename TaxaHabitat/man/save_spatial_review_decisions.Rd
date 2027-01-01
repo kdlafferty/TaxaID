@@ -74,6 +74,15 @@ as \code{NA} (an old-format, point-level decision); see
 applied safely.
 }
 
+\section{Loading .rds files}{
+
+\code{save_spatial_review_decisions()} reads an existing \code{path} with
+\code{readRDS()} before it adds to it. In R before 4.4.0, loading a crafted
+\code{.rds} file can run code (CVE-2024-27322). Load only \code{.rds} files
+that you or TaxaID wrote, or that come from someone you trust, and use R
+4.4.0 or later to load files from others.
+}
+
 \examples{
 before <- data.frame(
   point_id     = c("p1", "p2"),

@@ -501,8 +501,7 @@ test_that(".is_library_call/.is_source_call/.is_literal_value do not crash on a 
   # length-3 vector (c("::", "pkg", "fn")), which a bare `fn == "x"` or
   # `fn %in% c(...)` silently turns into a length>1 logical -- fatal the
   # moment a caller uses it inside if(). Every real snippet in this
-  # ecosystem is written package::function() style (see the ecosystem
-  # CLAUDE.md coding conventions), so this was reachable on nearly any
+  # ecosystem is written package::function() style, so this was reachable on nearly any
   # real script passed to annotate_script()/.segment_script().
   ns_call <- quote(TaxaTools::create_taxon_names(match_df))
   expect_false(TaxaWizard:::.is_library_call(ns_call))

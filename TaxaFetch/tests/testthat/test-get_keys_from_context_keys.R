@@ -14,22 +14,27 @@
   kingdomKey = 6L, phylumKey = 106L, classKey = 342L, orderKey = 900L, familyKey = 901L, genusKey = 9460134L)
 .sp <- function(name) data.frame(kingdom = "Animalia", species = name, stringsAsFactors = FALSE)
 
-test_that("default output is unchanged: three columns appended, no gbif_ key columns", {
+.op_bb <- options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c") # S6b 6.5: this file's fixtures are GBIF Backbone keys/ids; restored on the
+# LAST line (test-zzz_taxonomy_option_unset.R fails if it leaks). Unset, the session taxonomy is the Catalogue of Life.
+
+test_that("default output: five columns appended (accepted_rank, then verbatim_usageKey LAST; S6b 4b, col-pool-families), no gbif_ key columns", {
   skip_if_not_installed("rgbif")
   local_mocked_bindings(name_backbone = .rec_synonym, .package = "rgbif")
   out <- suppressMessages(get_keys_from_context(.sp("Embiotoca caryi")))
-  expect_identical(setdiff(names(out), names(.sp("x"))), c("usageKey", "matchType", "gbif_rank"))
+  expect_identical(setdiff(names(out), names(.sp("x"))), c("usageKey", "matchType", "gbif_rank", "accepted_rank", "verbatim_usageKey"))
 })
 
-test_that("return_keys: a synonym keeps its OWN usageKey and reports its accepted key and every rank's key", {
+test_that("return_keys: a synonym's usageKey is its ACCEPTED key (S6b 4b); its own key is verbatim_usageKey, the LAST column", {
   skip_if_not_installed("rgbif")
   local_mocked_bindings(name_backbone = .rec_synonym, .package = "rgbif")
   out <- suppressMessages(get_keys_from_context(.sp("Embiotoca caryi"), return_keys = TRUE))
-  expect_identical(out$usageKey, 2389311L)
-  expect_identical(out$gbif_acceptedUsageKey, 2389310L)
+  expect_identical(out$usageKey, "2389310")           # was "2389311" (the synonym's own record) before 4b
+  expect_identical(out$verbatim_usageKey, "2389311")
+  expect_identical(utils::tail(names(out), 1L), "verbatim_usageKey") # after the gbif_ columns too
+  expect_identical(out$gbif_acceptedUsageKey, "2389310")
   expect_identical(out$gbif_status, "SYNONYM")
   expect_true(out$gbif_synonym)
-  expect_identical(c(out$gbif_familyKey, out$gbif_genusKey, out$gbif_speciesKey), c(4269L, 2389309L, 2389310L))
+  expect_identical(c(out$gbif_familyKey, out$gbif_genusKey, out$gbif_speciesKey), c("4269", "2389309", "2389310"))
   expect_identical(out$gbif_species, "Hypsurus caryi")
   expect_true(is.na(out$gbif_classKey))      # absent from the record: NA, not an error
   # the input's own rank columns are untouched (the gbif_ prefix keeps them apart)
@@ -66,7 +71,7 @@ test_that("return_keys: a LOOKUP_RECOVERED key does not borrow the higher-rank r
     .package = "rgbif")
   out <- suppressMessages(get_keys_from_context(data.frame(kingdom = "Animalia", genus = "Notagenus"), return_keys = TRUE))
   expect_identical(out$matchType, "LOOKUP_RECOVERED")
-  expect_identical(out$usageKey, 777L)
+  expect_identical(out$usageKey, "777")
   expect_true(is.na(out$gbif_kingdomKey) && is.na(out$gbif_genusKey))
 })
 
@@ -158,14 +163,14 @@ test_that("REVIEW N2: a cached row older than 365 days, or with no written_at, i
                                    kingdomKey = "N", species = "Cyprinella monacha", speciesKey = "Q2M4")
 .one <- function() data.frame(kingdom = "Animalia", species = "Cyprinella monacha", stringsAsFactors = FALSE)
 
-test_that("get_keys_from_context asks GBIF for Backbone keys, so rgbif 3.9.0 still returns integer keys", {
+test_that("get_keys_from_context asks GBIF for Backbone keys, so rgbif 3.9.0 still returns integer-shaped keys (as character)", {
   skip_if_not_installed("rgbif")
   local_mocked_bindings(name_backbone = .nb_390, .package = "rgbif")
   out <- suppressMessages(get_keys_from_context(.one(), return_keys = TRUE, cache_dir = NULL))
-  expect_identical(out$usageKey, 2367386L)
+  expect_identical(out$usageKey, "2367386")
   expect_identical(out$matchType, "EXACT")
-  expect_identical(out$gbif_kingdomKey, 1L)
-  expect_identical(out$gbif_speciesKey, 2367386L)
+  expect_identical(out$gbif_kingdomKey, "1")
+  expect_identical(out$gbif_speciesKey, "2367386")
 })
 
 test_that("a non-Backbone key from name_backbone is an error, never an NA reported as matched, and is not cached", {
@@ -186,12 +191,15 @@ test_that("caller-supplied keys that are not Backbone integers are refused befor
                class = "taxaid_gbif_key_not_backbone")
 })
 
-test_that(".gbif_backbone_key keeps integers and NA, and refuses anything else", {
-  k <- TaxaFetch:::.gbif_backbone_key
-  expect_identical(k(c(1L, NA), "t"), c(1L, NA))
-  expect_identical(k(c(2367386, NA), "t"), c(2367386L, NA))
-  expect_identical(k(c("12", "", NA), "t"), c(12L, NA, NA))
-  expect_identical(k(NULL, "t"), integer(0))
+test_that(".gbif_taxon_key (Backbone) keeps integer-shaped keys as character and NA, and refuses anything else", {
+  BB <- TaxaTools::taxaid_gbif_taxonomy("backbone")
+  k <- function(x, what) TaxaFetch:::.gbif_taxon_key(x, what, BB)
+  expect_identical(k(c(1L, NA), "t"), c("1", NA))
+  expect_identical(k(c(2367386, NA), "t"), c("2367386", NA))
+  expect_identical(k(c("12", "", NA), "t"), c("12", NA, NA))
+  expect_identical(k(NULL, "t"), character(0))
   expect_error(k(c("12", "Q2M4"), "t"), class = "taxaid_gbif_key_not_backbone")
   expect_error(k("Q2M4", "where"), "where: 1 GBIF taxon key", fixed = TRUE)
 })
+
+options(.op_bb) # S6b 6.5: restore (see the top of this file)

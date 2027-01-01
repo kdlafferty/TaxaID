@@ -88,6 +88,24 @@ skip_if_not_installed("zip")
   zip_path
 }
 
+# The S6 empty/wrong-checklist guard (test-download_gbif_checklist_guard.R)
+# reads two counts over the network before a fetch. These tests are about
+# caching, retry and import, so both counts are fixed EQUAL for the whole file
+# (ratio 1: the guard passes silently, with no network). The guard's own
+# behaviour, including its planted failures, is tested in that file.
+local_mocked_bindings(
+  .gbif_expected_count = function(...) c(1, 1),
+  .gbif_prepared_total = function(...) 1
+)
+
+.op_bb <- options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c") # S6b 6.5: this file's fixtures are GBIF Backbone keys/ids; restored on the
+# LAST line (test-zzz_taxonomy_option_unset.R fails if it leaks). Unset, the session taxonomy is the Catalogue of Life.
+
+test_that("FIRST test: the file-level count mocks are active", {
+  expect_equal(TaxaFetch:::.gbif_expected_count(), c(1, 1))
+  expect_equal(TaxaFetch:::.gbif_prepared_total("any"), 1)
+})
+
 # =============================================================================
 # Input validation (no network)
 # =============================================================================
@@ -680,22 +698,26 @@ test_that("a missing zip re-fetches the SAME prepared key, not a new request", {
   expect_true(any(grepl("no new request", paste(msgs, collapse = ""))))
 })
 
-test_that("geometry = NULL is a global download: no pred_within, cache signs g0", {
+test_that("geometry = NULL is a global download: no within predicate, cache signs g0", {
   # Regression for 2026-09-05: fetch_gbif_occurrences() has supported
   # geometry = NULL since 2026-07 (check_geographic_outliers() needs a species'
   # whole global range), but this backend rejected it -- so routing that call
   # through get_gbif_occurrences() died at the 50-key threshold with
   # "'geometry' must be a single non-empty WKT string".
+  # S6: the request body is built by TaxaFetch (not rgbif's pred_*()), so the
+  # check reads the body that reaches occ_download().
   seen <- new.env()
-  seen$preds <- NULL
+  seen$body <- NULL
   local_mocked_bindings(
-    pred_within = function(...) stop("pred_within must NOT be built for a global query"),
-    occ_download = function(...) {
-      seen$preds <- list(...)
+    occ_download = function(..., body = NULL) {
+      seen$body <- body
       stop("STOP_AFTER_PREDICATES")
     },
     .package = "rgbif"
   )
+  .types <- function() {
+    TaxaFetch:::.gbif_walk_predicates(jsonlite::fromJSON(seen$body, simplifyVector = FALSE)$predicate)$type
+  }
   expect_error(
     suppressMessages(download_gbif_occurrences(
       keys = c(1L, 2L), geometry = NULL, year_range = "2000,2024",
@@ -703,6 +725,7 @@ test_that("geometry = NULL is a global download: no pred_within, cache signs g0"
     )),
     "STOP_AFTER_PREDICATES"
   )
+  expect_false("within" %in% .types())
 
   # the cache signature must not choke on NULL (nchar(NULL) is integer(0))
   pth <- TaxaFetch:::.gbif_dl_meta_path(tempdir(),
@@ -717,8 +740,9 @@ test_that("geometry = NULL is a global download: no pred_within, cache signs g0"
       keys = 1L, geometry = "POLYGON((0 0,1 0,1 1,0 0))", year_range = "2000,2024",
       cache_dir = NULL, gbif_user = "u", gbif_pwd = "p", gbif_email = "e@x.org"
     )),
-    "pred_within must NOT be built"
+    "STOP_AFTER_PREDICATES"
   )
+  expect_true("within" %in% .types())
 })
 
 # =============================================================================
@@ -1158,4 +1182,70 @@ test_that("pending_max_age_days validates its input", {
     ),
     regexp = "pending_max_age_days"
   )
+})
+
+# =============================================================================
+# LAST test in the file: the top-level count mocks above must still be active
+# here, i.e. they applied through the WHOLE file, not only to the first test.
+# If testthat ever scoped them to one test, every download test above would
+# have reached the network instead (and warned count_unchecked).
+# =============================================================================
+test_that("LAST test: the file-level count mocks are still active at the end of the file", {
+  expect_equal(TaxaFetch:::.gbif_expected_count(), c(1, 1))
+  expect_equal(TaxaFetch:::.gbif_prepared_total("any"), 1)
+})
+
+options(.op_bb) # S6b 6.5: restore (see the top of this file)
+
+# ---- 1.0 security hardening, fix 4 (Kevin 12-29 "2a"): GBIF credentials never pass through in error text ----------------
+# Before: rgbif's error text was passed on (messages, warnings, stop(), stored failure objects) unredacted, so a password
+# echoed by rgbif or curl would be shown. Now the values of GBIF_PWD, GBIF_USER and GBIF_EMAIL (and the credentials passed
+# as arguments) are replaced by ***REDACTED*** (the TaxaTools::call_api() pattern); an EMPTY value is never used as a pattern.
+.gbif_env_keep <- function() {
+  old <- Sys.getenv(c("GBIF_PWD", "GBIF_USER", "GBIF_EMAIL"), unset = NA)
+  function() for (k in names(old)) if (is.na(old[[k]])) Sys.unsetenv(k) else do.call(Sys.setenv, stats::setNames(list(old[[k]]), k))
+}
+PLANT_MSG <- "401 Unauthorized https://planted_user:Pl4nted pw!@api.gbif.org/v1/occurrence/download/request for planted@example.org"
+
+test_that("PLANTED sec-4: a planted GBIF password, user and email come out redacted (raw, URL-encoded, whitespace-collapsed)", {
+  restore <- .gbif_env_keep(); on.exit(restore(), add = TRUE)
+  Sys.setenv(GBIF_PWD = "Pl4nted pw!", GBIF_USER = "planted_user", GBIF_EMAIL = "planted@example.org")
+  out <- TaxaFetch:::.redact_gbif_secrets(PLANT_MSG)
+  for (s in c("Pl4nted pw!", "planted_user", "planted@example.org")) expect_false(grepl(s, out, fixed = TRUE))
+  expect_match(out, "api.gbif.org/v1/occurrence/download/request", fixed = TRUE)
+  expect_match(out, "***REDACTED***", fixed = TRUE)
+  expect_false(grepl("Pl4nted", TaxaFetch:::.redact_gbif_secrets("url ...Pl4nted%20pw%21@api..."), fixed = TRUE))
+  Sys.setenv(GBIF_PWD = "Pl4nted \t pw!")   # a password with a run of whitespace, in a message whose whitespace was collapsed
+  expect_false(grepl("Pl4nted", TaxaFetch:::.redact_gbif_secrets("collapsed Pl4nted pw! text"), fixed = TRUE))
+  # credentials passed as arguments, not in the environment
+  expect_identical(TaxaFetch:::.redact_gbif_secrets("x arg_only_pw y", c("arg_only_pw", NA)), "x ***REDACTED*** y")
+})
+
+test_that("PLANTED sec-4: EMPTY credential values redact nothing (an empty pattern would match everywhere)", {
+  restore <- .gbif_env_keep(); on.exit(restore(), add = TRUE)
+  Sys.setenv(GBIF_PWD = "", GBIF_USER = "", GBIF_EMAIL = "")
+  expect_identical(TaxaFetch:::.redact_gbif_secrets(PLANT_MSG), PLANT_MSG)
+  expect_identical(TaxaFetch:::.redact_gbif_secrets(PLANT_MSG, c("", NA_character_)), PLANT_MSG)
+  Sys.unsetenv(c("GBIF_PWD", "GBIF_USER", "GBIF_EMAIL"))
+  expect_identical(TaxaFetch:::.redact_gbif_secrets(PLANT_MSG), PLANT_MSG)
+})
+
+test_that("PLANTED sec-4: a rejected download request, a dead poll and a retried request never echo the password", {
+  restore <- .gbif_env_keep(); on.exit(restore(), add = TRUE)
+  Sys.setenv(GBIF_PWD = "env_pw_PLANT", GBIF_USER = "", GBIF_EMAIL = "")
+  local_mocked_bindings(occ_download = function(...) stop("401 Unauthorized for user u with password arg_pw_PLANT and env_pw_PLANT"),
+                        occ_download_wait = function(...) stop("killed: request by env_pw_PLANT"), .package = "rgbif")
+  e <- expect_error(TaxaFetch:::.gbif_submit_with_retry(list(), list(user = "u_arg", pwd = "arg_pw_PLANT", email = "e@x.org"),
+                                                        max_attempts = 1L), "GBIF rejected the download request")
+  expect_false(grepl("PLANT", conditionMessage(e)))
+  w <- TaxaFetch:::.gbif_wait_with_retry("KEY", status_ping = 1L, max_attempts = 1L)
+  expect_s3_class(w, "gbif_poll_dead")
+  expect_false(grepl("PLANT", conditionMessage(w$error)))       # the STORED failure object is redacted too
+  # a transient failure: the retry message is redacted, and so is the returned failure
+  local_mocked_bindings(occ_download = function(...) stop("503 Service Unavailable; pwd=arg_pw_PLANT"), .package = "rgbif")
+  msgs <- capture_messages(f <- TaxaFetch:::.gbif_submit_with_retry(list(), list(pwd = "arg_pw_PLANT"), max_attempts = 2L, waits = 0))
+  expect_true(any(grepl("attempt 1 of 2", msgs)))
+  expect_false(any(grepl("PLANT", msgs)))
+  expect_s3_class(f, "gbif_submit_failure")
+  expect_false(grepl("PLANT", conditionMessage(f$error)))
 })

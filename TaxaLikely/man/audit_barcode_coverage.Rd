@@ -244,7 +244,7 @@ Requires an internet connection and the \code{rentrez} package.  NCBI
 enforces rate limits (3 req/s without an API key; 10 req/s with one).
 
 For a fully runnable, non-\verb{\dontrun{}} demonstration (including how
-\code{match_obj} is derived), see \code{inst/review_function_inputs.R} Section 7
+\code{match_obj} is derived), see \code{inst/example_function_inputs.R} Section 7
 in the package source.
 }
 \examples{

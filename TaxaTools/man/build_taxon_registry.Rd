@@ -7,7 +7,7 @@
 build_taxon_registry(
   names,
   run_id,
-  key_backbone_id = 11L,
+  key_backbone_id = .session_data_source(),
   pool_keys = NULL,
   lookup = NULL,
   cache_dir = NULL,
@@ -24,9 +24,10 @@ the homonym gate) optional.}
 \item{run_id}{Character scalar identifying the run; part of every stamp.}
 
 \item{key_backbone_id}{Integer: the key authority's Global Names Verifier
-data source (11 = GBIF Backbone, 1 = Catalogue of Life, 9 = WoRMS). Default
-\code{11L}. The registry tree holds the ranks on the key authority's own
-classification paths: under the GBIF Backbone (the default) its seven major
+data source (11 = GBIF Backbone, 1 = Catalogue of Life, 9 = WoRMS). Default:
+the session taxonomy's (1, Catalogue of Life, by default; 11 under the
+Backbone; see \code{\link{taxaid_gbif_taxonomy}}). The registry tree holds
+the ranks on the key authority's own classification paths: under the GBIF Backbone its seven major
 ranks (kingdom to species); under an authority whose paths carry
 intermediate ranks (WoRMS, for example) those too. A rank the authority's
 path does not carry gives \code{NA} from \code{parent_at()}; such ranks
@@ -35,9 +36,11 @@ unchanged.}
 
 \item{pool_keys}{\code{NULL} or a data frame with \code{verbatim_name} and
 \code{species_key}: the occurrence pool's accepted key per name, used as the
-identifier ahead of any lookup. The keys are GBIF Backbone keys, so
-\code{pool_keys} is accepted only with \code{key_backbone_id = 11}; under
-another key authority it is an error. Optional \code{kingdom} ... \code{genus}
+identifier ahead of any lookup. The keys are GBIF keys of the session
+taxonomy (\code{\link{taxaid_gbif_taxonomy}}), so \code{pool_keys} is
+accepted only with the matching \code{key_backbone_id}: 11 under the GBIF
+Backbone, 1 under the Catalogue of Life. Under another key authority it is
+an error, and a key of the wrong shape for that taxonomy is an error. Optional \code{kingdom} ... \code{genus}
 columns give each key's lineage for the tie-break. An optional
 \code{genus_key} column gives each key's own genus key, which checks where
 a key no lookup described is placed (see Value).}
@@ -86,6 +89,17 @@ accepted id. A pool key no lookup described is a species placed under the
 one genus node its genus word names, or under none when that word names
 two or more genus nodes or none; \code{meta$pool_key_placed} lists each,
 with its \code{genus_key} when \code{pool_keys} gives one.
+\code{meta$name_source} records where the names were matched (the Global
+Names Verifier data source and its record dates), and
+\code{meta$key_provenance} which GBIF taxonomy the ids are keys of
+(\code{\link{taxaid_key_provenance}}; under the Catalogue of Life, the
+release GBIF serves). \code{attach_taxon_ids()}, \code{registry_ids_for_names()},
+\code{parent_at()} and \code{check_taxon_registry()} refuse a registry
+whose ids belong to another taxonomy than the session's (class
+\code{taxaid_gbif_key_wrong_taxonomy}); a registry built before this was
+recorded is read by its key authority (11, the default, is the GBIF
+Backbone). A \code{key_backbone_id} of 11 or 1 whose taxonomy is not the
+session's (\code{\link{taxaid_gbif_taxonomy}}) stops before any request.
 }
 \description{
 Resolves every verbatim name the run will use, from every table, ONCE, to a

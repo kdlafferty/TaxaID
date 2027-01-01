@@ -12,7 +12,7 @@ fetch_gbif_occurrence_counts(
   lambda_km = NULL,
   breaks_km = NULL,
   year_range = .gbif_default_year_range(),
-  basis_of_record = NULL,
+  basis_of_record = c("HUMAN_OBSERVATION", "LIVING_SPECIMEN", "PRESERVED_SPECIMEN"),
   key_batch_size = 150L,
   resolve_names = TRUE,
   cache_dir = tools::R_user_dir("TaxaFetch", "cache"),
@@ -21,7 +21,8 @@ fetch_gbif_occurrence_counts(
 )
 }
 \arguments{
-\item{keys}{Numeric vector of GBIF backbone taxon keys defining the taxonomic
+\item{keys}{Character vector (or numeric, for Backbone keys) of GBIF taxon keys,
+read against the session taxonomy (named in every request), defining the taxonomic
 scope -- the same keys you would pass to \code{\link[=download_gbif_occurrences]{download_gbif_occurrences()}}
 (typically from \code{\link[=get_keys_from_context]{get_keys_from_context()}}). Any rank; a record counts
 when any of its lineage keys matches.}
@@ -42,8 +43,19 @@ km. Overrides the \code{lambda_km} default.}
 \item{year_range}{Character \code{"YYYY,YYYY"} or \code{NULL} (no year filter).
 Default: 2000 through the current year, as in \code{\link[=fetch_gbif_occurrences]{fetch_gbif_occurrences()}}.}
 
-\item{basis_of_record}{Character vector or \code{NULL} (no filter), e.g.
-\code{c("HUMAN_OBSERVATION", "PRESERVED_SPECIMEN")}.}
+\item{basis_of_record}{Character vector or \code{NULL} (no filter). Only
+records with one of these \code{basisOfRecord} values are counted. The
+default is the same keep-list as \code{\link[=filter_gbif_quality]{filter_gbif_quality()}}'s \code{basis_keep}:
+human observations and living and preserved specimens. GBIF
+\code{MACHINE_OBSERVATION} records (identified only by a machine: an
+acoustic classifier, a camera-trap model) are left out by default
+because they are not verified independent evidence and must not raise
+a species' prior; how many were left out is counted with one extra
+request per key batch and reported (a message and the
+\code{n_machine_observation_excluded} attribute). To count them, name
+\code{"MACHINE_OBSERVATION"} here; \code{NULL} counts every basis. camelCase or
+lower-case forms (\code{"HumanObservation"}) are sent as GBIF's enum
+(\code{"HUMAN_OBSERVATION"}).}
 
 \item{key_batch_size}{Integer. Taxon keys per request (keys are OR-ed
 within a request; batches are disjoint and summed). Default 150 keeps
@@ -67,7 +79,11 @@ A tibble with one row per species x band holding records:
 \code{band_hi_km}, \code{n}. Attributes: \code{query} (the arguments), \code{n_requests},
 \code{n_species_lookups} (uncached classification lookups made by this
 call), \code{total_records} (all species-level records counted), \code{timing}
-(seconds), \code{fetched_at}.
+(seconds), \code{fetched_at}, \code{n_machine_observation_excluded} (species-level
+\code{MACHINE_OBSERVATION} records left out by \code{basis_of_record}, inside the
+counted area: the polygon, or the outermost band when \code{geometry} is
+\code{NULL}; \code{0} when \code{basis_of_record} names them or is \code{NULL}) and
+\code{n_machine_observation_species_excluded} (their distinct species keys).
 }
 \description{
 The count-only counterpart of \code{\link[=download_gbif_occurrences]{download_gbif_occurrences()}}: same taxon

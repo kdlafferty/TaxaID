@@ -2184,7 +2184,7 @@ blast_sequences <- function(seq_df,
 #' missing/unparseable input. Deliberately duplicated from TaxaLikely's
 #' identical internal helper rather than shared across packages -- the only
 #' real cross-package overlap is small taxid/qualifier parsing, not worth
-#' abstracting into a shared dependency (see `ecosystem_docs`).
+#' abstracting into a shared dependency.
 #' @noRd
 .parse_lat_lon <- function(x) {
   empty <- c(lat = NA_real_, lon = NA_real_)

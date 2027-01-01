@@ -149,7 +149,11 @@ kernel_budget_sensitivity <- function(fit,
       lon_col = .col("lon_col", "decimalLongitude"),
       habitat_col = .col("habitat_col", "main_habitat"),
       sampling_group_col = p$sampling_group_col,
-      support_weight = settings$support_weight[i]
+      support_weight = settings$support_weight[i],
+      site_weight_col = p$site_weight_col,
+      # the fit's own stratum: unplaceable-record weights, and the tree + mix (12-18 audit: refits had dropped them)
+      habitat_levels = p$habitat_levels, habitat_weights = p$habitat_weights,
+      site_mix = p$site_mix, habitat_tree = p$habitat_tree
     )
     b <- f$budget
     b$lambda_km <- settings$lambda_km[i]
@@ -216,7 +220,7 @@ kernel_budget_sensitivity <- function(fit,
       fit_lambda_km = p$lambda_km,
       fit_support_weight = p$support_weight,
       sampling_group_col = p$sampling_group_col,
-      site_id = p$site_id, site_habitat = p$site_habitat,
+      site_id = p$site_id, site_habitat = p$site_habitat, site_key = .site_label_of(p),
       support_weight_grid = sw_grid,
       lambda_grid = lam_grid,
       n_settings = nrow(settings)
@@ -229,7 +233,7 @@ print.taxaexpect_kernel_budget_sensitivity <- function(x, ...) {
   p <- x$params
   cat(sprintf(
     "taxaexpect_kernel_budget_sensitivity: %d setting(s) at %s (%s)\n  counting radius %.1f-%.1f bandwidths, lambda %s km; fit sits at %.1f bandwidths, lambda %g km\n",
-    p$n_settings, p$site_id, p$site_habitat,
+    p$n_settings, p$site_id, .site_label_of(p),
     min(-log(p$support_weight_grid)), max(-log(p$support_weight_grid)),
     paste(format(p$lambda_grid, trim = TRUE), collapse = "/"),
     -log(p$fit_support_weight), p$fit_lambda_km

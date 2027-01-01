@@ -6,8 +6,7 @@
 \usage{
 filter_gbif_quality(
   data,
-  basis_keep = c("HUMAN_OBSERVATION", "MACHINE_OBSERVATION", "LIVING_SPECIMEN",
-    "PRESERVED_SPECIMEN"),
+  basis_keep = c("HUMAN_OBSERVATION", "LIVING_SPECIMEN", "PRESERVED_SPECIMEN"),
   exclude_edna = TRUE,
   exclude_absent = TRUE,
   bad_issues = c("COORDINATE_OUT_OF_RANGE", "COUNTRY_COORDINATE_MISMATCH",
@@ -21,7 +20,8 @@ filter_gbif_quality(
   exclude_near_gbif_hq = TRUE,
   exclude_country_centroid = TRUE,
   exclude_capital = TRUE,
-  flag_institution = TRUE
+  flag_institution = TRUE,
+  exclude_datasets = NULL
 )
 }
 \arguments{
@@ -30,22 +30,43 @@ filter_gbif_quality(
 
 \item{basis_keep}{Character vector. Values of \code{basisOfRecord} to
 retain. Records not in this vector are removed. Default retains human
-and machine observations and specimen records; excludes fossil and
-unknown sources.}
+observations and living and preserved specimens; excludes machine
+observations, fossil and unknown sources. \code{MACHINE_OBSERVATION}
+(a record identified only by a machine: an acoustic classifier, a
+camera-trap model) is excluded by default because it is not verified
+independent evidence and must not raise a species' prior; the removed
+rows are counted in a message and listed in \code{removed_records} with
+\code{filter_reason = "machine_observation"}. To keep them, name them:
+\code{basis_keep = c("HUMAN_OBSERVATION", "MACHINE_OBSERVATION",
+"LIVING_SPECIMEN", "PRESERVED_SPECIMEN")}. The same keep-list is the
+default of \code{\link{fetch_gbif_occurrence_counts}}
+(\code{basis_of_record}). Matching ignores case, whitespace and
+underscores, so camelCase Darwin Core (\code{"HumanObservation"},
+\code{"MachineObservation"}) is read as GBIF's \code{HUMAN_OBSERVATION},
+\code{MACHINE_OBSERVATION}. Records without a \code{basisOfRecord}
+column skip this filter with a message.}
 
 \item{exclude_edna}{Logical. If \code{TRUE} (default), records whose
 \code{samplingProtocol}, \code{occurrenceRemarks}, or
 \code{preparations} columns contain eDNA or metabarcoding keywords are
-removed. Set to \code{FALSE} if your workflow specifically targets
+removed, as are records whose logical \code{remarks_edna} column is
+\code{TRUE}. The occurrence readers leave the free-text
+\code{occurrenceRemarks} out of their output by default and record in
+\code{remarks_edna} whether it named eDNA, so the same records are
+removed either way. Set to \code{FALSE} if your workflow specifically targets
 eDNA data. This option is sequence-specific by design: it removes GBIF
 records that are themselves eDNA detections so an eDNA study's priors
-are not built from other eDNA detections, and it has no image/acoustic
-counterpart because none is needed -- GBIF does not carry a comparably
-reliable self-labeling signal for those modalities.}
+are not built from other eDNA detections. It has no image/acoustic
+keyword counterpart. For an acoustic or image study, the nearest signal
+is \code{basisOfRecord}: GBIF's \code{MACHINE_OBSERVATION} covers
+records produced by a machine, which \code{basis_keep} excludes by
+default, so priors are not built from other classifiers' output.}
 
 \item{exclude_absent}{Logical. If \code{TRUE} (default), records where
-\code{occurrenceStatus} is \code{"ABSENT"} (case-insensitive) are
-removed. GBIF downloads can include explicit absence records from
+\code{occurrenceStatus} is \code{"ABSENT"} or \code{"NOT_DETECTED"}
+(GBIF's newer label for an absence; case-insensitive, surrounding
+whitespace ignored) are removed. \code{"PRESENT"}, \code{"DETECTED"}
+(the newer label for a presence) and \code{NA} are kept. GBIF downloads can include explicit absence records from
 systematic surveys where a species was searched for but not found; these
 are non-detections and must not be used as presence data for priors or
 occurrence modelling. If the \code{occurrenceStatus} column is absent the
@@ -159,6 +180,18 @@ to the \strong{retained} data (see Value): \code{institution_flag},
 (the matched institution's own location, distinct from the record's own
 coordinates -- lets a downstream map-review tool plot both together).
 Skipped with a message if \code{CoordinateCleaner} is not installed.}
+
+\item{exclude_datasets}{\code{NULL} (default: nothing excluded) or a data
+frame with columns \code{datasetKey} (GBIF dataset UUIDs) and
+\code{samplingProtocol} (\code{NA} = the whole dataset): records of those
+datasets, or of those protocols within them, are removed (matched exactly,
+case-insensitively; GBIF stores e.g. \code{SBTL_FISH_PISCO}). Use it for a
+dataset whose GBIF copy is known to be wrong while a corrected source is
+read elsewhere. Removed rows are listed in \code{removed_records} with
+\code{filter_reason = "excluded_dataset"}, and
+\code{attr(, "excluded_dataset_counts")} gives the count each row removed.
+Stops if the data has no \code{datasetKey} column (or no
+\code{samplingProtocol} column when protocols are named).}
 }
 \value{
 The input data frame with low-quality rows removed. Column
@@ -171,7 +204,9 @@ columns as the input plus \code{filter_reason}, one row per removed
 record (always present, possibly zero rows -- never \code{NULL}, so it
 can be inspected unconditionally). \code{filter_reason} identifies
 which filter removed the record: \code{"missing_coordinates"},
-\code{"absent_occurrence"}, \code{"basis_of_record"},
+\code{"absent_occurrence"}, \code{"machine_observation"} (a
+\code{MACHINE_OBSERVATION} record not named in \code{basis_keep}),
+\code{"basis_of_record"} (any other excluded basis),
 \code{"flagged_issue_code:<code>"} (the specific \code{bad_issues} code
 that matched, not just that one did), \code{"coordinate_uncertainty"},
 \code{"coordinate_decimal_precision"}, \code{"edna_keyword"},

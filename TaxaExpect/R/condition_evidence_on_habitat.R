@@ -62,6 +62,12 @@ utils::globalVariables(c("taxon_name"))
 #'   still finds it. Where the lookup holds one taxon under several names
 #'   with different weights, the row under the registry's accepted name is
 #'   used, else the first.
+#' @param site_mix \code{NULL} (default) or a habitat-tree site mix, a data frame
+#'   with \code{node_id} and \code{share} (>= 0, summing to 1). The habitat weight
+#'   is then \code{h = sum(share * habitat_lookup[[node_id]])} over the mix (the
+#'   lookup's absolute node ratings), and \code{NA} -- the row left unconditioned --
+#'   when any mixed node is \code{NA}; \code{site_habitat} may then name several
+#'   nodes and only labels the message.
 #' @return \code{evidence} with \code{weight} replaced by the conditioned
 #'   weight and three added columns: \code{habitat_weight} (\eqn{H_{site}},
 #'   \code{NA} when unknown), \code{weight_unconditioned} (the generator's
@@ -86,7 +92,7 @@ utils::globalVariables(c("taxon_name"))
 #'                   Marine = c(0.25, 0), Freshwater = c(0.75, 0), Terrestrial = c(0, 1))
 #' condition_evidence_on_habitat(ev, hab, site_habitat = "Marine", w_floor = 6.4e-5)
 condition_evidence_on_habitat <- function(evidence, habitat_lookup, site_habitat,
-                                          w_floor = 0, verbose = TRUE, registry = NULL) {
+                                          w_floor = 0, verbose = TRUE, registry = NULL, site_mix = NULL) {
   if (!is.data.frame(evidence) || !all(c("taxon_name", "weight") %in% names(evidence))) {
     stop(
       "condition_evidence_on_habitat: `evidence` must be a data frame with ",
@@ -101,10 +107,17 @@ condition_evidence_on_habitat <- function(evidence, habitat_lookup, site_habitat
       call. = FALSE
     )
   }
-  if (!is.character(site_habitat) || length(site_habitat) != 1L || is.na(site_habitat)) {
+  mx <- NULL
+  if (!is.null(site_mix)) {
+    # a habitat-tree site mix: h = sum(share x lookup[[node]]); site_habitat (one or more nodes) only labels the message
+    if (!is.character(site_habitat) || length(site_habitat) == 0L || anyNA(site_habitat)) {
+      stop("condition_evidence_on_habitat: `site_habitat` must name the site's node(s).", call. = FALSE)
+    }
+    mx <- .check_site_mix(site_mix, names(habitat_lookup), "condition_evidence_on_habitat")
+  } else if (!is.character(site_habitat) || length(site_habitat) != 1L || is.na(site_habitat)) {
     stop("condition_evidence_on_habitat: `site_habitat` must be a single habitat name.", call. = FALSE)
   }
-  if (!site_habitat %in% names(habitat_lookup)) {
+  if (is.null(mx) && !site_habitat %in% names(habitat_lookup)) {
     stop(sprintf("condition_evidence_on_habitat: `habitat_lookup` has no column '%s' (columns: %s).",
                  site_habitat, paste(names(habitat_lookup), collapse = ", ")), call. = FALSE)
   }
@@ -118,12 +131,17 @@ condition_evidence_on_habitat <- function(evidence, habitat_lookup, site_habitat
     evidence$habitat_zeroed <- logical(0)
     return(evidence)
   }
+  hcol <- function(lk) {
+    if (is.null(mx)) return(as.numeric(lk[[site_habitat]]))
+    m <- as.matrix(lk[, mx$nodes, drop = FALSE]); storage.mode(m) <- "double"
+    as.numeric(m %*% mx$share)                       # NA when any mixed node is NA: the row is left unconditioned
+  }
   if (is.null(registry)) {
     lk <- habitat_lookup[!duplicated(habitat_lookup$taxon_name), , drop = FALSE]
-    h <- as.numeric(lk[[site_habitat]])[match(evidence$taxon_name, lk$taxon_name)]
+    h <- hcol(lk)[match(evidence$taxon_name, lk$taxon_name)]
   } else {
     lk <- .registry_lookup_by_id(habitat_lookup, registry, "habitat_lookup", evidence, "evidence")
-    h <- as.numeric(lk[[site_habitat]])[match(evidence$taxon_id, lk$taxon_id)]
+    h <- hcol(lk)[match(evidence$taxon_id, lk$taxon_id)]
   }
   bad_h <- !is.na(h) & (h < 0 | h > 1)
   if (any(bad_h)) {
@@ -168,7 +186,7 @@ condition_evidence_on_habitat <- function(evidence, habitat_lookup, site_habitat
         "%d unchanged (habitat weight 1 or unknown: %d unknown), %d reduced, ",
         "%d floored at %.3g, %d reduced to zero."
       ),
-      nrow(evidence), site_habitat,
+      nrow(evidence), paste(site_habitat, collapse = " + "),
       sum(w_unchanged), sum(is.na(h)),
       sum(!w_unchanged & !evidence$habitat_floored & !evidence$habitat_zeroed),
       sum(evidence$habitat_floored), w_floor,

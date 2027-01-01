@@ -25,11 +25,13 @@ get_gbif_occurrences(
   pause_between_keys = 0.5,
   max_retries = 4L,
   on_cap = c("warn", "escalate", "error"),
-  beep = FALSE
+  beep = FALSE,
+  keep_person_fields = FALSE
 )
 }
 \arguments{
-\item{keys}{Integer or numeric vector. GBIF taxon usage keys, typically
+\item{keys}{Character vector (or numeric, for Backbone keys). GBIF taxon
+usage keys, kept as character and read against the session taxonomy; typically
 from \code{\link{get_keys_from_context}}. Duplicates are removed before
 the key count is compared to \code{key_threshold}.}
 
@@ -85,8 +87,16 @@ fires. Default \code{tools::R_user_dir("TaxaFetch", "cache")}.}
 \item{overwrite}{Logical. Forwarded to \code{download_gbif_occurrences}
 only (no zip cache to overwrite on the fetch path). Default \code{FALSE}.}
 
-\item{exclude_absent, basis_keep, status_ping, gbif_user, gbif_pwd, gbif_email}{Forwarded to \code{\link{download_gbif_occurrences}} when that path
-fires; see its own documentation. Ignored on the fetch path.}
+\item{exclude_absent}{Logical. Forwarded to whichever backend fires
+(\code{\link{download_gbif_occurrences}} or
+\code{\link{fetch_gbif_occurrences}}); both then request
+\code{occurrenceStatus = PRESENT} from GBIF. Default \code{TRUE}.}
+
+\item{basis_keep, status_ping, gbif_user, gbif_pwd, gbif_email}{Forwarded to \code{\link{download_gbif_occurrences}} when that path
+fires; see its own documentation. Ignored on the fetch path. Either
+path returns every \code{basisOfRecord} by default; the pool's basis
+rule (no \code{MACHINE_OBSERVATION} unless named) is applied by
+\code{\link{filter_gbif_quality}}.}
 
 \item{chunk_size, pause_seconds, pause_between_keys, max_retries}{Forwarded
 to \code{\link{fetch_gbif_occurrences}} when that path fires; see its
@@ -101,6 +111,11 @@ affected keys through the download API with \code{limit = NULL} (needs GBIF
 credentials; falls back to a warning); \code{"error"} stops.}
 
 \item{beep}{Logical. Forwarded to whichever backend fires. Default \code{FALSE}.}
+
+\item{keep_person_fields}{Logical. Forwarded to whichever backend fires,
+and applied to the returned table. Default \code{FALSE}: person-name and
+free-text remarks columns are left out (see Details); \code{TRUE} keeps
+them.}
 }
 \value{
 A tibble. When \code{columns != "all"}, the column set and order
@@ -167,20 +182,23 @@ API used by \code{fetch_gbif_occurrences} and what
 wrapper only translates the requested \code{issues} column name back to
 \code{issue} when building \code{select_cols} for the download path,
 since \code{select_cols} is matched against the SIMPLE_CSV's native
-column names at import time, before that rename happens. One asymmetry
-remains and is not fixable here:
-\itemize{
-\item \code{familyKey}/\code{genusKey} are \code{NA} on the download
-path. GBIF's SIMPLE_CSV format does not include these fields at all
-(they are DWCA-only), so there is nothing to rename or select --
-they are genuinely absent upstream. \code{fetch_gbif_occurrences}
-output has them populated.
-\item Similarly, \code{samplingProtocol}/\code{occurrenceRemarks}/
-\code{preparations} (used by
-\code{filter_gbif_quality(exclude_edna = TRUE)}) are not present in
-GBIF's SIMPLE_CSV export either, and so are \code{NA} on the
-download path; they are included when present on the fetch path.
-}
+column names at import time, before that rename happens. The download
+path uses \code{download_gbif_occurrences()}'s default format, DWCA, which
+carries \code{familyKey}/\code{genusKey}, \code{samplingProtocol},
+\code{occurrenceRemarks}, \code{preparations}, \code{eventID} and
+\code{organismQuantity}/\code{organismQuantityType}; a SIMPLE_CSV
+download lacks all of them. On either path a column a record does not report is
+\code{NA}.
+
+\strong{Person names and free text (keep_person_fields):} by default the
+returned table, on either path and for any \code{columns}, leaves out
+columns that name people (\code{recordedBy}, \code{identifiedBy},
+\code{rightsHolder} and the like) and free-text remarks
+(\code{occurrenceRemarks}, \code{eventRemarks}, ...). The standard schema
+therefore returns \code{remarks_edna} (whether \code{occurrenceRemarks}
+named eDNA, read by \code{\link{filter_gbif_quality}}) in place of
+\code{occurrenceRemarks}. The download zip kept in \code{cache_dir} still
+holds every column (see \code{\link{download_gbif_occurrences}}).
 }
 \examples{
 \dontrun{

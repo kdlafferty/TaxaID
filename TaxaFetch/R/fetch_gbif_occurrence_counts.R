@@ -49,7 +49,8 @@
 #' and doubleton counts are exact at that radius, and `6 * lambda_km`, the
 #' kernel's fetch-radius check.
 #'
-#' @param keys Numeric vector of GBIF backbone taxon keys defining the taxonomic
+#' @param keys Character vector (or numeric, for Backbone keys) of GBIF taxon keys,
+#'   read against the session taxonomy (named in every request), defining the taxonomic
 #'   scope -- the same keys you would pass to [download_gbif_occurrences()]
 #'   (typically from [get_keys_from_context()]). Any rank; a record counts
 #'   when any of its lineage keys matches.
@@ -64,8 +65,19 @@
 #'   km. Overrides the `lambda_km` default.
 #' @param year_range Character `"YYYY,YYYY"` or `NULL` (no year filter).
 #'   Default: 2000 through the current year, as in [fetch_gbif_occurrences()].
-#' @param basis_of_record Character vector or `NULL` (no filter), e.g.
-#'   `c("HUMAN_OBSERVATION", "PRESERVED_SPECIMEN")`.
+#' @param basis_of_record Character vector or `NULL` (no filter). Only
+#'   records with one of these `basisOfRecord` values are counted. The
+#'   default is the same keep-list as [filter_gbif_quality()]'s `basis_keep`:
+#'   human observations and living and preserved specimens. GBIF
+#'   `MACHINE_OBSERVATION` records (identified only by a machine: an
+#'   acoustic classifier, a camera-trap model) are left out by default
+#'   because they are not verified independent evidence and must not raise
+#'   a species' prior; how many were left out is counted with one extra
+#'   request per key batch and reported (a message and the
+#'   `n_machine_observation_excluded` attribute). To count them, name
+#'   `"MACHINE_OBSERVATION"` here; `NULL` counts every basis. camelCase or
+#'   lower-case forms (`"HumanObservation"`) are sent as GBIF's enum
+#'   (`"HUMAN_OBSERVATION"`).
 #' @param key_batch_size Integer. Taxon keys per request (keys are OR-ed
 #'   within a request; batches are disjoint and summed). Default 150 keeps
 #'   URLs well under GBIF's limit.
@@ -83,7 +95,11 @@
 #'   `band_hi_km`, `n`. Attributes: `query` (the arguments), `n_requests`,
 #'   `n_species_lookups` (uncached classification lookups made by this
 #'   call), `total_records` (all species-level records counted), `timing`
-#'   (seconds), `fetched_at`.
+#'   (seconds), `fetched_at`, `n_machine_observation_excluded` (species-level
+#'   `MACHINE_OBSERVATION` records left out by `basis_of_record`, inside the
+#'   counted area: the polygon, or the outermost band when `geometry` is
+#'   `NULL`; `0` when `basis_of_record` names them or is `NULL`) and
+#'   `n_machine_observation_species_excluded` (their distinct species keys).
 #' @seealso `TaxaExpect::estimate_kernel_priors_from_counts()`, [plan_gbif_fetch()]
 #'   to choose between this and [download_gbif_occurrences()].
 #' @export
@@ -100,13 +116,14 @@ fetch_gbif_occurrence_counts <- function(keys,
                                     lambda_km = NULL,
                                     breaks_km = NULL,
                                     year_range = .gbif_default_year_range(),
-                                    basis_of_record = NULL,
+                                    basis_of_record = c("HUMAN_OBSERVATION", "LIVING_SPECIMEN", "PRESERVED_SPECIMEN"),
                                     key_batch_size = 150L,
                                     resolve_names = TRUE,
                                     cache_dir = tools::R_user_dir("TaxaFetch", "cache"),
                                     max_active = 4L,
                                     base_url = "https://api.gbif.org/v1") {
-  keys <- sort(unique(stats::na.omit(as.numeric(.gbif_backbone_key(keys, "fetch_gbif_occurrence_counts")))))
+  taxonomy <- TaxaTools::taxaid_gbif_taxonomy()
+  keys <- sort(unique(stats::na.omit(.gbif_taxon_key(keys, "fetch_gbif_occurrence_counts", taxonomy))))
   if (!length(keys)) stop("fetch_gbif_occurrence_counts: `keys` is empty.")
   for (nm in c("site_lat", "site_lon")) {
     v <- get(nm)
@@ -125,6 +142,8 @@ fetch_gbif_occurrence_counts <- function(keys,
     stop("fetch_gbif_occurrence_counts: `breaks_km` must be positive, finite and strictly increasing.")
   }
 
+  # camelCase / lower_snake forms are sent as GBIF's UPPER_SNAKE enum (the API rejects anything else)
+  if (length(basis_of_record)) basis_of_record <- unique(.basis_gbif_enum(basis_of_record))
   query <- list(
     keys = keys, site_lat = site_lat, site_lon = site_lon, geometry = geometry,
     breaks_km = breaks_km, year_range = year_range,
@@ -136,7 +155,10 @@ fetch_gbif_occurrence_counts <- function(keys,
     cache_path <- file.path(cache_dir, paste0("gbif_counts_", .cache_hash(query), ".rds"))
     if (file.exists(cache_path)) {
       hit <- tryCatch(readRDS(cache_path), error = function(e) NULL)
-      if (!is.null(hit) && identical(attr(hit, "query"), query)) {
+      # provenance (S6b 4a): `query` holds the key TEXT only, which is the same under both taxonomies; a cache
+      # from another taxonomy or COL release (or with no record, read as Backbone) is a miss
+      if (!is.null(hit) && identical(attr(hit, "query"), query) &&
+          TaxaTools::taxaid_check_key_provenance(attr(hit, "key_provenance"), "fetch_gbif_occurrence_counts cache", "cache", taxonomy)) {
         message(sprintf(
           "fetch_gbif_occurrence_counts: cached band counts from %s (clear %s to refetch).",
           format(attr(hit, "fetched_at")), basename(cache_path)
@@ -147,12 +169,16 @@ fetch_gbif_occurrence_counts <- function(keys,
   }
 
   t0 <- Sys.time()
-  filt <- paste0(
-    "limit=0&occurrenceStatus=PRESENT&hasCoordinate=true&hasGeospatialIssue=false",
-    "&facet=speciesKey&facetLimit=", .facet_limit,
-    if (!is.null(year_range)) paste0("&year=", year_range) else "",
-    if (length(basis_of_record)) paste0("&basisOfRecord=", basis_of_record, collapse = "") else ""
-  )
+  .filt <- function(basis) {
+    paste0(
+      "limit=0&occurrenceStatus=PRESENT&hasCoordinate=true&hasGeospatialIssue=false",
+      "&checklistKey=", taxonomy, # keys are read against the session taxonomy, never GBIF's default
+      "&facet=speciesKey&facetLimit=", .facet_limit,
+      if (!is.null(year_range)) paste0("&year=", year_range) else "",
+      if (length(basis)) paste0("&basisOfRecord=", basis, collapse = "") else ""
+    )
+  }
+  filt <- .filt(basis_of_record)
   geo <- if (is.null(geometry)) "" else paste0("&geometry=", utils::URLencode(geometry, reserved = TRUE))
   batches <- split(keys, ceiling(seq_along(keys) / key_batch_size))
   spec <- expand.grid(
@@ -164,13 +190,12 @@ fetch_gbif_occurrence_counts <- function(keys,
     ring <- if (is.finite(e)) sprintf("&geoDistance=%s,%s,%skm", site_lat, site_lon, format(e, scientific = FALSE, trim = TRUE)) else ""
     paste0(
       base_url, "/occurrence/search?", filt, geo, ring,
-      paste0("&taxonKey=", format(batches[[spec$batch[i]]], scientific = FALSE, trim = TRUE), collapse = "")
+      paste0("&taxonKey=", batches[[spec$batch[i]]], collapse = "")
     )
   }, character(1))
   res <- .gbif_get_json_parallel(urls, max_active)
-
-  cum <- do.call(rbind, lapply(seq_along(res), function(i) {
-    fc <- res[[i]]$facets
+  .facet_counts <- function(r) {
+    fc <- r$facets
     cnt <- if (length(fc)) fc[[1L]]$counts else list()
     if (length(cnt) >= .facet_limit) {
       stop(sprintf(
@@ -178,6 +203,11 @@ fetch_gbif_occurrence_counts <- function(keys,
         length(cnt)
       ))
     }
+    cnt
+  }
+
+  cum <- do.call(rbind, lapply(seq_along(res), function(i) {
+    cnt <- .facet_counts(res[[i]])
     if (!length(cnt)) return(NULL)
     data.frame(
       speciesKey = vapply(cnt, function(z) as.character(z$name), character(1)),
@@ -185,6 +215,40 @@ fetch_gbif_occurrence_counts <- function(keys,
       edge = spec$edge[i], stringsAsFactors = FALSE
     )
   }))
+  # MACHINE_OBSERVATION left out by basis_of_record (PI 12-29: not independent evidence): count what was left out,
+  # one request per key batch over the counted area (polygon, else the outermost band), so the drop is never silent.
+  n_machine <- 0
+  n_machine_sp <- 0L
+  machine_excluded <- length(basis_of_record) > 0L &&
+    !"MACHINEOBSERVATION" %in% .basis_key(basis_of_record)
+  if (machine_excluded) {
+    area <- if (is.null(geometry)) {
+      sprintf("&geoDistance=%s,%s,%skm", site_lat, site_lon, format(max(breaks_km), scientific = FALSE, trim = TRUE))
+    } else {
+      ""
+    }
+    m_urls <- vapply(batches, function(b) {
+      paste0(base_url, "/occurrence/search?", .filt("MACHINE_OBSERVATION"), geo, area,
+             paste0("&taxonKey=", b, collapse = ""))
+    }, character(1), USE.NAMES = FALSE)
+    m_cnt <- unlist(lapply(.gbif_get_json_parallel(m_urls, max_active), .facet_counts), recursive = FALSE)
+    if (length(m_cnt)) {
+      n_machine <- sum(vapply(m_cnt, function(z) as.numeric(z$count), numeric(1)))
+      n_machine_sp <- length(unique(vapply(m_cnt, function(z) as.character(z$name), character(1))))
+    }
+    urls <- c(urls, m_urls)
+  }
+  message(sprintf(
+    "fetch_gbif_occurrence_counts: %s",
+    if (machine_excluded) {
+      sprintf(paste0("excluded %s MACHINE_OBSERVATION species-level record(s) of %d species in the counted area ",
+                     "(not independent evidence); to count them, name \"MACHINE_OBSERVATION\" in basis_of_record."),
+              format(n_machine, big.mark = ","), n_machine_sp)
+    } else {
+      "MACHINE_OBSERVATION records are counted (basis_of_record names them or is NULL)."
+    }
+  ))
+
   if (is.null(cum)) {
     stop("fetch_gbif_occurrence_counts: GBIF returned no species-level records for these keys and area.")
   }
@@ -210,7 +274,7 @@ fetch_gbif_occurrence_counts <- function(keys,
 
   n_lookups <- 0L
   if (resolve_names) {
-    cls <- .gbif_species_classification(unique(out$speciesKey), cache_dir, max_active, base_url)
+    cls <- .gbif_species_classification(unique(out$speciesKey), cache_dir, max_active, base_url, taxonomy)
     n_lookups <- attr(cls, "n_fetched")
     out <- merge(cls, out, by = "speciesKey", all.y = TRUE, sort = FALSE)
   }
@@ -224,6 +288,9 @@ fetch_gbif_occurrence_counts <- function(keys,
   attr(out, "total_records") <- sum(out$n)
   attr(out, "timing") <- as.numeric(difftime(Sys.time(), t0, units = "secs"))
   attr(out, "fetched_at") <- Sys.time()
+  attr(out, "n_machine_observation_excluded") <- n_machine
+  attr(out, "n_machine_observation_species_excluded") <- n_machine_sp
+  attr(out, "key_provenance") <- TaxaTools::taxaid_key_provenance(taxonomy)
   if (!is.null(cache_path)) saveRDS(out, cache_path)
   message(sprintf(
     "fetch_gbif_occurrence_counts: %d species, %s species-level records, %d bands, %d requests (%d name lookups) in %.1f s.",
@@ -249,26 +316,46 @@ fetch_gbif_occurrence_counts <- function(keys,
   lapply(seq_along(resps), function(i) {
     r <- resps[[i]]
     if (!inherits(r, "httr2_response")) {
-      stop(sprintf("GBIF request failed (%s): %s", conditionMessage(r), substr(urls[i], 1, 200)))
+      stop(sprintf("GBIF request failed (%s): %s", .redact_gbif_secrets(conditionMessage(r)), substr(urls[i], 1, 200)))
     }
     httr2::resp_body_json(r)
   })
 }
 
+#' The species-classification cache file of a taxonomy (S6b 6.1): the Backbone keeps its old name; COL has its own file
+#' @noRd
+.gbif_species_classification_path <- function(cache_dir, taxonomy) {
+  if (is.null(cache_dir)) return(NULL)
+  file.path(cache_dir, if (identical(taxonomy, TaxaTools::taxaid_gbif_taxonomy("backbone"))) "gbif_species_classification.rds"
+                       else "gbif_species_classification_col.rds")
+}
+
 #' Name + classification for GBIF species keys, cached per key
 #'
-#' One accumulating cache file: a key once resolved is never re-requested.
-#' Backbone reclassification is rare; clear the file to refresh.
+#' One accumulating cache file per taxonomy: a key once resolved is never re-requested.
+#' Backbone reclassification is rare; clear the file to refresh. Under the Catalogue of Life the keys are COL ids, which
+#' GBIF's /species/{key} cannot resolve (Backbone keys only): they are read from ChecklistBank (S6b 6.1). The file records
+#' its key provenance; a record from another COL release is reused with a warning (a snapshot, 4a).
 #' @noRd
-.gbif_species_classification <- function(species_keys, cache_dir, max_active, base_url) {
+.gbif_species_classification <- function(species_keys, cache_dir, max_active, base_url, taxonomy = TaxaTools::taxaid_gbif_taxonomy()) {
   cols <- c("speciesKey", "taxon_name", "kingdom", "phylum", "class", "order", "family", "genus")
-  path <- if (is.null(cache_dir)) NULL else file.path(cache_dir, "gbif_species_classification.rds")
+  path <- .gbif_species_classification_path(cache_dir, taxonomy)
   known <- if (!is.null(path) && file.exists(path)) {
     tryCatch(readRDS(path), error = function(e) NULL)
   }
+  if (!is.null(known) && !TaxaTools::taxaid_check_key_provenance(attr(known, "key_provenance"), "species classification cache", "snapshot", taxonomy)) {
+    known <- NULL
+  }
   if (is.null(known)) known <- as.data.frame(stats::setNames(replicate(length(cols), character(0), simplify = FALSE), cols))
   need <- setdiff(as.character(species_keys), known$speciesKey)
-  if (length(need)) {
+  if (length(need) && !identical(taxonomy, TaxaTools::taxaid_gbif_taxonomy("backbone"))) {
+    cc <- TaxaTools::taxaid_col_classification(need)
+    new <- data.frame(speciesKey = need, cc[, c("taxon_name", cols[3:8])], stringsAsFactors = FALSE)
+    new <- new[!new$speciesKey %in% attr(cc, "failed_ids"), , drop = FALSE] # a failed id is not cached: it is asked again next time
+    known <- rbind(known[, cols, drop = FALSE], new)
+    attr(known, "key_provenance") <- TaxaTools::taxaid_key_provenance(taxonomy)
+    if (!is.null(path)) saveRDS(known, path)
+  } else if (length(need)) {
     js <- .gbif_get_json_parallel(paste0(base_url, "/species/", need), max(max_active, 8L))
     g <- function(x, f) if (is.null(x[[f]])) NA_character_ else as.character(x[[f]])
     new <- data.frame(
@@ -283,6 +370,7 @@ fetch_gbif_occurrence_counts <- function(keys,
       stringsAsFactors = FALSE
     )
     known <- rbind(known, new)
+    attr(known, "key_provenance") <- TaxaTools::taxaid_key_provenance(taxonomy)
     if (!is.null(path)) saveRDS(known, path)
   }
   out <- known[match(as.character(species_keys), known$speciesKey), cols]

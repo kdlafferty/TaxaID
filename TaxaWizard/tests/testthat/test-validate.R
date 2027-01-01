@@ -1,7 +1,6 @@
 # Tests for R/validate.R -- the snippet validator (P2). Offline: reads only
 # the installed TaxaID packages and the package's own snippet files; no
-# network, no LLM calls. See ecosystem_docs/SPEC_taxawizard_derived_context_
-# 2026_09_18.md, "P2 Snippet validator + Tier-B fallback".
+# network, no LLM calls.
 
 test_that(".validate_snippets() returns the documented shape", {
   result <- TaxaWizard:::.validate_snippets()

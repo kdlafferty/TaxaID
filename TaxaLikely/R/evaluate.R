@@ -1435,6 +1435,49 @@ utils::globalVariables(c(
 #'   example one mislabelled reference), where the unclamped bivariate normal
 #'   ranks a 100% match below a much weaker match to a congener. `FALSE`
 #'   reproduces the unclamped density exactly.
+#' @param confusion_profile `NULL` (default, auto), `TRUE` or `FALSE`. Image
+#'   and sound only. `TRUE` adds, for each observation, one row per species M
+#'   of the model's measured `Confusion_Lookup` whose partner label L is a
+#'   candidate of the observation and which is not itself a candidate (a
+#'   mimic the classifier scores as its model). `TRUE` requires a model
+#'   trained on a classifier validation table with
+#'   `train_likelihood_model(expected_confusion = "phylogeny_or_profile")`
+#'   (its default `"auto"` choice for such a table; the model carries
+#'   `Evidence_Type = "classifier"` and `Confusion_Lookup`); any other model
+#'   aborts. `NULL` is `TRUE` when the model is a classifier model whose
+#'   `Confusion_Lookup` has at least one usable row (a non-missing
+#'   `mean_score`, direction `"a_to_b"` or `"both"`), else `FALSE`; one
+#'   message says which, for classifier models only. A sequence model never
+#'   carries the classifier mark, so for it `NULL` is `FALSE`, silently, and
+#'   the output is that of `FALSE` exactly. `FALSE` is off. See
+#'   `@section Measured confusion profiles`.
+#' @param name_groups `NULL` (default) or the run's name groups
+#'   ([TaxaTools::taxaid_name_links()], or a data frame with `name` and
+#'   `candidate`). Read only when `confusion_profile` is `TRUE` (given, or
+#'   chosen by the `NULL` auto default): the lookup's
+#'   `taxon_a`/`taxon_b` meet the candidates by their candidate label
+#'   ([TaxaTools::taxaid_name_label()]), so a partner held under a synonym
+#'   gets its profile row (with `confusion_partner` the candidate's own name)
+#'   and a mimic present under a synonym is not added a second time.
+#'
+#' @section Measured confusion profiles:
+#' With `confusion_profile = TRUE` (or the default `NULL` on a classifier
+#' model with a measured lookup), M's row is valued at the density of L's
+#' observed transformed score under M's measured profile on L (the mean and
+#' variance of M's validation items' scores on L), in place of L's own H1
+#' score density: `score_likelihood(M) = score_likelihood(L) *
+#' N(s_L; mu_ML, var_ML) / N(s_L; mu_L, var_L)`, with `mu_L`/`var_L` L's
+#' trained H1 score mean and variance (floored at the global variance, as H1
+#' is). M is then a referenced species in evidence space: its reference is
+#' its validation items. Its row is `hypothesis_type = "specific_candidate"`
+#' with `evidence_source = "confusion_profile"` and `confusion_partner = L`
+#' (both columns are added to every row only when the option is on); an
+#' observation whose ratios then exceed 1 is renormalised to its maximum.
+#' Sequence models never carry the classifier mark, so the default `NULL` is
+#' `FALSE` for them and their output is unchanged. Matching is by name (case
+#' ignored), or through `name_groups` when given; a message counts the lookup
+#' partners that match no candidate in any observation, the sign of a partner
+#' listed under another name than the candidates carry.
 #'
 #' @return A named list with two components:
 #'   \describe{
@@ -1729,7 +1772,7 @@ utils::globalVariables(c(
 #' @seealso [train_likelihood_model()], [filter_top_hypotheses()]
 #'
 #' @note For a fully runnable, non-`\dontrun{}` demonstration (including how
-#'   `match_df`/`model` are derived), see `inst/review_function_inputs.R`
+#'   `match_df`/`model` are derived), see `inst/example_function_inputs.R`
 #'   Section 6 in the package source.
 #'
 #' @examples
@@ -1763,7 +1806,9 @@ evaluate_likelihoods <- function(match_df,
                                  evidence_col = NULL,
                                  evidence_max_ratio = 1,
                                  verbose = FALSE,
-                                 h1_clamp = TRUE) {
+                                 h1_clamp = TRUE,
+                                 confusion_profile = NULL,
+                                 name_groups = NULL) {
   if (!is.data.frame(match_df)) {
     stop("match_df must be a data frame")
   }
@@ -1773,6 +1818,29 @@ evaluate_likelihoods <- function(match_df,
   if (!inherits(model_params, "taxa_model_params")) {
     stop("model_params must be a 'taxa_model_params' object from train_likelihood_model()")
   }
+  if (!is.null(confusion_profile) &&
+    (!is.logical(confusion_profile) || length(confusion_profile) != 1L || is.na(confusion_profile))) {
+    stop("confusion_profile must be NULL (auto) or a single TRUE or FALSE", call. = FALSE)
+  }
+  if (is.null(confusion_profile)) {
+    confusion_profile <- .resolve_confusion_profile_auto(model_params)
+  }
+  if (confusion_profile) {
+    if (!identical(model_params$Evidence_Type, "classifier")) {
+      stop(paste0(
+        "confusion_profile = TRUE needs a model trained on a classifier validation table ",
+        "(model_params$Evidence_Type = \"classifier\"); this model is not one. Measured confusion ",
+        "profiles are for image and sound classifiers; a sequence model has none."
+      ), call. = FALSE)
+    }
+    if (!is.data.frame(model_params$Confusion_Lookup)) {
+      stop(paste0(
+        "confusion_profile = TRUE needs model_params$Confusion_Lookup: train with ",
+        "train_likelihood_model(expected_confusion = \"phylogeny_or_profile\")."
+      ), call. = FALSE)
+    }
+  }
+  if (!is.null(name_groups)) TaxaTools::taxaid_name_label(character(0), name_groups) # validates the groups
 
   # These two schema checks are repeated (rather than left solely to
   # .evaluate_one_query()) because the per-query loop below wraps each
@@ -2184,6 +2252,12 @@ evaluate_likelihoods <- function(match_df,
   )
   attr(likelihoods, "rank_thresholds_used") <- rank_thr
 
+  if (confusion_profile) {
+    likelihoods <- .add_confusion_profile_rows(likelihoods, match_df, model_params,
+      score_bounds = score_bounds, logit_epsilon = logit_epsilon, name_groups = name_groups
+    )
+  }
+
   # Propagate is_restored from match_df when present.
   # For each (observation_id, taxon_name), is_restored = TRUE only when ALL
   # corresponding match_df rows are restored (i.e. added by
@@ -2235,7 +2309,7 @@ evaluate_likelihoods <- function(match_df,
 #' @seealso [evaluate_likelihoods()]
 #'
 #' @note For a fully runnable, non-`\dontrun{}` demonstration, see
-#'   `inst/review_function_inputs.R` Section 6 in the package source.
+#'   `inst/example_function_inputs.R` Section 6 in the package source.
 #'
 #' @examples
 #' \dontrun{
@@ -2425,4 +2499,144 @@ filter_top_hypotheses <- function(likelihood_df, rank_system = NULL) {
     x,
     ignore.case = TRUE, perl = TRUE
   )
+}
+
+
+# confusion_profile = NULL (the default, auto): TRUE iff the model is a classifier
+# model (Evidence_Type "classifier") whose Confusion_Lookup has at least one row
+# .add_confusion_profile_rows() can use (non-NA mean_score, direction "a_to_b" or
+# "both"); else FALSE. A sequence model (no Evidence_Type) returns FALSE with no
+# message, so its run is the explicit-FALSE run byte for byte; a classifier model
+# gets one message line naming the choice.
+.resolve_confusion_profile_auto <- function(model_params) {
+  if (!identical(model_params$Evidence_Type, "classifier")) {
+    return(FALSE)
+  }
+  lk <- model_params$Confusion_Lookup
+  n_usable <- if (is.data.frame(lk) && all(c("mean_score", "direction") %in% names(lk))) {
+    sum(!is.na(lk$mean_score) & lk$direction %in% c("a_to_b", "both"))
+  } else {
+    0L
+  }
+  if (n_usable > 0L) {
+    message(sprintf(paste0(
+      "evaluate_likelihoods: confusion_profile = NULL (auto) chose TRUE: classifier model with %d ",
+      "usable measured Confusion_Lookup row(s); pass confusion_profile = FALSE to turn it off."
+    ), n_usable))
+    return(TRUE)
+  }
+  message(paste0(
+    "evaluate_likelihoods: confusion_profile = NULL (auto) chose FALSE: the classifier model has no ",
+    "usable Confusion_Lookup row (train with expected_confusion = \"auto\" or \"phylogeny_or_profile\")."
+  ))
+  FALSE
+}
+
+# confusion_profile = TRUE (classifier models only; the auto choice when one has a lookup): one row per
+# Confusion_Lookup species M whose partner label L is a candidate of the
+# observation and which is not itself one. M's score_likelihood swaps L's own H1
+# score density for M's measured profile density at L's observed score:
+#   lik(M) = lik(L) * N(s_L; mu_ML, var_ML) / N(s_L; mu_L, var_L).
+# The best partner wins when several L give the same M. The observation is
+# renormalised to its maximum when a profile row exceeds 1. Adds
+# evidence_source ("model" / "confusion_profile") and confusion_partner.
+.add_confusion_profile_rows <- function(likelihoods, match_df, model_params,
+                                        score_bounds = NULL, logit_epsilon = 1e-4, name_groups = NULL) {
+  # name_groups: lookup names meet candidate names by their candidate label (TaxaTools::taxaid_name_label),
+  # so a synonym split neither drops a profile row nor adds a mimic already present; NULL compares names as given
+  lab <- if (is.null(name_groups)) identity else function(x) TaxaTools::taxaid_name_label(x, name_groups)
+  likelihoods$evidence_source <- rep("model", nrow(likelihoods))
+  likelihoods$confusion_partner <- rep(NA_character_, nrow(likelihoods))
+  lk <- model_params$Confusion_Lookup
+  lk <- lk[!is.na(lk$mean_score) & lk$direction %in% c("a_to_b", "both"), , drop = FALSE]
+  if (nrow(lk) == 0L || nrow(likelihoods) == 0L) {
+    message("evaluate_likelihoods: confusion_profile = TRUE but the model's Confusion_Lookup has no usable row; no rows added.")
+    return(likelihoods)
+  }
+  tr <- model_params$Score_Transform
+  g_var <- as.numeric(model_params$H1_Sigma[1L, 1L])
+  g_mu <- as.numeric(model_params$H1_Global_Mu[1L])
+  score_col <- intersect(c("p_match", "score_original", "score"), names(match_df))[1L]
+  if (is.na(score_col)) {
+    message("evaluate_likelihoods: confusion_profile = TRUE but match_df has no score column; no rows added.")
+    return(likelihoods)
+  }
+  # partners that meet no candidate anywhere: a partner listed under another name than the candidates gets no row
+  is_c <- likelihoods$hypothesis_type %in% "specific_candidate"
+  all_c <- unique(lab(likelihoods$taxon_name[is_c]))
+  ub <- unique(lk$taxon_b)
+  n_un <- sum(!lab(ub) %in% all_c)
+  if (n_un > 0L) {
+    message(sprintf(paste0(
+      "evaluate_likelihoods: confusion_profile: %d of %d Confusion_Lookup partner name(s) (taxon_b) match no candidate ",
+      "in any observation%s; a partner held there under another name gets no profile row%s."),
+      n_un, length(ub), if (is.null(name_groups)) "" else " after name_groups",
+      if (is.null(name_groups)) " (pass name_groups from TaxaTools::taxaid_name_links() to join synonyms)" else ""))
+  }
+  added <- list()
+  for (sid in unique(likelihoods$observation_id)) {
+    q <- match_df[match_df$observation_id == sid & !is.na(match_df$taxon_name), , drop = FALSE]
+    if (nrow(q) == 0L) next
+    p_norm <- .normalize_scores(q[[score_col]], bounds = score_bounds)
+    p_med <- tapply(p_norm, q$taxon_name, stats::median, na.rm = TRUE)
+    here <- likelihoods[likelihoods$observation_id == sid, , drop = FALSE]
+    cands <- here$taxon_name[here$hypothesis_type %in% "specific_candidate"]
+    cand_lab <- lab(cands)
+    rows <- lk[lab(lk$taxon_b) %in% cand_lab & !lab(lk$taxon_a) %in% lab(here$taxon_name), , drop = FALSE]
+    if (nrow(rows) == 0L) next
+    best <- list()
+    for (j in seq_len(nrow(rows))) {
+      M <- rows$taxon_a[j]
+      # L: the candidate's own name (the lookup's partner name, or its synonym in this observation)
+      L <- cands[match(lab(rows$taxon_b[j]), cand_lab)]
+      if (!L %in% names(p_med)) next
+      sL <- .transform_p(p_med[[L]], tr, logit_epsilon)
+      k <- match(L, model_params$H1_Lookup$lookup_key)
+      if (is.na(k)) k <- match(rows$taxon_b[j], model_params$H1_Lookup$lookup_key)
+      mu_L <- if (!is.na(k)) model_params$H1_Lookup$mu_score[k] else g_mu
+      var_L <- max(if (!is.na(k)) model_params$H1_Lookup$sigma_score[k] else g_var, g_var)
+      var_M <- if (is.finite(rows$var_score[j]) && rows$var_score[j] > 0) rows$var_score[j] else g_var
+      ratio <- stats::dnorm(sL, rows$mean_score[j], sqrt(var_M)) / stats::dnorm(sL, mu_L, sqrt(var_L))
+      Lrow <- here[here$taxon_name == L & here$hypothesis_type %in% "specific_candidate", , drop = FALSE][1L, ]
+      val <- Lrow$score_likelihood * ratio
+      if (!is.finite(val)) next
+      km <- lab(M) # one row per mimic taxon, whichever of its names the lookup lists
+      if (is.null(best[[km]]) || val > best[[km]]$val) {
+        best[[km]] <- list(val = val, L = L, raw = Lrow$raw_likelihood * ratio, M = M)
+      }
+    }
+    for (km in names(best)) {
+      b <- best[[km]]
+      nr <- here[0L, , drop = FALSE][NA_integer_, , drop = FALSE]
+      nr$observation_id <- sid
+      nr$taxon_name <- b$M
+      nr$taxon_name_rank <- "species"
+      nr$hypothesis_type <- "specific_candidate"
+      nr$raw_likelihood <- b$raw
+      nr$score_likelihood <- b$val
+      nr$score_likelihood_mean <- b$val
+      nr$score_likelihood_sd <- 0
+      nr$evidence_source <- "confusion_profile"
+      nr$confusion_partner <- b$L
+      added[[length(added) + 1L]] <- nr
+    }
+  }
+  if (length(added) == 0L) {
+    return(likelihoods)
+  }
+  out <- dplyr::bind_rows(likelihoods, added)
+  mx <- stats::ave(out$score_likelihood, out$observation_id, FUN = function(v) max(v, na.rm = TRUE))
+  over <- is.finite(mx) & mx > 1
+  if (any(over)) {
+    out$score_likelihood[over] <- out$score_likelihood[over] / mx[over]
+    out$score_likelihood_mean[over] <- out$score_likelihood_mean[over] / mx[over]
+  }
+  out <- out[order(match(out$observation_id, unique(likelihoods$observation_id))), , drop = FALSE]
+  rownames(out) <- NULL
+  attr(out, "rank_thresholds_used") <- attr(likelihoods, "rank_thresholds_used")
+  message(sprintf(
+    "evaluate_likelihoods: confusion_profile added %d measured-profile row(s) in %d observation(s).",
+    length(added), length(unique(vapply(added, function(r) as.character(r$observation_id), character(1))))
+  ))
+  out
 }

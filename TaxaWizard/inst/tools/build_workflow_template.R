@@ -19,7 +19,8 @@
 # Run:  Rscript TaxaWizard/inst/tools/build_workflow_template.R
 # =============================================================================
 
-.libPaths(c(path.expand("~/Library/R/4.0/library"), .libPaths()))
+# An extra library path, if needed, comes from the environment (TAXAID_R_LIB).
+if (nzchar(Sys.getenv("TAXAID_R_LIB"))) .libPaths(c(path.expand(Sys.getenv("TAXAID_R_LIB")), .libPaths()))
 suppressMessages(library(TaxaWizard))
 
 ROOT <- Sys.getenv("TAXAID_ROOT", normalizePath("."))
@@ -30,11 +31,15 @@ OUT  <- Sys.getenv("TAXAID_TEMPLATE_OUT",
 
 # The canonical single-site path: raw sequences through to reviewed assignments.
 # Taken from the graph rather than typed: .compute_paths("sequences","reviewed")
-# returns this as the kernel-priors, per-group route.
+# returns this as the kernel-priors, per-group route, plus two side steps whose
+# output nodes the later snippets read from the session (wizard-routes, 12-30):
+# taxa_to_pool_keys before taxa_to_occ (the pool is requested by GBIF family keys)
+# and tables_to_name_links after the priors and before the registry and
+# join_priors() (names linked across references, pool and surveys; priors split).
 CANONICAL_PATH <- c(
   "seq_to_match", "match_to_taxa", "taxa_to_refs", "refs_to_matrix",
-  "matrix_to_model", "model_match_to_lik", "taxa_to_occ", "occ_to_std",
-  "dist_to_priors_by_group", "tables_to_registry", "lik_prior_to_post", "post_to_consensus",
+  "matrix_to_model", "model_match_to_lik", "taxa_to_pool_keys", "taxa_to_occ", "occ_to_std",
+  "dist_to_priors_by_group", "tables_to_name_links", "tables_to_registry", "lik_prior_to_post", "post_to_consensus",
   "taxa_to_context", "consensus_to_reviewed"
 )
 
@@ -52,12 +57,21 @@ CONFIG <- list(
   lon               = list("SITE_LON",          "0",                 "Site longitude, decimal degrees"),
   site_habitat      = list("SITE_HABITAT",      '"Marine"',          "Habitat of the sampling site itself"),
   main_habitat      = list("SITE_HABITAT",      '"Marine"',          "Same as SITE_HABITAT; the graph names it twice"),
+  # The habitat tree (SPEC_habitat_tree_v1.1 step 9; Kevin 12-17: new users get the realm-level tree, weighting off). Every
+  # Section-0 line these emit carries "[habitat tree]" (test-workflow-template-tree.R drops them to pin the flat template).
+  habitat_tree      = list("HABITAT_TREE",      "TaxaHabitat::default_habitat_tree", "[habitat tree] Habitat tree; NULL restores the flat scheme exactly"),
+  habitat_level     = list("HABITAT_LEVEL",     "1",                 "[habitat tree] Deepest tree level rated: 1 = realm only (one prompt per chunk, as the flat default)"),
+  site_nodes        = list("SITE_NODES",        "tolower(SITE_HABITAT)", "[habitat tree] The site's node id(s) in HABITAT_TREE; for the realm level, the lower-case realm"),
+  site_mix          = list("SITE_MIX",          "NULL",              "[habitat tree] Site habitat mix (node_id, share) for record weighting; NULL = off"),
+  site_stratum      = list("SITE_STRATUM",      "if (is.null(HABITAT_TREE)) SITE_HABITAT else SITE_NODES", "[habitat tree] The prior stratum: SITE_NODES with a tree, SITE_HABITAT without"),
+  site_key          = list("SITE_KEY",          "if (is.null(HABITAT_TREE)) SITE_HABITAT else TaxaExpect::habitat_site_key(SITE_NODES)", "[habitat tree] One label for the site: the priors' and the samples' main_habitat"),
+  habitat_tree_used = list("HABITAT_TREE_USED", "if (is.null(HABITAT_TREE)) NULL else TaxaHabitat::habitat_tree(HABITAT_TREE[HABITAT_TREE$level <= HABITAT_LEVEL, ])", "[habitat tree] HABITAT_TREE cut to HABITAT_LEVEL"),
   habitat_scheme    = list("HABITAT_SCHEME",    "NULL",              "Habitat vocabulary; NULL uses the package default"),
   geographic_hint   = list("GEOGRAPHIC_HINT",   '"the study region"', "Plain-language region, used in LLM prompts"),
   date              = list("SAMPLING_DATE",     "Sys.Date()",        "Sampling date, or Sys.Date() if not recorded"),
   year_range        = list("YEAR_RANGE",        '"1995,2025"',       "Occurrence year window; set it, do not inherit a default"),
   search_radius_deg = list("SEARCH_RADIUS_DEG", "2",                 "Occurrence search radius around the site, degrees"),
-  gbif_limit        = list("GBIF_LIMIT",        "50000",             "Cap on occurrence records fetched"),
+  gbif_limit        = list("GBIF_LIMIT",        "50000",             "Cap on records fetched PER KEY (per family under the pool step); a capped key warns (taxaid_gbif_limit_capped). Quick-start only: for production and durable outputs use TaxaFetch::download_gbif_occurrences() (a GBIF download, no cap), as the study drivers do"),
   backbone_id       = list("BACKBONE_ID",       "11",                "Source taxonomic backbone id"),
   target_backbone_id= list("TARGET_BACKBONE_ID","11",                "Backbone to harmonise onto"),
   rank_system       = list("RANK_SYSTEM",       "NULL",              "Rank columns; NULL auto-detects"),
@@ -87,7 +101,19 @@ CONFIG <- list(
   invasive_watch_p_conc = list("INVASIVE_WATCH_P_CONC", "0.9",       "Concentration for watch-list evidence"),
   match_list_taxa   = list("MATCH_LIST_TAXA",   "NULL",              "Candidate taxa to evidence-price, or NULL"),
   taxonomy_lookup   = list("TAXONOMY_LOOKUP",   "NULL",              "Optional taxonomy table for evidence rows"),
-  plot_theta_surface_taxon = list("PLOT_THETA_SURFACE_TAXON", "NULL", "Taxon to render a prior field for, or NULL")
+  plot_theta_surface_taxon = list("PLOT_THETA_SURFACE_TAXON", "NULL", "Taxon to render a prior field for, or NULL"),
+  fetch_scope       = list("FETCH_SCOPE",       '"hits"',            "Reference fetch: \"hits\" (families the matches hit) or \"pool\" (plus every prior species' family)"),
+  fetch_scope_priors = list("FETCH_SCOPE_PRIORS", "NULL",            "Prior table saved from an earlier run, for FETCH_SCOPE = \"pool\"; NULL = hits only"),
+  fetch_scope_taxonomy = list("FETCH_SCOPE_TAXONOMY", "NULL",        "Lineage table (taxon_name, family) placing each prior species"),
+  fetch_scope_in_stratum = list("FETCH_SCOPE_IN_STRATUM", "FALSE",   "Pool: keep only kernel_estimated prior rows"),
+  site_weight_parts = list("SITE_WEIGHT_PARTS", "NULL",              "Habitat-lookup columns making up the site's habitat; NULL = unweighted prior"),
+  habitat_overrides = list("HABITAT_OVERRIDES", "NULL",              "Analyst habitat overrides (data frame, frozen before the run), or NULL"),
+  site_checklist    = list("SITE_CHECKLIST",    "NULL",              "Taxa known at the site (name-matched, with a rank column), or NULL"),
+  site_checklist_columns = list("SITE_CHECKLIST_COLUMNS", "NULL",    "The checklist's source-code columns"),
+  site_checklist_code_key = list("SITE_CHECKLIST_CODE_KEY", 'c("<integer>" = "published reference")', "What each checklist source code means; codes not listed stop the run"),
+  pool_unresolved_allow = list("POOL_UNRESOLVED_ALLOW", "character(0)",  "Genera allowed to stay unplaced by pool_family_keys(); default none: an unplaced genus stops the run"),
+  name_reference_authority = list("NAME_REFERENCE_AUTHORITY", "\"ncbi\"",  "Name links: the reference library's own taxonomy (\"ncbi\" for sequences; \"inaturalist\", \"clements\", \"crosswalk\", \"none\")"),
+  name_decisions    = list("NAME_DECISIONS",    "NULL",              "Name-link decision rows (name_a, name_b, action, reason), or NULL")
 )
 
 # Dataflow placeholders: resolved from the graph's own edge wiring, never typed.
@@ -183,6 +209,11 @@ if (length(missing_ph) > 0L) {
 
 # ---- Section 0: only the constants this path actually uses -------------------
 used_config <- unique(used_config)
+# the tree's derived constants are built from these, which no snippet names directly
+if (any(c("site_stratum", "site_key", "habitat_tree_used") %in% used_config)) {
+  # site_habitat too: SITE_NODES and the derived constants read it, and its own CONFIG line (not main_habitat's) must define it
+  used_config <- unique(c(used_config, "site_habitat", "habitat_tree", "habitat_level", "site_nodes"))
+}
 seen_const <- character(0)
 cfg_lines <- character(0)
 for (key in names(CONFIG)) {
@@ -192,6 +223,11 @@ for (key in names(CONFIG)) {
   seen_const <- c(seen_const, const)
   cfg_lines <- c(cfg_lines, sprintf("%-26s <- %-38s # %s",
                                     const, CONFIG[[key]][[2]], CONFIG[[key]][[3]]))
+  if (identical(key, "site_nodes")) {
+    cfg_lines <- c(cfg_lines, paste0(
+      "if (!is.null(HABITAT_TREE) && !all(SITE_NODES %in% HABITAT_TREE$node_id)) stop(\"SITE_NODES must be node ids of HABITAT_TREE, ",
+      "e.g. 'estuarine'; see default_habitat_tree$node_id. Got: \", paste(SITE_NODES, collapse = \", \"), call. = FALSE)  # [habitat tree]"))
+  }
 }
 
 header <- c(

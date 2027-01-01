@@ -13,7 +13,8 @@ census_genus_species(
 )
 }
 \arguments{
-\item{genus_keys}{Named integer vector: names are taxon names (e.g., genus
+\item{genus_keys}{Named character (or numeric) vector of GBIF Backbone keys, kept as
+character: names are taxon names (e.g., genus
 names), values are GBIF usageKeys. Obtain from GBIF occurrence data
 (\code{genusKey} column) or from \code{rgbif::name_backbone()}.}
 
@@ -55,6 +56,9 @@ species names per genus.}
 
 The complete species list across all queried taxa is available as
 \code{attr(result, "all_species")} (a flat character vector).
+\code{attr(result, "key_provenance")} records the taxonomy (and, under the
+Catalogue of Life, the release) the keys and species lists came from; see
+\code{\link[=taxaid_key_provenance]{taxaid_key_provenance()}}.
 }
 \description{
 Queries the GBIF backbone taxonomy to enumerate all described species within

@@ -278,9 +278,8 @@ test_that("stops on invalid primary_confusion_risk_col", {
 # floor) while meaning opposite things -- so no threshold on the value can
 # separate them, and these tests pin that.
 #
-# theta (not prior) is used throughout -- theta_mean is immune to
-# update_prior_from_consensus()'s cross-observation confirmation boost,
-# which prior_mean is not.
+# theta (not prior) is used throughout -- theta_mean is the occurrence share
+# itself; prior_mean is the prior actually used and may differ from it.
 
 .make_plaus_cons <- function(theta = c(0.9, 0.01, 9.17e-06),
                              record = c(TRUE, TRUE, FALSE),

@@ -22,7 +22,8 @@ plan_gbif_fetch(
 )
 }
 \arguments{
-\item{keys}{Numeric vector of GBIF backbone taxon keys defining the taxonomic
+\item{keys}{Character vector (or numeric, for Backbone keys) of GBIF taxon keys,
+read against the session taxonomy (named in every request), defining the taxonomic
 scope -- the same keys you would pass to \code{\link[=download_gbif_occurrences]{download_gbif_occurrences()}}
 (typically from \code{\link[=get_keys_from_context]{get_keys_from_context()}}). Any rank; a record counts
 when any of its lineage keys matches.}
@@ -41,8 +42,13 @@ km. Overrides the \code{lambda_km} default.}
 \item{year_range}{Character \code{"YYYY,YYYY"} or \code{NULL} (no year filter).
 Default: 2000 through the current year, as in \code{\link[=fetch_gbif_occurrences]{fetch_gbif_occurrences()}}.}
 
-\item{basis_of_record}{Character vector or \code{NULL} (no filter), e.g.
-\code{c("HUMAN_OBSERVATION", "PRESERVED_SPECIMEN")}.}
+\item{basis_of_record}{Character vector or \code{NULL} (default: no filter).
+Only records with one of these \code{basisOfRecord} values are counted. The
+default \code{NULL} sizes the records path as \code{\link[=download_gbif_occurrences]{download_gbif_occurrences()}}
+fetches it (every basis, \code{MACHINE_OBSERVATION} included; the
+machine-observation rule is applied afterwards by
+\code{\link[=filter_gbif_quality]{filter_gbif_quality()}}). Values are sent to GBIF as given, so use
+GBIF's enum (\code{"HUMAN_OBSERVATION"}).}
 
 \item{key_batch_size}{Integer. Taxon keys per request (keys are OR-ed
 within a request; batches are disjoint and summed). Default 150 keeps

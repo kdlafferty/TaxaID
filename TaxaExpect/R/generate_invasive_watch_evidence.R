@@ -39,9 +39,9 @@
 #'   about locally warrants a different weight than a precautionary
 #'   watch-list entry, and this function has no way to know which is which
 #'   for your study).
-#' @param p_conc Numeric, > 0. How much weight the presence claim carries
-#'   against future evidence (the confirmation update), in
-#'   pseudo-observations. Default 1 -- a curated listing counts as roughly
+#' @param p_conc Numeric, > 0. Presence-claim confidence in
+#'   pseudo-observations, recorded for audit; not used by TaxaID 1.0.
+#'   Default 1 -- a curated listing counts as roughly
 #'   one direct observation about presence. Does NOT affect the static
 #'   prior's mean or concentration (both derive from \code{weight} via
 #'   \code{\link{apply_undetected_evidence}}'s presence-mixture moment

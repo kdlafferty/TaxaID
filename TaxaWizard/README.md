@@ -235,7 +235,7 @@ a Copilot agent) and tell it to start with `START_HERE.md`; for a plain
 chat window, paste `START_HERE.md` and `CONTEXT_TaxaID.md` in first. A
 ready-to-use copy (with a placeholder setup report, since it isn't any
 one machine) ships at the repository root in
-[`llm_prompts/`](https://github.com/kdlafferty/TaxaID/tree/main/llm_prompts).
+[`llm_prompts/`](../llm_prompts).
 
 Example interaction, once an assistant has read `START_HERE.md`:
 
@@ -265,19 +265,14 @@ TaxaWizard sits outside the TaxaID dependency chain. It introspects the
 other TaxaID packages' installed functions (see `workflow_registry()`)
 and generates scripts that call them. It does not import them directly.
 
-See the [TaxaID README](https://github.com/kdlafferty/TaxaID) for
+See the [TaxaID README](../README.md) for
 ecosystem overview and installation instructions.
 
 ## Citation
 
 Lafferty, K.D., TaxaID: A modular R ecosystem for Bayesian taxonomic
-assignment: U.S. Geological Survey software, provisional release, not
-yet citable. <https://github.com/kdlafferty/TaxaID>
-
-The repository URL above is provisional; see the root TaxaID README.
-
-A citable version with a DOI will be released through the USGS software
-release process.
+assignment: U.S. Geological Survey software release,
+<https://doi.org/10.5066/P16BWWPS>.
 
 ## Software Requirements
 
@@ -292,13 +287,12 @@ automatically.
 
 ## AI use and disclaimers
 
-AI-assisted coding tools were used to develop this package: Anthropic
+AI-assisted coding tools (generative AI) were used to develop this
+package: Anthropic
 Claude models (Opus 4.6, 5 and 5.5; Sonnet 4.6, 5 and 5.5; Fable 5, 5.1
-and 5.2) through Claude Code (Anthropic PBC, San Francisco, California),
-from 20 May 2026 to 18 November 2026, for code, tests, documentation and
-review. Nearly every non-merge commit names the model that contributed
-to it in a `Co-Authored-By` trailer; the root README gives each model's
-dates and the count. All code was reviewed, tested and validated by
+and 5.2; Haiku 5.5) through Claude Code (Anthropic PBC, San Francisco, California),
+from 20 May 2026 to 30 December 2026, for code, tests, documentation and
+review. The root README gives each model and the dates it was used. All code was reviewed, tested and validated by
 the author to ensure correctness and reproducibility, and was also
 subject to a human code review.
 

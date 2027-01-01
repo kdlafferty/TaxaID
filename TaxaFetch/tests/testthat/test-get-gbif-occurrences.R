@@ -15,6 +15,9 @@
   )
 }
 
+.op_bb <- options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c") # S6b 6.5: this file's fixtures are GBIF Backbone keys/ids; restored on the
+# LAST line (test-zzz_taxonomy_option_unset.R fails if it leaks). Unset, the session taxonomy is the Catalogue of Life.
+
 test_that("a key returning exactly the limit is detected, warned, and reported", {
   testthat::local_mocked_bindings(
     fetch_gbif_occurrences = function(...) .cap_raw(10L), .package = "TaxaFetch"
@@ -27,7 +30,7 @@ test_that("a key returning exactly the limit is detected, warned, and reported",
     ),
     "TRUNCATED"
   )
-  expect_equal(attr(out, "capped_keys"), 1L)
+  expect_equal(attr(out, "capped_keys"), "1")
 })
 
 test_that("on_cap = 'error' stops and 'warn' is the default", {
@@ -112,3 +115,5 @@ test_that("on_cap = 'escalate' passes a fully-resolved select_cols to the downlo
   # "issues" is the wrapper's canonical name; SIMPLE_CSV calls it "issue".
   expect_equal(seen, c("taxonKey", "issue", "species"))
 })
+
+options(.op_bb) # S6b 6.5: restore (see the top of this file)

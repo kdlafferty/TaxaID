@@ -11,9 +11,10 @@ utils::globalVariables("taxonKey")
 #' downloads the result, and returns a tibble compatible with
 #' \code{\link{fetch_gbif_occurrences}} output. Requires a free GBIF account.
 #'
-#' @param keys Integer or numeric vector. GBIF taxon usage keys. Typically the
-#'   output of \code{\link{get_keys_from_context}} or
-#'   \code{rgbif::name_backbone()}. Duplicates are removed before processing.
+#' @param keys Character vector (or numeric). GBIF Backbone taxon usage keys,
+#'   carried as character.
+#'   Typically the output of \code{\link{get_keys_from_context}}. Duplicates
+#'   are removed before processing. See \strong{Checklist} below.
 #' @param geometry Character or \code{NULL}. A WKT polygon string defining the
 #'   geographic search area. Use \code{\link{make_bbox_wkt}} to generate from a
 #'   centre lat/lon and radius. \strong{Note:} GBIF requires counter-clockwise
@@ -156,9 +157,15 @@ utils::globalVariables("taxonKey")
 #'   \code{"LIVING_SPECIMEN"}, \code{"PRESERVED_SPECIMEN"},
 #'   \code{"MATERIAL_SAMPLE"}. \code{NULL} (default) requests all basis types.
 #'   Changing this parameter changes the cache key and triggers a fresh
-#'   download. For projects (eDNA, camera-trap, acoustic, etc.) where you
-#'   want only field observations, use
-#'   \code{c("HUMAN_OBSERVATION", "MACHINE_OBSERVATION")}.
+#'   download. This is a download-size lever only: the occurrence pool's
+#'   basis rule is applied afterwards by \code{\link{filter_gbif_quality}},
+#'   whose default \code{basis_keep} excludes \code{MACHINE_OBSERVATION}
+#'   (a machine-only identification is not independent evidence) and
+#'   reports how many it removed. To shrink the download to the records that
+#'   rule keeps, pass that same keep-list,
+#'   \code{c("HUMAN_OBSERVATION", "LIVING_SPECIMEN", "PRESERVED_SPECIMEN")};
+#'   a list without \code{MACHINE_OBSERVATION} leaves those records out
+#'   server-side, uncounted.
 #' @param select_cols Character vector or \code{NULL}. Columns to retain after
 #'   import. Uses \code{data.table::fread}'s \code{select} argument so only
 #'   the named columns are read into memory, which is much faster for large
@@ -170,6 +177,66 @@ utils::globalVariables("taxonKey")
 #' @param beep Logical. If \code{TRUE} and the \code{beepr} package is
 #'   available, plays a sound on completion. Falls back to a system bell
 #'   character if \code{beepr} is absent. Default \code{FALSE}.
+#' @param format \code{"DWCA"} (default) or \code{"SIMPLE_CSV"}. The GBIF
+#'   download format. DWCA (Darwin Core Archive) carries the survey-event and
+#'   effort columns -- \code{samplingProtocol}, \code{eventID},
+#'   \code{organismQuantity}, \code{organismQuantityType} -- and the
+#'   \code{familyKey}/\code{genusKey} columns, none of which SIMPLE_CSV has.
+#'   Only the interpreted table (\code{occurrence.txt}) is extracted and read.
+#'   Measured on one 626,707-record query (34 keys, December 2026): GBIF
+#'   prepared the DWCA in 27.7 min (SIMPLE_CSV 12.2 min), the zip was 109 MB
+#'   (31.5 MB), and reading the selected columns took 3.8 s (1.7 s). Part of
+#'   the cache key.
+#' @param count_ratio Numeric \code{c(lower, upper)}, default
+#'   \code{c(0.9, 1.1)}. Before any bytes are fetched, GBIF's record count for
+#'   the prepared download is compared with an occurrence-search count of the
+#'   same query; outside \code{lower * count} to \code{upper * count} the call
+#'   stops (class \code{taxaid_gbif_count_mismatch}). Keys are counted 100 per
+#'   search; when they need several searches and the key set nests (a family
+#'   and one of its species), the searches give only bounds on the count, and
+#'   the test uses the largest single count (low side) and their sum (high
+#'   side). See \strong{Checklist}.
+#' @param allow_empty Logical, default \code{FALSE}. A prepared download with
+#'   0 records stops the call (class \code{taxaid_gbif_empty_download}),
+#'   because keys read against the wrong checklist give exactly that. Set
+#'   \code{TRUE} only for a query that truly has no records.
+#' @param keep_person_fields Logical, default \code{FALSE}. By default the
+#'   returned table leaves out columns that name people (Darwin Core
+#'   \code{recordedBy}, \code{identifiedBy}, \code{rightsHolder},
+#'   \code{georeferencedBy} and their \code{*ID} forms, and observer,
+#'   collector, recorder or e-mail columns) and free-text remarks columns
+#'   (\code{occurrenceRemarks}, \code{eventRemarks} and any other name ending
+#'   in \code{Remarks}, and columns named \code{notes} or \code{comments}).
+#'   This is done after the import, the absence and basis
+#'   filters and \code{limit}. Before \code{occurrenceRemarks} is left out,
+#'   whether it names eDNA is kept in the logical column \code{remarks_edna}, which
+#'   \code{\link{filter_gbif_quality}} reads, so its eDNA filter removes the
+#'   same records. \code{TRUE} returns these columns. TaxaID never prints
+#'   their values. The downloaded GBIF zip in \code{cache_dir} (kept unless
+#'   \code{keep_zip = FALSE}) still holds every column GBIF delivered,
+#'   person names included; it is the GBIF download as published, used under
+#'   GBIF's data-user agreement and each dataset's licence, so treat it as
+#'   such and do not share it outside those terms.
+#'
+#' @section Checklist:
+#' A GBIF taxon key means something only together with the checklist
+#' (taxonomy) it came from. TaxaID 1.0's keys are GBIF Backbone keys, and GBIF
+#' reads a download's keys against the checklist named in the request: since
+#' rgbif 3.9.0 that defaults to the Catalogue of Life, against which Backbone
+#' keys match other taxa or none, and GBIF returns the download without an
+#' error. So the request is built here with the checklist
+#' (\code{TaxaTools::taxaid_gbif_taxonomy()}) set at the request root AND on
+#' every taxon predicate, on any rgbif version; the built request is checked
+#' before it is sent (class \code{taxaid_gbif_request_checklist_mismatch});
+#' and the prepared download's record count is compared with an
+#' occurrence-search count of the same query (\code{count_ratio},
+#' \code{allow_empty}). When either count cannot be read, a warning (class
+#' \code{taxaid_gbif_count_unchecked}) says the check did not run. The
+#' checklist and \code{format} are part of the cache key. The checklist is the
+#' session's (\code{TaxaTools::taxaid_gbif_taxonomy()}, the Catalogue of Life
+#' by default); keys of the other taxonomy stop before any request
+#' (class \code{taxaid_gbif_key_wrong_taxonomy}). No e-mail address is written
+#' into the request body.
 #'
 #' @return A tibble of occurrence records. Column structure matches
 #'   \code{\link{fetch_gbif_occurrences}} for downstream compatibility with
@@ -185,7 +252,13 @@ utils::globalVariables("taxonKey")
 #'     parameterization for downstream reporting: \code{source} (always
 #'     \code{"GBIF (async download)"}), \code{n_keys}, \code{n_records},
 #'     \code{doi} (the download's DOI URL, or \code{NA} if lookup failed),
-#'     \code{geometry}, and \code{year_range}.
+#'     \code{geometry}, \code{year_range}, \code{checklist}, \code{format},
+#'     \code{count_check} (\code{total}, \code{expected_lower},
+#'     \code{expected_upper}, \code{ratio_lower}, \code{ratio_upper},
+#'     \code{status}; \code{NULL} when the zip came from the cache), and
+#'     \code{col_release} (under the Catalogue of Life, the release GBIF
+#'     serves, from \code{TaxaTools::taxaid_col_release()}; \code{NULL} under
+#'     the GBIF Backbone).
 #'   \item \code{served_from_cache_after_failure} -- logical, \code{TRUE}
 #'     when every submission/fetch/poll attempt failed and a verified cached
 #'     zip for this exact query was imported instead (see the
@@ -224,7 +297,8 @@ utils::globalVariables("taxonKey")
 #'
 #' \strong{Caching:} The zip file returned by GBIF is saved to
 #' \code{cache_dir} using a filename that encodes the call signature (key
-#' count, key checksum, geometry length, year range, and \code{basis_keep}).
+#' count, key checksum, geometry length, year range, \code{basis_keep}, the
+#' checklist and \code{format}).
 #' Changing any of these parameters automatically triggers a fresh download.
 #' The cached zip is permanent and survives R sessions -- delete it manually
 #' or set \code{overwrite = TRUE} to refresh. A small companion metadata file
@@ -337,19 +411,22 @@ download_gbif_occurrences <- function(
   exclude_absent = TRUE,
   basis_keep = NULL,
   select_cols = c(
-    # Taxonomy text (SIMPLE_CSV has text columns, not rank key columns)
+    # Taxonomy text
     "kingdom", "phylum", "class", "order", "family",
     "genus", "species", "infraspecificEpithet",
     "taxonRank", "scientificName",
-    # Backbone keys present in SIMPLE_CSV (taxonKey and speciesKey only;
-    # familyKey/genusKey etc. are DWCA-only and silently absent here)
-    "taxonKey", "speciesKey",
+    # Taxon keys (familyKey/genusKey are in DWCA only; absent from SIMPLE_CSV)
+    "taxonKey", "speciesKey", "familyKey", "genusKey",
     # Spatial
     "decimalLatitude", "decimalLongitude",
     "coordinateUncertaintyInMeters",
     "countryCode", "stateProvince",
     # Temporal
-    "year", "month", "day",
+    "year", "month", "day", "eventDate",
+    # Survey effort and events (checklist screen; DWCA only except
+    # individualCount, eventDate and collectionCode)
+    "eventID", "individualCount", "organismQuantity", "organismQuantityType",
+    "collectionCode",
     # Quality / filter_gbif_quality inputs
     "basisOfRecord", "issue", "occurrenceStatus",
     # eDNA detection columns (filter_gbif_quality exclude_edna filter)
@@ -360,10 +437,23 @@ download_gbif_occurrences <- function(
   gbif_user = Sys.getenv("GBIF_USER"),
   gbif_pwd = Sys.getenv("GBIF_PWD"),
   gbif_email = Sys.getenv("GBIF_EMAIL"),
-  beep = FALSE
+  beep = FALSE,
+  format = c("DWCA", "SIMPLE_CSV"),
+  count_ratio = c(0.9, 1.1),
+  allow_empty = FALSE,
+  keep_person_fields = FALSE
 ) {
   on_cap <- match.arg(on_cap)
   on_submit_failure <- match.arg(on_submit_failure)
+  format <- match.arg(format)
+  .check_keep_person_fields(keep_person_fields, "download_gbif_occurrences")
+  if (!is.numeric(count_ratio) || length(count_ratio) != 2L || anyNA(count_ratio) ||
+    count_ratio[1L] <= 0 || count_ratio[1L] > 1 || count_ratio[2L] < 1) {
+    stop("download_gbif_occurrences: 'count_ratio' must be c(lower, upper) with 0 < lower <= 1 <= upper.")
+  }
+  if (!is.logical(allow_empty) || length(allow_empty) != 1L || is.na(allow_empty)) {
+    stop("download_gbif_occurrences: 'allow_empty' must be TRUE or FALSE.")
+  }
   if (!is.null(pending_max_age_days) &&
     (!is.numeric(pending_max_age_days) || length(pending_max_age_days) != 1L ||
       is.na(pending_max_age_days) || pending_max_age_days <= 0)) {
@@ -406,7 +496,11 @@ download_gbif_occurrences <- function(
   }
 
   # --- Input checks -----------------------------------------------------------
-  keys <- unique(.gbif_backbone_key(keys, "download_gbif_occurrences"))
+  # The checklist the keys are read against (TaxaTools, the one source). Keys
+  # are checked against it (.gbif_taxon_key: numeric Backbone keys stop under
+  # COL), and it is written at the request root and on every taxon predicate.
+  checklist <- TaxaTools::taxaid_gbif_taxonomy()
+  keys <- unique(.gbif_taxon_key(keys, "download_gbif_occurrences", checklist))
   keys <- keys[!is.na(keys)]
   if (length(keys) == 0L) {
     stop("download_gbif_occurrences: 'keys' is empty after removing NAs.")
@@ -447,7 +541,8 @@ download_gbif_occurrences <- function(
   }
   meta_path <- .gbif_dl_meta_path(
     cache_dir, keys, geometry, year_range,
-    basis_keep, exclude_absent
+    basis_keep, exclude_absent,
+    checklist = checklist, format = format
   )
   meta <- NULL # set by the cached-metadata read below, if any
   dl_key <- NULL
@@ -457,6 +552,7 @@ download_gbif_occurrences <- function(
   .poll_failed <- NULL
   .pending_key <- FALSE
   .served_from_cache_fallback <- FALSE
+  .count_check <- NULL # set by the empty/wrong-checklist guard when a key is fetched
 
   if (!is.null(meta_path) && file.exists(meta_path)) {
     meta <- readRDS(meta_path)
@@ -485,6 +581,14 @@ download_gbif_occurrences <- function(
         call. = FALSE
       )
     }
+  }
+
+  # provenance (S6b 4a): the meta path names the checklist, not the COL release. A record from another taxonomy (or
+  # with none, read as Backbone) is a miss; from another COL release the download is REUSED with a once-per-session
+  # warning, so a rerun after GBIF's monthly COL update reuses its cached download
+  if (!is.null(meta) && !TaxaTools::taxaid_check_key_provenance(meta$key_provenance, "download_gbif_occurrences cache", "snapshot", checklist)) {
+    message("download_gbif_occurrences: the cached download was made under another taxonomy -- requesting a fresh download.")
+    meta <- NULL
   }
 
   if (!is.null(meta_path) && file.exists(meta_path) && !is.null(meta)) {
@@ -682,30 +786,26 @@ download_gbif_occurrences <- function(
         # Build predicate list. Rank-specific OR ensures family/genus keys reach
         # all descendant records (download API taxonKey is exact-match only).
         # basis_keep is optional -- when supplied it shrinks the download server-side.
-        preds <- list(
-          rgbif::pred_or(
-            rgbif::pred_in("taxonKey", keys),
-            rgbif::pred_in("familyKey", keys),
-            rgbif::pred_in("genusKey", keys),
-            rgbif::pred_in("speciesKey", keys)
-          ),
-          rgbif::pred_gte("year", yr_parts[1L]),
-          rgbif::pred_lte("year", yr_parts[2L]),
-          rgbif::pred("hasCoordinate", TRUE)
+        #
+        # The request body is built HERE, not by rgbif's pred_*() helpers, so the
+        # checklist is in it on every rgbif version: rgbif 3.9.0 writes its own
+        # default checklist (Catalogue of Life) into each taxon predicate unless
+        # told otherwise -- the Backbone keys then match nothing, and GBIF returns
+        # an empty download without an error (measured 12-16: 2 downloads, 0
+        # records, against 626,707 by occ_search) -- and rgbif < 3.9.0 cannot set
+        # a checklist at all. The built body is walked before it is sent.
+        .body <- .gbif_download_body(
+          keys = keys, year_parts = yr_parts, geometry = geometry,
+          exclude_absent = exclude_absent, basis_keep = basis_keep,
+          format = format, checklist = checklist, creator = gbif_user
         )
-        # Spatial restriction only when one was asked for; NULL = global.
-        if (!is.null(geometry)) {
-          preds <- c(preds, list(rgbif::pred_within(geometry)))
-        }
-        if (isTRUE(exclude_absent)) {
-          preds <- c(preds, list(rgbif::pred("occurrenceStatus", "PRESENT")))
-        }
-        if (!is.null(basis_keep)) {
-          preds <- c(preds, list(rgbif::pred_in("basisOfRecord", basis_keep)))
-        }
+        .gbif_check_request_checklist(.body, checklist)
         dl_req <- .gbif_submit_with_retry(
-          preds,
-          list(format = "SIMPLE_CSV", user = gbif_user, pwd = gbif_pwd, email = gbif_email),
+          list(),
+          list(
+            body = as.character(jsonlite::toJSON(.body, auto_unbox = TRUE)),
+            format = format, user = gbif_user, pwd = gbif_pwd, email = gbif_email
+          ),
           max_attempts = as.integer(submit_attempts), waits = submit_wait
         )
         if (inherits(dl_req, "gbif_submit_failure")) {
@@ -803,7 +903,7 @@ download_gbif_occurrences <- function(
         .served_from_cache_fallback <- TRUE
       } else {
         .gbif_record_pending_key(meta_path, dl_key, dest_dir_for = cache_dir,
-                                   geometry = geometry)
+                                   geometry = geometry, key_provenance = TaxaTools::taxaid_key_provenance(checklist))
         stop(sprintf(
           paste0(
             "download_gbif_occurrences: GBIF accepted download key %s but its status could not be ",
@@ -826,11 +926,24 @@ download_gbif_occurrences <- function(
     }
     zip_path <- file.path(dest_dir, paste0(dl_key, ".zip"))
 
+    # Empty / wrong-checklist guard, BEFORE any bytes move: GBIF's record count
+    # for the prepared file against an occurrence-search count of the same query.
+    .count_check <- .gbif_check_prepared_count(
+      dl_key,
+      expected = .gbif_expected_count(
+        keys = keys, checklist = checklist, geometry = geometry, year_parts = yr_parts,
+        exclude_absent = exclude_absent, basis_keep = basis_keep
+      ),
+      count_ratio = count_ratio, allow_empty = allow_empty,
+      checklist = checklist, keys = keys
+    )
+
     # Consent + cost communication, placed BEFORE any bytes move (GBIF reports
     # size and record count as soon as the download is prepared).
     .prior_zip <- if (!is.null(meta_path) && file.exists(meta_path)) {
       .m <- tryCatch(readRDS(meta_path), error = function(e) NULL)
       if (!is.null(.m) && file.exists(.m$zip_path) &&
+        TaxaTools::taxaid_check_key_provenance(.m$key_provenance, "download_gbif_occurrences cache", "snapshot", checklist) &&
         isTRUE(.gbif_zip_intact(.m$zip_path)$ok)) {
         .m$zip_path
       } else {
@@ -875,7 +988,7 @@ download_gbif_occurrences <- function(
             rgbif::occ_download_get(dl_key, path = dest_dir, overwrite = TRUE)
             TRUE
           },
-          error = function(e) e
+          error = function(e) .redact_gbif_condition(e, list(gbif_user, gbif_pwd, gbif_email))
         )
         if (inherits(.got, "error")) {
           .chk <- list(ok = FALSE, reason = paste(
@@ -925,7 +1038,7 @@ download_gbif_occurrences <- function(
           .served_from_cache_fallback <- TRUE
         } else {
           .gbif_record_pending_key(meta_path, dl_key, dest_dir_for = cache_dir,
-                                   geometry = geometry)
+                                   geometry = geometry, key_provenance = TaxaTools::taxaid_key_provenance(checklist))
           stop(sprintf(
             paste0(
               "download_gbif_occurrences: the GBIF zip for key %s could not be downloaded ",
@@ -962,7 +1075,9 @@ download_gbif_occurrences <- function(
           dl_key = dl_key, zip_path = zip_path, timestamp = Sys.time(),
           # Recorded so the nchar()-only key cannot serve another polygon's
           # download; verified on read above.
-          geometry = geometry
+          geometry = geometry,
+          checklist = checklist, format = format,
+          key_provenance = TaxaTools::taxaid_key_provenance(checklist)
         ),
         meta_path
       )
@@ -1039,7 +1154,7 @@ download_gbif_occurrences <- function(
 
   # --- Apply per-key limit ----------------------------------------------------
   t_limit <- proc.time()["elapsed"]
-  capped_keys <- integer(0)
+  capped_keys <- character(0)
   if (!is.null(limit)) {
     if ("taxonKey" %in% names(raw)) {
       counts <- tapply(seq_len(nrow(raw)), raw$taxonKey, length)
@@ -1067,7 +1182,7 @@ download_gbif_occurrences <- function(
         )
         if (identical(on_cap, "error")) stop(.cap_msg, call. = FALSE)
         warning(.cap_msg, call. = FALSE)
-        capped_keys <- as.integer(names(counts)[counts > limit])
+        capped_keys <- names(counts)[counts > limit]
       }
       raw <- raw |>
         dplyr::group_by(taxonKey) |>
@@ -1089,6 +1204,10 @@ download_gbif_occurrences <- function(
       message(sprintf("  Per-key limit applied in %.0f s.", elapsed_limit))
     }
   }
+
+  # --- Person-name and free-text columns (sec-fixes-2 item 5) ----------------
+  # Left out of the returned table after the import, filters and limit; the zip on disk is unchanged.
+  raw <- .drop_person_fields(raw, keep = keep_person_fields, what = "download_gbif_occurrences")
 
   # --- Bibliographic citation -------------------------------------------------
   # Construct the GBIF download portal URL directly from the key -- avoids an
@@ -1117,7 +1236,11 @@ download_gbif_occurrences <- function(
     n_records  = nrow(raw),
     doi        = doi_url,
     geometry   = geometry,
-    year_range = year_range
+    year_range = year_range,
+    checklist  = checklist,
+    format     = format,
+    count_check = .count_check,
+    col_release = TaxaTools::taxaid_key_provenance(checklist)$col_release # NULL under the Backbone
   )
 
   # --- Cache summary / offer to clear ------------------------------------------
@@ -1240,13 +1363,17 @@ download_gbif_occurrences <- function(
 #' triggers a fresh download.
 #'
 #' @param cache_dir Character or NULL.
-#' @param keys Integer vector (deduped, NA-free).
+#' @param keys Character vector of keys (deduped, NA-free).
 #' @param geometry WKT string.
 #' @param year_range Character year range.
+#' @param checklist GBIF checklist key the keys are read against.
+#' @param format GBIF download format.
 #' @return A file path string, or NULL if cache_dir is NULL.
 #' @noRd
 .gbif_dl_meta_path <- function(cache_dir, keys, geometry, year_range,
-                               basis_keep = NULL, exclude_absent = TRUE) {
+                               basis_keep = NULL, exclude_absent = TRUE,
+                               checklist = TaxaTools::taxaid_gbif_taxonomy(),
+                               format = "DWCA") {
   if (is.null(cache_dir)) {
     return(NULL)
   }
@@ -1278,20 +1405,246 @@ download_gbif_occurrences <- function(
   # by design (`taxafetch_clear_cache(zips_only = TRUE)`).
   basis_tag <- if (!is.null(basis_keep)) paste0("_b", sum(nchar(basis_keep))) else ""
   absent_tag <- if (isTRUE(exclude_absent)) "_pres" else ""
+  # The checklist the keys are read against, and the file format, are part of
+  # the query: a Backbone download must never be served to a run under another
+  # checklist, nor a SIMPLE_CSV (no event or effort columns) to a DWCA request.
+  checklist_tag <- paste0("_cl", substr(.cache_hash(checklist), 1L, 8L))
+  format_tag <- paste0("_", tolower(format))
   sig <- sprintf(
-    "%dk_s%s_g%d_%s%s%s",
+    "%dk_s%s_g%d_%s%s%s%s%s",
     length(keys),
-    .cache_hash(sort(keys)),
+    .cache_hash(sort(.gbif_key_text(keys))), # type-independent: 2333923L and "2333923" are the same key set
     if (is.null(geometry)) 0L else nchar(geometry),
     gsub("[^0-9]", "", year_range),
     basis_tag,
-    absent_tag
+    absent_tag,
+    checklist_tag,
+    format_tag
   )
   file.path(cache_dir, paste0("gbif_dl_", sig, "_meta.rds"))
 }
 
 
-#' Import occurrence records from a GBIF SIMPLE_CSV zip file
+# ------------------------------------------------------------------------------
+# Checklist-explicit download request, and the empty / wrong-checklist guard
+# ------------------------------------------------------------------------------
+
+#' Keys as text for requests and cache keys: numbers written in full (never "1e+05"), NA kept
+#' @noRd
+.gbif_key_text <- function(keys) {
+  if (is.numeric(keys)) {
+    out <- rep(NA_character_, length(keys))
+    out[!is.na(keys)] <- format(keys[!is.na(keys)], scientific = FALSE, trim = TRUE)
+    return(out)
+  }
+  as.character(keys)
+}
+
+#' GBIF predicate keys that name taxa, and so are read against a checklist
+#' @noRd
+.GBIF_TAXON_PREDICATE_KEYS <- c(
+  "TAXON_KEY", "ACCEPTED_TAXON_KEY", "KINGDOM_KEY", "PHYLUM_KEY", "CLASS_KEY",
+  "ORDER_KEY", "FAMILY_KEY", "GENUS_KEY", "SUBGENUS_KEY", "SPECIES_KEY"
+)
+
+#' Build the GBIF download request body (a list, serialised with
+#' jsonlite::toJSON(auto_unbox = TRUE)). `checklistKey` is set at the root AND
+#' on every taxon predicate. No e-mail address is written into the body
+#' (`sendNotification = FALSE`); rgbif still receives it as an argument.
+#' @noRd
+.gbif_download_body <- function(keys, year_parts, geometry, exclude_absent, basis_keep,
+                                format, checklist, creator) {
+  vals <- as.list(.gbif_key_text(keys))
+  taxon <- lapply(c("TAXON_KEY", "FAMILY_KEY", "GENUS_KEY", "SPECIES_KEY"), function(k) {
+    list(type = "in", key = k, values = vals, checklistKey = checklist)
+  })
+  preds <- list(
+    list(type = "or", predicates = taxon),
+    list(type = "greaterThanOrEquals", key = "YEAR", value = as.character(year_parts[1L])),
+    list(type = "lessThanOrEquals", key = "YEAR", value = as.character(year_parts[2L])),
+    list(type = "equals", key = "HAS_COORDINATE", value = "true")
+  )
+  # Spatial restriction only when one was asked for; NULL = global.
+  if (!is.null(geometry)) preds <- c(preds, list(list(type = "within", geometry = geometry)))
+  if (isTRUE(exclude_absent)) {
+    preds <- c(preds, list(list(type = "equals", key = "OCCURRENCE_STATUS", value = "PRESENT")))
+  }
+  if (!is.null(basis_keep)) {
+    preds <- c(preds, list(list(type = "in", key = "BASIS_OF_RECORD", values = as.list(basis_keep))))
+  }
+  list(
+    creator = creator, sendNotification = FALSE, format = format,
+    checklistKey = checklist,
+    predicate = list(type = "and", predicates = preds)
+  )
+}
+
+#' Every predicate in a request body, flattened (type, key, checklistKey)
+#' @noRd
+.gbif_walk_predicates <- function(p) {
+  out <- list()
+  walk <- function(x) {
+    if (!is.list(x)) return(invisible())
+    if (!is.null(x$type)) {
+      out[[length(out) + 1L]] <<- data.frame(
+        type = as.character(x$type),
+        key = if (is.null(x$key)) NA_character_ else as.character(x$key),
+        checklistKey = if (is.null(x$checklistKey)) NA_character_ else as.character(x$checklistKey),
+        stringsAsFactors = FALSE
+      )
+    }
+    for (y in x) walk(y)
+  }
+  walk(p)
+  if (!length(out)) {
+    return(data.frame(type = character(0), key = character(0), checklistKey = character(0)))
+  }
+  do.call(rbind, out)
+}
+
+#' Stop (class `taxaid_gbif_request_checklist_mismatch`) unless the request's
+#' root checklistKey AND every taxon predicate's checklistKey are `checklist`,
+#' and at least one taxon predicate exists. Accepts the body as a list or JSON.
+#' @noRd
+.gbif_check_request_checklist <- function(body, checklist) {
+  if (is.character(body)) body <- jsonlite::fromJSON(body, simplifyVector = FALSE)
+  wk <- .gbif_walk_predicates(body$predicate)
+  tx <- wk[!is.na(wk$key) & wk$key %in% .GBIF_TAXON_PREDICATE_KEYS, , drop = FALSE]
+  root <- if (is.null(body$checklistKey)) NA_character_ else as.character(body$checklistKey)
+  bad <- tx[is.na(tx$checklistKey) | tx$checklistKey != checklist, , drop = FALSE]
+  if (!nrow(tx) || !identical(root, checklist) || nrow(bad)) {
+    stop(structure(class = c("taxaid_gbif_request_checklist_mismatch", "error", "condition"), list(
+      message = sprintf(paste0(
+        "download_gbif_occurrences: the download request does not read every taxon key against checklist %s ",
+        "(root checklistKey %s; %d taxon predicate(s), %d with another or no checklist: %s). Not submitted: ",
+        "GBIF would read the keys against another taxonomy and return other taxa or none, without an error."
+      ), checklist, root, nrow(tx), nrow(bad),
+      if (nrow(bad)) paste(sprintf("%s=%s", bad$key, bad$checklistKey), collapse = ", ") else "-"),
+      call = NULL
+    )))
+  }
+  invisible(TRUE)
+}
+
+#' Bounds on the occurrence-search count for the same query as the download
+#' (taxonKey in search is hierarchical, so it covers the download's
+#' TAXON/FAMILY/GENUS/SPECIES_KEY OR).
+#'
+#' One GET carries every key only for small sets: the largest real call so far
+#' sent 924 family keys (PtConception/CI pool), about 16 KB of query string. So
+#' the sorted keys are counted in chunks of `chunk` keys. Chunk counts cannot
+#' simply be summed when the set nests (a family key and one of its species
+#' in different chunks count the same record twice), so two bounds are
+#' returned: the largest chunk count (no larger than the true count) and the
+#' sum (no smaller than it). With one chunk both are the exact count.
+#' Returns c(lower, upper), or c(NA, NA) when any chunk's count cannot be read.
+#' @noRd
+.gbif_expected_count <- function(keys, checklist, geometry, year_parts, exclude_absent, basis_keep,
+                                 chunk = 100L) {
+  ks <- sort(unique(keys))
+  groups <- split(ks, ceiling(seq_along(ks) / chunk))
+  counts <- vapply(groups, function(k) {
+    args <- list(
+      taxonKey = paste(.gbif_key_text(k), collapse = ";"),
+      checklistKey = checklist, hasCoordinate = TRUE,
+      year = paste(year_parts, collapse = ","), limit = 0
+    )
+    if (!is.null(geometry)) args$geometry <- geometry
+    if (isTRUE(exclude_absent)) args$occurrenceStatus <- "PRESENT"
+    if (!is.null(basis_keep)) args$basisOfRecord <- paste(basis_keep, collapse = ";")
+    n <- tryCatch(do.call(rgbif::occ_search, args)$meta$count, error = function(e) NULL)
+    n <- suppressWarnings(as.numeric(n))
+    if (length(n) == 1L && is.finite(n) && n >= 0) n else NA_real_
+  }, numeric(1))
+  if (!length(counts) || anyNA(counts)) return(c(NA_real_, NA_real_))
+  c(max(counts), sum(counts))
+}
+
+#' GBIF's record count for a prepared download; NA when unreadable
+#' @noRd
+.gbif_prepared_total <- function(dl_key) {
+  m <- tryCatch(rgbif::occ_download_meta(dl_key), error = function(e) NULL)
+  n <- suppressWarnings(as.numeric(m$totalRecords))
+  if (length(n) == 1L && is.finite(n) && n >= 0) n else NA_real_
+}
+
+#' The empty / wrong-checklist guard on a prepared download, before any bytes
+#' move. 0 records stops (class `taxaid_gbif_empty_download`) on its own,
+#' whatever the search count, unless `allow_empty`. Otherwise the record count
+#' must lie in [count_ratio[1] * lower, count_ratio[2] * upper], where
+#' `expected` = c(lower, upper) from .gbif_expected_count() (equal when the
+#' keys fit one search); outside, stop (class `taxaid_gbif_count_mismatch`).
+#' An unreadable count warns (class `taxaid_gbif_count_unchecked`).
+#' Returns list(total, expected_lower, expected_upper, ratio_lower, ratio_upper, status).
+#' @noRd
+.gbif_check_prepared_count <- function(dl_key, expected, count_ratio, allow_empty, checklist, keys) {
+  total <- .gbif_prepared_total(dl_key)
+  expected <- suppressWarnings(as.numeric(expected))
+  expected <- if (length(expected) == 1L) rep(expected, 2L) else expected[1:2]
+  lo <- expected[1L]; hi <- expected[2L]
+  first <- paste(utils::head(.gbif_key_text(keys), 5L), collapse = ", ")
+  exp_txt <- if (anyNA(expected)) "unknown" else if (lo == hi) format(lo, big.mark = ",") else
+    sprintf("between %s and %s", format(lo, big.mark = ","), format(hi, big.mark = ","))
+  res <- list(total = total, expected_lower = lo, expected_upper = hi,
+              ratio_lower = NA_real_, ratio_upper = NA_real_, status = "checked")
+  if (is.na(total)) {
+    warning(structure(class = c("taxaid_gbif_count_unchecked", "warning", "condition"), list(
+      message = sprintf(paste0(
+        "download_gbif_occurrences: GBIF's record count for download %s could not be read, so the ",
+        "empty-download check did not run. Check the result's row count."
+      ), dl_key),
+      call = NULL
+    )))
+    res$status <- "unchecked"
+    return(res)
+  }
+  # Empty stops on its own: no search count, readable or not, can excuse it.
+  if (total == 0) {
+    if (isTRUE(allow_empty)) {
+      message(sprintf("download_gbif_occurrences: download %s has 0 records (allow_empty = TRUE).", dl_key))
+      res$status <- "empty_allowed"
+      return(res)
+    }
+    stop(structure(class = c("taxaid_gbif_empty_download", "error", "condition"), list(
+      message = sprintf(paste0(
+        "download_gbif_occurrences: GBIF prepared download %s with 0 records for %d taxon key(s) (first: %s) ",
+        "read against checklist %s; an occurrence search for the same query counts %s. Keys read against the ",
+        "wrong checklist give exactly this. Nothing was downloaded. Pass allow_empty = TRUE only for a query ",
+        "that truly has no records."
+      ), dl_key, length(keys), first, checklist, exp_txt),
+      call = NULL
+    )))
+  }
+  if (anyNA(expected)) {
+    warning(structure(class = c("taxaid_gbif_count_unchecked", "warning", "condition"), list(
+      message = sprintf(paste0(
+        "download_gbif_occurrences: the occurrence-search count for this query could not be read, so the ",
+        "%s records of download %s were not compared with it."
+      ), format(total, big.mark = ","), dl_key),
+      call = NULL
+    )))
+    res$status <- "unchecked"
+    return(res)
+  }
+  res$ratio_lower <- if (hi > 0) total / hi else Inf
+  res$ratio_upper <- if (lo > 0) total / lo else Inf
+  if (total < count_ratio[1L] * lo || total > count_ratio[2L] * hi) {
+    stop(structure(class = c("taxaid_gbif_count_mismatch", "error", "condition"), list(
+      message = sprintf(paste0(
+        "download_gbif_occurrences: GBIF prepared download %s with %s records, but an occurrence search for ",
+        "the same query (checklist %s) counts %s, outside count_ratio [%s, %s]. The download does not hold ",
+        "what was asked for; nothing was downloaded."
+      ), dl_key, format(total, big.mark = ","), checklist, exp_txt,
+      format(count_ratio[1L]), format(count_ratio[2L])),
+      call = NULL
+    )))
+  }
+  if (lo != hi) res$status <- "checked_bounds"
+  res
+}
+
+
+#' Import occurrence records from a GBIF SIMPLE_CSV or DWCA zip file
 #'
 #' Unzips to a temporary directory and reads the tab-delimited occurrence
 #' file. Uses \code{data.table::fread} when available (much faster for large
@@ -1514,8 +1867,40 @@ download_gbif_occurrences <- function(
   # decompression), this extraction is the step that validates the payload, so
   # its warning is promoted to an error rather than left to a caller who may
   # not be watching.
+  # Choose the data member from the archive's listing, then extract ONLY it: a
+  # DWCA also holds verbatim.txt (as large as the data), multimedia and dataset
+  # metadata, none of which is read.
+  # SIMPLE_CSV: <key>.csv (+ citations/rights); DWCA: occurrence.txt (the
+  # interpreted table), verbatim.txt, meta.xml, eml.xml, dataset/*.xml.
+  base_names <- basename(entry_names)
+  member <- entry_names[grepl("occurrence\\.(csv|txt)$", base_names, ignore.case = TRUE)]
+  if (length(member) == 0L) {
+    # Fallback: any .csv or .txt that is not a metadata or verbatim file
+    member <- entry_names[grepl("\\.(csv|txt)$", base_names) &
+      !grepl("citation|rights|dataset|meta|readme|verbatim|multimedia",
+        base_names,
+        ignore.case = TRUE
+      )]
+  }
+  if (length(member) == 0L) {
+    stop("download_gbif_occurrences: no data file found in zip at ", zip_path)
+  }
+  if (length(member) > 1L) {
+    warning(sprintf(
+      paste0(
+        "download_gbif_occurrences: %d candidate data file(s) found in zip ",
+        "at %s -- using the first (%s) and silently ignoring the rest: %s. ",
+        "This is unexpected for a standard GBIF download; inspect the ",
+        "zip contents if this is not the file you expect."
+      ),
+      length(member), zip_path, basename(member[1L]),
+      paste(basename(member[-1L]), collapse = ", ")
+    ), call. = FALSE)
+  }
+  member <- member[1L]
+
   withCallingHandlers(
-    utils::unzip(zip_path, exdir = tmp),
+    utils::unzip(zip_path, files = member, exdir = tmp),
     warning = function(w) {
       stop(
         sprintf(paste0(
@@ -1527,37 +1912,10 @@ download_gbif_occurrences <- function(
       )
     }
   )
-  all_files <- list.files(tmp, full.names = TRUE, recursive = TRUE)
-
-  # SIMPLE_CSV zip typically contains: occurrence.csv, citations.txt,
-  # rights.txt, dataset/ subdirectory. We want the occurrence data file.
-  data_file <- all_files[grepl("occurrence\\.(csv|txt)$", all_files,
-    ignore.case = TRUE
-  )]
-  if (length(data_file) == 0L) {
-    # Fallback: any .csv or .txt that is not a metadata file
-    data_file <- all_files[grepl("\\.(csv|txt)$", all_files) &
-      !grepl("citation|rights|dataset|meta|readme",
-        basename(all_files),
-        ignore.case = TRUE
-      )]
+  data_file <- file.path(tmp, member)
+  if (!file.exists(data_file)) {
+    stop("download_gbif_occurrences: extracting '", member, "' from ", zip_path, " wrote no file.")
   }
-  if (length(data_file) == 0L) {
-    stop("download_gbif_occurrences: no data file found in zip at ", zip_path)
-  }
-  if (length(data_file) > 1L) {
-    warning(sprintf(
-      paste0(
-        "download_gbif_occurrences: %d candidate data file(s) found in zip ",
-        "at %s -- using the first (%s) and silently ignoring the rest: %s. ",
-        "This is unexpected for a standard SIMPLE_CSV download; inspect the ",
-        "zip contents if this is not the file you expect."
-      ),
-      length(data_file), zip_path, basename(data_file[1L]),
-      paste(basename(data_file[-1L]), collapse = ", ")
-    ), call. = FALSE)
-  }
-  data_file <- data_file[1L]
 
   if (requireNamespace("data.table", quietly = TRUE)) {
     # Intersect select_cols with available columns to avoid fread errors on
@@ -1591,6 +1949,32 @@ download_gbif_occurrences <- function(
 # Download-request submission with retry
 # ------------------------------------------------------------------------------
 
+#' Redact GBIF credentials from text that is shown or stored (1.0 security hardening, fix 4)
+#'
+#' Replaces every occurrence of the values of GBIF_PWD, GBIF_USER and GBIF_EMAIL (as set in the environment) and of
+#' `extra` (credentials passed as arguments) with ***REDACTED***, the TaxaTools::call_api() pattern. Each value is also
+#' matched URL-encoded and with its whitespace collapsed (the form these messages are printed in). An empty or NA value is
+#' never used as a pattern (it would match everywhere). Longest values first, so a user name inside an email address does
+#' not leave the rest of the address behind.
+#' @noRd
+.redact_gbif_secrets <- function(msg, extra = character(0)) {
+  vals <- c(unname(Sys.getenv(c("GBIF_PWD", "GBIF_USER", "GBIF_EMAIL"), unset = "")), as.character(unlist(extra)))
+  vals <- vals[!is.na(vals) & nzchar(vals)]
+  if (!length(vals) || !length(msg)) return(msg)
+  vals <- c(vals, gsub("\\s+", " ", vals), vapply(vals, utils::URLencode, "", reserved = TRUE, USE.NAMES = FALSE))
+  vals <- unique(vals[nzchar(vals)])
+  for (v in vals[order(-nchar(vals))]) msg <- gsub(v, "***REDACTED***", msg, fixed = TRUE)
+  msg
+}
+
+#' The same condition with its message redacted (.redact_gbif_secrets): a plain error, so no parent or body field of an
+#' rlang/cli condition can carry the original text on
+#' @noRd
+.redact_gbif_condition <- function(e, extra = character(0)) {
+  msg <- .redact_gbif_secrets(conditionMessage(e), extra)
+  structure(class = c("taxaid_gbif_error", "error", "condition"), list(message = msg, call = NULL))
+}
+
 #' Is this error message a transient GBIF/network failure worth retrying?
 #' @noRd
 .gbif_transient_error <- function(msg) {
@@ -1614,7 +1998,8 @@ download_gbif_occurrences <- function(
   attempts <- 0L
   for (i in seq_len(max_attempts)) {
     attempts <- i
-    res <- tryCatch(do.call(rgbif::occ_download, c(preds, args)), error = function(e) e)
+    res <- tryCatch(do.call(rgbif::occ_download, c(preds, args)),
+                    error = function(e) .redact_gbif_condition(e, args[c("user", "pwd", "email")]))
     if (!inherits(res, "error")) {
       return(res)
     }
@@ -1668,7 +2053,7 @@ download_gbif_occurrences <- function(
         rgbif::occ_download_wait(dl_key, status_ping = status_ping)
         TRUE
       },
-      error = function(e) e
+      error = function(e) .redact_gbif_condition(e)
     )
     if (!inherits(res, "error")) {
       return(TRUE)
@@ -1701,7 +2086,7 @@ download_gbif_occurrences <- function(
 #' download overwrites this record with the normal one.
 #' @noRd
 .gbif_record_pending_key <- function(meta_path, dl_key, dest_dir_for,
-                                     geometry = NULL) {
+                                     geometry = NULL, key_provenance = NULL) {
   if (is.null(meta_path) || is.null(dl_key)) {
     return(invisible(NULL))
   }
@@ -1710,7 +2095,8 @@ download_gbif_occurrences <- function(
   tryCatch(
     saveRDS(
       list(dl_key = dl_key, zip_path = file.path(dest, paste0(dl_key, ".zip")),
-           timestamp = Sys.time(), pending = TRUE, geometry = geometry),
+           timestamp = Sys.time(), pending = TRUE, geometry = geometry,
+           key_provenance = key_provenance),
       meta_path
     ),
     error = function(e) invisible(NULL)

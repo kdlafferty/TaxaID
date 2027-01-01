@@ -25,7 +25,7 @@ against reference-to-reference comparisons, can then be multiplied by priors
 (see TaxaExpect) to generate Bayesian posterior probabilities for each
 hypothesized assignment -- probabilities relative to the hypotheses offered,
 not calibrated probabilities that an assignment is correct. Part of the
-[TaxaID](https://github.com/kdlafferty/TaxaID) ecosystem.
+[TaxaID](../README.md) ecosystem.
 
 ## Overview
 
@@ -396,7 +396,16 @@ Model training (DNA):
 -   `train_likelihood_model()`: fit hierarchical Bayesian model (pair-
     coverage floor and empirical Bayes shrinkage on by default; see
     "Reference Coverage Quality Filtering" and "Statistical Design"
-    below)
+    below). `expected_confusion = "auto"` (default) screens a
+    classifier validation table against each species' measured
+    confusion profile (`"phylogeny_or_profile"`) and a sequence library
+    by relatedness (`"phylogeny"`)
+-   `classifier_validation_to_raw_df()`: reshape an image or sound
+    classifier's scores on a labelled validation set into training
+    pairs for `train_likelihood_model()`, marked as a classifier table
+-   `reference_fetch_scope()`: the taxa a reference fetch covers: the
+    genera or families the matches hit (default), or also those of
+    every species in a prior table (`scope = "pool"`)
 -   `compute_rank_thresholds()`: derive marker-specific percent-identity
     thresholds at each taxonomic rank from a pairwise distance matrix,
     using per-rank Youden's J
@@ -408,17 +417,28 @@ Inference:
     optional `evidence_col` also establishes a baseline for
     `evaluate_likelihoods(evidence_col=)`'s gated sigma rescale
 -   `evaluate_likelihoods()`: convert match scores to likelihoods using
-    a trained model
+    a trained model. With a classifier model that carries a measured
+    confusion profile, the default `confusion_profile = NULL` (auto)
+    adds each measured look-alike as a candidate wherever its partner
+    label is scored; a sequence model is evaluated as with
+    `confusion_profile = FALSE`
 -   `filter_top_hypotheses()`: keep finest-rank candidates per query
 -   `unreferenced_candidates()`: expand a consensus assignment with
     H2/H3 placeholder rows (no model required; used in no-score and
-    acoustic/image pathways)
+    acoustic/image pathways). `rings = "auto"` (default) builds rings at every rank
+    (`"all_ranks"`) when `reference_species` (the label set) is given,
+    and one genus and one family ring next to the best label
+    (`"anchor"`, the 1.0 rows) otherwise; `rings_mode` on each row
+    records the choice
+-   `add_mimic_candidates()`: add the listed look-alike of each
+    candidate (a Batesian or vocal mimic, a cryptic pair; the
+    `TaxaMatch::as_confusion_pairs()` schema) as a restored candidate row
 -   `detect_suppressed_candidates()`: detect whether an upstream tool
     suppressed lower-scoring candidate rows in a match object
 -   `restore_suppressed_candidates()`: check whether a top candidate's
     apparent win is real or an artifact of upstream suppression, and add
     back same-genus congeners as `suppressed_candidate` rows so
-    downstream consensus can back off from a false-precision call
+    downstream consensus can back off from a falsely resolved call
 -   `assign_scores()`: set `score_likelihood` values, uniform
     (`"none"`), passed through unchanged (`"direct"`, for use after
     `restore_suppressed_candidates()`, which pre-imputes scores for
@@ -538,7 +558,7 @@ restore; the TaxaTools README describes the registry.
 ## Detecting Mislabeled References {#detecting-mislabeled-references}
 
 The full screen runs upstream, via TaxaMatch's [Reference Accession
-Quality](https://github.com/kdlafferty/TaxaID/blob/main/TaxaMatch/README.md#reference-accession-quality)
+Quality](../TaxaMatch/README.md#reference-accession-quality)
 section: it compares each reference with GenBank deposits outside the
 library and gives the verdicts.
 
@@ -798,9 +818,15 @@ birdnet_df <- data.frame(
   score_original  = c(0.87, 0.09, 0.04)   # BirdNET confidence scores
 )
 
-# Step 1: add H2/H3 placeholder rows
+# Step 1: add H2/H3 placeholder rows: one genus ring per matched genus and one
+# family ring per matched family. BirdNET's label set is published
+# (BirdNET_GLOBAL_6K_V2.4_Labels.txt, "Scientific_Common" per line); passing it
+# makes rings = "auto" resolve to "all_ranks" (a ring at every rank). Without it
+# the call uses rings = "anchor" (one genus and one family ring) and prints why.
+birdnet_labels <- sub("_.*$", "", readLines("BirdNET_GLOBAL_6K_V2.4_Labels.txt"))
 hyp_df <- unreferenced_candidates(birdnet_df,
-            rank_system = c("family", "genus", "species"))
+            rank_system = c("family", "genus", "species"),
+            reference_species = birdnet_labels)
 
 # Step 2: ratio-normalise; top candidate = 1.0, lower ones proportionally less
 likelihoods <- assign_scores(hyp_df, score_type = "probability")
@@ -814,6 +840,22 @@ posteriors <- TaxaAssign::compute_posterior(joined)
 If you only have top-1 BirdNET output and cannot recover the full ranked
 list, use `score_type = "none"`: posteriors will be proportional to
 TaxaExpect priors alone (the confidence score is ignored).
+
+### What `score_type = "probability"` assumes
+
+This path uses a classifier's softmax score as a likelihood, which needs
+two cautions. First, a softmax score is closer to a posterior than to a
+likelihood. It carries the frequencies of the classes the classifier was
+trained on, and sometimes a built-in location prior (see the TaxaMatch
+README on iNaturalist's `combined_score`). Second, H2 and H3 receive the
+median ratio of their referenced relatives, so their likelihood never
+exceeds the best referenced candidate's. The evidence alone can never
+favour an unreferenced species over the best match; only its prior can.
+A trained model avoids both problems when reference-vs-reference scores
+exist for the classifier (`train_likelihood_model()`, then
+`evaluate_likelihoods()`). There, each hypothesis's likelihood is a
+density of the observed score and gap, and a weak match can favour H2
+over H1.
 
 ### Common names in classifier output
 
@@ -866,7 +908,9 @@ consensus_df <- data.frame(
   species         = c("Salmo salar", NA_character_, "Cyprinus carpio")
 )
 
-# Step 1: add H2/H3 placeholder rows
+# Step 1: add H2/H3 placeholder rows. Expert IDs have no label set, so
+# rings = "auto" uses "anchor" (and says so): one genus and one family ring
+# next to the best label.
 hyp_df <- unreferenced_candidates(
   match_df    = consensus_df,
   rank_system = c("family", "genus", "species")
@@ -908,19 +952,14 @@ calibrated against reference-to-reference comparisons for TaxaAssign (posterior 
 
 Ecosystem: TaxaMatch -\> TaxaLikely -\> TaxaAssign
 
-See the [TaxaID README](https://github.com/kdlafferty/TaxaID) for
+See the [TaxaID README](../README.md) for
 ecosystem overview and installation instructions.
 
 ## Citation
 
 Lafferty, K.D., TaxaID: A modular R ecosystem for Bayesian taxonomic
-assignment: U.S. Geological Survey software, provisional release, not
-yet citable. <https://github.com/kdlafferty/TaxaID>
-
-The repository URL above is provisional; see the root TaxaID README.
-
-A citable version with a DOI will be released through the USGS software
-release process.
+assignment: U.S. Geological Survey software release,
+<https://doi.org/10.5066/P16BWWPS>.
 
 ## Software Requirements
 
@@ -935,13 +974,12 @@ automatically.
 
 ## AI use and disclaimers
 
-AI-assisted coding tools were used to develop this package: Anthropic
+AI-assisted coding tools (generative AI) were used to develop this
+package: Anthropic
 Claude models (Opus 4.6, 5 and 5.5; Sonnet 4.6, 5 and 5.5; Fable 5, 5.1
-and 5.2) through Claude Code (Anthropic PBC, San Francisco, California),
-from 20 May 2026 to 18 November 2026, for code, tests, documentation and
-review. Nearly every non-merge commit names the model that contributed
-to it in a `Co-Authored-By` trailer; the root README gives each model's
-dates and the count. All code was reviewed, tested and validated by
+and 5.2; Haiku 5.5) through Claude Code (Anthropic PBC, San Francisco, California),
+from 20 May 2026 to 30 December 2026, for code, tests, documentation and
+review. The root README gives each model and the dates it was used. All code was reviewed, tested and validated by
 the author to ensure correctness and reproducibility, and was also
 subject to a human code review.
 

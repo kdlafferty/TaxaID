@@ -290,6 +290,22 @@
 #'   \code{"Chesapeake Bay watershed"}). When non-NULL, the prompt includes a
 #'   geographic context block and requests an additional \code{ecoregion_best_guess}
 #'   column from the LLM. Default \code{NULL} (no geographic context).
+#' @param habitat_tree Optional \code{\link{habitat_tree}} (a flat scheme is converted
+#'   with \code{\link{as_habitat_tree}}). When given, \code{habitat_scheme} is not used:
+#'   with \code{parent = NULL} the prompt is the LEVEL-1 prompt (the tree's level-1
+#'   nodes, by node id, each with its label and definition, plus \code{Other_weight}
+#'   and \code{habitat_best_guess} as in a flat prompt). Default \code{NULL}: the flat
+#'   prompt, unchanged.
+#' @param parent Optional node id of \code{habitat_tree} that has children. The prompt
+#'   is then CONDITIONAL: "Given that" the species occurs in \code{parent} (its label
+#'   and definition are stated), its use within \code{parent} is distributed across
+#'   \code{parent}'s children only, summing to 1, with no \code{Other_weight}, no
+#'   \code{habitat_best_guess} and no extra covariates (those are asked at level 1).
+#'   \code{\link{parse_hierarchical_habitat_response}} turns the answer into absolute
+#'   weights with \code{parent_rating}.
+#' @param r_min Number in [0, 1), default 0.10: the parent rating at or above which a
+#'   taxon is asked the conditional prompt for that parent. Recorded on the object here;
+#'   used by the tree lookup that chooses whom to ask.
 #'
 #' @return An object of class \code{c("habitat_prompt", "llm_prompt")}, which
 #'   is a named list:
@@ -392,9 +408,18 @@ build_habitat_prompt <- function(
   chunk_size = 60L,
   habitat_scheme = NULL,
   geographic_context = NULL,
-  compound_rule = c("sum", "max")
+  compound_rule = c("sum", "max"),
+  habitat_tree = NULL,
+  parent = NULL,
+  r_min = 0.10
 ) {
   compound_rule <- match.arg(compound_rule)
+  if (!is.numeric(r_min) || length(r_min) != 1L || is.na(r_min) || r_min < 0 || r_min >= 1) {
+    stop("build_habitat_prompt: 'r_min' must be one number in [0, 1).")
+  }
+  if (!is.null(parent) && is.null(habitat_tree)) {
+    stop("build_habitat_prompt: 'parent' needs a 'habitat_tree' (parent is a node id of that tree).")
+  }
   if (!is.character(taxon_list) || length(taxon_list) == 0) {
     stop("build_habitat_prompt: 'taxon_list' must be a non-empty character vector.")
   }
@@ -453,6 +478,12 @@ build_habitat_prompt <- function(
     ))
   }
   chunk_size <- as.integer(chunk_size)
+
+  # A tree takes its own path (level-1 or conditional prompt); the flat path below is unchanged, byte for byte
+  # (test-habitat_prompt_tree.R "FLAT PIN"), so the flat cache key and every existing flat habitat cache stay valid.
+  if (!is.null(habitat_tree)) {
+    return(.build_tree_habitat_prompt(taxon_list, extra_covariates, chunk_size, geographic_context, habitat_tree, parent, r_min))
+  }
 
   # Derive the ordered vector of habitat column names the LLM will produce.
   # Mixed schemes (both L1 and L2 rows):
@@ -975,5 +1006,143 @@ example_habitat_scheme <- data.frame(
         NA_character_
       )
     )
+  )
+}
+
+
+# ==============================================================================
+# Habitat tree prompts (SPEC_habitat_tree_v1.1 step 4) -- internal
+# ==============================================================================
+
+#' Build a level-1 or conditional habitat prompt from a habitat tree
+#' @noRd
+.build_tree_habitat_prompt <- function(taxon_list, extra_covariates, chunk_size, geographic_context,
+                                       habitat_tree, parent, r_min) {
+  tr <- as_habitat_tree(habitat_tree)
+  pnode <- NULL
+  if (is.null(parent)) {
+    nodes <- tr[tr$level == 1L, , drop = FALSE]
+  } else {
+    if (!is.character(parent) || length(parent) != 1L || is.na(parent)) {
+      stop("build_habitat_prompt: 'parent' must be one node id.")
+    }
+    if (!parent %in% tr$node_id) {
+      stop(sprintf("build_habitat_prompt: parent '%s' is not a node of habitat_tree.", parent))
+    }
+    nodes <- tr[tr$parent_id %in% parent, , drop = FALSE]
+    if (nrow(nodes) == 0L) {
+      stop(sprintf("build_habitat_prompt: parent '%s' is a tip (no children): there is nothing to distribute within it.", parent))
+    }
+    if (length(extra_covariates) > 0L) {
+      stop("build_habitat_prompt: 'extra_covariates' are asked in the level-1 prompt only (parent = NULL).")
+    }
+    pnode <- tr[tr$node_id == parent, , drop = FALSE]
+  }
+  habitat_cols <- nodes$node_id
+  scheme <- .validate_habitat_scheme(data.frame(
+    l1_name = habitat_cols, l2_name = NA_character_, l2_code = NA_character_, realm = nodes$realm,
+    stringsAsFactors = FALSE
+  ))
+  chunks <- split(taxon_list, ceiling(seq_along(taxon_list) / chunk_size))
+  prompts <- lapply(chunks, function(ch) .build_tree_single_prompt(ch, nodes, pnode, extra_covariates, geographic_context))
+  structure(
+    list(
+      prompts            = prompts,
+      taxa               = taxon_list,
+      chunks             = chunks,
+      scheme             = scheme,
+      habitat_cols       = habitat_cols,
+      scheme_cols        = habitat_cols,
+      compounds          = list(),
+      compound_rule      = "sum",
+      extra_covariates   = extra_covariates,
+      geographic_context = geographic_context,
+      chunk_size         = chunk_size,
+      n_chunks           = length(chunks),
+      habitat_tree       = tr,
+      parent             = parent,
+      r_min              = r_min
+    ),
+    class = c("habitat_prompt", "llm_prompt")
+  )
+}
+
+#' One chunk's tree prompt: level 1 when `pnode` is NULL, else conditional on `pnode`
+#' @noRd
+.build_tree_single_prompt <- function(taxon_chunk, nodes, pnode, extra_covariates, geographic_context) {
+  species_block <- paste(paste0('"', trimws(taxon_chunk), '"'), collapse = ", ")
+  hab_block <- paste(sprintf("  %s: %s -- %s", nodes$node_id, nodes$label, nodes$definition), collapse = "\n")
+  col_note <- paste0("The column name for each habitat is its exact id as listed above (e.g. '", nodes$node_id[1], "').\n\n")
+  csv_rules <- paste0(
+    "OUTPUT FORMAT: Return ONLY a raw CSV block. Do not use Markdown code fences. ",
+    "Do not include any preamble, explanation, or closing text. The first line must be the header row. ",
+    "Use 2 decimal places for all weights."
+  )
+  geo_block <- if (!is.null(geographic_context)) {
+    paste0("GEOGRAPHIC CONTEXT:\nThese species were observed in or near: ", geographic_context, "\n",
+           "Use this to resolve habitat ambiguities for widely-distributed taxa.\n\n")
+  } else ""
+
+  if (is.null(pnode)) {
+    covariate_section <- if (length(extra_covariates) > 0L) {
+      paste0("ADDITIONAL BINARY COVARIATES (0 or 1 for each species):\n", paste(extra_covariates, collapse = ", "), "\n",
+             "Set each to 1 if the trait applies to the adult stage, 0 if it does not.\n\n")
+    } else ""
+    rules <- paste0(
+      "HABITAT WEIGHT RULES:\n",
+      "1. For each species, assign a numeric weight (0.0 to 1.0) to every habitat column listed above. Weights across all ",
+      "habitat columns PLUS Other_weight must sum to exactly 1.0 for each species.\n",
+      "2. A weight of 0.0 means the species does not use that habitat. A weight of 1.0 means it is exclusively found there.\n",
+      "3. Distribute weight across several habitats for genuine habitat generalists (e.g. an anadromous fish that uses ocean ",
+      "AND rivers). Most specialists will have one column near 1.0 and the rest near 0.0.\n",
+      "4. If the species does not fit ANY of the listed habitats, set Other_weight = 1.0, all other habitat columns = 0.0, ",
+      "and fill habitat_best_guess with a short free-text description of its actual primary habitat.\n",
+      "5. If the species partially fits the listed habitats but also uses unlisted ones, split weight between listed columns ",
+      "and Other_weight, and fill habitat_best_guess for the unlisted portion.\n",
+      "6. Leave habitat_best_guess empty (blank cell) when Other_weight = 0.\n",
+      "7. If a species is unknown to you, use your best ecological judgement based on genus or family.\n",
+      "8. ", csv_rules, " If a free-text field contains a comma, wrap the ENTIRE field value in double quotes.\n",
+      if (!is.null(geographic_context)) {
+        paste0("9. ecoregion_best_guess: Name the most specific recognized ecoregion where this species is most likely found ",
+               "within the stated geographic context. Leave blank if the species is not associated with it.\n")
+      } else "",
+      "\n"
+    )
+    required_cols <- paste(c("taxon_name", nodes$node_id, "Other_weight", "habitat_best_guess",
+                             if (!is.null(geographic_context)) "ecoregion_best_guess", extra_covariates), collapse = ", ")
+    return(paste0(
+      "Act as an expert ecologist and taxonomist.\n\n",
+      "I will provide a list of species and a habitat classification. For each species, distribute habitat affinity as ",
+      "numeric weights across the habitat columns listed below. Weights capture habitat breadth: a specialist gets 1.0 in ",
+      "one column; a generalist splits weight across several.\n\n",
+      "HABITAT CLASSES (id: name -- definition):\n", hab_block, "\n\n",
+      col_note, covariate_section, rules,
+      "REQUIRED COLUMNS (in this order):\n", required_cols, "\n\n",
+      geo_block,
+      "SPECIES LIST:\n", species_block
+    ))
+  }
+
+  pdesc <- sprintf("%s (%s: %s)", pnode$label, pnode$node_id, pnode$definition)
+  rules <- paste0(
+    "WEIGHT RULES:\n",
+    "1. Given that the species occurs in ", pnode$label, ", assign a numeric weight (0.0 to 1.0) to every sub-habitat ",
+    "column listed above. The weights describe how its use of ", pnode$label, " divides among them, not how much it uses ",
+    pnode$label, " overall, and must sum to exactly 1.0 for each species.\n",
+    "2. A weight of 0.0 means that, within ", pnode$label, ", the species does not use that sub-habitat; 1.0 means that, ",
+    "within ", pnode$label, ", it is found only there.\n",
+    "3. Split weight across sub-habitats for genuine generalists. Most specialists will have one column near 1.0.\n",
+    "4. If a species is unknown to you, use your best ecological judgement based on genus or family.\n",
+    "5. ", csv_rules, "\n\n"
+  )
+  paste0(
+    "Act as an expert ecologist and taxonomist.\n\n",
+    "Given that each species below occurs in ", pdesc, ", distribute its use WITHIN ", pnode$label,
+    " across the sub-habitats listed below; the weights sum to 1.\n\n",
+    "SUB-HABITATS (id: name -- definition):\n", hab_block, "\n\n",
+    col_note, rules,
+    "REQUIRED COLUMNS (in this order):\n", paste(c("taxon_name", nodes$node_id), collapse = ", "), "\n\n",
+    geo_block,
+    "SPECIES LIST:\n", species_block
   )
 }

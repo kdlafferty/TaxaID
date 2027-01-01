@@ -12,9 +12,31 @@ if (grepl("^mifish", .bt_lower))   .barcode_term <- "MiFish"
 if (grepl("^teleo",  .bt_lower))   .barcode_term <- "12S"
 if (grepl("^leray|^mlcoi", .bt_lower)) .barcode_term <- "COI"
 
-# Use families (not individual species) for a proper reference
-ref_families <- unique({{input_var}}$family)
-ref_families <- ref_families[!is.na(ref_families) & nchar(ref_families) > 0L]
+# Use families (not individual species) for a proper reference.
+# {{fetch_scope}}: "hits" (default) fetches the families the matches hit.
+#   "pool" adds the family of every species in a prior table,
+#   {{fetch_scope_priors}}, placed by the lineage table {{fetch_scope_taxonomy}}
+#   (columns taxon_name and family), so a species the prior expects is
+#   referenced even when no read matched its family. This path fetches
+#   references before it builds the prior, so "pool" needs a prior table saved
+#   from an earlier run (for example readRDS() of its $priors). Without one the
+#   list is the "hits" list. {{fetch_scope_in_stratum}} = TRUE keeps only
+#   kernel_estimated prior rows. A larger pool means more NCBI queries.
+ref_families <- TaxaLikely::reference_fetch_scope(
+  {{input_var}},
+  priors          = {{fetch_scope_priors}},
+  scope           = {{fetch_scope}},
+  rank            = "family",
+  in_stratum_only = {{fetch_scope_in_stratum}},
+  taxonomy        = {{fetch_scope_taxonomy}}
+)
+if (!is.null(attr(ref_families, "report"))) {
+  .scope_report <- attr(ref_families, "report")
+  message("Fetch scope \"pool\": ", sum(.scope_report$status == "added"),
+          " pool species add ", length(ref_families) - sum(.scope_report$from == "hits"),
+          " families to the ", sum(.scope_report$from == "hits"), " the matches hit")
+  ref_families <- as.vector(ref_families)
+}
 message("Searching NCBI for families: ", paste(ref_families, collapse = ", "))
 
 # Extract species from input as priority taxa for the likelihood model.

@@ -1,6 +1,5 @@
 # skip_if_offline() only checks general internet connectivity -- it does not
-# catch the case (observed repeatedly in CI, see TaxaID/CLAUDE.md's Recent
-# Breaking Changes / session notes) where the runner has internet but
+# catch the case (observed repeatedly in CI) where the runner has internet but
 # verifier.globalnames.org specifically is unreachable or too slow to
 # establish a TCP connection. Any test that calls verify_taxon_names() with a
 # path that reaches the real Global Names Verifier API (backbone_id != 4, or

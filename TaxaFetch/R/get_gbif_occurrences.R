@@ -16,7 +16,8 @@
 #' filters to species-rank records. This is a thin wrapper -- neither
 #' underlying function is modified; see Details for why they stay separate.
 #'
-#' @param keys Integer or numeric vector. GBIF taxon usage keys, typically
+#' @param keys Character vector (or numeric, for Backbone keys). GBIF taxon
+#'   usage keys, kept as character and read against the session taxonomy; typically
 #'   from \code{\link{get_keys_from_context}}. Duplicates are removed before
 #'   the key count is compared to \code{key_threshold}.
 #' @param geometry Character. WKT polygon (see \code{\link{make_bbox_wkt}}).
@@ -63,9 +64,16 @@
 #'   fires. Default \code{tools::R_user_dir("TaxaFetch", "cache")}.
 #' @param overwrite Logical. Forwarded to \code{download_gbif_occurrences}
 #'   only (no zip cache to overwrite on the fetch path). Default \code{FALSE}.
-#' @param exclude_absent,basis_keep,status_ping,gbif_user,gbif_pwd,gbif_email
+#' @param exclude_absent Logical. Forwarded to whichever backend fires
+#'   (\code{\link{download_gbif_occurrences}} or
+#'   \code{\link{fetch_gbif_occurrences}}); both then request
+#'   \code{occurrenceStatus = PRESENT} from GBIF. Default \code{TRUE}.
+#' @param basis_keep,status_ping,gbif_user,gbif_pwd,gbif_email
 #'   Forwarded to \code{\link{download_gbif_occurrences}} when that path
-#'   fires; see its own documentation. Ignored on the fetch path.
+#'   fires; see its own documentation. Ignored on the fetch path. Either
+#'   path returns every \code{basisOfRecord} by default; the pool's basis
+#'   rule (no \code{MACHINE_OBSERVATION} unless named) is applied by
+#'   \code{\link{filter_gbif_quality}}.
 #' @param on_cap Character. What to do when any taxon key returns exactly the
 #'   per-key `limit` -- i.e. was TRUNCATED. Truncated records are GBIF's own
 #'   return order, a non-random prefix, so abundance and spatial pattern both
@@ -77,6 +85,10 @@
 #'   to \code{\link{fetch_gbif_occurrences}} when that path fires; see its
 #'   own documentation. Ignored on the download path.
 #' @param beep Logical. Forwarded to whichever backend fires. Default \code{FALSE}.
+#' @param keep_person_fields Logical. Forwarded to whichever backend fires,
+#'   and applied to the returned table. Default \code{FALSE}: person-name and
+#'   free-text remarks columns are left out (see Details); \code{TRUE} keeps
+#'   them.
 #'
 #' @details
 #' \strong{Why GBIF, and not a separate fetcher per citizen-science/museum
@@ -127,20 +139,23 @@
 #' wrapper only translates the requested \code{issues} column name back to
 #' \code{issue} when building \code{select_cols} for the download path,
 #' since \code{select_cols} is matched against the SIMPLE_CSV's native
-#' column names at import time, before that rename happens. One asymmetry
-#' remains and is not fixable here:
-#' \itemize{
-#'   \item \code{familyKey}/\code{genusKey} are \code{NA} on the download
-#'     path. GBIF's SIMPLE_CSV format does not include these fields at all
-#'     (they are DWCA-only), so there is nothing to rename or select --
-#'     they are genuinely absent upstream. \code{fetch_gbif_occurrences}
-#'     output has them populated.
-#'   \item Similarly, \code{samplingProtocol}/\code{occurrenceRemarks}/
-#'     \code{preparations} (used by
-#'     \code{filter_gbif_quality(exclude_edna = TRUE)}) are not present in
-#'     GBIF's SIMPLE_CSV export either, and so are \code{NA} on the
-#'     download path; they are included when present on the fetch path.
-#' }
+#' column names at import time, before that rename happens. The download
+#' path uses \code{download_gbif_occurrences()}'s default format, DWCA, which
+#' carries \code{familyKey}/\code{genusKey}, \code{samplingProtocol},
+#' \code{occurrenceRemarks}, \code{preparations}, \code{eventID} and
+#' \code{organismQuantity}/\code{organismQuantityType}; a SIMPLE_CSV
+#' download lacks all of them. On either path a column a record does not report is
+#' \code{NA}.
+#'
+#' \strong{Person names and free text (keep_person_fields):} by default the
+#' returned table, on either path and for any \code{columns}, leaves out
+#' columns that name people (\code{recordedBy}, \code{identifiedBy},
+#' \code{rightsHolder} and the like) and free-text remarks
+#' (\code{occurrenceRemarks}, \code{eventRemarks}, ...). The standard schema
+#' therefore returns \code{remarks_edna} (whether \code{occurrenceRemarks}
+#' named eDNA, read by \code{\link{filter_gbif_quality}}) in place of
+#' \code{occurrenceRemarks}. The download zip kept in \code{cache_dir} still
+#' holds every column (see \code{\link{download_gbif_occurrences}}).
 #'
 #' @return A tibble. When \code{columns != "all"}, the column set and order
 #'   are identical regardless of which backend produced the data (missing
@@ -193,12 +208,14 @@ get_gbif_occurrences <- function(
   pause_between_keys = 0.5,
   max_retries = 4L,
   on_cap = c("warn", "escalate", "error"),
-  beep = FALSE
+  beep = FALSE,
+  keep_person_fields = FALSE
 ) {
   on_cap <- match.arg(on_cap)
+  .check_keep_person_fields(keep_person_fields, "get_gbif_occurrences")
 
   # --- Input checks -------------------------------------------------------
-  keys <- unique(as.integer(keys))
+  keys <- unique(.gbif_taxon_key(keys, "get_gbif_occurrences"))
   keys <- keys[!is.na(keys)]
   if (length(keys) == 0L) {
     stop("get_gbif_occurrences: no valid 'keys' supplied.", call. = FALSE)
@@ -272,7 +289,8 @@ get_gbif_occurrences <- function(
       gbif_user      = gbif_user,
       gbif_pwd       = gbif_pwd,
       gbif_email     = gbif_email,
-      beep           = beep
+      beep           = beep,
+      keep_person_fields = keep_person_fields
     )
   } else {
     message(sprintf(
@@ -293,7 +311,9 @@ get_gbif_occurrences <- function(
       pause_between_keys = pause_between_keys,
       max_retries        = max_retries,
       cache_dir          = cache_dir,
-      beep               = beep
+      beep               = beep,
+      exclude_absent     = exclude_absent,
+      keep_person_fields = keep_person_fields
     )
   }
 
@@ -319,11 +339,11 @@ get_gbif_occurrences <- function(
   } else {
     (if (is.null(limit)) 10000L else limit)
   }
-  capped_keys <- integer(0)
+  capped_keys <- character(0)
   if (!is.null(eff_limit) && is.finite(eff_limit) &&
     "taxonKey" %in% names(raw) && nrow(raw) > 0L) {
     .cnt <- table(raw$taxonKey)
-    capped_keys <- as.integer(names(.cnt)[.cnt >= eff_limit])
+    capped_keys <- names(.cnt)[.cnt >= eff_limit]
   }
   if (length(capped_keys) > 0L) {
     .msg <- sprintf(
@@ -354,7 +374,7 @@ get_gbif_occurrences <- function(
         status_ping = status_ping, exclude_absent = exclude_absent,
         basis_keep = basis_keep, select_cols = select_cols_dl,
         gbif_user = gbif_user, gbif_pwd = gbif_pwd, gbif_email = gbif_email,
-        beep = beep
+        beep = beep, keep_person_fields = keep_person_fields
       ), silent = TRUE)
       if (inherits(.esc, "try-error") || !is.data.frame(.esc) || nrow(.esc) == 0L) {
         warning(
@@ -364,7 +384,7 @@ get_gbif_occurrences <- function(
               "Set GBIF_USER/GBIF_PWD/GBIF_EMAIL, or re-run with limit = NULL."
             ),
             if (inherits(.esc, "try-error")) {
-              trimws(conditionMessage(attr(.esc, "condition")))
+              trimws(.redact_gbif_secrets(conditionMessage(attr(.esc, "condition")), list(gbif_user, gbif_pwd, gbif_email)))
             } else {
               "no records"
             }
@@ -377,7 +397,7 @@ get_gbif_occurrences <- function(
           "get_gbif_occurrences: escalation replaced %d key(s); pool is now %d records.",
           length(capped_keys), nrow(raw)
         ))
-        capped_keys <- integer(0)
+        capped_keys <- character(0)
       }
     } else {
       warning(.msg, call. = FALSE)
@@ -385,11 +405,15 @@ get_gbif_occurrences <- function(
   }
 
   # --- Standardize columns (fixed schema regardless of backend) -----------
-  if (!is.null(want_cols)) {
-    missing_cols <- setdiff(want_cols, names(raw))
+  # sec-fixes-2 item 5: the returned schema leaves out person-name and remarks columns unless keep_person_fields = TRUE
+  # (the backends already dropped them; remarks_edna stands in for a requested remarks column)
+  out_cols <- .person_fields_schema(want_cols, keep = keep_person_fields)
+  if (!is.null(out_cols)) {
+    missing_cols <- setdiff(out_cols, names(raw))
     for (col in missing_cols) raw[[col]] <- NA
-    raw <- raw[, want_cols, drop = FALSE]
+    raw <- raw[, out_cols, drop = FALSE]
   }
+  raw <- .drop_person_fields(raw, keep = keep_person_fields)
 
   # --- Species-rank filter (post-fetch only -- see @details) ---------------
   if (!isFALSE(rank_filter) && !is.null(rank_filter)) {
@@ -422,19 +446,21 @@ get_gbif_occurrences <- function(
     # Taxonomy text
     "kingdom", "phylum", "class", "order", "family", "genus", "species",
     "infraspecificEpithet", "taxonRank", "scientificName",
-    # Backbone keys (familyKey/genusKey are NA on the download path -- GBIF's
-    # SIMPLE_CSV export does not include them; see @details)
+    # Backbone keys (in the default DWCA download; NA in a SIMPLE_CSV one)
     "taxonKey", "speciesKey", "familyKey", "genusKey",
     # Spatial
     "decimalLatitude", "decimalLongitude", "coordinateUncertaintyInMeters",
     "countryCode", "stateProvince",
     # Temporal
-    "year", "month", "day",
+    "year", "month", "day", "eventDate",
+    # Survey events and effort (checklist screen inputs; on the download path
+    # in DWCA only, except individualCount, eventDate and collectionCode)
+    "eventID", "individualCount", "organismQuantity", "organismQuantityType",
+    "collectionCode",
     # Quality / filter_gbif_quality() inputs
     "basisOfRecord", "issues", "occurrenceStatus",
-    # eDNA detection (filter_gbif_quality(exclude_edna=) inputs -- absent
-    # from GBIF's SIMPLE_CSV export entirely, so NA on the download path;
-    # present when available on the fetch path)
+    # eDNA detection (filter_gbif_quality(exclude_edna=) inputs -- in the
+    # default DWCA download and on the fetch path; absent from SIMPLE_CSV)
     "samplingProtocol", "occurrenceRemarks", "preparations"
   )
 }

@@ -143,6 +143,18 @@
 #'   `extra_occurrences`, when supplied) must carry a `taxon_id` column stamped
 #'   by it (`TaxaTools::attach_taxon_ids()`), every habitat match is by
 #'   `taxon_id`, and the registry is passed on to [estimate_kernel_priors()].
+#' @param site_mix `NULL` (default) or a habitat-tree site mix: a data frame
+#'   with `node_id` and `share` (>= 0, summing to 1). With `habitat_tree` and
+#'   `habitat_weights`, an unplaceable record weighs `sum(share * r)` over the
+#'   mix (the taxon's absolute node ratings) instead of the sum of its ratings
+#'   at the site nodes.
+#' @param habitat_tree `NULL` (default) or a `TaxaHabitat::habitat_tree()`.
+#'   With a tree, `site_habitat` may be one or more node ids; a record is in the
+#'   stratum when its habitat (a node id, or the last node of a `" > "` path)
+#'   lies at or under one of them; `habitat_levels` is not used (the tree's
+#'   nodes are the levels); and the priors' `main_habitat` is
+#'   [habitat_site_key()]`(site_habitat)`, the label a driver gives the site's
+#'   samples. Without a tree everything is unchanged.
 #' @return An object of class `"taxaexpect_kernel_priors"`, as from
 #'   [estimate_kernel_priors()], with `params$source = "gbif_counts"`,
 #'   `params$breaks_km`, `params$habitat_mode`, `params$habitat_threshold`
@@ -175,7 +187,9 @@ estimate_kernel_priors_from_counts <- function(occurrence_counts,
                                   support_weight = exp(-3),
                                   habitat_levels = NULL,
                                   habitat_weights = NULL,
-                                  registry = NULL) {
+                                  registry = NULL,
+                                  site_mix = NULL,
+                                  habitat_tree = NULL) {
   if (!is.data.frame(occurrence_counts) || nrow(occurrence_counts) == 0L) {
     stop("occurrence_counts must be a non-empty data frame from TaxaFetch::fetch_gbif_occurrence_counts().")
   }
@@ -190,8 +204,24 @@ estimate_kernel_priors_from_counts <- function(occurrence_counts,
       "reuse a calibrate_kernel_bandwidth() result for this region or choose it deliberately."
     )
   }
-  if (!is.character(site_habitat) || length(site_habitat) != 1L || is.na(site_habitat)) {
-    stop("site_habitat must be a single non-NA character value.")
+  if (is.null(habitat_tree)) {
+    if (!is.character(site_habitat) || length(site_habitat) != 1L || is.na(site_habitat)) {
+      stop("site_habitat must be a single non-NA character value.")
+    }
+    site_label <- site_habitat; site_node <- site_habitat; site_cols <- site_habitat
+  } else {
+    # a habitat tree: counted pseudo-records sit IN the stratum, labelled with a top-most site node; the taxon's site weight is
+    # the mix (site_mix) or the sum of the top-most site nodes' ratings
+    site_label <- habitat_site_key(site_habitat)
+    site_cols <- strsplit(site_label, "+", fixed = TRUE)[[1]]
+    site_node <- site_cols[1L]
+  }
+  .site_w <- function(lk) {
+    if (!is.null(site_mix)) {
+      mx <- .check_site_mix(site_mix, names(lk), "estimate_kernel_priors_from_counts")
+      m <- as.matrix(lk[, mx$nodes, drop = FALSE]); storage.mode(m) <- "double"; return(as.numeric(m %*% mx$share))
+    }
+    m <- as.matrix(lk[, site_cols, drop = FALSE]); storage.mode(m) <- "double"; rowSums(m)
   }
   q <- attr(occurrence_counts, "query")
   site_lat <- q$site_lat %||% NA_real_
@@ -212,18 +242,19 @@ estimate_kernel_priors_from_counts <- function(occurrence_counts,
   habitat_filter <- match.arg(habitat_filter)
   habitat_mode <- habitat_filter
   if (habitat_filter == "taxon_threshold") {
-    if (is.null(habitat_lookup) || !all(c("taxon_name", site_habitat) %in% names(habitat_lookup))) {
-      stop(sprintf("habitat_filter = \"taxon_threshold\" needs a habitat_lookup with columns 'taxon_name' and '%s'.", site_habitat))
+    if (is.null(habitat_lookup) || !all(c("taxon_name", if (is.null(site_mix)) site_cols) %in% names(habitat_lookup))) {
+      stop(sprintf("habitat_filter = \"taxon_threshold\" needs a habitat_lookup with columns 'taxon_name' and '%s'.",
+                   paste(site_cols, collapse = "', '")))
     }
     if (!is.numeric(habitat_threshold) || length(habitat_threshold) != 1L ||
       is.na(habitat_threshold) || habitat_threshold <= 0 || habitat_threshold > 1) {
       stop("habitat_threshold must be a single number in (0, 1].")
     }
     hw <- if (is.null(registry)) {
-      habitat_lookup[[site_habitat]][match(x$taxon_name, habitat_lookup$taxon_name)]
+      .site_w(habitat_lookup)[match(x$taxon_name, habitat_lookup$taxon_name)]
     } else {
       lk_id <- .registry_lookup_by_id(habitat_lookup, registry, "habitat_lookup", occurrence_counts, "occurrence_counts")
-      lk_id[[site_habitat]][match(x$taxon_id, lk_id$taxon_id)]
+      .site_w(lk_id)[match(x$taxon_id, lk_id$taxon_id)]
     }
     n_unknown <- length(unique(x$taxon_name[is.na(hw)]))
     if (n_unknown > 0L) {
@@ -232,16 +263,16 @@ estimate_kernel_priors_from_counts <- function(occurrence_counts,
         n_unknown, format(sum(x$n[is.na(hw)]), big.mark = ",")
       ))
     }
-    x$main_habitat <- ifelse(!is.na(hw) & hw >= habitat_threshold, site_habitat, NA_character_)
+    x$main_habitat <- ifelse(!is.na(hw) & hw >= habitat_threshold, site_node, NA_character_)
   } else {
     if (!is.null(habitat_lookup)) {
       message("estimate_kernel_priors_from_counts: habitat_lookup is ignored with habitat_filter = \"none\".")
     }
     message(
       "estimate_kernel_priors_from_counts: habitat_filter = \"none\" -- every counted taxon enters the '",
-      site_habitat, "' composition."
+      site_label, "' composition."
     )
-    x$main_habitat <- site_habitat
+    x$main_habitat <- site_node
   }
 
   # ---- bands -> pseudo-records ---------------------------------------------
@@ -284,17 +315,19 @@ estimate_kernel_priors_from_counts <- function(occurrence_counts,
     ex$n <- 1
     hw_ex <- if (is.null(registry) || is.null(habitat_weights)) {
       .habitat_record_weights(ex$main_habitat, ex$taxon_name, site_habitat,
-                              habitat_levels, habitat_weights, "estimate_kernel_priors_from_counts")
+                              habitat_levels, habitat_weights, "estimate_kernel_priors_from_counts",
+                              habitat_tree = habitat_tree, site_mix = site_mix)
     } else {
       hw_k <- .registry_lookup_by_id(habitat_weights, registry, "habitat_weights", extra_occurrences, "extra_occurrences")
       hw_k$taxon_name <- hw_k$taxon_id
       .habitat_record_weights(ex$main_habitat, ex$taxon_id, site_habitat,
-                              habitat_levels, hw_k, "estimate_kernel_priors_from_counts")
+                              habitat_levels, hw_k, "estimate_kernel_priors_from_counts",
+                              habitat_tree = habitat_tree, site_mix = site_mix)
     }
     n_extra <- sum(hw_ex$keep)
     message(sprintf(
       "estimate_kernel_priors_from_counts: %s extra record(s) in '%s' join the fit at their own coordinates.",
-      format(n_extra, big.mark = ","), site_habitat
+      format(n_extra, big.mark = ","), site_label
     ))
     keep_cols <- c("taxon_name", if (!is.null(registry)) "taxon_id", "decimalLatitude", "decimalLongitude", "main_habitat", sampling_group_col, "n")
     x <- rbind(x[, keep_cols, drop = FALSE], ex[, keep_cols, drop = FALSE])
@@ -307,7 +340,7 @@ estimate_kernel_priors_from_counts <- function(occurrence_counts,
     sampling_group_col = sampling_group_col, count_col = "n",
     support_weight = support_weight,
     habitat_levels = habitat_levels, habitat_weights = habitat_weights,
-    registry = registry
+    registry = registry, site_mix = site_mix, habitat_tree = habitat_tree
   )
   # Pseudo-record positions are not places; do not let them look like ones.
   # A singleton whose one supporting record is a real extra record keeps

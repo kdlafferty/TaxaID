@@ -19,7 +19,8 @@ generate_uncertain_habitat_evidence(
   lat_col = "decimalLatitude",
   lon_col = "decimalLongitude",
   habitat_col = "main_habitat",
-  verbose = TRUE
+  verbose = TRUE,
+  habitat_tree = NULL
 )
 }
 \arguments{
@@ -67,6 +68,12 @@ Default \code{15}. Ignored when \code{year_col} is \code{NULL}.}
 \code{"main_habitat"}.}
 
 \item{verbose}{Logical. Report counts. Default \code{TRUE}.}
+
+\item{habitat_tree}{\code{NULL} (default) or a \code{TaxaHabitat::habitat_tree()}.
+With a tree its nodes are the declared habitats (\code{habitat_levels} is not
+used), \code{site_habitat} may be one or more node ids, and a taxon is resident
+when it has a record at or under one of them (a \code{" > "} path is read by its
+last node). Without a tree everything is unchanged.}
 }
 \value{
 A data frame, one row per qualifying taxon, with the evidence

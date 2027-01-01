@@ -15,11 +15,16 @@
 #' @param return_keys Logical, default \code{FALSE}. When \code{TRUE}, the
 #'   identifiers GBIF's backbone match already returns are appended as well
 #'   (prefixed \code{gbif_}): \code{gbif_acceptedUsageKey}, \code{gbif_status},
-#'   \code{gbif_synonym}, \code{gbif_canonicalName}, and for each rank from
+#'   \code{gbif_synonym} (the record's own flag; a Catalogue of Life record
+#'   has none, so it is \code{TRUE} when \code{gbif_status} is a synonym
+#'   status, including \code{AMBIGUOUS_SYNONYM} and \code{MISAPPLIED}, and
+#'   \code{NA} only when the status is missing too),
+#'   \code{gbif_canonicalName}, and for each rank from
 #'   kingdom to species its key and name (\code{gbif_kingdomKey},
 #'   \code{gbif_kingdom}, ..., \code{gbif_speciesKey}, \code{gbif_species}).
-#'   No extra request is made. A synonym's \code{usageKey} is its OWN record;
-#'   its accepted record is \code{gbif_acceptedUsageKey}. A species answered
+#'   No extra request is made. For a synonym, \code{usageKey} and
+#'   \code{gbif_acceptedUsageKey} are both the accepted record, and its own
+#'   record is \code{verbatim_usageKey}. A species answered
 #'   only at a higher rank (\code{matchType = "HIGHERRANK"}) carries that higher
 #'   rank's key in \code{usageKey}: read \code{gbif_rank} before treating it as
 #'   the species.
@@ -32,10 +37,14 @@
 #'   than 365 days (the default lifetime of \code{TaxaTools::verify_taxon_names()}'s
 #'   cache), or one with no recorded write time, is asked again, so a GBIF
 #'   backbone revision reaches it.
-#' @return The input dataframe with three columns appended:
+#' @return The input dataframe with five columns appended (\code{accepted_rank}
+#'   then \code{verbatim_usageKey} always last, after any \code{return_keys} columns):
 #'   \describe{
-#'     \item{usageKey}{Integer. GBIF usage key for the matched name, or
-#'       \code{NA} if no match was found.}
+#'     \item{usageKey}{Character. GBIF usage key for the matched name, or
+#'       \code{NA} if no match was found. For a synonym or misapplied name it
+#'       is the ACCEPTED key (\code{TaxaTools::taxaid_gbif_accepted_key()}):
+#'       an occurrence search by a synonym's own key returns only the records
+#'       filed under the synonym, a small fraction of the taxon's records.}
 #'     \item{matchType}{Character. GBIF match quality: \code{"EXACT"},
 #'       \code{"FUZZY"}, \code{"HIGHERRANK"}, \code{"LOOKUP_RECOVERED"}
 #'       (a \code{"HIGHERRANK"} result recovered via a secondary
@@ -43,7 +52,18 @@
 #'       \code{"NO_DATA"} (no rank columns present in this row), or
 #'       \code{"ERROR"} (API call failed).}
 #'     \item{gbif_rank}{Character. The rank GBIF assigned to the matched
-#'       record, or \code{NA} if no match.}
+#'       record, or \code{NA} if no match. For a synonym this is the
+#'       synonym's rank, not \code{usageKey}'s: filter on \code{accepted_rank}.}
+#'     \item{accepted_rank}{Character. The rank of the usage \code{usageKey}
+#'       points to: \code{gbif_rank} for an accepted match; for a synonym, read
+#'       once from GBIF (a FAMILY-rank synonym can point to a SUBFAMILY, e.g.
+#'       Oxudercidae -> Oxudercinae under the Catalogue of Life). \code{NA}, with a
+#'       warning of class \code{taxaid_gkfc_accepted_rank_unknown}, when GBIF
+#'       does not answer.}
+#'     \item{verbatim_usageKey}{Character. The key GBIF's match returned,
+#'       before a synonym is replaced by its accepted key (equal to
+#'       \code{usageKey} for an accepted or doubtful name, and for a
+#'       \code{"LOOKUP_RECOVERED"} row).}
 #'   }
 #'
 #' @details
@@ -171,7 +191,33 @@ get_keys_from_context <- function(hierarchy_df, return_keys = FALSE, cache_dir =
     if (n_recovered > 0L) sprintf(", %d LOOKUP_RECOVERED", n_recovered) else ""
   ))
 
-  dplyr::bind_cols(hierarchy_df, results)
+  results$accepted_rank <- .gkfc_accepted_ranks(results, TaxaTools::taxaid_gbif_taxonomy(), cache_dir)
+  out <- dplyr::bind_cols(hierarchy_df, results)
+  # accepted_rank just before verbatim_usageKey, which stays the LAST column (S6b 4b)
+  out[c(setdiff(names(out), c("accepted_rank", "verbatim_usageKey")), "accepted_rank", "verbatim_usageKey")]
+}
+
+# accepted_rank (col-pool-families, 12-17): the rank of the usage usageKey points to. gbif_rank is the MATCHED usage's rank; for a
+# synonym usageKey is the accepted key, whose rank can differ (Oxudercidae, FAMILY, synonym of the SUBFAMILY Oxudercinae: a FAMILY
+# filter on gbif_rank let a subfamily key through in Mugu COL-A). An accepted match reuses gbif_rank (no request); a synonym is
+# looked up once (.gkfc_accepted_rank); a failed lookup is NA with a classed warning, never the matched rank. With cache_dir
+# (v1b) an answered lookup is cached (key: taxonomy + accepted key; the rows' TTL), so a frozen rerun asks GBIF nothing.
+.gkfc_accepted_ranks <- function(results, taxonomy, cache_dir = NULL) {
+  rk <- toupper(as.character(results$gbif_rank))
+  uk <- as.character(results$usageKey); vk <- as.character(results$verbatim_usageKey)
+  rk[is.na(uk)] <- NA_character_
+  syn <- which(!is.na(uk) & !is.na(vk) & uk != vk)
+  if (!length(syn)) return(rk)
+  looked <- vapply(unique(uk[syn]), function(k) .gkfc_accepted_rank_cached(k, taxonomy, cache_dir), character(1))
+  rk[syn] <- unname(looked[uk[syn]])
+  miss <- syn[is.na(rk[syn])]
+  if (length(miss)) {
+    warning(structure(class = c("taxaid_gkfc_accepted_rank_unknown", "warning", "condition"), list(
+      message = sprintf("get_keys_from_context: the rank of %d accepted key(s) could not be read (%s); accepted_rank is NA for them.",
+                        length(unique(uk[miss])), paste(utils::head(unique(uk[miss]), 5L), collapse = ", ")),
+      call = NULL)))
+  }
+  rk
 }
 
 
@@ -207,9 +253,10 @@ get_keys_from_context <- function(hierarchy_df, return_keys = FALSE, cache_dir =
 
   if (length(rank_values) == 0) {
     return(data.frame(
-      usageKey = NA_integer_,
+      usageKey = NA_character_,
       matchType = "NO_DATA",
       gbif_rank = NA_character_,
+      verbatim_usageKey = NA_character_,
       stringsAsFactors = FALSE
     ))
   }
@@ -233,22 +280,27 @@ get_keys_from_context <- function(hierarchy_df, return_keys = FALSE, cache_dir =
   api_args$name <- target_name
   api_args$rank <- toupper(target_rank)
   api_args$verbose <- FALSE
-  api_args$checklistKey <- .GBIF_BACKBONE_CHECKLIST # Backbone keys, whatever rgbif's default checklist
+  api_args$checklistKey <- TaxaTools::taxaid_gbif_taxonomy() # the session taxonomy, whatever rgbif's default checklist
   .gbif_require_checklist_rgbif("get_keys_from_context")
 
   # Cache: keyed on the whole request plus return_keys; a hit skips the call
   ckey <- NULL
   if (!is.null(cache_dir)) {
     ckey <- list(request = api_args[setdiff(sort(names(api_args)), "verbose")], return_keys = isTRUE(return_keys),
-                 version = "get_keys_from_context_v1")
+                 version = "get_keys_from_context_v2") # v2 (S6b 4b): usageKey is the ACCEPTED key; v1 rows are re-resolved
     cpath <- file.path(cache_dir, paste0(.cache_hash(ckey), "_gbif_keys.rds"))
     if (file.exists(cpath)) {
       hit <- tryCatch(readRDS(cpath), error = function(e) NULL)
       # a row older than .GKFC_CACHE_TTL_DAYS, or with no written_at, is asked again: a backbone revision must reach it
       age <- if (!is.null(hit) && inherits(hit$written_at, "POSIXct")) as.numeric(difftime(Sys.time(), hit$written_at, units = "days")) else NA_real_
-      if (!is.null(hit) && identical(hit$key, ckey) && is.data.frame(hit$row) && !is.na(age) && age <= .GKFC_CACHE_TTL_DAYS) {
+      # provenance (S6b 4a): a row from another taxonomy is a miss (no record = Backbone); from another COL release it is
+      # used with a once-per-session warning (a snapshot: a rerun must reproduce its keys and so its downloads)
+      if (!is.null(hit) && identical(hit$key, ckey) && is.data.frame(hit$row) && !is.na(age) && age <= .GKFC_CACHE_TTL_DAYS &&
+          TaxaTools::taxaid_check_key_provenance(hit$provenance, "get_keys_from_context cache", "snapshot", api_args$checklistKey)) {
         .gkfc_state$cache_hits <- .gkfc_state$cache_hits + 1L   # counted for lookup_gbif_taxa(); output unchanged
-        return(hit$row)
+        # A row cached before keys were character (S6b) holds integer keys: convert on read, so an
+        # integer key never reaches a join with a character one.
+        return(.gkfc_character_keys(hit$row, api_args$checklistKey))
       }
     }
   }
@@ -261,12 +313,19 @@ get_keys_from_context <- function(hierarchy_df, return_keys = FALSE, cache_dir =
       # matchType "NONE"; tibble's $ warns "Unknown or uninitialised column"
       # on every such miss (9 in one production run), [[ ]] is silent.
       usage_key <- record[["usageKey"]]
-      if (is.null(usage_key) || length(usage_key) == 0) usage_key <- NA_integer_
+      if (is.null(usage_key) || length(usage_key) == 0) usage_key <- NA_character_
 
+      # S6b 4b: a synonym's OWN key retrieves only the records filed under the synonym (~0.2% for Sardinops caeruleus),
+      # so usageKey is the ACCEPTED key; the key GBIF matched is kept in verbatim_usageKey. rgbif returns the same
+      # columns (usageKey, acceptedUsageKey, status) under the Backbone (v1) and the Catalogue of Life (v2 match).
+      own_key <- .gbif_taxon_key(usage_key, "get_keys_from_context", api_args$checklistKey)
+      first <- function(f) { v <- record[[f]]; if (is.null(v) || !length(v)) NA else v[[1L]] }
       result <- data.frame(
-        usageKey = .gbif_backbone_key(usage_key, "get_keys_from_context"),
+        usageKey = TaxaTools::taxaid_gbif_accepted_key(own_key, .gbif_taxon_key(first("acceptedUsageKey"), "get_keys_from_context",
+                                                                               api_args$checklistKey), first("status")),
         matchType = as.character(record$matchType %||% NA_character_),
         gbif_rank = as.character(record[["rank"]] %||% NA_character_),
+        verbatim_usageKey = own_key,
         stringsAsFactors = FALSE
       )
 
@@ -276,13 +335,16 @@ get_keys_from_context <- function(hierarchy_df, return_keys = FALSE, cache_dir =
       # key at the expected rank. This handles deprecated/split taxa that
       # name_backbone() fails to resolve.
       result <- .recover_higherrank(result, target_name, target_rank, valid_ranks,
-        context = rank_values
+        context = rank_values, taxonomy = api_args$checklistKey
       )
       recovery_failed <- isTRUE(attr(result, "recovery_failed"))   # read before cbind(), which drops it
       attr(result, "recovery_failed") <- NULL
-      if (return_keys) result <- cbind(result, .gkfc_key_columns(record, result))
+      # a LOOKUP_RECOVERED row is a new answer (the recovery votes over accepted keys): it is its own verbatim key
+      if (!"verbatim_usageKey" %in% names(result)) result$verbatim_usageKey <- result$usageKey
+      if (return_keys) result <- cbind(result, .gkfc_key_columns(record, result, api_args$checklistKey))
       if (!is.null(ckey) && !identical(result$matchType, "ERROR") && !recovery_failed) {
-        saveRDS(list(key = ckey, row = result, written_at = Sys.time()), cpath)
+        saveRDS(list(key = ckey, row = result, written_at = Sys.time(),
+                     provenance = TaxaTools::taxaid_key_provenance(api_args$checklistKey)), cpath)
       }
 
       result
@@ -291,12 +353,13 @@ get_keys_from_context <- function(hierarchy_df, return_keys = FALSE, cache_dir =
       if (inherits(e, "taxaid_gbif_key_not_backbone")) stop(e)
       warning(sprintf(
         "get_keys_from_context: API call failed for '%s' -- %s",
-        target_name, conditionMessage(e)
+        target_name, .redact_gbif_secrets(conditionMessage(e))
       ), call. = FALSE)
       data.frame(
-        usageKey = NA_integer_,
+        usageKey = NA_character_,
         matchType = "ERROR",
         gbif_rank = NA_character_,
+        verbatim_usageKey = NA_character_,
         stringsAsFactors = FALSE
       )
     }
@@ -340,7 +403,7 @@ get_keys_from_context <- function(hierarchy_df, return_keys = FALSE, cache_dir =
 #'   result with the recovered key and matchType = "LOOKUP_RECOVERED".
 #' @noRd
 .recover_higherrank <- function(result, target_name, target_rank, valid_ranks,
-                                context = list()) {
+                                context = list(), taxonomy = TaxaTools::taxaid_gbif_taxonomy()) {
   if (is.na(result$matchType) || result$matchType != "HIGHERRANK") {
     return(result)
   }
@@ -360,11 +423,18 @@ get_keys_from_context <- function(hierarchy_df, return_keys = FALSE, cache_dir =
   # Rank jump is too large -- attempt recovery via name_lookup()
   recovered <- tryCatch(
     {
-      lookup <- .gbif_quiet_backbone_notice(rgbif::name_lookup(
-        query = target_name,
-        rank  = toupper(target_rank),
-        limit = 20L
-      ))
+      lookup <- if (identical(taxonomy, .gbif_backbone_checklist())) {
+        .gbif_quiet_backbone_notice(rgbif::name_lookup(
+          query = target_name,
+          rank  = toupper(target_rank),
+          limit = 20L
+        ))
+      } else {
+        # COL (S6b step 3): the same vote over ChecklistBank usages of the release GBIF serves; a synonym
+        # votes for its accepted id, which plays the role name_lookup's nubKey plays for the Backbone
+        .col <- TaxaTools::taxaid_col_search(target_name, rank = target_rank, limit = 20L)$result
+        list(data = data.frame(nubKey = .col$accepted_id, rank = .col$rank, kingdom = .col$kingdom, stringsAsFactors = FALSE))
+      }
 
       if (is.null(lookup$data) || nrow(lookup$data) == 0L) {
         return(result)
@@ -394,10 +464,10 @@ get_keys_from_context <- function(hierarchy_df, return_keys = FALSE, cache_dir =
 
       # Use the most common nubKey (consensus across checklist datasets)
       nub_counts <- table(hits$nubKey)
-      best_nub <- as.integer(names(which.max(nub_counts)))
+      best_nub <- .gbif_taxon_key(names(which.max(nub_counts)), "get_keys_from_context", taxonomy)
 
       message(sprintf(
-        "  get_keys_from_context: '%s' resolved to %s via name_backbone; recovered %s key %d via name_lookup.",
+        "  get_keys_from_context: '%s' resolved to %s via name_backbone; recovered %s key %s via name_lookup.",
         target_name, result$gbif_rank, toupper(target_rank), best_nub
       ))
 
@@ -411,7 +481,7 @@ get_keys_from_context <- function(hierarchy_df, return_keys = FALSE, cache_dir =
     error = function(e) {
       warning(sprintf(
         "get_keys_from_context: name_lookup recovery failed for '%s' -- %s",
-        target_name, conditionMessage(e)
+        target_name, .redact_gbif_secrets(conditionMessage(e))
       ), call. = FALSE)
       # the HIGHERRANK row is still returned, but marked: a failed recovery is not an answer, so it is never cached
       attr(result, "recovery_failed") <- TRUE
@@ -432,9 +502,9 @@ get_keys_from_context <- function(hierarchy_df, return_keys = FALSE, cache_dir =
 
 #' One row of identifier columns from a name_backbone record ([[ ]]: absent fields are NULL, not warnings)
 #' @noRd
-.gkfc_key_columns <- function(record, result) {
+.gkfc_key_columns <- function(record, result, taxonomy = .gbif_backbone_checklist()) {
   g <- function(f, as) { v <- tryCatch(record[[f]], error = function(e) NULL); if (is.null(v) || !length(v)) as(NA) else as(v[[1L]]) }
-  key <- function(v) .gbif_backbone_key(v, "get_keys_from_context")
+  key <- function(v) .gbif_taxon_key(v, "get_keys_from_context", taxonomy)
   out <- list(gbif_acceptedUsageKey = g("acceptedUsageKey", key), gbif_status = g("status", as.character),
               gbif_synonym = g("synonym", as.logical), gbif_canonicalName = g("canonicalName", as.character))
   for (r in .GKFC_RANKS) {
@@ -447,13 +517,40 @@ get_keys_from_context <- function(hierarchy_df, return_keys = FALSE, cache_dir =
   as.data.frame(out, stringsAsFactors = FALSE)[.GKFC_KEY_COLUMNS]
 }
 
+#' Key columns of a (possibly old, integer-keyed) cached row as character Backbone keys
+#' @noRd
+.gkfc_character_keys <- function(row, taxonomy = .gbif_backbone_checklist()) {
+  kc <- intersect(c("usageKey", grep("Key$", .GKFC_KEY_COLUMNS, value = TRUE)), names(row))
+  for (cc in kc) row[[cc]] <- .gbif_taxon_key(row[[cc]], "get_keys_from_context", taxonomy)
+  row
+}
+
+.GKFC_SYNONYM_STATUS <- c("SYNONYM", "HETEROTYPIC_SYNONYM", "HOMOTYPIC_SYNONYM", "PROPARTE_SYNONYM", "AMBIGUOUS_SYNONYM", "MISAPPLIED")
+
 #' Every row gets every identifier column (NA where the row has none: NO_DATA, ERROR, NONE)
 #' @noRd
 .gkfc_ensure_key_columns <- function(results) {
   int <- grepl("Key$", .GKFC_KEY_COLUMNS)
   for (i in seq_along(.GKFC_KEY_COLUMNS)) {
     cc <- .GKFC_KEY_COLUMNS[i]
-    if (!cc %in% names(results)) results[[cc]] <- if (int[i]) NA_integer_ else if (cc == "gbif_synonym") NA else NA_character_
+    if (!cc %in% names(results)) results[[cc]] <- if (cc == "gbif_synonym") NA else NA_character_
   }
+  # A COL (v2) record has no `synonym` field: take the flag from the status where the record gave none (fresh and cached rows)
+  fill <- is.na(results$gbif_synonym) & !is.na(results$gbif_status)
+  results$gbif_synonym[fill] <- toupper(results$gbif_status[fill]) %in% .GKFC_SYNONYM_STATUS
   results[, c(setdiff(names(results), .GKFC_KEY_COLUMNS), .GKFC_KEY_COLUMNS), drop = FALSE]
+}
+
+.gkfc_accepted_rank_cached <- function(key, taxonomy, cache_dir) {
+  if (is.null(cache_dir)) return(.gkfc_accepted_rank(key, taxonomy))
+  cpath <- file.path(cache_dir, paste0(.cache_hash(list("gkfc_accepted_rank_v1", taxonomy, key)), "_gbif_accepted_rank.rds"))
+  if (file.exists(cpath)) {
+    hit <- tryCatch(readRDS(cpath), error = function(e) NULL)
+    age <- if (!is.null(hit) && inherits(hit$written_at, "POSIXct")) as.numeric(difftime(Sys.time(), hit$written_at, units = "days")) else NA_real_
+    if (!is.null(hit) && identical(hit$key, key) && identical(hit$taxonomy, taxonomy) && !is.na(age) && age <= .GKFC_CACHE_TTL_DAYS &&
+        is.character(hit$rank) && length(hit$rank) == 1L && !is.na(hit$rank)) return(hit$rank)
+  }
+  r <- .gkfc_accepted_rank(key, taxonomy)
+  if (!is.na(r)) saveRDS(list(key = key, taxonomy = taxonomy, rank = r, written_at = Sys.time()), cpath)   # NA is never cached
+  r
 }

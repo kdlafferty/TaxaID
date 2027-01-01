@@ -16,7 +16,8 @@ review_flagged_accessions(
   pause_seconds = 1,
   verbose = TRUE,
   local_min_overlap = NULL,
-  on_unreviewed = c("warn", "error", "ignore")
+  on_unreviewed = c("warn", "error", "ignore"),
+  data_type = c("sequence", "image", "acoustic")
 )
 }
 \arguments{
@@ -102,6 +103,24 @@ looks the same as one that found nothing wrong. Note the interaction with
 succeed are already cached when \code{"error"} stops the run, so a re-run
 pays only for the residue -- but under \code{cache_dir = NULL} an error
 discards every verdict the run had already paid for.}
+
+\item{data_type}{\code{"sequence"} (default), \code{"image"} or \code{"acoustic"}. The
+sequence review is unchanged. For an image or sound validation table
+(the reference-consistency table of
+\code{TaxaLikely::train_likelihood_model(expected_confusion = "phylogeny_or_profile")}, with its \code{species} column named
+\code{listed_taxon}), the prompt is a modality guide that judges a flagged
+item against its species' measured confusion profile, and the
+categories are \code{"genuine_mislabel"}, \code{"systematic_confusion"} (mimicry,
+convergence, a cryptic pair: the label is right), \code{"poor_item_quality"}
+(the label is right; the item is uninformative) and \code{"uncertain"}.
+Optional columns shown when present: \code{top_labels}, \code{profile_summary},
+\code{in_profile_partners}, \code{independence_group}. The cache key carries the
+data type, so a sequence verdict is never served for an image item. A
+\code{"systematic_confusion"} verdict is written to the confusion-pairs store
+with \code{\link[=confusion_pairs_from_review]{confusion_pairs_from_review()}}; a label error goes the existing
+way (\code{\link[=resolve_review_overrides]{resolve_review_overrides()}}, \code{\link[=remove_incongruent_references]{remove_incongruent_references()}}).
+For a sequence, \code{"systematic_confusion"} is accepted as a synonym of
+\code{"poor_marker_resolution"}.}
 }
 \value{
 \code{evaluated_df} with 4 columns appended (\code{NA} for out-of-scope
@@ -109,7 +128,9 @@ rows):
 \describe{
 \item{\code{accession_likely_explanation}}{One of \code{"genuine_mislabel"},
 \code{"poor_marker_resolution"}, \code{"sister_family_thin_coverage"},
-\code{"hybrid_or_specimen_code_artifact"}, \code{"uncertain"} -- the LLM's own
+\code{"hybrid_or_specimen_code_artifact"}, \code{"uncertain"} (images and sounds:
+\code{"genuine_mislabel"}, \code{"systematic_confusion"}, \code{"poor_item_quality"},
+\code{"uncertain"}) -- the LLM's own
 categorization of WHY the accession was flagged, never a re-decided
 \code{hierarchy_flag}.}
 \item{\code{accession_review_confidence}}{\code{"high"} / \code{"moderate"} / \code{"low"}.}

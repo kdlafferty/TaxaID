@@ -97,6 +97,27 @@
 #'   and as that fraction of its kernel weight when it is held out -- so the
 #'   bandwidth is chosen on the pool the estimator will see. Pass the same
 #'   two arguments to both functions.
+#' @param site_weight_col `NULL` (default) or the name of a numeric column of
+#'   per-record site weights in `[0, 1]`, no `NA`, as on
+#'   [estimate_kernel_priors()]. The weight enters the PREDICTOR only: each
+#'   held-out record's kernel weight and its share of the regional back-off
+#'   are multiplied by it, so the bandwidth is chosen under the weighting the
+#'   estimator uses. The held-out TARGET counts are not weighted, and neither
+#'   are the two reference rows (`regional`, `nearest_block`), so weighted
+#'   and unweighted runs are scored against the same target. `NULL`
+#'   reproduces the unweighted calibration exactly.
+#' @param site_mix `NULL` (default) or a habitat-tree site mix: a data frame
+#'   with `node_id` and `share` (>= 0, summing to 1). With `habitat_tree` and
+#'   `habitat_weights`, an unplaceable record weighs `sum(share * r)` over the
+#'   mix (the taxon's absolute node ratings) instead of the sum of its ratings
+#'   at the site nodes.
+#' @param habitat_tree `NULL` (default) or a `TaxaHabitat::habitat_tree()`.
+#'   With a tree, `site_habitat` may be one or more node ids; a record is in the
+#'   stratum when its habitat (a node id, or the last node of a `" > "` path)
+#'   lies at or under one of them; `habitat_levels` is not used (the tree's
+#'   nodes are the levels); and the priors' `main_habitat` is
+#'   [habitat_site_key()]`(site_habitat)`, the label a driver gives the site's
+#'   samples. Without a tree everything is unchanged.
 #' @return A list with \describe{
 #'   \item{results}{Data frame: one row per parameter combination plus the
 #'     `regional` and `nearest_block` references; columns `lambda_km`,
@@ -149,7 +170,10 @@ calibrate_kernel_bandwidth <- function(occurrence_data,
                                        lon_col = "decimalLongitude",
                                        habitat_col = "main_habitat",
                                        habitat_levels = NULL,
-                                       habitat_weights = NULL) {
+                                       habitat_weights = NULL,
+                                       site_weight_col = NULL,
+                                       site_mix = NULL,
+                                       habitat_tree = NULL) {
   if (!is.data.frame(occurrence_data) || nrow(occurrence_data) == 0L) {
     stop("occurrence_data must be a non-empty data frame.")
   }
@@ -188,9 +212,12 @@ calibrate_kernel_bandwidth <- function(occurrence_data,
     lambda_latitude_grid <- NA_real_
   }
 
+  .chk_site_weight_col(occurrence_data, site_weight_col)
+
   hab <- occurrence_data[[habitat_col]]
   hw <- .habitat_record_weights(hab, occurrence_data[[taxon_col]], site_habitat,
-                                habitat_levels, habitat_weights, "calibrate_kernel_bandwidth")
+                                habitat_levels, habitat_weights, "calibrate_kernel_bandwidth",
+                                habitat_tree = habitat_tree, site_mix = site_mix)
   keep <- hw$keep & !is.na(occurrence_data[[taxon_col]]) &
     !is.na(occurrence_data[[lat_col]]) & !is.na(occurrence_data[[lon_col]])
   rec <- occurrence_data[keep, , drop = FALSE]
@@ -204,6 +231,9 @@ calibrate_kernel_bandwidth <- function(occurrence_data,
   # bandwidth is chosen on the same pool the estimator will see. Block
   # eligibility and block weights still count records, not fractions.
   hwt <- hw$weight[keep]
+  # Predictor-side weight: the habitat weight times the site weight. The
+  # target (.wtab) and the reference rows keep hwt alone.
+  pwt <- if (is.null(site_weight_col)) hwt else hwt * as.numeric(rec[[site_weight_col]])
   .wtab <- function(sel) {
     t <- tapply(hwt[sel], taxa[sel], sum)
     t[t > 0]
@@ -338,6 +368,7 @@ calibrate_kernel_bandwidth <- function(occurrence_data,
     grp_held <- grp[held]
     taxa_held <- taxa[held]
     hwt_held <- hwt[held]
+    pwt_held <- pwt[held]
     lat_held <- lat[held]
     cov_held <- if (use_cov) cov_v[held] else NULL
     oth <- cen[cen$block != b, ]
@@ -363,11 +394,11 @@ calibrate_kernel_bandwidth <- function(occurrence_data,
         w <- w * exp(-111 * abs(abs(lat_held) - abs(ci$clat)) /
           grid$lambda_latitude[gi])
       }
-      w <- w * hwt_held
+      w <- w * pwt_held
       for (g in gs) {
         hg <- grp_held == g
         loss_by_g[[g]][bi, gi] <- .score_cell(
-          .wtab(in_b & grp == g), w[hg], taxa_held[hg], grid$m[gi], g, hwt_held[hg])
+          .wtab(in_b & grp == g), w[hg], taxa_held[hg], grid$m[gi], g, pwt_held[hg])
       }
     }
     for (g in gs) {

@@ -75,6 +75,15 @@ normally. The same rule applies to any individual decision row saved
 without taxon information, even inside an otherwise new-format file.
 }
 
+\section{Loading .rds files}{
+
+\code{apply_spatial_review_decisions()} reads \code{path} with
+\code{readRDS()}. In R before 4.4.0, loading a crafted \code{.rds} file can
+run code (CVE-2024-27322). Load only \code{.rds} files that you or TaxaID
+wrote, or that come from someone you trust (a decisions file shared by a
+colleague included), and use R 4.4.0 or later to load files from others.
+}
+
 \examples{
 before <- data.frame(
   point_id            = c("p1", "p2"),

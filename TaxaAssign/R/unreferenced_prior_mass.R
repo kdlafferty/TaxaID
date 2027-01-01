@@ -97,6 +97,18 @@
 #' hypothesis and carry their own occurrence-based prior mass. This function
 #' adds that mass.
 #'
+#' @section Optional step (off by default in TaxaID 1.0):
+#' No TaxaID template, wizard snippet or other package function calls this
+#' function; a workflow uses it only by calling it explicitly. It is optional
+#' because the added mass is a SUM over every unreferenced local species in a
+#' scope. Where many such species are recorded, a ring row's prior can exceed
+#' that of a single well-expected referenced species, and a read whose best
+#' match is that species can then be called only at the ring's coarser rank.
+#' In one test region this coarsened most calls of four species that local
+#' experts expected. Before relying on it, compare each ring call's
+#' likelihood with that of the best-matching named species (the match-side
+#' check), and report calls with and without this step.
+#'
 #' @section What is added:
 #' For each generic unreferenced row whose `taxon_name` is a taxon above
 #' species (its scope, e.g. genus *Littorina* or family Littorinidae), the
@@ -303,6 +315,7 @@ add_unreferenced_prior_mass <- function(joined,
   # Registry path: put the tables' own names back on the output (the working copies carried ids in taxon_name and
   # in the lineage columns), give each named species row its own taxon_id, and attach the id-side diagnostics.
   .finish <- function(out) {
+    out <- .restored_false_fill(out)
     if (is.null(rg)) return(out)
     n0 <- nrow(joined_in)
     lin_cols <- intersect(rg$lin, names(joined_in))
@@ -634,6 +647,8 @@ add_unreferenced_prior_mass <- function(joined,
     new$taxon_name <- mem$taxon_name
     new$taxon_name_rank <- "species"
     new$hypothesis_type <- "unreferenced_species"
+    # created here, so never a restored candidate (see .restored_false_fill())
+    for (cc in intersect(c("is_restored", "restored_measured"), names(new))) new[[cc]] <- FALSE
     if ("species" %in% names(new)) new$species <- mem$taxon_name
     tx <- tax[match(mem$taxon_name, tax$taxon_name), , drop = FALSE]
     for (rc in intersect(setdiff(names(tax), "taxon_name"), names(new))) new[[rc]] <- tx[[rc]]

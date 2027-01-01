@@ -133,6 +133,31 @@ utils::globalVariables(c(
 #'   date x variable).
 #' @param verbose Logical. Print per-dataset and per-entity progress messages.
 #'   Default \code{TRUE}.
+#' @param relational Logical. \code{TRUE} reads a package as related tables: each observation table (one with a
+#'   quantity column) is joined to its location table and its code (taxonomy) table by keys found from the data
+#'   (see \code{\link{describe_dataone_package}}). Taxa come through the code table, per-size rows of one event and
+#'   taxon are summed, a sum of 0 is \code{"absent"}, a missing count is \code{NA} (never present), and rows whose code
+#'   or location cannot be resolved are left out and counted. The result carries attribute \code{"relational_report"}
+#'   (per dataset id, per observation table). Default \code{FALSE}: behaviour as before.
+#' @param join_map With \code{relational = TRUE} and one dataset id: a list that overrides detection,
+#'   \code{list(observation = "<entity>", location = list(entity =, by = c(obs = "loc")),
+#'   code = list(entity =, by =, partition = list(column =, value =)), event_key = c(...))}. It is checked against the
+#'   real columns and stops on a mismatch. Default \code{NULL} (detect).
+#' @param observation_entities With \code{relational = TRUE}: the entity names of the observation tables to read.
+#'   Default \code{NULL} (every table detected as an observation table).
+#' @param cache_dir With \code{relational = TRUE}: a directory where each downloaded table is kept, so it is read once.
+#'   Default \code{NULL} (no cache).
+#' @param keep_person_fields Logical, default \code{FALSE}. By default the
+#'   returned table leaves out columns that name people (\code{recordedBy},
+#'   which an observer, recorder or collector column maps to; any other
+#'   observer, collector, recorder, diver, surveyor or e-mail column;
+#'   \code{identifiedBy}, \code{rightsHolder} and the like) and free-text
+#'   columns (names ending in \code{Remarks}, and \code{notes} or
+#'   \code{comments} columns), after every filter. Whether an
+#'   \code{occurrenceRemarks} value named eDNA is kept in the logical column
+#'   \code{remarks_edna}, which \code{\link{filter_gbif_quality}} reads.
+#'   \code{TRUE} returns these columns. Tables kept in \code{cache_dir} hold
+#'   every column as downloaded.
 #'
 #' @return A tibble with standardized Darwin Core columns, or \code{NULL}
 #'   invisibly if no records survive all filters. Column order:
@@ -143,7 +168,15 @@ utils::globalVariables(c(
 #'   \code{scientificName}, \code{genus}, \code{family},
 #'   \code{specificEpithet}, \code{vernacularName}, \code{individualCount},
 #'   \code{recordedBy}, \code{locality}, \code{habitat};
-#'   followed by any unmapped source columns.
+#'   followed by any unmapped source columns (\code{recordedBy} and other
+#'   person-name and remarks columns only with \code{keep_person_fields =
+#'   TRUE}). The result carries attribute
+#'   \code{"skipped_too_large"}: a data frame (\code{dataset_id}, \code{entity},
+#'   \code{url}, \code{bytes}, \code{cap}) with one row per table refused as
+#'   larger than the download cap (option \code{TaxaFetch.d1_max_bytes}, default
+#'   1 GiB), 0 rows when none. Each such table also raises a warning of class
+#'   \code{taxaid_dataone_table_too_large} and a message, and the run ends with a
+#'   summary line naming them.
 #'
 #' @details
 #' \strong{EML parsing:} EML is fetched from the PASTA metadata endpoint.
@@ -214,8 +247,14 @@ fetch_dataone_occurrences <- function(dataset_ids,
                                       timeout = 120L,
                                       site_lookup = NULL,
                                       odm_variable = "DENSITY",
-                                      verbose = TRUE) {
+                                      verbose = TRUE,
+                                      relational = FALSE,
+                                      join_map = NULL,
+                                      observation_entities = NULL,
+                                      cache_dir = NULL,
+                                      keep_person_fields = FALSE) {
   # -- Input validation -------------------------------------------------------
+  .check_keep_person_fields(keep_person_fields, "fetch_dataone_occurrences")
   if (!is.character(dataset_ids) || length(dataset_ids) == 0L) {
     stop(
       "fetch_dataone_occurrences: 'dataset_ids' must be a non-empty ",
@@ -256,6 +295,23 @@ fetch_dataone_occurrences <- function(dataset_ids,
     }
   }
 
+  if (!is.logical(relational) || length(relational) != 1L || is.na(relational)) {
+    stop("fetch_dataone_occurrences: 'relational' must be TRUE or FALSE.")
+  }
+  if (!relational && !(is.null(join_map) && is.null(observation_entities) && is.null(cache_dir))) {
+    stop("fetch_dataone_occurrences: 'join_map', 'observation_entities' and 'cache_dir' apply only with relational = TRUE.")
+  }
+  if (!is.null(join_map) && (!is.list(join_map) || length(dataset_ids) != 1L)) {
+    stop("fetch_dataone_occurrences: 'join_map' must be a list and needs exactly one dataset id.")
+  }
+  if (!is.null(observation_entities) && !is.character(observation_entities)) {
+    stop("fetch_dataone_occurrences: 'observation_entities' must be a character vector of entity names.")
+  }
+  if (!is.null(cache_dir)) {
+    if (!is.character(cache_dir) || length(cache_dir) != 1L) stop("fetch_dataone_occurrences: 'cache_dir' must be one path.")
+    dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE)
+  }
+
   dwc_map <- if (!is.null(extra_dwc_map)) {
     rbind(extra_dwc_map, .default_dwc_map)
   } else {
@@ -265,13 +321,19 @@ fetch_dataone_occurrences <- function(dataset_ids,
   pb <- cli::cli_progress_bar("Fetching DataONE datasets",
     total = length(dataset_ids)
   )
+  skipped_rows <- list()   # cap-size: tables refused by the download cap, one row each
   results <- lapply(dataset_ids, function(id) {
     cli::cli_progress_update(id = pb)
-    tryCatch(
-      .process_one_dataset(id, bbox, dwc_map, verbose,
-        timeout = timeout, site_lookup = site_lookup,
-        odm_variable = odm_variable
-      ),
+    withCallingHandlers(tryCatch(
+      if (relational) {
+        .process_one_relational(id, bbox, dwc_map, verbose, timeout = timeout, join_map = join_map,
+                                observation_entities = observation_entities, cache_dir = cache_dir)
+      } else {
+        .process_one_dataset(id, bbox, dwc_map, verbose,
+          timeout = timeout, site_lookup = site_lookup,
+          odm_variable = odm_variable
+        )
+      },
       error = function(e) {
         message(sprintf(
           "fetch_dataone_occurrences: ERROR on %s -- %s",
@@ -279,10 +341,20 @@ fetch_dataone_occurrences <- function(dataset_ids,
         ))
         NULL
       }
-    )
+    ), taxaid_dataone_table_too_large = function(w) {
+      skipped_rows[[length(skipped_rows) + 1L]] <<- data.frame(dataset_id = id, entity = w$entity %||% NA_character_,
+        url = w$url %||% NA_character_, bytes = w$bytes %||% NA_real_, cap = w$cap %||% NA_real_, stringsAsFactors = FALSE)
+    })
   })
   cli::cli_progress_done(id = pb)
+  skipped_too_large <- .d1_skipped_frame(skipped_rows)
+  if (nrow(skipped_too_large)) {   # cap-size: loud whatever `verbose` says, and before a possible NULL return
+    message(sprintf("fetch_dataone_occurrences: %d table(s) SKIPPED as larger than the download cap: %s. See attr(, \"skipped_too_large\").",
+                    nrow(skipped_too_large), paste(sprintf("%s / %s", skipped_too_large$dataset_id, skipped_too_large$entity), collapse = "; ")))
+  }
 
+  names(results) <- dataset_ids
+  rel_reports <- if (relational) Filter(Negate(is.null), lapply(results, function(r) attr(r, "relational_report"))) else NULL
   results <- Filter(Negate(is.null), results)
 
   if (length(results) == 0L) {
@@ -323,6 +395,13 @@ fetch_dataone_occurrences <- function(dataset_ids,
     }
   }
 
+  # sec-fixes-2 item 5: person-name and free-text remarks columns left out, after every filter
+  all_results <- .drop_person_fields(all_results, keep = keep_person_fields,
+                                     what = if (verbose) "fetch_dataone_occurrences" else NULL)
+
+  # S7: per dataset id, per observation table (keys, roles, unresolved codes, unlocated rows, empty events, id conflicts)
+  if (relational) attr(all_results, "relational_report") <- rel_reports
+  attr(all_results, "skipped_too_large") <- skipped_too_large
   all_results
 }
 
@@ -339,24 +418,23 @@ fetch_dataone_occurrences <- function(dataset_ids,
 #'
 #' @noRd
 .parse_eml_metadata <- function(dataset_id) {
-  eml_url <- .pasta_eml_url(dataset_id)
   message("  Fetching EML: ", str_trunc_safe(dataset_id, 80))
-
-  resp <- tryCatch(
-    httr2::request(eml_url) |>
-      httr2::req_timeout(30) |>
-      httr2::req_perform(),
-    error = function(e) {
-      message("    HTTP error: ", conditionMessage(e))
-      NULL
-    }
-  )
-  if (is.null(resp)) {
+  # S7 (Q1): the coordinating node first, for every id; PASTA only as a fallback for PASTA-form ids
+  # (scope.identifier.revision). A DOI or uuid id used to be sent to a PASTA URL built from it.
+  srcs <- c(cn = paste0(.D1_CN, "/object/", utils::URLencode(dataset_id, reserved = TRUE)))
+  if (.is_pasta_id(dataset_id)) srcs <- c(srcs, pasta = .pasta_eml_url(dataset_id))
+  body <- NULL; eml_source <- NA_character_
+  for (k in names(srcs)) {
+    r <- .d1_get(srcs[[k]], timeout = 30)
+    if (!is.null(r) && identical(r$status, 200L) && nzchar(r$body)) { body <- r$body; eml_source <- k; break }
+  }
+  if (is.null(body)) {
+    message("    HTTP error: EML not available from ", paste(names(srcs), collapse = " or "))
     return(NULL)
   }
 
   eml <- tryCatch(
-    xml2::read_xml(httr2::resp_body_string(resp)),
+    xml2::read_xml(body),
     error = function(e) {
       message("    XML parse error: ", conditionMessage(e))
       NULL
@@ -439,6 +517,7 @@ fetch_dataone_occurrences <- function(dataset_ids,
     pub_date = pub_date,
     abstract = abstract,
     entities = entities,
+    eml_source = eml_source,
     sites    = sites
   )
 }
@@ -533,34 +612,34 @@ fetch_dataone_occurrences <- function(dataset_ids,
 #' unrestricted HTTP request.
 #'
 #' @noRd
-.download_data_table <- function(data_url, timeout = 120L) {
+.download_data_table <- function(data_url, timeout = 120L, col_types = NULL, entity = NA_character_) {
   if (is.na(data_url) || !nzchar(data_url)) {
     return(NULL)
   }
-  if (!.is_trusted_pasta_url(data_url)) {
-    message(
-      "    Skipping: data_url host is not a trusted PASTA/EDI host (",
-      str_trunc_safe(data_url, 80), ")."
-    )
+  # S7 (Q1): a CN resolve URL is followed to its locations (member nodes first, the CN last); every URL requested must be
+  # https on a trusted host (PASTA, the CN, or a node in the CN registry)
+  cands <- .d1_data_urls(data_url)
+  cands <- cands[vapply(cands, .is_trusted_d1_url, logical(1))]
+  if (!length(cands)) {
+    message("    Skipping: data_url host is not a trusted DataONE/PASTA host (", str_trunc_safe(data_url, 80), ").")
     return(NULL)
   }
-
-  message("    Downloading: ", str_trunc_safe(data_url, 80))
-
-  resp <- tryCatch(
-    httr2::request(data_url) |>
-      httr2::req_timeout(timeout) |>
-      httr2::req_perform(),
-    error = function(e) {
-      message("    Download error: ", conditionMessage(e))
-      NULL
-    }
-  )
-  if (is.null(resp)) {
+  raw_text <- NULL
+  refusal <- NULL   # cap-size: the last download-cap refusal among the candidates
+  for (u in cands) {
+    message("    Downloading: ", str_trunc_safe(u, 80))
+    r <- withCallingHandlers(.d1_get(u, timeout = timeout), taxaid_d1_cap_refusal = function(c) refusal <<- c)
+    if (!is.null(r) && identical(r$status, 200L) && nzchar(r$body)) { raw_text <- r$body; break }
+    message("    Not available there (", if (is.null(r)) "request failed" else paste("HTTP", r$status), ").")
+  }
+  if (is.null(raw_text)) {
+    if (!is.null(refusal)) .d1_warn_too_large(entity, data_url, refusal$bytes, refusal$cap)
     return(NULL)
   }
-
-  raw_text <- httr2::resp_body_string(resp)
+  if (length(raw_text) != 1L || is.na(raw_text)) {   # S7 encoding fix: any route that still yields NA is named, never parsed
+    message("    Skipping: the response body could not be decoded (", str_trunc_safe(data_url, 80), ").")
+    return(NULL)
+  }
   first_line <- strsplit(raw_text, "\n")[[1L]][1L]
   if (is.na(first_line) || !nzchar(stringr::str_trim(first_line))) {
     message("    Could not read first line -- file may be binary. Skipping.")
@@ -571,8 +650,9 @@ fetch_dataone_occurrences <- function(dataset_ids,
   delim <- if (isTRUE(n_tab > n_comma)) "\t" else ","
 
   tryCatch(
-    readr::read_delim(raw_text,
-      delim = delim,
+    # I(): the body is DATA; readr reads a bare string with no newline as a file PATH (1.0 security hardening, fix 3)
+    readr::read_delim(I(raw_text),
+      delim = delim, col_types = col_types,
       show_col_types = FALSE, name_repair = "minimal"
     ),
     error = function(e) {
@@ -1133,9 +1213,13 @@ fetch_dataone_occurrences <- function(dataset_ids,
       if (verbose) message("    No attribute names in EML \u2014 will map from file header.")
     }
 
-    raw <- .download_data_table(ei$entity$data_url, timeout = timeout)
+    too_large <- FALSE
+    raw <- withCallingHandlers(.download_data_table(ei$entity$data_url, timeout = timeout, entity = ei$ename),
+                               taxaid_dataone_table_too_large = function(w) too_large <<- TRUE)
     if (is.null(raw) || nrow(raw) == 0L) {
-      if (verbose) message("    Download returned no data \u2014 skipping.")
+      # cap-size: the reason is named whatever `verbose` says
+      message(sprintf("    %s: no data (%s) -- skipping.", str_trunc_safe(ei$ename, 60),
+                      if (too_large) "larger than the download cap" else if (is.null(raw)) "not downloaded or not readable" else "0 rows"))
       entity_info[[i]]$category <- "skip"
       next
     }
@@ -1438,9 +1522,12 @@ fetch_dataone_occurrences <- function(dataset_ids,
       return(NULL)
     }
     if (verbose) message(sprintf("\n  ODM entity: %s", str_trunc_safe(ei$ename, 60)))
-    raw <- .download_data_table(ei$entity$data_url)
+    too_large <- FALSE
+    raw <- withCallingHandlers(.download_data_table(ei$entity$data_url, entity = ei$ename),
+                               taxaid_dataone_table_too_large = function(w) too_large <<- TRUE)
     if (is.null(raw) || nrow(raw) == 0L) {
-      if (verbose) message("    Download returned no data -- skipping ODM join.")
+      message(sprintf("    ODM %s: no data (%s) -- skipping ODM join.", str_trunc_safe(ei$ename, 60),
+                      if (too_large) "larger than the download cap" else if (is.null(raw)) "not downloaded or not readable" else "0 rows"))
       return(NULL)
     }
     if (verbose) message(sprintf("    Downloaded: %d rows x %d cols", nrow(raw), ncol(raw)))
@@ -1625,4 +1712,236 @@ str_trunc_safe <- function(x, width) {
     return(x)
   }
   paste0(substr(x, 1L, width - 3L), "...")
+}
+
+# ---- S7 piece 1: DataONE coordinating node (CN) routing --------------------------------------------------------------
+.D1_CN <- "https://cn.dataone.org/cn/v2"
+.d1_state <- new.env(parent = emptyenv())
+
+#' The ONE DataONE/PASTA request (mocked in tests): list(status, body) or NULL on a transport failure or a refused redirect.
+#' `follow = FALSE` reads a CN resolve answer (303 + objectLocationList) instead of following it.
+#'
+#' Redirects (1.0 security hardening, fix 1): curl never follows a redirect itself (`followlocation = 0`). With
+#' `follow = TRUE` each Location is resolved against the current URL and followed by hand only if `trust()` accepts it
+#' (default `.is_trusted_d1_url`: https on PASTA, the CN or a node in the CN registry), at most `.D1_MAX_HOPS` hops; any
+#' other redirect is refused with a message and nothing is requested from that host. The caller still checks the FIRST
+#' url (as before). `trust` is an argument only so the registry read itself can use the fixed PASTA + CN set.
+#' @noRd
+.d1_get <- function(url, follow = TRUE, timeout = 60, range = NULL, trust = .is_trusted_d1_url) {
+  cap <- if (is.null(range)) .d1_max_bytes() else NA_real_
+  cur <- url
+  for (hop in 0:.D1_MAX_HOPS) {
+    req <- httr2::request(cur) |> httr2::req_timeout(timeout) |> httr2::req_error(is_error = function(r) FALSE) |>
+      httr2::req_user_agent("TaxaID (https://github.com/DOI-USGS/TaxaID)") |> httr2::req_options(followlocation = 0L)
+    if (!is.null(range)) {
+      # S7 head read: ask for the first `range` bytes; a server that ignores Range (200) is read only up to the same cap.
+      # Returns list(status, body, truncated, total): total from Content-Range (NA if absent).
+      req <- httr2::req_headers(req, Range = sprintf("bytes=0-%.0f", range - 1))
+      col <- .d1_head_collector(range)
+      resp <- tryCatch(httr2::req_perform_stream(req, col$cb, buffer_kb = 64L),
+                       error = function(e) { message("    HTTP error: ", conditionMessage(e)); NULL })
+    } else {
+      # 1.0 security hardening, fix 2: curl is told the byte cap, so a real transfer over it stops (and one whose
+      # Content-Length is over it never starts); its error is reported as the cap
+      req <- httr2::req_options(req, maxfilesize_large = cap)
+      resp <- tryCatch(httr2::req_perform(req), error = function(e) {
+        m <- conditionMessage(e)
+        if (grepl("Maximum file size exceeded|maxfilesize", m, ignore.case = TRUE)) .d1_cap_message(cur, cap, "curl stopped the transfer", NA_real_)
+        else message("    HTTP error: ", m)
+        NULL
+      })
+    }
+    if (is.null(resp)) return(NULL)
+    status <- as.integer(httr2::resp_status(resp))
+    if (follow && status %in% .D1_REDIRECT_STATUS) {
+      if (hop == .D1_MAX_HOPS) {
+        message(sprintf("    Refused: more than %d redirects from %s.", .D1_MAX_HOPS, str_trunc_safe(url, 80)))
+        return(NULL)
+      }
+      loc <- httr2::resp_header(resp, "location")
+      nxt <- if (is.null(loc) || !nzchar(loc)) NA_character_ else tryCatch(xml2::url_absolute(loc, cur), error = function(e) NA_character_)
+      if (is.na(nxt) || !isTRUE(trust(nxt))) {
+        message(sprintf("    Refused: %s redirected to %s, which is not https on a trusted DataONE/PASTA host.",
+                        str_trunc_safe(cur, 80), if (is.na(nxt)) "an unreadable Location" else str_trunc_safe(nxt, 80)))
+        return(NULL)
+      }
+      cur <- nxt
+      next
+    }
+    if (!is.null(range)) {
+      cr <- httr2::resp_header(resp, "content-range")
+      total <- if (is.null(cr)) NA_real_ else suppressWarnings(as.numeric(sub(".*/", "", cr)))
+      return(list(status = status, body = .d1_decode_body(col$bytes()), truncated = col$truncated(), total = total))
+    }
+    # decoded from RAW (S7 encoding fix): httr2::resp_body_string() returns NA, without an error, for a body that is not valid
+    # UTF-8 under a charset-less text/csv (PISCO's swath/upc/fish tables), and NA then failed silently downstream
+    # 1.0 security hardening, fix 2: the cap is checked again on the Content-Length header and on the bytes received
+    cl <- suppressWarnings(as.numeric(httr2::resp_header(resp, "content-length") %||% NA_character_))
+    raw <- if (httr2::resp_has_body(resp)) httr2::resp_body_raw(resp) else raw(0)
+    if (isTRUE(cl > cap) || length(raw) > cap) {
+      .d1_cap_message(cur, cap, if (isTRUE(cl > cap)) sprintf("Content-Length %.0f bytes", cl) else sprintf("%.0f bytes received", length(raw)),
+                      if (isTRUE(cl > cap)) cl else as.numeric(length(raw)))
+      return(NULL)
+    }
+    return(list(status = status, body = .d1_decode_body(raw)))
+  }
+}
+
+#' A fixed PASTA read (revision list, catalog or search Solr page, EML) through .d1_get(), so it has the same timeout, byte
+#' cap and hand-checked redirects as every other DataONE read (sec-fixes-2 item 1, audit r2 item 9). Returns the body as
+#' one string; any failure is an error that starts with `what` and gives the reason (HTTP status, cap, refused redirect).
+#' @noRd
+.d1_get_fixed <- function(url, what, timeout = 60) {
+  last <- NULL
+  r <- withCallingHandlers(.d1_get(url, follow = TRUE, timeout = timeout),
+                           message = function(m) last <<- trimws(conditionMessage(m)))
+  if (is.null(r)) {
+    stop(sprintf("%s: %s", what, last %||% sprintf("request to %s failed.", str_trunc_safe(url, 80))), call. = FALSE)
+  }
+  if (!identical(r$status, 200L)) stop(sprintf("%s: HTTP %d from %s.", what, r$status, str_trunc_safe(url, 80)), call. = FALSE)
+  r$body
+}
+
+#' The byte cap on one non-Range DataONE response (a full table, EML, a resolve or registry answer): option
+#' `TaxaFetch.d1_max_bytes`, default 1 GiB (1.0 security hardening, fix 2). A table near 1 GiB would need several GB of
+#' memory to decode and parse, so the default bounds memory without refusing any table TaxaID is used on.
+#' @noRd
+.D1_MAX_BYTES_DEFAULT <- 1024^3
+.d1_max_bytes <- function() {
+  v <- getOption("TaxaFetch.d1_max_bytes", .D1_MAX_BYTES_DEFAULT)
+  if (is.null(v)) v <- .D1_MAX_BYTES_DEFAULT
+  if (!is.numeric(v) || length(v) != 1L || is.na(v) || v <= 0) {
+    stop("option TaxaFetch.d1_max_bytes must be one positive number of bytes (default 1 GiB = 1073741824).", call. = FALSE)
+  }
+  as.numeric(v)
+}
+.d1_cap_message <- function(url, cap, what, bytes = NA_real_) {
+  message(sprintf(paste0("    Refused: %s is larger than the download cap of %.0f bytes (%.1f MB; %s). Set ",
+                         "options(TaxaFetch.d1_max_bytes = <bytes>) to raise it."), str_trunc_safe(url, 80), cap, cap / 1024^2, what))
+  # cap-size: tell the caller that knows the entity (.download_data_table); a no-op when nobody listens
+  signalCondition(structure(class = c("taxaid_d1_cap_refusal", "condition"),
+                            list(message = "cap refusal", call = NULL, url = url, bytes = bytes, cap = cap)))
+  invisible(NULL)
+}
+
+#' A table refused by the download cap, made LOUD (cap-size, coordinator GO 12-29): a message() now (Rscript defers
+#' warnings to exit) AND a classed warning `taxaid_dataone_table_too_large` carrying entity, url, bytes (NA when curl
+#' stopped the transfer) and cap, which fetch_dataone_occurrences() collects into attr "skipped_too_large".
+#' @noRd
+.d1_warn_too_large <- function(entity, url, bytes, cap) {
+  entity <- entity %||% NA_character_
+  txt <- sprintf(paste0("DataONE table '%s' is larger than the download cap (%s; cap %.0f bytes) and was SKIPPED. ",
+                        "Set options(TaxaFetch.d1_max_bytes = <bytes>) to read it. URL: %s"),
+                 entity, if (is.na(bytes)) "size unknown: curl stopped the transfer" else sprintf("%.0f bytes", bytes), cap,
+                 str_trunc_safe(url, 80))
+  message("  ", txt)
+  warning(structure(class = c("taxaid_dataone_table_too_large", "warning", "condition"),
+                    list(message = txt, call = NULL, entity = entity, url = url, bytes = as.numeric(bytes), cap = as.numeric(cap))))
+  invisible(NULL)
+}
+
+#' The 0-row (or collected) skipped_too_large table
+#' @noRd
+.d1_skipped_frame <- function(rows = list()) {
+  empty <- data.frame(dataset_id = character(0), entity = character(0), url = character(0), bytes = numeric(0), cap = numeric(0),
+                      stringsAsFactors = FALSE)
+  if (!length(rows)) return(empty)
+  rbind(empty, do.call(rbind, rows))
+}
+
+#' Redirect statuses .d1_get() follows by hand, and the most hops it follows
+#' @noRd
+.D1_REDIRECT_STATUS <- c(301L, 302L, 303L, 307L, 308L)
+.D1_MAX_HOPS <- 5L
+
+#' For requests whose redirects curl follows (the preview stream and HEAD, the fixed-PASTA reads): TRUE if the response came
+#' from the URL asked for (no redirect; the caller checked it) or its FINAL url passes .is_trusted_d1_url. Otherwise FALSE,
+#' with a message (or an error when `stop_on_refusal`), and the caller must not use the body. (1.0 security hardening, fix 1)
+#' @noRd
+.d1_final_url_ok <- function(requested, resp, what = "    Refused", stop_on_refusal = FALSE) {
+  fin <- tryCatch(httr2::resp_url(resp), error = function(e) NA_character_)
+  if (identical(fin, requested) || (!is.na(fin) && isTRUE(.is_trusted_d1_url(fin)))) return(TRUE)
+  txt <- sprintf("%s: %s redirected to %s, which is not https on a trusted DataONE/PASTA host.", what,
+                 str_trunc_safe(requested, 80), str_trunc_safe(fin %||% NA_character_, 80))
+  if (stop_on_refusal) stop(txt, call. = FALSE)
+  message(txt)
+  FALSE
+}
+
+#' A response body as one UTF-8 string, never NA: valid UTF-8 is returned as is; otherwise only the LINES that are not valid
+#' UTF-8 are decoded as Windows-1252 (a superset of Latin-1 for printable bytes; bytes it leaves undefined become <xx>), so a
+#' file mixing valid UTF-8 and single-byte text is not garbled; one message counts the recoded lines. NUL bytes are dropped.
+#' @noRd
+.d1_decode_body <- function(raw) {
+  if (!length(raw)) return("")
+  raw <- raw[raw != as.raw(0)]
+  s <- rawToChar(raw)
+  if (validUTF8(s)) { Encoding(s) <- "UTF-8"; return(s) }
+  # split BYTE-wise: strsplit(perl = TRUE) on an invalid-UTF-8 string warns and returns one mangled part that tests as valid
+  # (probe_iconv.R, R 4.5.2), so nothing was recoded; useBytes = TRUE never validates. The trailing newline is kept.
+  parts <- strsplit(s, "\n", fixed = TRUE, useBytes = TRUE)[[1L]]
+  bad <- !validUTF8(parts)
+  parts[bad] <- iconv(parts[bad], from = "CP1252", to = "UTF-8", sub = "byte")
+  Encoding(parts) <- "UTF-8"   # every part is valid UTF-8 now; useBytes = TRUE may have marked them "bytes", which paste() refuses
+  message(sprintf("    the response body is not valid UTF-8 (%d line(s) with %d non-ASCII byte(s)); those lines were decoded as Windows-1252.",
+                  sum(bad), sum(as.integer(raw) > 127L)))
+  out <- paste0(paste(parts, collapse = "\n"), if (raw[length(raw)] == as.raw(10L)) "\n" else ""); Encoding(out) <- "UTF-8"
+  out
+}
+
+#' Collects streamed chunks up to `max_bytes`; the callback returns FALSE (stop) once the cap is reached
+#' @noRd
+.d1_head_collector <- function(max_bytes) {
+  buf <- raw(0); cut <- FALSE
+  list(cb = function(chunk) {
+    room <- max_bytes - length(buf)
+    if (length(chunk) >= room) { buf <<- c(buf, chunk[seq_len(room)]); cut <<- TRUE; return(FALSE) }
+    buf <<- c(buf, chunk); TRUE
+  }, bytes = function() buf, truncated = function() cut)
+}
+
+#' A PASTA-form id: scope.identifier.revision (e.g. knb-lter-sbc.17.42)
+#' @noRd
+.is_pasta_id <- function(id) grepl("^[a-z][a-z0-9-]*\\.[0-9]+\\.[0-9]+$", id)
+
+#' Trusted download hosts: PASTA, the CN, and the baseURL hosts of the CN node registry (read once per session; if it
+#' cannot be read, PASTA + CN only, with a message, and that answer is kept for the session too)
+#' @noRd
+.d1_trusted_hosts <- function() {
+  if (!is.null(.d1_state$hosts)) return(.d1_state$hosts)
+  base <- c(.pasta_trusted_hosts, "cn.dataone.org")
+  # the registry read cannot use the registry to judge its own redirects: PASTA + CN only
+  r <- .d1_get(paste0(.D1_CN, "/node"), timeout = 60, trust = function(u) {
+    p <- tryCatch(httr2::url_parse(u), error = function(e) NULL)
+    !is.null(p) && identical(tolower(p$scheme %||% ""), "https") && tolower(p$hostname %||% "") %in% base
+  })
+  nodes <- if (!is.null(r) && identical(r$status, 200L)) tryCatch({
+    x <- xml2::read_xml(r$body); xml2::xml_ns_strip(x)
+    vapply(xml2::xml_find_all(x, ".//node/baseURL"), function(n) tolower(httr2::url_parse(xml2::xml_text(n))$hostname), "")
+  }, error = function(e) NULL) else NULL
+  if (is.null(nodes)) message("    DataONE node registry not readable: only PASTA and the CN are trusted hosts this session.")
+  .d1_state$hosts <- unique(c(base, nodes))
+  .d1_state$hosts
+}
+
+#' https on a trusted host
+#' @noRd
+.is_trusted_d1_url <- function(url) {
+  p <- tryCatch(httr2::url_parse(url), error = function(e) NULL)
+  !is.null(p) && identical(tolower(p$scheme %||% ""), "https") && tolower(p$hostname %||% "") %in% .d1_trusted_hosts()
+}
+
+#' The URLs to try for a data URL: a CN resolve URL becomes its objectLocationList's URLs (member nodes first, the CN
+#' last); any other URL is itself
+#' @noRd
+.d1_data_urls <- function(url) {
+  if (!grepl("^https://cn\\.dataone\\.org/cn/v[0-9]+/resolve/", url)) return(url)
+  r <- .d1_get(url, follow = FALSE, timeout = 60)
+  if (is.null(r) || !r$status %in% c(200L, 303L)) return(character(0))
+  locs <- tryCatch({
+    x <- xml2::read_xml(r$body); xml2::xml_ns_strip(x)
+    xml2::xml_text(xml2::xml_find_all(x, ".//objectLocation/url"))
+  }, error = function(e) character(0))
+  is_cn <- grepl("^https://cn\\.dataone\\.org/", locs)
+  c(locs[!is_cn], locs[is_cn])
 }

@@ -104,6 +104,10 @@ utils::globalVariables(c(
 #'   uses the built-in map only.
 #' @param verbose Logical. Print per-dataset progress messages. Default
 #'   \code{TRUE}.
+#' @param keep_person_fields Logical, default \code{FALSE}. By default each
+#'   \code{sample} table leaves out person-name and free-text remarks
+#'   columns, as \code{\link{fetch_dataone_occurrences}} does; \code{TRUE}
+#'   keeps them.
 #'
 #' @return A tibble of class \code{c("dataone_preview", "tbl_df", "tbl",
 #'   "data.frame")} with one row per entity (or joinable pair) and columns:
@@ -176,8 +180,10 @@ preview_dataone_occurrences <- function(dataset_ids,
                                         large_mb = 50,
                                         assume_mbps = 5,
                                         extra_dwc_map = NULL,
-                                        verbose = TRUE) {
+                                        verbose = TRUE,
+                                        keep_person_fields = FALSE) {
   # -- Input validation --------------------------------------------------------
+  .check_keep_person_fields(keep_person_fields, "preview_dataone_occurrences")
   if (!is.character(dataset_ids) || length(dataset_ids) == 0L) {
     stop(
       "preview_dataone_occurrences: 'dataset_ids' must be a non-empty ",
@@ -239,6 +245,10 @@ preview_dataone_occurrences <- function(dataset_ids,
   }
 
   out <- dplyr::bind_rows(rows)
+  # sec-fixes-2 item 5: the sample tables leave out person-name and free-text remarks columns (after the joins)
+  if ("sample" %in% names(out) && !isTRUE(keep_person_fields)) {
+    out$sample <- lapply(out$sample, .drop_person_fields, keep = FALSE)
+  }
   class(out) <- c("dataone_preview", class(out))
   out
 }
@@ -384,6 +394,10 @@ print.dataone_preview <- function(x, ...) {
   if (is.null(resp)) {
     return(NA_real_)
   }
+  # 1.0 security hardening, fix 1: a size from a redirect target that is not a trusted host is not used
+  if (!.d1_final_url_ok(url, resp)) {
+    return(NA_real_)
+  }
   cl <- httr2::resp_header(resp, "content-length")
   if (is.null(cl) || is.na(cl) || !nzchar(cl)) {
     return(NA_real_)
@@ -423,12 +437,16 @@ print.dataone_preview <- function(x, ...) {
     TRUE
   }
 
-  tryCatch(
+  resp <- tryCatch(
     httr2::request(url) |>
       httr2::req_timeout(30L) |>
       httr2::req_perform_stream(callback, buffer_kb = 32L),
     error = function(e) NULL
   )
+  # 1.0 security hardening, fix 1: rows streamed from a redirect target that is not a trusted host are dropped unread
+  if (!is.null(resp) && !.d1_final_url_ok(url, resp)) {
+    complete_lines <- character(0)
+  }
 
   list(
     lines   = head(complete_lines, n + 1L),
@@ -573,12 +591,17 @@ print.dataone_preview <- function(x, ...) {
   if (is.na(data_url) || !nzchar(data_url)) {
     return(make_skip("no data URL", cat = cat_entity))
   }
-  if (!.is_trusted_pasta_url(data_url)) {
+  # S7: ONE trust rule in the package (.is_trusted_d1_url, shared with .download_data_table): a CN resolve URL is
+  # followed to its locations (member nodes first) and the first trusted one is previewed
+  cands <- .d1_data_urls(data_url)
+  cands <- cands[vapply(cands, .is_trusted_d1_url, logical(1))]
+  if (!length(cands)) {
     return(make_skip(
-      "data_url host is not a trusted PASTA/EDI host",
+      "data_url host is not a trusted DataONE/PASTA host",
       cat = cat_entity
     ))
   }
+  data_url <- cands[[1L]]
 
   # HEAD request for file size (fast -- no download)
   file_mb <- .get_content_length(data_url)

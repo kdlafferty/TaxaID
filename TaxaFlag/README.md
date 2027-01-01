@@ -7,7 +7,7 @@ editor_options:
 # TaxaFlag
 
 Post-assignment quality flagging for the
-[TaxaID](https://github.com/kdlafferty/TaxaID) ecosystem. Identifies
+[TaxaID](../README.md) ecosystem. Identifies
 anomalous detections in taxonomic assignment results using data-driven
 and expert-review approaches.
 
@@ -38,15 +38,21 @@ of lines by eye is tedious, so TaxaFlag provides three independent
 | Contamination | `flag_contaminant()` | Detection counts + control samples |
 | Handler artifacts | `flag_handler()` | Timestamps + setup/retrieval times |
 | Expert review | `review_assignments()` | Assignments + LLM API key (+ site coordinates for site-aware geography) |
+| Expert review of any method's calls, as an action set | `review_assignments(action_set = TRUE)`, `review_assignments(mode = "list")` | Any method's calls (taxon, rank, site) + LLM API key (+ a hit table, or counts for site lists) |
+| The expert as the assigner | `expert_assign()` | A hit table (taxon + raw scores per observation) + LLM API key |
+| The exact prompt templates | `review_prompt_template()` | Nothing (mode and data type) |
 | Identity and presence screen | `screen_assignments()` | Reviewed assignments (+ posterior table) |
 | Resolution across the evidence | `screen_assignments(resolve = TRUE)` | adds `flag_resolution`, `flag_resolution_basis`, `flag_consistency_score` |
 
 Each method is independent; use any combination depending on your data
 type and available metadata. Flags are additive columns, not filters.
 Together, these checks target false positives that survive upstream
-statistical assignment: contamination, handler artifacts, allochthonous
-transport (e.g., eDNA carried by currents from outside the sampling
-area), and other ecologically implausible detections.
+statistical assignment (contamination, handler artifacts and other
+ecologically implausible detections) and detections of transported eDNA
+(e.g., carried by currents from outside the sampling area). Transported
+eDNA is not a false positive: the DNA is present and may be correctly
+named, but the organism may not live at the site (Darling et al. 2021,
+<https://doi.org/10.1002/edn3.194>).
 
 ## Methods
 
@@ -173,6 +179,41 @@ taxon, the LLM then says where in the study area it is plausible
 per row as `llm_geographic_plausibility_site`. A site verdict is never
 more plausible than the taxon's study-wide verdict. Without `sites`, the
 review is unchanged.
+
+### Expert review of any method's calls
+
+Three additions, all off unless called, evaluate expert review the way it is
+practised: as a check on another method's calls, and as the identifier
+itself. They are general across data types (`data_type = "eDNA"`,
+`"acoustic"` or `"image"`), and `data_details` (for example
+`list(marker = "12S", amplicon_length = 170, platform = "MiSeq")`) puts the
+facts about how the data were produced in a fixed block of the prompt.
+
+- `review_assignments(action_set = TRUE)` reviews each reported name (taxon,
+  rank, site, and the observation's hits if `evidence =` is given) and returns
+  one action: `keep`, `remove`, `coarsen` (to a named coarser taxon) or
+  `replace` (with a named taxon, which may come from the expert's local
+  knowledge, recorded in `expert_replacement_source`), with a reason and a
+  confidence. `expert_verdict` is the verdict as given (a coarsen is not
+  counted as implausible), `expert_original_taxon` / `expert_original_rank`
+  hold the call as reviewed, and no input column (the posterior included) is
+  changed.
+- `review_assignments(mode = "list")` shows the expert each site's whole list
+  of reported names in one call, with read or detection counts if
+  `count_col` is given, as a human expert curating a species list would see
+  them.
+- `expert_assign()` is the expert as the assigner: from each observation's top
+  hits (taxon, identity, coverage, score; or a classifier's scores), the
+  context and `data_details`, it names a taxon and rank, or nothing. It never
+  sees a TaxaID posterior, prior or flag.
+
+These prompts are method-blind: they read only the columns named in their
+arguments, so nothing that identifies the method or carries a pipeline
+quantity is sent. `method_blind = TRUE` does the same for the probability
+review, which otherwise reads several pipeline columns by name when present.
+Every output row carries the model, the prompt-template hash, the package
+version and the cache key, and `review_prompt_template()` returns the exact
+template for publication.
 
 ### Screening reviewed assignments
 
@@ -663,19 +704,14 @@ interpretation.
 
 Ecosystem: TaxaAssign -\> TaxaFlag
 
-See the [TaxaID README](https://github.com/kdlafferty/TaxaID) for
+See the [TaxaID README](../README.md) for
 ecosystem overview and installation instructions.
 
 ## Citation
 
 Lafferty, K.D., TaxaID: A modular R ecosystem for Bayesian taxonomic
-assignment: U.S. Geological Survey software, provisional release, not
-yet citable. <https://github.com/kdlafferty/TaxaID>
-
-The repository URL above is provisional; see the root TaxaID README.
-
-A citable version with a DOI will be released through the USGS software
-release process.
+assignment: U.S. Geological Survey software release,
+<https://doi.org/10.5066/P16BWWPS>.
 
 ## Software Requirements
 
@@ -690,13 +726,12 @@ automatically.
 
 ## AI use and disclaimers
 
-AI-assisted coding tools were used to develop this package: Anthropic
+AI-assisted coding tools (generative AI) were used to develop this
+package: Anthropic
 Claude models (Opus 4.6, 5 and 5.5; Sonnet 4.6, 5 and 5.5; Fable 5, 5.1
-and 5.2) through Claude Code (Anthropic PBC, San Francisco, California),
-from 20 May 2026 to 18 November 2026, for code, tests, documentation and
-review. Nearly every non-merge commit names the model that contributed
-to it in a `Co-Authored-By` trailer; the root README gives each model's
-dates and the count. All code was reviewed, tested and validated by
+and 5.2; Haiku 5.5) through Claude Code (Anthropic PBC, San Francisco, California),
+from 20 May 2026 to 30 December 2026, for code, tests, documentation and
+review. The root README gives each model and the dates it was used. All code was reviewed, tested and validated by
 the author to ensure correctness and reproducibility, and was also
 subject to a human code review.
 
@@ -704,6 +739,10 @@ Any use of trade, firm, or product names is for descriptive purposes
 only and does not imply endorsement by the U.S. Government.
 
 ## References
+
+Darling, J.A., Jerde, C.L. and Sepulveda, A.J. (2021). What do you mean
+by false positive? *Environmental DNA*, 3(5), 879--883.
+<https://doi.org/10.1002/edn3.194>
 
 R Core Team (2025). R: A Language and Environment for Statistical
 Computing. V.4.5.2. R Foundation for Statistical Computing, Vienna,

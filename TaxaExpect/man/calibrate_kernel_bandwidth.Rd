@@ -22,7 +22,10 @@ calibrate_kernel_bandwidth(
   lon_col = "decimalLongitude",
   habitat_col = "main_habitat",
   habitat_levels = NULL,
-  habitat_weights = NULL
+  habitat_weights = NULL,
+  site_weight_col = NULL,
+  site_mix = NULL,
+  habitat_tree = NULL
 )
 }
 \arguments{
@@ -79,6 +82,30 @@ weight -- as that fraction of a record when it is a prediction target
 and as that fraction of its kernel weight when it is held out -- so the
 bandwidth is chosen on the pool the estimator will see. Pass the same
 two arguments to both functions.}
+
+\item{site_weight_col}{\code{NULL} (default) or the name of a numeric column of
+per-record site weights in \verb{[0, 1]}, no \code{NA}, as on
+\code{\link[=estimate_kernel_priors]{estimate_kernel_priors()}}. The weight enters the PREDICTOR only: each
+held-out record's kernel weight and its share of the regional back-off
+are multiplied by it, so the bandwidth is chosen under the weighting the
+estimator uses. The held-out TARGET counts are not weighted, and neither
+are the two reference rows (\code{regional}, \code{nearest_block}), so weighted
+and unweighted runs are scored against the same target. \code{NULL}
+reproduces the unweighted calibration exactly.}
+
+\item{site_mix}{\code{NULL} (default) or a habitat-tree site mix: a data frame
+with \code{node_id} and \code{share} (>= 0, summing to 1). With \code{habitat_tree} and
+\code{habitat_weights}, an unplaceable record weighs \code{sum(share * r)} over the
+mix (the taxon's absolute node ratings) instead of the sum of its ratings
+at the site nodes.}
+
+\item{habitat_tree}{\code{NULL} (default) or a \code{TaxaHabitat::habitat_tree()}.
+With a tree, \code{site_habitat} may be one or more node ids; a record is in the
+stratum when its habitat (a node id, or the last node of a \code{" > "} path)
+lies at or under one of them; \code{habitat_levels} is not used (the tree's
+nodes are the levels); and the priors' \code{main_habitat} is
+\code{\link[=habitat_site_key]{habitat_site_key()}}\code{(site_habitat)}, the label a driver gives the site's
+samples. Without a tree everything is unchanged.}
 }
 \value{
 A list with \describe{

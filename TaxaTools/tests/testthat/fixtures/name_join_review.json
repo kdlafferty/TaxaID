@@ -139,13 +139,13 @@
   },
   {
     "file": "TaxaExpect/R/condition_evidence_on_habitat.R",
-    "code": "h <- as.numeric(lk[[site_habitat]])[match(evidence$taxon_name, lk$taxon_name)]",
+    "code": "h <- hcol(lk)[match(evidence$taxon_name, lk$taxon_name)]",
     "verdict": "converted",
     "reason": "registry = : this line runs on taxon ids (working copy keyed by id), or is the name path kept for registry = NULL"
   },
   {
     "file": "TaxaExpect/R/estimate_kernel_priors_from_counts.R",
-    "code": "habitat_lookup[[site_habitat]][match(x$taxon_name, habitat_lookup$taxon_name)]",
+    "code": ".site_w(habitat_lookup)[match(x$taxon_name, habitat_lookup$taxon_name)]",
     "verdict": "converted",
     "reason": "registry = : this line runs on taxon ids (working copy keyed by id), or is the name path kept for registry = NULL"
   },
@@ -338,6 +338,12 @@
   {
     "file": "TaxaAssign/R/join_priors.R",
     "code": "oi <- match(unmod_df$taxon_name, own$taxon_name)",
+    "verdict": "converted",
+    "reason": "registry = : this line runs on taxon ids (working copy keyed by id), or is the name path kept for registry = NULL"
+  },
+  {
+    "file": "TaxaAssign/R/join_priors.R",
+    "code": "idx <- match(sing_rows$source_taxon_name, sing_tax_norm$taxon_name)",
     "verdict": "converted",
     "reason": "registry = : this line runs on taxon ids (working copy keyed by id), or is the name path kept for registry = NULL"
   },
@@ -540,18 +546,6 @@
     "reason": "registry = : this line runs on taxon ids (working copy keyed by id), or is the name path kept for registry = NULL"
   },
   {
-    "file": "TaxaAssign/R/update_prior_from_consensus.R",
-    "code": "g6_cand <- unique(oid_ur[changed & !(lr_row %in% \"species\")])",
-    "verdict": "fp",
-    "reason": "not a cross-table name join (design classification, DESIGN_taxon_registry_name_joins_2026-11-13.csv)"
-  },
-  {
-    "file": "TaxaAssign/R/update_prior_from_consensus.R",
-    "code": "g6_reverted <- sort(unique(as.character(chk$observation_id[chk$consensus_rank %in% \"species\"])))",
-    "verdict": "fp",
-    "reason": "not a cross-table name join (design classification, DESIGN_taxon_registry_name_joins_2026-11-13.csv)"
-  },
-  {
     "file": "TaxaFlag/R/compute_local_occurrence_distance.R",
     "code": "dplyr::left_join(counts, by = \"taxon_name\") |>",
     "verdict": "converted",
@@ -676,5 +670,137 @@
     "code": "!is.na(out$taxon_name) & !out$taxon_name_rank %in% \"species\" &",
     "verdict": "fp",
     "reason": "a ring row's own rank tested against a rank word; taxon_name is only tested for NA, no name is compared"
+  },
+  {
+    "file": "TaxaLikely/R/reference_fetch_scope.R",
+    "code": "taxon <- tx$tx[match(species, tx$sp)]",
+    "verdict": "reviewed",
+    "reason": "places prior species in a caller-supplied lineage table keyed by the same taxon_col; only widens the reference fetch list, a miss falls back to the binomial's first word and is counted in attr(, \"report\"); no call or record is joined"
+  },
+  {
+    "file": "TaxaAssign/R/summarize_target_detections.R",
+    "code": "sc <- which(posterior_df$hypothesis_type %in% \"specific_candidate\" & !is.na(posterior_df$taxon_name))",
+    "verdict": "fp",
+    "reason": "not a cross-table name join: %in% tests hypothesis_type against a constant; taxon_name appears only inside !is.na()"
+  },
+  {
+    "file": "TaxaAssign/R/posterior_consensus.R",
+    "code": ".brw <- posterior_df$is_restored %in% TRUE & !is.na(posterior_df$taxon_name)",
+    "verdict": "fp",
+    "reason": "not a cross-table name join: %in% tests the logical is_restored against TRUE; taxon_name appears only inside !is.na()"
+  },
+  {
+    "file": "TaxaAssign/R/posterior_consensus.R",
+    "code": ".gi <- match(\"genus\", rank_system_eff)",
+    "verdict": "fp",
+    "reason": "not a cross-table name join: position of the rank \"genus\" in the rank system"
+  },
+  {
+    "file": "TaxaAssign/R/posterior_consensus.R",
+    "code": "genus_i <- match(\"genus\", rank_system)",
+    "verdict": "fp",
+    "reason": "not a cross-table name join: position of the rank \"genus\" in the rank system"
+  },
+  {
+    "file": "TaxaFetch/R/dataone_relational.R",
+    "code": "if (sum(lc %in% .REL_RANKS) >= 2L || any(m %in% \"scientificName\") || any(grepl(\"taxonomic_?id|aphia|tsn$\", lc))) return(\"code\")",
+    "verdict": "fp",
+    "reason": "S7 table-role check: asks whether a table's COLUMN MAPPING contains the Darwin Core term scientificName (is this a code/taxonomy table?); no taxon names are matched or joined"
+  },
+  {
+    "file": "TaxaFetch/R/pool_family_keys.R",
+    "code": "if (!\"genus\" %in% names(genus_df)) stop(\"pool_family_keys: 'genus_df' has no 'genus' column.\", call. = FALSE)",
+    "verdict": "fp",
+    "reason": "argument check: is there a \"genus\" COLUMN in genus_df; no taxon name is matched or joined"
+  },
+  {
+    "file": "TaxaHabitat/R/build_habitat_lookup.R",
+    "code": "if (\"Habitat\" %in% names(parsed)) parsed$taxon_name[!is.na(parsed[[\"Habitat\"]])] else parsed$taxon_name",
+    "verdict": "fp",
+    "reason": "\"Habitat\" %in% names() is a column check; it selects the answered rows' own taxon_name, no join"
+  },
+  {
+    "file": "TaxaHabitat/R/build_habitat_lookup.R",
+    "code": "pos <- match(parsed$taxon_name, taxa)",
+    "verdict": "reviewed",
+    "reason": "parsed rows (asked names, variants recovered) matched to the same call's asked taxa to write their cache entries: within call"
+  },
+  {
+    "file": "TaxaHabitat/R/build_habitat_lookup.R",
+    "code": "if (!is.null(rows) && nrow(rows)) rows <- rows[rows$taxon_name %in% taxa & !duplicated(rows$taxon_name), , drop = FALSE]",
+    "verdict": "reviewed",
+    "reason": "cached + parsed rows restricted to the taxa this call asked (names from the asked list): within call"
+  },
+  {
+    "file": "TaxaHabitat/R/build_habitat_lookup.R",
+    "code": "i1 <- match(taxon_list, l1$taxon_name)",
+    "verdict": "reviewed",
+    "reason": "habitat-tree level loop: names the LLM echoed (variants recovered to requested names; cache rows keyed by the asked name) matched to the names it was asked: within call"
+  },
+  {
+    "file": "TaxaHabitat/R/build_habitat_lookup.R",
+    "code": "for (t in answered) A[t, kids] <- unlist(got[match(t, got$taxon_name), kids]) * r[[t]]",
+    "verdict": "reviewed",
+    "reason": "habitat-tree level loop: names the LLM echoed (variants recovered to requested names; cache rows keyed by the asked name) matched to the names it was asked: within call"
+  },
+  {
+    "file": "TaxaLikely/R/mimic_candidates.R",
+    "code": "finer_than_genus <- if (\"genus\" %in% rank_cols) rank_cols[seq_along(rank_cols) > match(\"genus\", rank_cols)] else character(0)",
+    "verdict": "fp",
+    "reason": "mimic imputation: is \"genus\" among the match object's rank COLUMNS, and which rank columns lie finer/coarser than genus in TaxaTools::extended_ranks; no taxon name is matched or joined"
+  },
+  {
+    "file": "TaxaLikely/R/mimic_candidates.R",
+    "code": "coarser_than_genus <- if (\"genus\" %in% rank_cols) rank_cols[seq_along(rank_cols) < match(\"genus\", rank_cols)] else rank_cols",
+    "verdict": "fp",
+    "reason": "mimic imputation: is \"genus\" among the match object's rank COLUMNS, and which rank columns lie finer/coarser than genus in TaxaTools::extended_ranks; no taxon name is matched or joined"
+  },
+  {
+    "file": "TaxaLikely/R/mimic_candidates.R",
+    "code": "if (\"taxon_name_rank\" %in% names(nr)) nr$taxon_name_rank <- \"species\"",
+    "verdict": "fp",
+    "reason": "column check: does the imputed partner row have a taxon_name_rank / species COLUMN, then assigns it; no taxon name is matched or joined"
+  },
+  {
+    "file": "TaxaLikely/R/mimic_candidates.R",
+    "code": "if (\"species\" %in% names(nr)) nr$species <- edges$to[e]",
+    "verdict": "fp",
+    "reason": "column check: does the imputed partner row have a taxon_name_rank / species COLUMN, then assigns it; no taxon name is matched or joined"
+  },
+  {
+    "file": "TaxaLikely/R/mimic_candidates.R",
+    "code": "g_from <- if (\"genus\" %in% rank_cols) as.character(nr$genus) else NA_character_",
+    "verdict": "fp",
+    "reason": "column check: is genus a rank column of the match object (read A's genus / write B's binomial genus); no taxon name is matched or joined"
+  },
+  {
+    "file": "TaxaLikely/R/mimic_candidates.R",
+    "code": "if (\"genus\" %in% rank_cols) nr$genus <- g_to",
+    "verdict": "fp",
+    "reason": "column check: is genus a rank column of the match object (read A's genus / write B's binomial genus); no taxon name is matched or joined"
+  },
+  {
+    "file": "TaxaAssign/R/posterior_consensus.R",
+    "code": "above_family <- !is.na(ring_rank) & match(ring_rank, ladder) < match(\"family\", ladder)",
+    "verdict": "fp",
+    "reason": "rank-ladder position: match() of a RANK label (ring_rank, \"family\") in .rank_order(rank_system); no taxon name is matched or joined"
+  },
+  {
+    "file": "TaxaLikely/R/classifier_validation.R",
+    "code": "k <- if (is.null(taxonomy)) rep(NA_integer_, length(sp)) else match(tolower(sp), tolower(taxonomy$species))",
+    "verdict": "reviewed",
+    "reason": "DRAFT (coordinator decides); name_links r1 (30 Dec): with classifier_validation_to_raw_df(name_groups =) the truth, the labels and taxonomy$species are first relabelled by TaxaTools::taxaid_name_label(), so sp and taxonomy$species here are candidate labels; without it, as before: Validation-set truth names and classifier label strings (e.g. iNat/BirdNET taxonomy) matched case-insensitively to the USER-supplied taxonomy$species table (no synonym resolution). A name in another taxonomy than the table gets genus from its binomial and NA above (one message with a count); NA-rank pairs drop out of that rank's training statistics. Separately, truth vs label is compared by string at species rank, so a synonym split there trains a true match as a non-match"
+  },
+  {
+    "file": "TaxaLikely/R/evaluate.R",
+    "code": "rows <- lk[lab(lk$taxon_b) %in% cand_lab & !lab(lk$taxon_a) %in% lab(here$taxon_name), , drop = FALSE]",
+    "verdict": "reviewed",
+    "reason": "DRAFT (coordinator decides); name_links r1 (30 Dec). confusion_profile = TRUE only (opt-in). Confusion_Lookup taxon_b/taxon_a matched to the observation's candidate taxon_name through lab() = TaxaTools::taxaid_name_label(name_groups) when evaluate_likelihoods(name_groups =) is given (identity, exact match, when NULL). A message counts lookup partners matching no candidate in any observation; one profile row per mimic taxon (best keyed by its label). Planted synonym splits in test-name_links_call_sites.R"
+  },
+  {
+    "file": "TaxaTools/R/name_links.R",
+    "code": "ok <- a$found & a$status %in% .NL_FOLLOW & a$match_type %in% .NL_MATCH_OK & !is.na(a$family) & !is.na(a$query)",
+    "verdict": "fp",
+    "reason": "not a name join: %in% tests status and match_type against fixed vocabularies; family appears only in !is.na() (.nl_source_family, review rc1 F2 cross-family guard, cd774c8c)"
   }
 ]

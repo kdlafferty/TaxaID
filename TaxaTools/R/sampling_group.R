@@ -16,6 +16,20 @@
 # default_sampling_scheme()
 # =============================================================================
 
+#' Ochrophyta classes with no group before S6b 6.8 (refused by the kingdom guard under both taxonomies): unicellular
+#' stramenopile algae -> phytoplankton; the mostly filamentous/benthic Xanthophyceae and Schizocladiophyceae -> macroalgae.
+#' From COL's accepted classes under Ochrophyta (S6b_6_8_class_table, 12-16); Kevin's decision 2y (12-16).
+#' @noRd
+.OCHROPHYTA_PHYTO_CLASSES <- c(
+  "Aurearenophyceae", "Bolidophyceae", "Chrysomeridophyceae", "Chrysomerophyceae", "Chrysoparadoxophyceae",
+  "Chrysophyceae", "Dictyochophyceae", "Eustigmatophyceae", "Olisthodiscophyceae", "Pelagophyceae",
+  "Phaeosacciophyceae", "Phaeothamniophyceae", "Picophagea", "Picophagophyceae", "Pinguiophyceae",
+  "Raphidophyceae", "Synchromophyceae"
+)
+#' @noRd
+.OCHROPHYTA_MACRO_CLASSES <- c("Xanthophyceae", "Schizocladiophyceae")
+
+
 #' Default Sampling-Group Classification Scheme
 #'
 #' Returns the package's default sampling-group scheme: an ORDERED list of
@@ -96,6 +110,10 @@
 #'     class-level rule, and it is: the diatom clause names
 #'     \code{class = "Bacillariophyceae"} only, never
 #'     \code{phylum = "Ochrophyta"}.
+#'     The other Ochrophyta classes are named one by one the same way: the
+#'     unicellular ones (Chrysophyceae, Dictyochophyceae, Raphidophyceae,
+#'     Pelagophyceae and 13 more) are \code{"phytoplankton"}, Xanthophyceae and
+#'     Schizocladiophyceae (mostly filamentous, benthic) are \code{"macroalgae"}.
 #'   \item \strong{Copepoda -> \code{"zooplankton"}}. GBIF's current backbone
 #'     names this class \code{"Hexanauplia"}; NCBI's backbone names it
 #'     \code{"Copepoda"}. Both spellings are added to the SAME zooplankton
@@ -151,7 +169,7 @@ default_sampling_scheme <- function() {
         group = "macroalgae",
         when = list(list(class = c(
           "Florideophyceae", "Bangiophyceae", "Compsopogonophyceae",
-          "Ulvophyceae", "Charophyceae", "Phaeophyceae"
+          "Ulvophyceae", "Charophyceae", "Phaeophyceae", .OCHROPHYTA_MACRO_CLASSES
         )))
       ),
 
@@ -178,7 +196,8 @@ default_sampling_scheme <- function() {
             "Coleochaetophyceae", "Chlorokybophyceae", "Mesostigmatophyceae",
             "Zygnematophyceae", "Dinophyceae"
           )),
-          list(class = "Bacillariophyceae") # diatoms
+          list(class = "Bacillariophyceae"), # diatoms
+          list(class = .OCHROPHYTA_PHYTO_CLASSES) # unicellular stramenopile algae (S6b 6.8 A(2), Kevin 2y 12-16)
         )
       ),
 
@@ -245,13 +264,16 @@ default_sampling_scheme <- function() {
       # swallow them.
       list(
         group = "fishes",
-        when = list(
-          list(class = c(
+        when = c(list(
+          # S6b 6.7: plus every Catalogue of Life fish class (COL gives ray-finned fishes a class)
+          list(class = union(c(
             "Actinopteri", "Actinopterygii", "Teleostei", "Chondrichthyes",
             "Elasmobranchii", "Holocephali", "Myxini", "Petromyzonti",
             "Cephalaspidomorphi", "Sarcopterygii", "Coelacanthi", "Dipneusti"
-          )),
-          list(phylum = "Chordata", class = NA_character_)
+          ), .COL_FISH_CLASSES))),
+          # S6b 6.8 B: the class-less-Chordata fallback is a BACKBONE artefact (no class for ray-finned fishes). COL gives every
+          # chordate a class, so under COL a Chordata row with no class is a data gap: it goes to the catch-all, with a message.
+          if (identical(taxaid_gbif_taxonomy(), .GBIF_BACKBONE_CHECKLIST)) list(list(phylum = "Chordata", class = NA_character_))
         )
       ),
 
@@ -273,7 +295,11 @@ default_sampling_scheme <- function() {
       list(
         group = "parasites",
         when = list(
-          list(class = c("Monogenea", "Cestoda", "Trematoda")),
+          # S6b 6.8: Pentastomida is the Catalogue of Life class of the pentastomid orders below (COL has no such orders).
+          # Siphonostomatoida (parasitic copepods) has NO COL equivalent: under COL those copepods fall to "zooplankton" (class
+          # Copepoda); mapping it to Copepoda would make every copepod a parasite.
+          list(class = c("Monogenea", "Cestoda", "Trematoda", "Pentastomida",
+                         "Myxozoa", "Branchiura")), # COL classes (S6b 6.8 A(2), Kevin 2y 12-16): myxozoans, fish lice
           list(order = c(
             "Siphonostomatoida", "Poecilostomatoida", "Bivalvulida",
             "Multivalvulida", "Porocephalida", "Raillietiellida"
@@ -472,9 +498,11 @@ default_sampling_scheme <- function() {
 #'   section, which is what stops a homonym at another rank from overwriting
 #'   the row's whole lineage.
 #' @param backbone_id Integer backbone ID passed to
-#'   \code{\link{verify_taxon_names}} when \code{harmonise = TRUE}. Default
-#'   \code{11L} (GBIF), matching \code{default_sampling_scheme()}'s own
-#'   vocabulary. Ignored when \code{harmonise = FALSE}.
+#'   \code{\link{verify_taxon_names}} when \code{harmonise = TRUE}. Default:
+#'   the session taxonomy's name source (1, Catalogue of Life, by default; 11,
+#'   GBIF, under the Backbone; see \code{\link{taxaid_gbif_taxonomy}}), which
+#'   \code{default_sampling_scheme()}'s vocabulary covers. Ignored when
+#'   \code{harmonise = FALSE}.
 #' @param cache_dir Optional directory for a persistent, content-keyed cache
 #'   of the harmonisation lookup (one \code{.rds} file, keyed on the sorted
 #'   unique rank names actually resolved) -- only used, and only relevant,
@@ -600,7 +628,7 @@ assign_sampling_group <- function(taxonomy,
                                    rank_cols = c("kingdom", "phylum", "class", "order"),
                                    kingdom_guard = TRUE,
                                    harmonise = FALSE,
-                                   backbone_id = 11L,
+                                   backbone_id = .session_data_source(),
                                    cache_dir = NULL,
                                    verbose = TRUE,
                                    decisions = NULL) {
@@ -713,6 +741,14 @@ assign_sampling_group <- function(taxonomy,
   group[catch_all_hit] <- scheme$catch_all
   matched[catch_all_hit] <- TRUE
   basis[catch_all_hit] <- "catch_all"
+  # S6b 6.8 B: under COL a Chordata row with no class is a data gap, not a fish (see default_sampling_scheme()); counted once
+  if (!identical(taxaid_gbif_taxonomy(), .GBIF_BACKBONE_CHECKLIST) && all(c("phylum", "class") %in% names(taxonomy))) {
+    n_gap <- sum(catch_all_hit & !is.na(taxonomy$phylum) & taxonomy$phylum == "Chordata" & .sg_is_blank(taxonomy$class))
+    if (n_gap) message(structure(class = c("taxaid_col_class_missing", "message", "condition"), list(
+      message = sprintf(paste0("assign_sampling_group: %d Chordata row(s) have no class. Under the Catalogue of Life every chordate ",
+                               "has one, so these are not taken as fishes: they go to the catch-all (\"%s\"). Fill their class."),
+                        n_gap, scheme$catch_all), call = NULL)))
+  }
 
   # --- Kingdom guard, and the phylum fallback behind it ----------------------
   # Both fire ONLY at the catch-all. A row any rule matched, at any rank, is
@@ -1155,3 +1191,13 @@ assign_sampling_group <- function(taxonomy,
   }
   out
 }
+
+#' Catalogue of Life classes under Chordata (release 316165, ChecklistBank, read 12-16; every class-rank taxon), split into fish
+#' and non-fish (S6b 6.7). The sets match release 316165 (a pinned test over its frozen class list); a LIVE test reads the
+#' release GBIF currently serves and fails on any Chordata class neither set names (run it before each release).
+#' @noRd
+.COL_FISH_CLASSES <- c("Myxini", "Petromyzonti", "Cephalaspidomorphi", "Elasmobranchii", "Holocephali", "Chondrostei",
+                       "Holostei", "Teleostei", "Cladistii", "Coelacanthi", "Dipneusti")
+#' @noRd
+.COL_NONFISH_CHORDATE_CLASSES <- c("Amphibia", "Aves", "Mammalia", "Reptilia", "Leptocardii", "Appendicularia",
+                                   "Ascidiacea", "Thaliacea")

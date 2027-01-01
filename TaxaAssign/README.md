@@ -7,7 +7,7 @@ editor_options:
 # TaxaAssign
 
 Bayesian taxonomic assignment from match scores and priors. Part of the
-[TaxaID](https://github.com/kdlafferty/TaxaID) ecosystem.
+[TaxaID](../README.md) ecosystem.
 
 ## Overview
 
@@ -25,11 +25,10 @@ otherwise, a coarser rank (genus, family, etc.) is assigned, by default
 by summing posterior mass to a credible node. The contending candidates and their
 probabilities are retained in the output, together with diagnostic
 columns that say how much of each call rests on the likelihood and how
-much on the prior (see *Reading a consensus table* below). The user can
-also update priors in a second round: if one observation strongly
-supports species A, that evidence can sharpen the prior for species A in
-other observations from the same sample, within guards that stop the
-second round from manufacturing calls the likelihood does not support.
+much on the prior (see *Reading a consensus table* below). TaxaAssign
+does not raise a prior from its own calls. Only verified, independent
+records raise a prior, and they enter through TaxaExpect's occurrence
+table (see the root README).
 
 Two workflows:
 
@@ -65,13 +64,6 @@ joined     <- join_priors(likelihoods, priors,       # priors from TaxaExpect
                           backbone_id = 11)          # 11 = GBIF; 4 = NCBI
 posteriors <- compute_posterior(joined)
 consensus  <- posterior_consensus(posteriors)            # credible_node, the default
-
-# Round 2: confirmation update within each sample, then consensus again
-# with the same settings (posterior_consensus() attaches them to its result)
-updated    <- update_prior_from_consensus(posteriors, consensus,
-                                          detections = detections,  # observation_id x sample_id
-                                          group_cols = "sample_id")
-consensus  <- posterior_consensus(updated)
 head(consensus)
 
 # The other method, consensus_method = "lca", is less conservative: it takes the
@@ -109,16 +101,24 @@ Consensus:
     plausible set instead. Also reports the likelihood-only call, the prior's role in
     the reported call, why a call stopped short of species, and (with
     `species_reference`) a downranking to the one locally plausible
-    finer taxon
+    finer taxon. With `name_groups` (from
+    `TaxaTools::taxaid_name_links()`), two names of one taxon count as
+    one named candidate
+
+-   `summarize_target_detections()`: one answer per listed target taxon
+    (a bait design or any focal list) per group: detected in k of n
+    replicates, supported only at a coarser rank, evaluated with nothing
+    found, or not evaluable, with the reason; calls not on the list
+    follow as off-target rows
 
 -   `score_consensus()`: conventional score-based consensus, for
     benchmarking against a fixed-threshold pipeline (it reproduces that
     pipeline's known limits on purpose)
 
--   `update_prior_from_consensus()`: the Round 2 confirmation update,
-    computed within each sample or site, with receiver guards so that a
-    raised prior can choose among candidates the likelihood cannot
-    separate but never overturn one it argues against
+-   `posterior_reliability()`: given which calls were right (from held-out
+    references, a curated list or a referee), the share correct in each
+    posterior band beside the band's mean posterior, with a bootstrap
+    interval, so a stated posterior can be checked against the record
 
 -   `add_slash_taxon()`: label ambiguous candidate sets with slash-taxon
     notation and flag which of them are irreducible
@@ -172,8 +172,9 @@ describes, and each argument is written as
     species") estimates using this concept; see TaxaExpect's README. For
     species with no prior row from TaxaExpect at all, `join_priors()`
     builds its own fallback from those Tier 3 estimates, site-level or
-    global averaging, or (with `join_priors(singleton_taxonomy = )`)
-    mass-conserving hierarchical group priors. This prevents false
+    global averaging, or (with `join_priors(singleton_taxonomy = ,
+    group_dark_diversity = TRUE)`; off by default in 1.0) mass-conserving
+    hierarchical group priors. This prevents false
     negatives from incomplete occurrence data and allows novel species
     discovery. See `join_priors()`'s own documentation for the full
     mechanism.
@@ -185,10 +186,13 @@ describes, and each argument is written as
     lineage first with `TaxaTools::fill_higher_ranks()`, or from the
     registry with `TaxaTools::parent_at()`.
 
--   `add_unreferenced_prior_mass()` gives each placeholder row (an
-    unreferenced local relative of a candidate) the prior of the local
-    species that actually lack references, instead of the generic
-    dark-diversity floor. With
+-   `add_unreferenced_prior_mass()` (optional; off by default in TaxaID
+    1.0, and called by no template or wizard step) gives each placeholder
+    row (an unreferenced local relative of a candidate) the prior of the
+    local species that actually lack references, instead of the generic
+    dark-diversity floor. Because that prior is summed over all such
+    species, a placeholder can outweigh a single expected species and
+    coarsen its calls; see the function's "Optional step" section. With
     `add_unreferenced_prior_mass(named_rows = TRUE)`, each such species
     gets its own row and can be reported by name; the default (`FALSE`)
     keeps them pooled in the placeholder.
@@ -282,26 +286,6 @@ competitive scores.
     and locale. Calls never change on a tie, since tied species already
     back off to their LCA; only which of several equals is listed first.
 
-### Round 2: `update_prior_from_consensus()`
-
-A species confidently identified in one observation is assumed to be more
-likely present in other observations from the same sample or site
-(set by `update_prior_from_consensus(detections = )`; study-wide only if
-none is given), so its prior is raised there, analogous to shrinkage
-estimators (Efron and Morris 1973). Safeguards:
-
--   Each supporting observation counts only partly
-    (`confirmation_discount = 0.25`: about four observations count as
-    one), and the raise is capped (`max_raise_factor`).
--   Only candidates with references give or receive support.
--   A raise cannot override the likelihood: the species must already
-    lead on likelihood alone, by more than the noise, and have a local
-    occurrence record.
--   If Round 2 would still create a species call that the likelihood
-    alone does not support, every raise in that observation is undone.
-
-Each safeguard reports how many raises it blocked.
-
 ## Reading a consensus table
 
 `posterior_consensus()` returns one row per observation. Beyond
@@ -372,19 +356,14 @@ assignments to TaxaFlag for quality screening.
 
 Ecosystem: TaxaLikely + TaxaExpect -\> TaxaAssign -\> TaxaFlag
 
-See the [TaxaID README](https://github.com/kdlafferty/TaxaID) for
+See the [TaxaID README](../README.md) for
 ecosystem overview and installation instructions.
 
 ## Citation
 
 Lafferty, K.D., TaxaID: A modular R ecosystem for Bayesian taxonomic
-assignment: U.S. Geological Survey software, provisional release, not
-yet citable. <https://github.com/kdlafferty/TaxaID>
-
-The repository URL above is provisional; see the root TaxaID README.
-
-A citable version with a DOI will be released through the USGS software
-release process.
+assignment: U.S. Geological Survey software release,
+<https://doi.org/10.5066/P16BWWPS>.
 
 ## Software Requirements
 
@@ -402,13 +381,12 @@ automatically.
 
 ## AI use and disclaimers
 
-AI-assisted coding tools were used to develop this package: Anthropic
+AI-assisted coding tools (generative AI) were used to develop this
+package: Anthropic
 Claude models (Opus 4.6, 5 and 5.5; Sonnet 4.6, 5 and 5.5; Fable 5, 5.1
-and 5.2) through Claude Code (Anthropic PBC, San Francisco, California),
-from 20 May 2026 to 18 November 2026, for code, tests, documentation and
-review. Nearly every non-merge commit names the model that contributed
-to it in a `Co-Authored-By` trailer; the root README gives each model's
-dates and the count. All code was reviewed, tested and validated by
+and 5.2; Haiku 5.5) through Claude Code (Anthropic PBC, San Francisco, California),
+from 20 May 2026 to 30 December 2026, for code, tests, documentation and
+review. The root README gives each model and the dates it was used. All code was reviewed, tested and validated by
 the author to ensure correctness and reproducibility, and was also
 subject to a human code review.
 
@@ -416,10 +394,6 @@ Any use of trade, firm, or product names is for descriptive purposes
 only and does not imply endorsement by the U.S. Government.
 
 ## References
-
-Efron, B. and Morris, C. (1973). Stein's estimation rule and its
-competitors, an empirical Bayes approach. *Journal of the American
-Statistical Association*, 68(341), 117--130.
 
 Pärtel, M., Szava-Kovats, R. and Zobel, M. (2011). Dark diversity:
 shedding light on absent species. *Trends in Ecology & Evolution*,

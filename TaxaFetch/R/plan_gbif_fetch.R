@@ -54,6 +54,13 @@
 #' in reviewer time per flagged point.
 #'
 #' @inheritParams fetch_gbif_occurrence_counts
+#' @param basis_of_record Character vector or `NULL` (default: no filter).
+#'   Only records with one of these `basisOfRecord` values are counted. The
+#'   default `NULL` sizes the records path as [download_gbif_occurrences()]
+#'   fetches it (every basis, `MACHINE_OBSERVATION` included; the
+#'   machine-observation rule is applied afterwards by
+#'   [filter_gbif_quality()]). Values are sent to GBIF as given, so use
+#'   GBIF's enum (`"HUMAN_OBSERVATION"`).
 #' @param ram_gb Numeric or `NULL`. Physical memory to compare the record
 #'   path's peak against. `NULL`: detected on macOS and Linux, otherwise `NA`
 #'   (no memory-based recommendation).
@@ -95,7 +102,8 @@ plan_gbif_fetch <- function(keys,
     filter_gb_per_million = 4, counts_sec_per_request = 0.25,
     name_lookups_per_sec = 28, download_queue_min = 10
   ), rates)
-  keys <- sort(unique(stats::na.omit(as.numeric(keys))))
+  taxonomy <- TaxaTools::taxaid_gbif_taxonomy()
+  keys <- sort(unique(stats::na.omit(.gbif_taxon_key(keys, "plan_gbif_fetch", taxonomy))))
   if (!length(keys)) stop("plan_gbif_fetch: `keys` is empty.")
   n_bands <- if (!is.null(breaks_km)) length(breaks_km) else if (!is.null(lambda_km)) 9L else {
     stop("plan_gbif_fetch: supply `lambda_km` or `breaks_km`, as for fetch_gbif_occurrence_counts().")
@@ -105,13 +113,14 @@ plan_gbif_fetch <- function(keys,
   batches <- split(keys, ceiling(seq_along(keys) / key_batch_size))
   base <- paste0(
     base_url, "/occurrence/search?limit=0&occurrenceStatus=PRESENT&hasCoordinate=true&hasGeospatialIssue=false",
+    "&checklistKey=", taxonomy, # keys are read against the session taxonomy, never GBIF's default
     "&facet=speciesKey&facetLimit=", .facet_limit,
     if (!is.null(year_range)) paste0("&year=", year_range) else "",
     if (length(basis_of_record)) paste0("&basisOfRecord=", basis_of_record, collapse = "") else "",
     if (!is.null(geometry)) paste0("&geometry=", utils::URLencode(geometry, reserved = TRUE)) else ""
   )
   urls <- vapply(batches, function(b) {
-    paste0(base, paste0("&taxonKey=", format(b, scientific = FALSE, trim = TRUE), collapse = ""))
+    paste0(base, paste0("&taxonKey=", b, collapse = ""))
   }, character(1))
   res <- .gbif_get_json_parallel(urls, max_active)
   n_records <- sum(vapply(res, function(z) as.numeric(z$count), numeric(1)))
@@ -123,7 +132,7 @@ plan_gbif_fetch <- function(keys,
   sp <- tapply(sp, names(sp), sum)
   n_species <- length(sp)
   known <- character(0)
-  path <- if (is.null(cache_dir)) NULL else file.path(cache_dir, "gbif_species_classification.rds")
+  path <- .gbif_species_classification_path(cache_dir, taxonomy) # per taxonomy (S6b 6.1)
   if (!is.null(path) && file.exists(path)) {
     known <- tryCatch(readRDS(path)$speciesKey, error = function(e) character(0))
   }

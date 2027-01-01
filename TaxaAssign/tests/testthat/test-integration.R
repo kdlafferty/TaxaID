@@ -116,10 +116,10 @@ test_that("TaxaLikely likelihood columns feed into compute_posterior", {
 })
 
 # ==============================================================================
-# Test 4: compute_posterior -> posterior_consensus -> update_prior_from_consensus
+# Test 4: compute_posterior -> posterior_consensus
 # ==============================================================================
 
-test_that("Full posterior pipeline: compute -> consensus -> empirical Bayes -> final consensus", {
+test_that("Full posterior pipeline: compute -> consensus", {
   set.seed(1) # simulation path: seeded here so other tests cannot shift its stream
   # Two samples, clear winner in S1, ambiguous in S2
   input <- bind_rows(
@@ -174,27 +174,28 @@ test_that("Full posterior pipeline: compute -> consensus -> empirical Bayes -> f
   expect_true(s1$is_resolved)
   expect_equal(s1$consensus_taxon, "Sp_A")
 
-  # Step 3: empirical Bayes refinement
-  # this fixture's priors are not occurrence-based (no theta_mean), so the
-  # receiver guards are turned off explicitly
-  result_updated <- suppressMessages(update_prior_from_consensus(result, con,
-    n_sims = 100, require_support_columns = FALSE
+  # TaxaID 1.0 has no second pass: the first consensus is the final one.
+  expect_false(exists("update_prior_from_consensus",
+    envir = asNamespace("TaxaAssign"), inherits = FALSE
   ))
-  expect_s3_class(result_updated, "data.frame")
 
-  # Step 4: final consensus
-  con_final <- posterior_consensus(
-    result_updated,
+  # Columns that only the removed prior update produced are no longer carried
+  # through: an older posterior table that still has them gets a consensus
+  # without them (and without a derived taxon_changed).
+  old_cols <- result
+  old_cols$prior_updated <- rep_len(c(TRUE, FALSE), nrow(old_cols))
+  old_cols$consensus_taxon_v1 <- old_cols$observation_id
+  old_cols$consensus_rank_v1 <- "species"
+  con_old <- posterior_consensus(
+    old_cols,
     cumulative_threshold = 0.90,
     min_posterior        = 0.05,
     rank_system          = c("family", "genus", "species")
   )
-  expect_equal(nrow(con_final), 2L)
-
-  # After EB refinement, Sp_A (confirmed in S1) should get boosted in S2
-  # The final consensus may or may not resolve S2, but it should complete
-  s2_final <- con_final[con_final$observation_id == "S2", ]
-  expect_true(is.logical(s2_final$is_resolved))
+  expect_false(any(c(
+    "prior_updated", "consensus_taxon_v1", "consensus_rank_v1", "taxon_changed"
+  ) %in% names(con_old)))
+  expect_identical(con_old$consensus_taxon, con$consensus_taxon)
 })
 
 # ==============================================================================

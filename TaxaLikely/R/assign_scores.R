@@ -26,12 +26,15 @@ utils::globalVariables(c(
 #'     \code{score_likelihood = 1.0}.  Intended for use after
 #'     [restore_suppressed_candidates()], which pre-imputes scores for
 #'     restored rows.  No per-observation aggregation is performed.}
-#'   \item{\code{"probability"}}{Neural-net softmax outputs (e.g., BirdNET
-#'     multi-candidate output, iNaturalist CV scores) already on a 0-1 scale.
+#'   \item{\code{"probability"}}{Neural-net scores already on a 0-1 scale
+#'     (e.g., BirdNET confidences, which are per-class scores, not a softmax
+#'     over one label set; iNaturalist CV scores divided by 100).
 #'     H1 scores are ratio-normalized (\eqn{/} max) so the best candidate
 #'     always receives \code{score_likelihood = 1.0}.  H2/H3 receive the
 #'     median H1 \code{score_likelihood} among same-genus (H2) or same-family
-#'     (H3) candidates; overall median as fallback.}
+#'     (H3) candidates; overall median as fallback. With
+#'     \code{unreferenced_evidence = "residual"}, H1 keeps its raw score and
+#'     H2/H3 get the classifier's residual mass instead (see that argument).}
 #'   \item{\code{"similarity_softmax"}}{Similarity scores (0-100 or 0-1) with
 #'     no trained statistical model available.  Scores are normalized to (0,1)
 #'     via \code{.normalize_scores()}, exponentiated
@@ -73,6 +76,31 @@ utils::globalVariables(c(
 #'   scaling factor for \code{score_type = "similarity_softmax"} only.
 #'   Larger values create sharper discrimination between candidates; smaller
 #'   values produce more uniform likelihoods.
+#' @param unreferenced_evidence \code{"median"} (default) or \code{"residual"}.
+#'   How unreferenced hypotheses (H2, \code{"unreferenced_species"}; H3,
+#'   \code{"unreferenced_genus"}) are scored on the \code{"probability"} and
+#'   \code{"similarity_softmax"} paths. \code{"median"}: each gets the median
+#'   likelihood ratio of its listed relatives (same genus for H2, same family
+#'   for H3; the observation median as fallback), as described above. Evidence
+#'   can then at most tie an unreferenced taxon with a listed one, and the
+#'   classifier's absolute confidence is not used.
+#'   \code{"residual"} (\code{score_type = "probability"} only): listed taxa
+#'   keep their raw scores, and every H2 and H3 row of an observation gets
+#'   \eqn{r = 1 - \sum p}, the classifier's own probability that the answer
+#'   is not on its list. A low-confidence observation then moves posterior
+#'   mass to unreferenced and coarser hypotheses, and a confident one does not.
+#'   An observation with no H2 or H3 rows is scored exactly as under
+#'   \code{"median"}.
+#'   \strong{\code{"residual"} assumes the scores are softmax shares over ONE
+#'   full label set, returned truncated. That is your assertion:} the function
+#'   only checks that no score exceeds 1 and that an observation's scores sum
+#'   to at most 1. Per-class scores (BirdNET and other multi-label detectors,
+#'   whose scores are not a softmax over one label set) that happen to sum
+#'   below 1 are NOT caught and give wrong posteriors; such outputs must use
+#'   \code{"median"}. iNaturalist
+#'   \code{vision_score / 100} is believed to qualify, but this is unverified
+#'   (iNaturalist does not document it). Do not use \code{"residual"} on
+#'   \code{combined_score}, which is geography-weighted and unbounded.
 #'
 #' @return For \code{score_type = "similarity"}: the input data frame with
 #'   \code{score_norm} (H1 rows only) and \code{score_method = "similarity"}
@@ -89,18 +117,18 @@ utils::globalVariables(c(
 #' @seealso [unreferenced_candidates()], [evaluate_likelihoods()]
 #'
 #' @note For a fully runnable, non-`\dontrun{}` demonstration (including where
-#'   `match_df`/`hyp_df` come from), see `inst/review_function_inputs.R`
+#'   `match_df`/`hyp_df` come from), see `inst/example_function_inputs.R`
 #'   Section 3 in the package source.
 #'
 #' @examples
 #' \dontrun{
-#' # No-score pathway (morphology IDs)
+#' # No-score pathway (morphology IDs: no label set, so rings = "auto" gives the anchor rings)
 #' hyp_df <- unreferenced_candidates(match_df)
 #' liks <- assign_scores(hyp_df, score_type = "none")
 #' # head(liks[, c("observation_id", "taxon_name", "score_likelihood")])
 #'
-#' # Probability pathway (BirdNET multi-candidate)
-#' hyp_df <- unreferenced_candidates(match_df)
+#' # Probability pathway (BirdNET multi-candidate; the label list makes rings = "auto" all_ranks)
+#' hyp_df <- unreferenced_candidates(match_df, reference_species = birdnet_labels)
 #' liks <- assign_scores(hyp_df, score_type = "probability")
 #' }
 #'
@@ -110,7 +138,8 @@ utils::globalVariables(c(
 assign_scores <- function(hypotheses_df,
                           score_type,
                           score_col = "score_original",
-                          score_sharpness = 0.1) {
+                          score_sharpness = 0.1,
+                          unreferenced_evidence = c("median", "residual")) {
   # ---- validate ---------------------------------------------------------------
   if (!is.data.frame(hypotheses_df)) {
     stop("`hypotheses_df` must be a data frame.", call. = FALSE)
@@ -126,6 +155,15 @@ assign_scores <- function(hypotheses_df,
   if (!is.numeric(score_sharpness) || length(score_sharpness) != 1L ||
     is.na(score_sharpness) || score_sharpness <= 0) {
     stop("`score_sharpness` must be a single positive number.", call. = FALSE)
+  }
+  unreferenced_evidence <- match.arg(unreferenced_evidence)
+  use_residual <- identical(unreferenced_evidence, "residual")
+  if (use_residual && !identical(score_type, "probability")) {
+    stop(
+      "`unreferenced_evidence = \"residual\"` needs score_type = \"probability\" ",
+      "(scores that are softmax shares over one label set); use \"median\".",
+      call. = FALSE
+    )
   }
 
   names(hypotheses_df) <- tolower(names(hypotheses_df))
@@ -241,6 +279,13 @@ assign_scores <- function(hypotheses_df,
   }
 
   if (score_type == "probability") {
+    if (use_residual && any(h1_scores > 1, na.rm = TRUE)) {
+      stop(
+        "assign_scores: unreferenced_evidence = 'residual' needs scores in [0, 1] ",
+        "(softmax shares; divide percentages by 100).",
+        call. = FALSE
+      )
+    }
     if (any(h1_scores > 1, na.rm = TRUE)) {
       warning(
         "assign_scores: score_type = 'probability' but some scores > 1. ",
@@ -264,6 +309,8 @@ assign_scores <- function(hypotheses_df,
   # ---- "probability" and "similarity_softmax": per-observation processing ----
   obs_ids <- unique(hypotheses_df$observation_id[!is.na(hypotheses_df$observation_id)])
   result_list <- vector("list", length(obs_ids))
+  n_dropped <- 0L
+  dropped_types <- character(0)
 
   for (oi in seq_along(obs_ids)) {
     sid <- obs_ids[oi]
@@ -285,10 +332,16 @@ assign_scores <- function(hypotheses_df,
     h1_mask <- obs_rows$hypothesis_type %in% "specific_candidate"
     h2_mask <- obs_rows$hypothesis_type %in% "unreferenced_species"
     h3_mask <- obs_rows$hypothesis_type %in% "unreferenced_genus"
+    # Rings at any coarser rank (rings = "all_ranks" in unreferenced_candidates(),
+    # or a caller's own): carried and valued from their own clade, never dropped.
+    hx_mask <- !h1_mask & !h2_mask & !h3_mask &
+      startsWith(ifelse(is.na(obs_rows$hypothesis_type), "", obs_rows$hypothesis_type), "unreferenced_")
+    drop_mask <- !h1_mask & !h2_mask & !h3_mask & !hx_mask
 
     h1_rows <- obs_rows[h1_mask, , drop = FALSE]
     h2_rows <- obs_rows[h2_mask, , drop = FALSE]
     h3_rows <- obs_rows[h3_mask, , drop = FALSE]
+    hx_rows <- obs_rows[hx_mask, , drop = FALSE]
 
     if (nrow(h1_rows) == 0L) {
       # No H1 -- pass through unchanged (will have NA score_likelihood).
@@ -300,6 +353,10 @@ assign_scores <- function(hypotheses_df,
       obs_rows$score_method <- score_type
       result_list[[oi]] <- obs_rows
       next
+    }
+    if (any(drop_mask)) {
+      n_dropped <- n_dropped + sum(drop_mask)
+      dropped_types <- c(dropped_types, as.character(obs_rows$hypothesis_type[drop_mask]))
     }
 
     # ---- aggregate H1 by taxon_name (median score across accessions) ----------
@@ -320,7 +377,26 @@ assign_scores <- function(hypotheses_df,
     # ---- compute H1 score_likelihood -------------------------------------------
     sc <- h1_agg[[score_col]]
 
-    if (score_type == "probability") {
+    # "residual" applies only where there is an unreferenced row to score.
+    residual_here <- use_residual && (nrow(h2_rows) > 0L || nrow(h3_rows) > 0L || nrow(hx_rows) > 0L)
+    if (residual_here) {
+      sum_sc <- sum(sc, na.rm = TRUE)
+      if (sum_sc > 1 + 1e-6) {
+        stop(sprintf(
+          paste0(
+            "assign_scores: observation '%s' has scores summing to %.4f > 1. ",
+            "unreferenced_evidence = 'residual' needs softmax scores over one label set; use 'median'."
+          ),
+          sid, sum_sc
+        ), call. = FALSE)
+      }
+      residual_r <- max(0, 1 - sum_sc)
+    }
+
+    if (score_type == "probability" && residual_here) {
+      # Raw scores, on the same scale as the residual r given to H2/H3 below.
+      h1_agg$score_likelihood <- sc
+    } else if (score_type == "probability") {
       max_sc <- max(sc, na.rm = TRUE)
       if (is.na(max_sc) || max_sc == 0) max_sc <- 1
       h1_agg$score_likelihood <- sc / max_sc
@@ -401,8 +477,78 @@ assign_scores <- function(hypotheses_df,
       }
     }
 
-    result_list[[oi]] <- dplyr::bind_rows(h1_agg, h2_rows, h3_rows)
+    # ---- coarser rings: median of the candidates sharing the ring's own value --
+    # The ring's rank is its taxon_name_rank (the finest rank it carries); the
+    # per-clade rule the genus and family rings follow, applied at that rank.
+    if (nrow(hx_rows) > 0L) {
+      hx_rows$score_likelihood <- NA_real_
+      hx_rows$score_likelihood_mean <- NA_real_
+      hx_rows$score_likelihood_sd <- 0.0
+      hx_rows$score_method <- score_type
+      for (ri in seq_len(nrow(hx_rows))) {
+        rk <- tolower(as.character(hx_rows$taxon_name_rank[ri]))
+        val <- if (!is.na(rk) && rk %in% names(hx_rows)) as.character(hx_rows[[rk]][ri]) else NA_character_
+        anchor <- stats::median(h1_lik_vec, na.rm = TRUE)
+        if (!is.na(val) && rk %in% names(h1_agg)) {
+          cl_idx <- !is.na(h1_agg[[rk]]) & tolower(h1_agg[[rk]]) == tolower(val)
+          if (any(cl_idx)) anchor <- stats::median(h1_lik_vec[cl_idx], na.rm = TRUE)
+        }
+        hx_rows$score_likelihood[ri] <- anchor
+        hx_rows$score_likelihood_mean[ri] <- anchor
+      }
+      if (score_type == "similarity_softmax") {
+        hx_rows$score_norm <- NA_real_
+        hx_rows$score_softmax <- NA_real_
+      }
+    }
+
+    if (residual_here) {
+      # Every unreferenced row gets the classifier's mass on unlisted taxa.
+      if (nrow(h2_rows) > 0L) {
+        h2_rows$score_likelihood <- residual_r
+        h2_rows$score_likelihood_mean <- residual_r
+      }
+      if (nrow(h3_rows) > 0L) {
+        h3_rows$score_likelihood <- residual_r
+        h3_rows$score_likelihood_mean <- residual_r
+      }
+      if (nrow(hx_rows) > 0L) {
+        hx_rows$score_likelihood <- residual_r
+        hx_rows$score_likelihood_mean <- residual_r
+      }
+    }
+
+    # A ring is not a restored candidate: fill a missing marker with FALSE so
+    # posterior_consensus(bar_restored_species = TRUE) sees no NA on it.
+    if ("is_restored" %in% names(obs_rows)) {
+      for (nm in c("h2_rows", "h3_rows", "hx_rows")) {
+        rr <- get(nm)
+        if (nrow(rr) > 0L && anyNA(rr$is_restored)) {
+          rr$is_restored[is.na(rr$is_restored)] <- FALSE
+          assign(nm, rr)
+        }
+      }
+    }
+
+    obs_out <- if (nrow(hx_rows) > 0L) {
+      dplyr::bind_rows(h1_agg, h2_rows, h3_rows, hx_rows)
+    } else {
+      dplyr::bind_rows(h1_agg, h2_rows, h3_rows)
+    }
+    # Label only observations actually scored by the residual rule; one with no
+    # H2/H3 rows is scored by the median rule and keeps score_method = score_type.
+    if (residual_here) obs_out$score_method <- paste0(score_type, "+residual")
+    result_list[[oi]] <- obs_out
   }
 
+  if (n_dropped > 0L) {
+    message(sprintf(
+      paste0(
+        "assign_scores: %d row(s) of hypothesis_type %s dropped: neither a ",
+        "specific_candidate nor an unreferenced_<rank> ring."
+      ),
+      n_dropped, paste(sort(unique(ifelse(is.na(dropped_types), "NA", dropped_types))), collapse = ", ")
+    ))
+  }
   dplyr::bind_rows(result_list)
 }

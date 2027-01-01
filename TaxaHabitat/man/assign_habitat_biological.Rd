@@ -12,7 +12,9 @@ assign_habitat_biological(
   taxon_col = "taxon_name",
   weight_by_abundance = FALSE,
   threshold = 0.3,
-  min_species_weight = 0
+  min_species_weight = 0,
+  habitat_tree = NULL,
+  zones = NULL
 )
 }
 \arguments{
@@ -69,6 +71,37 @@ LLM assigns to vaguely plausible habitats that dilute the signal from
 the species' actual primary habitat(s). Has no effect when using the
 two-stage IUCN pipeline with the commit-at-confident-level prompt, which
 already discourages sub-0.1 weights by instruction.}
+
+\item{habitat_tree}{Optional \code{\link{habitat_tree}}. \code{habitats_df} then
+holds ABSOLUTE node ratings, one column per node id plus \code{Other_weight}
+(as \code{build_habitat_lookup(habitat_tree =)} returns them), and each point
+gets the DEEPEST node its assemblage resolves, with one \code{threshold} at
+every level. Level 1: the realm shares of the species present (each species
+counted once, or by its record count), the argmax taken over the realms the
+point's zone admits; inadmissible realms keep their share in the denominator
+(no renormalisation), so a minority never labels a point, and below
+\code{threshold} the point is \code{"Uncertain"} (level 0). Deeper: a child whose
+\code{point_rule} names the point's zone is taken by geography
+(\code{"zone:marine_deep"} matches \code{marine_deep} and
+\code{marine_abyssal}); otherwise the conditional shares among the admissible
+children (child sum / parent sum) resolve the child reaching \code{threshold},
+else the point stops at the parent. Admissible: a node's (or its nearest
+ancestor's) \code{admissible_zones}, else its realm's rule (marine: not inland;
+freshwater and terrestrial: inland or coastal); every node when the zone is
+unknown. Adds \code{habitat_path}, \code{habitat_level},
+\code{habitat_source} (\code{"geography"}, \code{"consensus"},
+\code{"single_species"}, or \code{"single_species+geography"} when a
+one-species point also took a level from geography), \code{habitat_conflict} (TRUE when an inadmissible
+node, or a sibling of a geography label, held \code{threshold} or more) and
+\code{n_species_at_point}; \code{main_habitat_prop} and
+\code{main_habitat_breadth} are at the resolved level; the
+\code{habitat_proportions} attribute holds every node and \code{Other} as shares
+of the point's total. Default \code{NULL}: the flat rule, unchanged.}
+
+\item{zones}{Optional \code{\link{habitat_point_zones}} output for these points,
+joined on \code{decimalLongitude} / \code{decimalLatitude} (which
+\code{occurrence_data} must then carry). \code{NULL} (default): no geography,
+the assemblage alone decides. Only with \code{habitat_tree}.}
 }
 \value{
 The input \code{occurrence_data} with four additional columns:

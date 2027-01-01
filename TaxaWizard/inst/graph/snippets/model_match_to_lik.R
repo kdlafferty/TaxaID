@@ -43,11 +43,15 @@ if (!"taxon_name" %in% names({{match_var}})) {
 # ring, and would name a reference identified only at such a rank there instead of returning its observation in
 # $unresolved. A model that records no rank system falls back to detection from the match table.
 lik_rank_system <- {{model_var}}$Rank_System
+# name_groups: the run's name links (tables_to_name_links) when they exist before this step. They are read only for a
+# measured confusion profile (a classifier model); for a sequence model they change nothing, and in the single-site
+# template the name links are built later (they need the occurrence pool), so this is NULL there.
 lik_result <- TaxaLikely::evaluate_likelihoods(
   match_df     = {{match_var}},
   model_params = {{model_var}},
   rank_system  = lik_rank_system,
-  n_sims       = 200L
+  n_sims       = 200L,
+  name_groups  = if (exists("name_links")) name_links else NULL
 )
 
 # evaluate_likelihoods() also reports the match on its own absolute scale, as

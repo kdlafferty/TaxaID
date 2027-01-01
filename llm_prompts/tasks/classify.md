@@ -8,6 +8,7 @@ Identify the user's **input type** (what data they have) and **output type** (wh
 
 INPUT TYPES (what the user starts with):
   - sequences: Raw Sequences --DADA2 sequence table, FASTA file, or DNAStringSet
+  - capture_contigs: Capture Contigs --Hybridization-capture (bait-set) contigs assembled by a capture pipeline: one row per sample x contig with sampleID, contig_name, rel_abund and contig_sequence (e.g. a Jonah Ventures jonah.baits <run>_tax_table.tsv), optionally with contig_umis.tsv. Not amplicon ESV tables (those are sequences).
   - match_df: Match Data --Standardized R data frame already in memory with observation_id, score, and taxonomy columns. Use this ONLY if data is already read into R. Raw BirdNET CSV files = birdnet_detections. Raw image classifier files = image_classifier_output.
   - taxa: Taxon List --Data frame with taxonomy rank columns (e.g. data.frame(family = 'Gobiidae') or data.frame(species = c('Eucyclogobius newberryi', 'Clevelandia ios'))). Column names encode taxonomic rank for GBIF lookups.
   - consensus_df: Consensus Table --Pre-existing consensus assignments (one row per sample)
@@ -26,6 +27,7 @@ OUTPUT TYPES (what the user wants):
   - prior_map: Prior Map --Spatial prior probabilities as RDS or interactive map
   - likelihood_df: Likelihood Table --Per-hypothesis likelihood estimates saved as RDS, ready for TaxaAssign or standalone analysis
   - report: Pipeline Report --Per-stage markdown report for the whole run: each package reports on its own stage and assemble_report() stitches them into one document, with generate_report() adding an LLM-written Results narrative. This is how a run becomes reproducible prose rather than a pile of .rds files.
+  - target_report: Target Detection Report --Per group x listed target taxon (e.g. a bait design): detected in k of n replicates, clade support only, evaluated with nothing found, or not evaluable; off-target calls as rows
 
 # THE USER'S MACHINE
 

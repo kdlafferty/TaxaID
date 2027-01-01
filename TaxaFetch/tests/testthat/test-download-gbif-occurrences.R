@@ -14,7 +14,7 @@ test_that("truncating a key warns and records the key", {
   # exercise the limit block directly with the same logic the function uses
   limit <- 5L
   on_cap <- "warn"
-  capped_keys <- integer(0)
+  capped_keys <- character(0)
   counts <- tapply(seq_len(nrow(raw)), raw$taxonKey, length)
   n_over <- sum(counts > limit)
   expect_equal(n_over, 1L)

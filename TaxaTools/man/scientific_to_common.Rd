@@ -21,7 +21,12 @@ scientific_to_common(
 \item{backbone_id}{Integer or \code{NULL}.  Backbone for structured lookup:
 \code{11} = GBIF (default, uses \pkg{rgbif}), \code{3} = ITIS (uses
 \pkg{taxize}).  Other values trigger a warning and fall through to the LLM.
-\code{NULL} skips backbone lookup entirely.}
+\code{NULL} skips backbone lookup entirely.
+Unlike the name-source defaults of other TaxaTools functions, this default
+stays \code{11} under the Catalogue of Life session taxonomy (S6b 6.5):
+here 11 selects GBIF's vernacular-name service, which already reads the
+session checklist (\code{\link{taxaid_gbif_taxonomy}}); 1 is not a
+vernacular source and would fall through to the LLM.}
 
 \item{location}{Character string providing geographic context for the LLM
 (e.g., \code{"Southern California Bight"}, \code{"Pacific Northwest, USA"}).

@@ -45,12 +45,28 @@
 #' @param api_token Character. iNaturalist API token. Defaults to the
 #'   \code{INAT_API_TOKEN} environment variable. Obtain a token by visiting
 #'   \code{https://www.inaturalist.org/users/api_token} while logged in.
+#' @param score_source \code{"vision"} (default) or \code{"combined"}.
+#'   \code{"vision"} sets \code{score_original} to iNaturalist's image-only
+#'   \code{vision_score} and sends the image WITHOUT location: \code{lat},
+#'   \code{lng} and \code{observed_on} (supplied or read from EXIF) are not
+#'   sent to iNaturalist, so its geomodel neither weights nor chooses the
+#'   candidates. They are still returned in the output for TaxaExpect. Use it
+#'   whenever TaxaExpect priors are joined downstream, so the likelihood and the
+#'   prior stay separate. A result with no \code{vision_score} gets
+#'   \code{score_original = NA} (no fallback to \code{combined_score}), with a
+#'   message. \code{"combined"} sends the location and sets
+#'   \code{score_original} to \code{combined_score} (vision weighted by
+#'   iNaturalist's geomodel); use it only when no TaxaExpect prior is joined.
+#'   iNaturalist returns 10 results per call, chosen and ordered by the score
+#'   that applies (combined when location is sent, vision otherwise), so a
+#'   \code{top_n} above 10 adds nothing.
 #' @return A tibble with up to \code{top_n} rows per image (one per candidate
 #'   taxon; some images may return fewer when the API has fewer suggestions),
 #'   containing: \code{observation_id} (image filename stem),
 #'   \code{taxon_name}, \code{taxon_name_rank}, \code{score_original}
-#'   (identical to \code{combined_score}; kept under the canonical pipeline
-#'   name for compatibility with \code{evaluate_likelihoods()}),
+#'   (\code{vision_score} or \code{combined_score}, per
+#'   \code{score_source}; kept under the canonical pipeline name for
+#'   compatibility with \code{evaluate_likelihoods()}),
 #'   \code{genus}, \code{common_name}, \code{iconic_taxon_name},
 #'   \code{taxon_id}, \code{n_observations} (global iNat observation count for
 #'   the taxon -- not location-filtered), \code{vision_score},
@@ -72,17 +88,22 @@
 #' a Bayesian posterior by weighting \code{vision_score} by the geomodel prior
 #' (\code{geo_prior_weight}). \code{freq_score} is a thresholded presence
 #' indicator from the iNaturalist geomodel and is not a raw frequency. Neither
-#' score is a true likelihood in the Bayesian sense; \code{combined_score} is
-#' used as \code{score_original} because it is the most informative predictor
-#' when location is available.
+#' score is a true likelihood in the Bayesian sense. Because
+#' \code{combined_score} already contains a geographic prior, and because
+#' iNaturalist chooses which candidates to return by that score when location
+#' is sent, \code{score_source = "vision"} (the default) uses
+#' \code{vision_score} and sends no location, so a TaxaExpect prior joined
+#' downstream does not count geography twice.
 #'
 #' \strong{EXIF extraction:} When \code{lat}, \code{lng}, or \code{observed_on}
 #' are \code{NULL}, the function attempts to read these values from each image's
 #' EXIF metadata using the \code{exifr} package (if installed). Install with
 #' \code{install.packages("exifr")} and ensure ExifTool is available (see
-#' \code{?exifr::read_exif}). When \code{exifr} is not available and no
-#' arguments are supplied, the API call omits location and date (vision score
-#' only; \code{geo_prior_weight = 1}).
+#' \code{?exifr::read_exif}). The values found are returned in the output
+#' columns \code{lat}, \code{lng} and \code{observed_on}; they are sent to
+#' iNaturalist only under \code{score_source = "combined"}. When no location
+#' is sent (the default, or no location available), \code{combined_score}
+#' equals \code{vision_score} (measured: they agree to about 1e-6).
 #'
 #' \strong{Path metadata:} Directory levels between the input base path and
 #' each image are output as \code{folder_1}, \code{folder_2}, ... columns.
@@ -132,7 +153,8 @@ score_image_inat <- function(
   observed_on = NULL,
   top_n = 10L,
   recursive = FALSE,
-  api_token = Sys.getenv("INAT_API_TOKEN")
+  api_token = Sys.getenv("INAT_API_TOKEN"),
+  score_source = c("vision", "combined")
 ) {
   # ---- validate token --------------------------------------------------------
   if (!nzchar(api_token)) {
@@ -178,6 +200,9 @@ score_image_inat <- function(
     stop("`top_n` must be a positive integer.")
   }
 
+  # ---- validate score_source (before any request) -----------------------------
+  score_source <- match.arg(score_source)
+
   # ---- resolve image files ---------------------------------------------------
   resolved <- .resolve_image_files(image_path, recursive = recursive)
   files <- resolved$files
@@ -213,11 +238,15 @@ score_image_inat <- function(
     img_lng <- if (has_coords) lng else exif_info$lng
     img_date <- if (!is.null(observed_on)) observed_on else exif_info$observed_on
 
-    # Build multipart body: always include image; add optional fields
+    # Build multipart body: always include image. Location goes to iNaturalist
+    # only under score_source = "combined": with location, iNaturalist chooses
+    # and orders its candidates by the geography-weighted combined_score.
     body <- list(image = httr::upload_file(f))
-    if (!is.na(img_lat) && !is.null(img_lat)) body$lat <- img_lat
-    if (!is.na(img_lng) && !is.null(img_lng)) body$lng <- img_lng
-    if (!is.null(img_date) && !is.na(img_date)) body$observed_on <- img_date
+    if (identical(score_source, "combined")) {
+      if (!is.na(img_lat) && !is.null(img_lat)) body$lat <- img_lat
+      if (!is.na(img_lng) && !is.null(img_lng)) body$lng <- img_lng
+      if (!is.null(img_date) && !is.na(img_date)) body$observed_on <- img_date
+    }
 
     resp <- tryCatch(
       httr::POST(
@@ -311,6 +340,7 @@ score_image_inat <- function(
   }
 
   out <- dplyr::bind_rows(non_null)
+  out <- .apply_score_source(out, score_source)
 
   # Canonical column ordering: match object core -> taxonomy -> scores -> metadata
   core_cols <- c(
@@ -538,6 +568,26 @@ score_image_inat <- function(
 #' Takes the parsed JSON list returned by the iNaturalist CV API and returns
 #' a tibble with \code{top_n} rows (or fewer when the API returns fewer
 #' results). Does not attach \code{observation_id} -- the caller adds that.
+#' Set score_original from the chosen iNaturalist score
+#' @noRd
+.apply_score_source <- function(out, score_source) {
+  # A missing score column must give NA, never drop score_original
+  # (`out$x <- NULL` removes the column).
+  if (identical(score_source, "vision")) {
+    n_na <- if ("vision_score" %in% names(out)) sum(is.na(out$vision_score)) else nrow(out)
+    if (n_na > 0L) {
+      message(sprintf(
+        "score_image_inat: %d row(s) have no vision_score; score_original is NA for them (no fallback to combined_score).",
+        n_na
+      ))
+    }
+    out$score_original <- if ("vision_score" %in% names(out)) out$vision_score else rep(NA_real_, nrow(out))
+  } else {
+    out$score_original <- if ("combined_score" %in% names(out)) out$combined_score else rep(NA_real_, nrow(out))
+  }
+  out
+}
+
 #' @noRd
 .parse_inat_cv_response <- function(parsed, top_n) {
   results <- parsed[["results"]]

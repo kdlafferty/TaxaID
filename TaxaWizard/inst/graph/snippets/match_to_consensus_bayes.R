@@ -53,7 +53,9 @@ lik_rank_system <- if (is.null({{model_var}}$Rank_System)) detected_ranks else {
 lik_result <- TaxaLikely::evaluate_likelihoods(
   match_df     = {{match_var}},
   model_params = {{model_var}},
-  rank_system  = lik_rank_system
+  rank_system  = lik_rank_system,
+  # the run's name links when an earlier step built them (read only for a classifier model's confusion profile)
+  name_groups  = if (exists("name_links")) name_links else NULL
 )
 likelihoods <- lik_result$likelihoods
 # observations with no usable likelihood (see $unresolved): each gets a no-call
@@ -101,7 +103,7 @@ if (isTRUE({{use_taxon_registry}}) && is.null(taxon_registry)) {
   }
   taxon_registry <- TaxaTools::freeze_taxon_registry(TaxaTools::build_taxon_registry(
     .reg_ctx(rbind(.reg_tab(top_likelihoods, "likelihoods"), .reg_tab({{priors_var}}, "priors")), list(top_likelihoods, {{priors_var}})),
-    run_id = format(Sys.time(), "run-%Y%m%d-%H%M%S"), key_backbone_id = 11L,
+    run_id = format(Sys.time(), "run-%Y%m%d-%H%M%S"),
     lookup = function(names, rank, context) TaxaFetch::lookup_gbif_taxa(names, rank, context, cache_dir = {{taxonomy_cache_dir}})
   ))
   invisible(TaxaTools::check_taxon_registry(taxon_registry, mode = "error"))
@@ -127,7 +129,7 @@ likelihoods_ready <- TaxaAssign::join_priors(
 )
 result <- TaxaAssign::compute_posterior(likelihoods_ready)
 
-# 3. Round 1 consensus
+# 3. Consensus
 # "credible_node" with robust_prior_s = 0 and cross_phylum_eps = 0 is the
 # weighted LCA (node summing), and it is the package default. Pass
 # consensus_method = "lca" for the unweighted top-set rule instead.
@@ -139,25 +141,11 @@ consensus <- TaxaAssign::posterior_consensus(
   robust_prior_s   = 0,
   cross_phylum_eps = 0,
   taxonomy_cache_dir = {{taxonomy_cache_dir}},
-  registry         = taxon_registry
+  registry         = taxon_registry,
+  name_groups      = if (exists("name_links")) name_links else NULL
 )
 
-# 4. Confirmation update, then Round 2 consensus. n_sims defaults to 1000,
-#    which propagates uncertainty through the re-run; pass n_sims = 0 for
-#    point estimates only.
-result_updated <- TaxaAssign::update_prior_from_consensus(result, consensus)
-consensus <- TaxaAssign::posterior_consensus(
-  result_updated,
-  rank_system      = detected_ranks,
-  backbone_id      = {{backbone_id}},
-  consensus_method = "credible_node",
-  robust_prior_s   = 0,
-  cross_phylum_eps = 0,
-  taxonomy_cache_dir = {{taxonomy_cache_dir}},
-  registry         = taxon_registry
-)
-
-# 5. Every observation gets a consensus row. One that evaluate_likelihoods()
+# 4. Every observation gets a consensus row. One that evaluate_likelihoods()
 #    returned in $unresolved (every match names a reference only above the rank
 #    system, such as "Eukaryota", or the coverage check removed them all) has no
 #    likelihood and never reaches posterior_consensus(). It gets a no-call row

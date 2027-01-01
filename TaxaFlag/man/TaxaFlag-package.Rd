@@ -72,7 +72,14 @@ gadget combining both, plus a live GBIF density-tile map
 \section{Expert review}{
 
 \itemize{
-\item \code{\link{review_assignments}} -- LLM-based plausibility review
+\item \code{\link{review_assignments}} -- LLM-based plausibility review;
+with \code{action_set = TRUE} or \code{mode = "list"}, a method-blind
+review of any method's calls that returns keep / remove / coarsen /
+replace
+\item \code{\link{expert_assign}} -- the expert as the assigner, from the
+raw hits and context alone
+\item \code{\link{review_prompt_template}} -- the exact, versioned
+prompt templates, for publication
 }
 }
 
@@ -86,8 +93,9 @@ gadget combining both, plus a live GBIF density-tile map
 \seealso{
 Useful links:
 \itemize{
+  \item \doi{10.5066/P16BWWPS}
   \item \url{https://github.com/kdlafferty/TaxaID}
-  \item Report bugs at \url{https://github.com/kdlafferty/TaxaID/issues}
+  \item Report bugs at \url{https://github.com/DOI-USGS/TaxaID/issues}
 }
 
 }

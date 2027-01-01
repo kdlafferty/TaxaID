@@ -21,7 +21,7 @@ if (is.null(.site_key)) {
          "use the multi-site step for several sites.")
   }
 }
-site_spec <- list(grid_id = .site_key, main_habitat = {{main_habitat}})
+site_spec <- list(grid_id = .site_key, main_habitat = {{site_key}})
 
 # --- The run's taxon registry (taxa matched by GBIF id, not by name) ---
 # The registry built once for the run (edge tables_to_registry) is reused here; the
@@ -60,7 +60,7 @@ if (isTRUE({{use_taxon_registry}}) && is.null(taxon_registry)) {
   }
   taxon_registry <- TaxaTools::freeze_taxon_registry(TaxaTools::build_taxon_registry(
     .reg_ctx(rbind(.reg_tab({{lik_var}}, "likelihoods"), .reg_tab({{priors_var}}, "priors")), list({{lik_var}}, {{priors_var}})),
-    run_id = format(Sys.time(), "run-%Y%m%d-%H%M%S"), key_backbone_id = 11L,
+    run_id = format(Sys.time(), "run-%Y%m%d-%H%M%S"),
     lookup = function(names, rank, context) TaxaFetch::lookup_gbif_taxa(names, rank, context, cache_dir = {{taxonomy_cache_dir}})
   ))
   invisible(TaxaTools::check_taxon_registry(taxon_registry, mode = "error"))

@@ -622,7 +622,7 @@ detect_suppressed_candidates <- function(match_obj,
 #'   candidates that could not be scored at all.
 #'
 #' @note For a fully runnable, non-`\dontrun{}` demonstration, see
-#'   `inst/review_function_inputs.R` Section 9 in the package source.
+#'   `inst/example_function_inputs.R` Section 9 in the package source.
 #'
 #' @examples
 #' \dontrun{

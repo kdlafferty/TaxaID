@@ -4,10 +4,18 @@
 .hab_lookup <- function() data.frame(taxon_name = c("Hypsurus caryi", "Embiotoca jacksoni"), Marine = c(0.8, 0.9),
                                      Freshwater = c(0.2, 0.1), stringsAsFactors = FALSE)
 
-test_that("registry is the LAST formal, default NULL, on all three habitat-join functions", {
-  for (f in list(condition_evidence_on_habitat, estimate_kernel_priors, estimate_kernel_priors_from_counts)) {
-    expect_identical(utils::tail(names(formals(f)), 1L), "registry")
-    expect_null(formals(f)$registry)
+test_that("registry closes the 1.0 formals, default NULL, on all three habitat-join functions", {
+  # Only arguments added after it may follow it: site_weight_col on estimate_kernel_priors(); site_mix on
+  # condition_evidence_on_habitat() (habitat tree, step 8a; pinned in test-habitat_record_weights_tree.R); site_mix and
+  # habitat_tree on estimate_kernel_priors() and _from_counts() (step 8b; pinned in test-kernel_priors_tree.R).
+  later <- list(condition_evidence_on_habitat = "site_mix", estimate_kernel_priors = c("site_weight_col", "site_mix", "habitat_tree"),
+                estimate_kernel_priors_from_counts = c("site_mix", "habitat_tree"))
+  for (fn in names(later)) {
+    nm <- names(formals(get(fn)))
+    i <- match("registry", nm)
+    expect_false(is.na(i))
+    expect_identical(nm[-seq_len(i)], later[[fn]])
+    expect_null(formals(get(fn))$registry)
   }
 })
 
@@ -74,8 +82,11 @@ test_that("generate_undetected_diversity(registry =): a singleton mirror is plac
 
 test_that("apply_undetected_evidence / generate_domestic_food_priors: registry is the LAST formal; evidence rows placed on the tree", {
   .rg_skip(); reg <- .rg_registry()
-  for (f in list(apply_undetected_evidence, generate_domestic_food_priors)) {
-    expect_identical(utils::tail(names(formals(f)), 1L), "registry"); expect_null(formals(f)$registry)
+  # habitat_tree (habitat tree, step 8b) follows registry on apply_undetected_evidence (pinned in test-kernel_priors_tree.R)
+  tails <- list(list(apply_undetected_evidence, c("registry", "habitat_tree")), list(generate_domestic_food_priors, "registry"))
+  for (ft in tails) {
+    f <- ft[[1]]
+    expect_identical(utils::tail(names(formals(f)), length(ft[[2]])), ft[[2]]); expect_null(formals(f)$registry)
   }
   pri <- tibble::tibble(taxon_name = c(NA, NA, "Embiotoca jacksoni"), taxon_name_rank = c(NA, NA, "species"),
     grid_id = c(NA, "Grid_A", "Grid_A"), alpha = c(1, 0.05, 40), beta = c(999, 1.95, 60), theta_mean = c(0.001, 0.025, 0.4),

@@ -464,10 +464,16 @@ read_animl_output <- function(files,
 #' @param files Character vector. Paths to iNaturalist CV JSON files.
 #'   Alternatively, a path to a directory: all `*.json` files in that
 #'   directory (non-recursive) are read.
-#' @param score_type Character. Which score to use from the API response.
-#'   `"combined_score"` (default) incorporates community identification
-#'   frequency and is generally more calibrated. `"score"` is the raw
-#'   computer-vision softmax score.
+#' @param score_type `"vision"` (default) or `"combined"`. `"vision"` reads
+#'   iNaturalist's image-only score (`vision_score`, or `score` in older
+#'   responses) and never falls back to `combined_score`. `"combined"` reads
+#'   `combined_score`, the vision score weighted by iNaturalist's geomodel for
+#'   the location sent with the request; use it only when no TaxaExpect prior
+#'   is joined downstream, or geography is counted twice. The former values
+#'   `"score"` and `"combined_score"` are still accepted (with a message) and
+#'   mean `"vision"` and `"combined"`. Results with no score of the chosen
+#'   kind are dropped, with a message; a file where every result lacks it also
+#'   gives a warning naming the file.
 #' @param min_confidence Numeric. Detections below this score are dropped.
 #'   Default `0` (keep all).
 #' @param top_n Integer or `NULL`. If supplied, only the top `n` candidates
@@ -479,7 +485,8 @@ read_animl_output <- function(files,
 #'       stem (the name you gave the saved response file, ideally the image
 #'       filename stem).}
 #'     \item{`score`}{iNaturalist CV score, passed through unchanged from the
-#'       saved JSON's `score_type` field. The live API returns scores on
+#'       saved JSON field chosen by `score_type` (`vision_score` or `score`
+#'       for `"vision"`, `combined_score` for `"combined"`). The live API returns scores on
 #'       iNaturalist's 0--100 softmax convention (candidates for one image
 #'       sum to approximately 100, not 1) -- confirmed directly against the
 #'       real API (see [score_image_inat()]'s matching `@return` note); do
@@ -496,8 +503,13 @@ read_animl_output <- function(files,
 #'   }
 #'
 #' @details
-#' **Saving API responses:** Each JSON file must be the API response for
-#' exactly one image.  Name the file using the image stem so that
+#' **Saving API responses:** Save them WITHOUT location (no `lat`, `lng` or
+#' `observed_on` in the request, as in the example below). With location,
+#' iNaturalist chooses and orders the candidates it returns by the
+#' geography-weighted `combined_score`, so a saved file already reflects its
+#' location-based choice, even when `score_type = "vision"` is read from it.
+#' Give location to TaxaExpect instead. Each JSON file must be the API
+#' response for exactly one image.  Name the file using the image stem so that
 #' `observation_id` is interpretable downstream:
 #' ```r
 #' # Requires httr2 and jsonlite
@@ -539,10 +551,10 @@ read_animl_output <- function(files,
 #' tmp <- tempfile(fileext = ".json")
 #' writeLines(
 #'   '{"results":[
-#'      {"combined_score":72.4,"score":68.1,
+#'      {"combined_score":72.4,"vision_score":68.1,
 #'       "taxon":{"name":"Danaus plexippus","rank":"species",
 #'                "preferred_common_name":"Monarch"}},
-#'      {"combined_score":5.3,"score":4.7,
+#'      {"combined_score":5.3,"vision_score":4.7,
 #'       "taxon":{"name":"Limenitis archippus","rank":"species",
 #'                "preferred_common_name":"Viceroy"}}
 #'   ]}',
@@ -552,11 +564,20 @@ read_animl_output <- function(files,
 #' head(result)
 #' unlink(tmp)
 read_inaturalist_cv_output <- function(files,
-                                       score_type = c("combined_score", "score"),
+                                       score_type = c("vision", "combined"),
                                        min_confidence = 0,
                                        top_n = NULL) {
   .check_pkg("jsonlite")
 
+  # Former values, kept as aliases so existing scripts keep running.
+  if (length(score_type) == 1L && score_type %in% c("score", "combined_score")) {
+    new_type <- if (identical(score_type, "score")) "vision" else "combined"
+    message(sprintf(
+      "read_inaturalist_cv_output: score_type = \"%s\" is now \"%s\".",
+      score_type, new_type
+    ))
+    score_type <- new_type
+  }
   score_type <- match.arg(score_type)
 
   if (!is.character(files) || length(files) == 0L) {
@@ -594,6 +615,14 @@ read_inaturalist_cv_output <- function(files,
   }
 
   # ---- apply filters ---------------------------------------------------------
+  n_na <- sum(is.na(out$score))
+  if (n_na > 0L) {
+    message(sprintf(
+      "read_inaturalist_cv_output: %d result(s) have no %s score; dropped (no fallback to %s).",
+      n_na, score_type,
+      if (identical(score_type, "vision")) "combined_score" else "vision_score"
+    ))
+  }
   out <- out[!is.na(out$score) & out$score >= min_confidence, , drop = FALSE]
   out <- .apply_top_n(out, "observation_id", "score", top_n)
   rownames(out) <- NULL
@@ -626,7 +655,16 @@ read_inaturalist_cv_output <- function(files,
   }
 
   rows <- lapply(results, function(r) {
-    sc <- if (!is.null(r[[score_type]])) as.numeric(r[[score_type]]) else NA_real_
+    # "vision": the v1 endpoint's vision_score, else the older "score";
+    # never combined_score. "combined": combined_score.
+    fields <- if (identical(score_type, "vision")) c("vision_score", "score") else "combined_score"
+    sc <- NA_real_
+    for (fld in fields) {
+      if (!is.null(r[[fld]])) {
+        sc <- as.numeric(r[[fld]])
+        break
+      }
+    }
     tx <- r[["taxon"]]
     nm <- if (!is.null(tx[["name"]])) as.character(tx[["name"]]) else NA_character_
     rank <- if (!is.null(tx[["rank"]])) tolower(as.character(tx[["rank"]])) else NA_character_
@@ -643,7 +681,14 @@ read_inaturalist_cv_output <- function(files,
       stringsAsFactors = FALSE
     )
   })
-  do.call(rbind, rows)
+  out <- do.call(rbind, rows)
+  if (nrow(out) > 0L && all(is.na(out$score))) {
+    warning(sprintf(
+      "read_inaturalist_cv_output: '%s' has no %s score in any result; was it saved from a different endpoint or version?",
+      basename(f), score_type
+    ), call. = FALSE)
+  }
+  out
 }
 
 

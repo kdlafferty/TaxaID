@@ -68,7 +68,7 @@
 #'   [build_sequence_matrix()]
 #'
 #' @note For a fully runnable, non-`\dontrun{}` demonstration, see
-#'   `inst/review_function_inputs.R` Section 1 in the package source.
+#'   `inst/example_function_inputs.R` Section 1 in the package source.
 #'
 #' @examples
 #' \dontrun{

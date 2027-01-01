@@ -6,7 +6,8 @@ utils::globalVariables(c("taxonomicStatus", "rank", "canonicalName"))
 #' each queried taxon. Optionally compares against a reference species list
 #' (e.g., from a match object) to classify genera by completeness.
 #'
-#' @param genus_keys Named integer vector: names are taxon names (e.g., genus
+#' @param genus_keys Named character (or numeric) vector of GBIF Backbone keys, kept as
+#'   character: names are taxon names (e.g., genus
 #'   names), values are GBIF usageKeys. Obtain from GBIF occurrence data
 #'   (`genusKey` column) or from `rgbif::name_backbone()`.
 #' @param match_species Character vector of species already in the reference
@@ -43,6 +44,9 @@ utils::globalVariables(c("taxonomicStatus", "rank", "canonicalName"))
 #'
 #' The complete species list across all queried taxa is available as
 #' `attr(result, "all_species")` (a flat character vector).
+#' `attr(result, "key_provenance")` records the taxonomy (and, under the
+#' Catalogue of Life, the release) the keys and species lists came from; see
+#' [taxaid_key_provenance()].
 #'
 #' @details
 #' For `rank = "genus"`, the function makes one GBIF API call per genus
@@ -87,14 +91,13 @@ census_genus_species <- function(genus_keys,
       call. = FALSE
     )
   }
-  # Coerce character keys (from rgbif::name_backbone) to numeric
-  if (is.character(genus_keys)) {
-    nms <- names(genus_keys)
-    genus_keys <- suppressWarnings(as.numeric(genus_keys))
-    names(genus_keys) <- nms
-  }
-  if (!is.numeric(genus_keys) || any(is.na(genus_keys))) {
-    stop("`genus_keys` values must be numeric (GBIF usageKeys).", call. = FALSE)
+  # Keys as character, checked against the session taxonomy (S6b), never cast to a number. Children come from
+  # rgbif's name_usage under the Backbone and from ChecklistBank (.col_children) under COL.
+  nms <- names(genus_keys)
+  genus_keys <- .gbif_taxon_key(genus_keys, "census_genus_species")
+  names(genus_keys) <- nms
+  if (any(is.na(genus_keys))) {
+    stop("`genus_keys` values must be GBIF Backbone usageKeys (no NA).", call. = FALSE)
   }
   if (!is.null(match_species) && !is.character(match_species)) {
     stop("`match_species` must be a character vector or NULL.", call. = FALSE)
@@ -123,6 +126,8 @@ census_genus_species <- function(genus_keys,
   }
 
   # --- Genus-level census ---
+  col <- !identical(taxaid_gbif_taxonomy(), .GBIF_BACKBONE_CHECKLIST)
+  if (col) for (k in unname(genus_keys)) .col_state$census_paths[[k]] <- NULL # no stale path from an earlier call
   all_species_flat <- character(0)
   results <- vector("list", length(genus_keys))
 
@@ -132,7 +137,7 @@ census_genus_species <- function(genus_keys,
 
     if (verbose) {
       message(sprintf(
-        "Querying GBIF backbone: %s (key %d) [%d/%d]",
+        "Querying GBIF backbone: %s (key %s) [%d/%d]",
         g_name, g_key, i, length(genus_keys)
       ))
     }
@@ -175,7 +180,7 @@ census_genus_species <- function(genus_keys,
 
     results[[i]] <- data.frame(
       group = g_name,
-      gbif_key = as.integer(g_key),
+      gbif_key = as.character(g_key),
       total_described = length(species_names),
       in_reference = as.integer(in_ref),
       n_missing = as.integer(n_miss),
@@ -190,11 +195,42 @@ census_genus_species <- function(genus_keys,
   rownames(out) <- NULL
 
   attr(out, "all_species") <- unique(all_species_flat)
+  # provenance (S6b 4a): the taxonomy (and COL release) the gbif_key column and the species lists came from
+  attr(out, "key_provenance") <- taxaid_key_provenance()
+  if (col) {
+    # Catalogue of Life: which path produced each genus's species ("search", "search (family-level)", or "descent: <why>")
+    attr(out, "col_census_path") <- stats::setNames(vapply(unname(genus_keys), function(k) {
+      p <- .col_state$census_paths[[k]]; if (is.null(p)) NA_character_ else p
+    }, character(1)), names(genus_keys))
+  }
   out
 }
 
 
 # --- Internal helpers ---
+
+#' Children of one taxon key in the session taxonomy, as list(data = <data.frame>) with rgbif's columns
+#' (key, canonicalName, rank, taxonomicStatus): rgbif::name_usage under the Backbone, ChecklistBank under COL
+#' @noRd
+.taxon_children <- function(key, target_rank, taxonomy = taxaid_gbif_taxonomy()) {
+  if (identical(taxonomy, .GBIF_BACKBONE_CHECKLIST)) {
+    return(.gbif_quiet_backbone_notice(rgbif::name_usage(key = key, data = "children", limit = 1000)))
+  }
+  # COL species: a prefetched family-level search (see .census_higher_rank), else one search below this key,
+  # with the tree descent as the fallback; the path used is messaged and recorded
+  if (identical(target_rank, "species")) {
+    pre <- .col_state$species_by_genus[[key]]
+    sp <- if (!is.null(pre)) pre else .col_species_under(key)
+    path <- attr(sp, "col_census_path") %||% "search (family-level, prefetched)"
+    .col_state$census_paths[[key]] <- path
+    return(list(data = as.data.frame(sp, stringsAsFactors = FALSE), col_census_path = path))
+  }
+  # COL genera: descend through intermediate nodes (subfamily/tribe/unranked) to the target rank
+  d <- .col_descend(key, target_rank)
+  n <- attr(d, "col_nodes_crossed")
+  if (n > 0L) message(sprintf("  Catalogue of Life: crossed %d intermediate node(s) below %s to reach %s rank.", n, key, tolower(target_rank)))
+  list(data = as.data.frame(d, stringsAsFactors = FALSE), col_nodes_crossed = n)
+}
 
 #' Fetch species children of a GBIF taxon key
 #'
@@ -205,7 +241,7 @@ census_genus_species <- function(genus_keys,
 .fetch_children_species <- function(key, status_filter) {
   # GBIF API returns paginated results; default limit is 100, max 1000
 
-  resp <- .gbif_quiet_backbone_notice(rgbif::name_usage(key = key, data = "children", limit = 1000))
+  resp <- .taxon_children(key, "species")
 
   if (is.null(resp$data) || nrow(resp$data) == 0L) {
     return(character(0))
@@ -247,7 +283,7 @@ census_genus_species <- function(genus_keys,
 #' Recursively enumerates child genera via GBIF backbone, then calls
 #' `census_genus_species()` on each genus.
 #'
-#' @param keys Named integer vector of GBIF usageKeys.
+#' @param keys Named character vector of GBIF Backbone usageKeys.
 #' @param match_species Character vector of reference species or NULL.
 #' @param rank Character rank of the input keys.
 #' @param status_filter Character vector of taxonomicStatus values.
@@ -256,23 +292,46 @@ census_genus_species <- function(genus_keys,
 #' @noRd
 .census_higher_rank <- function(keys, match_species, rank,
                                 status_filter, verbose) {
-  all_genus_keys <- integer(0)
+  all_genus_keys <- character(0)
   all_genus_names <- character(0)
 
+  col <- !identical(taxaid_gbif_taxonomy(), .GBIF_BACKBONE_CHECKLIST)
+  if (col) {
+    .col_state$species_by_genus <- list(); .col_state$census_paths <- list()
+    on.exit({ .col_state$species_by_genus <- NULL }, add = TRUE)
+  }
   for (i in seq_along(keys)) {
     parent_name <- names(keys)[i]
     parent_key <- unname(keys[i])
 
     if (verbose) {
       message(sprintf(
-        "Enumerating genera in %s %s (key %d)...",
+        "Enumerating genera in %s %s (key %s)...",
         rank, parent_name, parent_key
       ))
     }
 
     genera <- tryCatch(
       {
-        .fetch_children_genera(parent_key)
+        if (col) {
+          # COL (S6b 3b): ONE species search for the whole parent, grouped by genus; genera with no species are not
+          # listed (they would count 0). If the search fails or is incomplete, the descent enumerates the genera.
+          sp <- .col_species_under(parent_key)
+          if (identical(attr(sp, "col_census_path"), "search")) {
+            if (verbose) message(sprintf("  Catalogue of Life: %d species below %s by one search.", nrow(sp), parent_name))
+            g <- sp[!is.na(sp$genus_key), , drop = FALSE]
+            for (gk in unique(g$genus_key)) {
+              x <- g[g$genus_key == gk, , drop = FALSE]; attr(x, "col_census_path") <- "search (family-level)"
+              .col_state$species_by_genus[[gk]] <- x
+            }
+            u <- !duplicated(g$genus_key)
+            data.frame(name = g$genus[u], key = g$genus_key[u], stringsAsFactors = FALSE)
+          } else {
+            .fetch_children_genera(parent_key)
+          }
+        } else {
+          .fetch_children_genera(parent_key)
+        }
       },
       error = function(e) {
         if (verbose) {
@@ -282,7 +341,7 @@ census_genus_species <- function(genus_keys,
           ))
         }
         data.frame(
-          name = character(0), key = integer(0),
+          name = character(0), key = character(0),
           stringsAsFactors = FALSE
         )
       }
@@ -299,7 +358,7 @@ census_genus_species <- function(genus_keys,
 
   if (length(all_genus_keys) == 0L) {
     out <- data.frame(
-      group = character(0), gbif_key = integer(0),
+      group = character(0), gbif_key = character(0),
       total_described = integer(0), in_reference = integer(0),
       n_missing = integer(0), stringsAsFactors = FALSE
     )
@@ -331,11 +390,11 @@ census_genus_species <- function(genus_keys,
 #' @return Data frame with `name` and `key` columns.
 #' @noRd
 .fetch_children_genera <- function(key) {
-  resp <- .gbif_quiet_backbone_notice(rgbif::name_usage(key = key, data = "children", limit = 1000))
+  resp <- .taxon_children(key, "genus")
 
   if (is.null(resp$data) || nrow(resp$data) == 0L) {
     return(data.frame(
-      name = character(0), key = integer(0),
+      name = character(0), key = character(0),
       stringsAsFactors = FALSE
     ))
   }
@@ -354,7 +413,7 @@ census_genus_species <- function(genus_keys,
 
   if (nrow(children) == 0L) {
     return(data.frame(
-      name = character(0), key = integer(0),
+      name = character(0), key = character(0),
       stringsAsFactors = FALSE
     ))
   }
@@ -367,7 +426,7 @@ census_genus_species <- function(genus_keys,
 
   data.frame(
     name = children[[name_col]],
-    key = as.integer(children$key),
+    key = as.character(children$key),
     stringsAsFactors = FALSE
   )
 }

@@ -11,12 +11,11 @@ linters: linters_with_defaults(
   )
 encoding: "UTF-8"
 exclusions: list(
-    # Reviewer-facing runnable-example scripts, not shipped package code --
+    # Runnable example scripts, not shipped package code --
     # commented_code_linter's heuristic (does the stripped comment parse as
     # valid R?) misfires on the bulleted function-name lists and a genuine,
     # deliberately-commented alternative invocation these files use for
     # documentation, not dead code.
-    "inst/extra_functions_review_inputs.R" = list(commented_code_linter = Inf),
     "inst/test_api_keys.R" = list(
       commented_code_linter = Inf,
       # TEST_PROMPT is a SCREAMING_SNAKE_CASE user-configurable constant --

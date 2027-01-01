@@ -134,7 +134,7 @@ unsequenced species, and its generic row is relabelled (or zeroed).
 \note{
 For a fully runnable, non-\verb{\dontrun{}} demonstration (including how
 \code{result}/\code{unreferenced_species_result} are derived), see
-\code{inst/review_function_inputs.R} Section 7 in the package source.
+\code{inst/example_function_inputs.R} Section 7 in the package source.
 }
 \section{Withheld rows}{
 
@@ -146,6 +146,18 @@ has references for this marker (a \code{specific_candidate} row anywhere in
 \code{likelihood_df}) that did not match the read, and \code{"no_own_genus_ring"}
 when the genus has none. The data frame is present, possibly empty, on
 every return.
+}
+
+\section{Unreachable species}{
+
+\code{attr(result, "unreferenced_unreachable")} lists the rows of
+\code{unreferenced_df} that no ring of any observation can stand for
+(\code{species}, \code{genus}, \code{family}, \code{n_observations_considered}): their
+genus, their family and (when \code{unreferenced_df} has the column) their
+clade at each coarser ring's rank match no ring of an observation they
+apply to. Such a species is not a hypothesis anywhere. A message prints
+the reach (how many have a ring). The data frame is present, possibly
+empty, on every return, including an empty \code{unreferenced_df}.
 }
 
 \examples{

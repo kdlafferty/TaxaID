@@ -4,13 +4,15 @@ bibentry(
   author   = person("Kevin", "Lafferty"),
   year     = "2026",
   note     = "R package version 1.0.0; part of the TaxaID ecosystem",
-  url      = "https://github.com/kdlafferty/TaxaID"
+  url      = "https://doi.org/10.5066/P16BWWPS"
 )
 
 bibentry(
   bibtype  = "Manual",
-  title    = "TaxaID: A Modular R Ecosystem for Bayesian Taxonomic Assignment",
-  author   = person("Kevin", "Lafferty"),
+  title    = "TaxaID: A modular R ecosystem for Bayesian taxonomic assignment",
+  author   = person("K.D.", "Lafferty"),
   year     = "2026",
-  note     = "In preparation"
+  note     = "U.S. Geological Survey software release",
+  doi      = "10.5066/P16BWWPS",
+  url      = "https://doi.org/10.5066/P16BWWPS"
 )

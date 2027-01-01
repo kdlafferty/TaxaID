@@ -961,7 +961,7 @@ test_that("REVIEW JP: taxonomy_cache_dir follows the released formals (then regi
                 "expansion_taxonomy", "expansion_min_prior", "expansion_cumulative_prior",
                 "singleton_taxonomy", "backbone_id")
   expect_identical(f[seq_along(released)], released)
-  expect_identical(f[-seq_along(released)], c("taxonomy_cache_dir", "registry"))
+  expect_identical(f[-seq_along(released)], c("taxonomy_cache_dir", "registry", "group_dark_diversity"))
   expect_null(formals(join_priors)$taxonomy_cache_dir)
 })
 
@@ -1027,4 +1027,167 @@ test_that("likelihoods with no lineage columns stop with a readable error, with 
   tl <- data.frame(taxon_name = c("Embiotoca jacksoni", "Embiotocidae"), genus = c("Embiotoca", NA), family = "Embiotocidae")
   expect_s3_class(suppressWarnings(suppressMessages(join_priors(lab, pri, site = list(grid_id = "s1", main_habitat = "Rocky"),
     taxonomy_lookup = tl, rank_system = c("family", "genus", "species"), backbone_id = 11))), "data.frame")
+})
+
+# ---- singleton-mirror lineage: a priors table that carries rank columns (2026-12-31) -------------------------------------
+# join_priors() merged the singleton-mirror rows, which keep the priors table's own rank columns, with singleton_taxonomy,
+# so R renamed both copies (genus.x / genus.y) and .compute_dark_diversity_groups() found no rank in common: every unmodelled
+# candidate was labelled "no_phylum" and kept the flat floor, with no message. CI v8's priors carry phylum..genus, so none of
+# its 12,242 unmodelled species was group-priced. The unit tests called the pricer directly and never reached the merge.
+test_that(".jp_singleton_lineage gives plain rank columns when the priors rows carry their own (CI v8 shape)", {
+  sr <- data.frame(taxon_name = c("m1", "m2", "m3"), source_taxon_name = c("Gb b", "Ga a", "Gz z"), alpha = 1, beta = 999,
+                   genus = c("OWN_Gb", "OWN_Ga", "Gz"), family = c("Fb", "", "Fz"), stringsAsFactors = FALSE)
+  stx <- data.frame(taxon_name = c("Ga a", "Gb b"), genus = c("Ga", "Gb"), family = c("Fa", NA), stringsAsFactors = FALSE)
+  out <- .jp_singleton_lineage(sr, stx, c("genus", "family"))
+  expect_false(any(grepl("\\.(x|y)$", names(out))))                       # no renamed copies
+  expect_identical(out$taxon_name, sr$taxon_name)                          # row order kept
+  expect_identical(out$genus, c("Gb", "Ga", "Gz"))                         # singleton_taxonomy first; own rank where it has none
+  expect_identical(out$family, c("Fb", "Fa", "Fz"))                        # NA in singleton_taxonomy -> own; "" own -> stx
+  expect_identical(nrow(.jp_singleton_lineage(sr[0, ], stx, c("genus", "family"))), 0L)
+  # the shape the old merge() produced makes the pricer find no rank at all -- and it now says so
+  cand <- data.frame(taxon_name = c("Ga x", "Ga y"), genus = "Ga", family = "Fa")
+  merged <- merge(sr, stx, by.x = "source_taxon_name", by.y = "taxon_name", all.x = TRUE)
+  expect_true(all(c("genus.x", "genus.y") %in% names(merged)))
+  expect_warning(bad <- .compute_dark_diversity_groups(cand, merged, global_singleton_mean = 1e-5), "no rank column")
+  expect_true(all(bad$dark_diversity_group == "no_phylum"))
+  good <- expect_silent(.compute_dark_diversity_groups(cand, out, global_singleton_mean = 1e-5))
+  expect_true(all(good$dark_diversity_group == "genus:Ga"))
+})
+
+test_that("join_priors group-prices unmodelled candidates in their genus through singleton_taxonomy", {
+  lik <- tibble(observation_id = "ESV_1", taxon_name = c("Fundulus parvipinnis", "Gillichthys mirabilis", "Gillichthys seta"),
+    taxon_name_rank = "species", hypothesis_type = "specific_candidate", score_likelihood = 0.5, score_likelihood_mean = 0.5,
+    score_likelihood_sd = 0.05, species = c("Fundulus parvipinnis", "Gillichthys mirabilis", "Gillichthys seta"),
+    genus = c("Fundulus", "Gillichthys", "Gillichthys"), family = c("Fundulidae", "Gobiidae", "Gobiidae"))
+  pri <- tibble(taxon_name = c("Fundulus parvipinnis", "mirror_1", NA_character_), taxon_name_rank = "species",
+    grid_id = c("G1", NA, NA), main_habitat = c("Estuarine", NA, NA), alpha = c(5, 1, 1), beta = c(5, 999, 99999),
+    undetected_type = c(NA, "singleton_mirror", "global_floor"), source_taxon_name = c(NA, "Gillichthys detectus", NA))
+  stx <- tibble(taxon_name = c("Fundulus parvipinnis", "Gillichthys detectus"), genus = c("Fundulus", "Gillichthys"),
+    family = c("Fundulidae", "Gobiidae"))
+  out <- suppressWarnings(suppressMessages(join_priors(lik, pri, site = list(grid_id = "G1", main_habitat = "Estuarine"),
+    singleton_taxonomy = stx, backbone_id = 11L, group_dark_diversity = TRUE)))
+  g <- out$dark_diversity_group[out$taxon_name %in% c("Gillichthys mirabilis", "Gillichthys seta")]
+  expect_identical(g, c("genus:Gillichthys", "genus:Gillichthys"))
+  expect_true(is.na(out$dark_diversity_group[out$taxon_name == "Fundulus parvipinnis"]))
+})
+
+# ---- group_dark_diversity (2027-01-01): off by default in 1.0 --------------------------------------------------------------
+# On held-out Mugu 12S hidden-reference sets (hidden n1 and sisters-withheld s99.5; log score), group pricing scored below
+# the flat floor, CIs wholly below zero (F'), so 1.0 keeps rc4's flat floor ON PURPOSE for every
+# dataset; the merge fix stays, reachable with group_dark_diversity = TRUE. rc4 gave the flat floor on rank-bearing priors
+# (CI v8, Mugu, GL, the harness) through the merge defect; the default now gives the same priors, with the 3 diagnostic
+# columns NA instead of rc4's "no_phylum" / 0 (the one expected difference).
+.gdd_fix <- function() {
+  lik <- tibble(observation_id = "ESV_1", taxon_name = c("Fundulus parvipinnis", "Gillichthys mirabilis", "Gillichthys seta"),
+    taxon_name_rank = "species", hypothesis_type = "specific_candidate", score_likelihood = 0.5, score_likelihood_mean = 0.5,
+    score_likelihood_sd = 0.05, species = c("Fundulus parvipinnis", "Gillichthys mirabilis", "Gillichthys seta"),
+    genus = c("Fundulus", "Gillichthys", "Gillichthys"), family = c("Fundulidae", "Gobiidae", "Gobiidae"))
+  # rank-bearing priors (CI v8 / Mugu / GL shape): the singleton mirror carries its own genus / family
+  pri <- tibble(taxon_name = c("Fundulus parvipinnis", "mirror_1", NA_character_), taxon_name_rank = "species",
+    grid_id = c("G1", NA, NA), main_habitat = c("Estuarine", NA, NA), alpha = c(5, 1, 1), beta = c(5, 999, 99999),
+    undetected_type = c(NA, "singleton_mirror", "global_floor"), source_taxon_name = c(NA, "Gillichthys detectus", NA),
+    genus = c("Fundulus", "Gillichthys", NA), family = c("Fundulidae", "Gobiidae", NA))
+  stx <- tibble(taxon_name = c("Fundulus parvipinnis", "Gillichthys detectus"), genus = c("Fundulus", "Gillichthys"),
+    family = c("Fundulidae", "Gobiidae"))
+  list(lik = lik, pri = pri, stx = stx)
+}
+.gdd_run <- function(x, ...) suppressWarnings(suppressMessages(join_priors(x$lik, x$pri,
+  site = list(grid_id = "G1", main_habitat = "Estuarine"), backbone_id = 11L, ...)))
+.gdd_pcols <- c("observation_id", "taxon_name", "prior_alpha", "prior_beta", "prior_mean")
+.gdd_diag <- c("dark_diversity_group", "n_singletons_group", "n_undetected_group")
+
+test_that("group_dark_diversity is the LAST formal of join_priors and defaults to FALSE", {
+  f <- formals(join_priors)
+  expect_identical(utils::tail(names(f), 1L), "group_dark_diversity")
+  expect_identical(f$group_dark_diversity, FALSE)
+})
+
+test_that("default (FALSE) on rank-bearing priors = the flat floor (rc4's priors): same priors as no singleton_taxonomy, diag NA", {
+  x <- .gdd_fix()
+  flat <- .gdd_run(x)                                     # singleton_taxonomy = NULL: the flat floor by definition
+  def <- .gdd_run(x, singleton_taxonomy = x$stx)          # the 1.0 default
+  expect_identical(as.data.frame(def[, .gdd_pcols]), as.data.frame(flat[, .gdd_pcols]))
+  expect_true(all(.gdd_diag %in% names(def)))             # rc4's schema when singleton_taxonomy is supplied
+  expect_true(all(is.na(def$dark_diversity_group)) && all(is.na(def$n_singletons_group)) && all(is.na(def$n_undetected_group)))
+  expect_type(def$dark_diversity_group, "character"); expect_type(def$n_singletons_group, "integer")
+  # the default never calls the pricer, so it cannot warn from it (a pricer that errors is not reached)
+  local_mocked_bindings(.compute_dark_diversity_groups = function(...) stop("PRICER CALLED"))
+  expect_no_error(.gdd_run(x, singleton_taxonomy = x$stx))
+  expect_error(.gdd_run(x, singleton_taxonomy = x$stx, group_dark_diversity = TRUE), "PRICER CALLED")   # planted: TRUE reaches it
+})
+
+test_that("group_dark_diversity = TRUE group-prices the rank-bearing fixture (the merge fix) and moves its priors off the floor", {
+  x <- .gdd_fix()
+  flat <- .gdd_run(x)
+  on <- .gdd_run(x, singleton_taxonomy = x$stx, group_dark_diversity = TRUE)
+  um <- c("Gillichthys mirabilis", "Gillichthys seta")
+  expect_identical(on$dark_diversity_group[match(um, on$taxon_name)], c("genus:Gillichthys", "genus:Gillichthys"))
+  expect_false(isTRUE(all.equal(on$prior_mean[match(um, on$taxon_name)], flat$prior_mean[match(um, flat$taxon_name)])))
+  expect_identical(on$prior_mean[on$taxon_name == "Fundulus parvipinnis"], flat$prior_mean[flat$taxon_name == "Fundulus parvipinnis"])
+})
+
+# ---- columns both tables carry (2027-01-01, gate r1 RED) --------------------------------------------------------------------
+# The likelihoods x priors left_join suffixed every non-key column both tables carry (genus.x / genus.y), so with
+# rank-bearing priors (every production priors table) and likelihoods carrying their lineage, the lineage check aborted
+# ("needs lineage columns genus and family"). Now: the likelihoods' value is kept, its NAs filled from the prior.
+test_that("rank-bearing priors + likelihoods carrying genus/family: the unmodified join runs and keeps the likelihoods' lineage", {
+  x <- .gdd_fix()
+  out <- .gdd_run(x)
+  expect_false(any(grepl("\\.(x|y|jp_prior)$", names(out))))
+  expect_identical(out$genus[match(x$lik$taxon_name, out$taxon_name)], x$lik$genus)
+  expect_identical(out$family[match(x$lik$taxon_name, out$taxon_name)], x$lik$family)
+})
+
+test_that("PLANTED lineage clash: likelihood genus A vs prior genus B gives A; a likelihood NA takes the prior's value", {
+  x <- .gdd_fix()
+  x$pri$genus[x$pri$taxon_name %in% "Fundulus parvipinnis"] <- "PRIOR_GENUS_B"     # clash on the modelled row
+  x$lik$family[x$lik$taxon_name == "Fundulus parvipinnis"] <- NA                   # likelihood NA -> prior fills
+  x$pri$family[x$pri$taxon_name %in% "Fundulus parvipinnis"] <- "PRIOR_FAMILY"
+  expect_message(out <- suppressWarnings(join_priors(x$lik, x$pri, site = list(grid_id = "G1", main_habitat = "Estuarine"),
+    backbone_id = 11L)), "both .*genus.*family|both .*family.*genus")
+  r <- out[out$taxon_name == "Fundulus parvipinnis", ]
+  expect_identical(r$genus, "Fundulus")                                             # A, not B
+  expect_identical(r$family, "PRIOR_FAMILY")                                        # NA filled from the prior
+})
+
+test_that("likelihoods carrying a column join_priors reads as the prior (alpha, beta, ...) abort, naming it", {
+  x <- .gdd_fix()
+  x$lik$alpha <- 123
+  expect_error(join_priors(x$lik, x$pri, site = list(grid_id = "G1", main_habitat = "Estuarine"), backbone_id = 11L), "alpha")
+})
+
+# The join's `by =` stays literal (the name-join source check in TaxaTools reads it); .jp_keys, which the shared-column
+# rule uses, must name the same keys. Read both from the function's own body, so the two cannot drift apart unseen.
+.jp_key_check <- function(txt) {
+  txt <- paste(txt, collapse = "\n")
+  strs <- function(s) gsub('"', "", regmatches(s, gregexpr('"[^"]*"', s))[[1]])
+  k <- regmatches(txt, regexpr("\\.jp_keys <- c\\([^)]*\\)", txt))
+  b <- regmatches(txt, gregexpr("left_join\\([^,]*, taxaexpect_priors,.*?\\bby = c\\([^)]*\\)", txt, perl = TRUE))[[1]]
+  b <- sub("(?s).*\\bby = ", "", b, perl = TRUE)
+  list(keys = if (length(k)) strs(k) else character(0), by = if (length(b) == 1L) strs(b) else character(0), n_by = length(b),
+       same = length(k) == 1L && length(b) == 1L && identical(strs(k), strs(b)))
+}
+
+test_that("the priors join's literal `by =` names the same keys as .jp_keys (read from join_priors' body)", {
+  txt <- deparse(body(join_priors), width.cutoff = 500L)
+  r <- .jp_key_check(txt)
+  expect_identical(r$n_by, 1L)
+  expect_identical(r$keys, c("taxon_name", "taxon_name_rank", "grid_id", "main_habitat"))
+  expect_true(r$same)
+  # PLANTED: the same body with one key of the join changed must report a mismatch
+  lit <- 'by = c("taxon_name", "taxon_name_rank", "grid_id", "main_habitat")'
+  bad <- sub(lit, 'by = c("taxon_name", "taxon_name_rank", "grid_id", "PLANTED_KEY")', paste(txt, collapse = "\n"), fixed = TRUE)
+  expect_false(identical(bad, paste(txt, collapse = "\n")))
+  rb <- .jp_key_check(bad)
+  expect_identical(rb$n_by, 1L)
+  expect_false(rb$same)
+  expect_identical(rb$by[4], "PLANTED_KEY")
+})
+
+test_that("group_dark_diversity must be a single TRUE or FALSE", {
+  x <- .gdd_fix()
+  for (bad in list(NA, "TRUE", c(TRUE, FALSE), 1L, NULL)) {
+    expect_error(join_priors(x$lik, x$pri, site = list(grid_id = "G1", main_habitat = "Estuarine"), backbone_id = 11L,
+      singleton_taxonomy = x$stx, group_dark_diversity = bad), "TRUE or FALSE")
+  }
 })

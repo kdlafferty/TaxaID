@@ -104,7 +104,7 @@
   "Arachis pintoi",
   "Areca catechu",
   "Armoracia rusticana",
-  "Aronia",
+  # "Aronia" (genus): resolves under neither checklist; its species are listed (s6b68e_recheck.tsv + s6b68e_verify.tsv, 2026-12-16)
   "Aronia arbutifolia",
   "Aronia melanocarpa",
   "Aronia prunifolia",
@@ -143,7 +143,7 @@
   "Capsicum chinense",
   "Capsicum frutescens",
   "Capsicum pubescens",
-  "Capsicum spp",
+  "Capsicum", # S6b 6.8 E: was "Capsicum spp" -- a genus entry, now explicit (rank from the one-word name)
   "Carica papaya",
   "Carthamus tinctorius",
   "Carum carvi",
@@ -156,7 +156,7 @@
   "Ceratonia siliqua",
   "Chaerophyllum bulbosum",
   "Chenopodium album",
-  "Chenopodium ambrosioides",
+  # "Chenopodium ambrosioides": resolves under neither checklist; listed as Dysphania ambrosioides below (s6b68e_recheck.tsv + s6b68e_verify.tsv, 2026-12-16)
   "Chenopodium bonus-henricus",
   "Chenopodium quinoa",
   "Chrysophyllum albidum",
@@ -185,7 +185,7 @@
   "Citrus paradisi",
   "Citrus reticulata",
   "Citrus sinensis",
-  "Citrus unshiu",
+  # "Citrus unshiu": resolves under neither checklist; listed as Citrus reticulata below (s6b68e_recheck.tsv + s6b68e_verify.tsv, 2026-12-16)
   "Citrus x",
   "Citrus x aurantiifolia",
   "Citrus x aurantium",
@@ -229,7 +229,7 @@
   "Dioscorea oppositifolia",
   "Dioscorea rotundata",
   "Diospyros blancoi",
-  "Diospyros digyna",
+  "Diospyros nigra", # was "Diospyros digyna" (black sapote; resolves under neither checklist; s6b68e_recheck.tsv + s6b68e_verify.tsv, 2026-12-16)
   "Diospyros kaki",
   "Diospyros lotus",
   "Diospyros malabarica",
@@ -375,7 +375,7 @@
   "Pinus sylvestris",
   "Piper betle",
   "Piper chaba",
-  "Piper methysticum",
+  "Macropiper methysticum", # was "Piper methysticum" (kava; resolves under neither checklist; s6b68e_recheck.tsv + s6b68e_verify.tsv, 2026-12-16)
   "Piper nigrum",
   "Piper retrofractum",
   "Piper sarmentosum",
@@ -395,7 +395,7 @@
   "Prunus cerasifera",
   "Prunus cerasus",
   "Prunus domestica",
-  "Prunus dulcis",
+  "Prunus amygdalus", # was "Prunus dulcis" (almond; resolves under neither checklist; s6b68e_recheck.tsv + s6b68e_verify.tsv, 2026-12-16)
   "Prunus persica",
   "Psidium",
   "Psidium acutangulum",
@@ -508,7 +508,7 @@
   "Triticosecale",
   "Xanthosoma sagittifolium",
   "Zanthoxylum",
-  "Zanthoxylum sp.",
+  "Zanthoxylum", # S6b 6.8 E: was "Zanthoxylum sp." -- a genus entry, now explicit
   "Zea mays",
   "Zingiber officinale",
   "Zizania",
@@ -1134,6 +1134,7 @@ generate_domestic_food_priors <- function(
     # (or a hybrid-formula name like "Fragaria x ananassa") that can never
     # exact-match join_priors()'s taxon_name join.
     raw_names <- candidates$taxon_name
+    candidates$.name_key <- .dfp_name_key(raw_names) # S6b 6.8 E: compared before cleaning (hybrid sign, case, spacing)
     cleaned_names <- TaxaTools::clean_taxon_names(raw_names)
     dropped <- unique(raw_names[is.na(cleaned_names)])
     if (length(dropped) > 0L) {
@@ -1144,6 +1145,8 @@ generate_domestic_food_priors <- function(
     }
     candidates$taxon_name <- cleaned_names
     candidates <- candidates[!is.na(candidates$taxon_name), ]
+    # S6b 6.8 E: the rank is the name's own (a one-word entry is a genus), not always "species"
+    candidates$taxon_name_rank <- ifelse(grepl("\\s", candidates$taxon_name), "species", "genus")
   }
 
   if (nrow(candidates) == 0L) {
@@ -1178,7 +1181,9 @@ generate_domestic_food_priors <- function(
     match_set <- unique(stats::na.omit(TaxaTools::clean_taxon_names(match_list_taxa)))
 
     n_before <- nrow(candidates)
-    candidates <- candidates[candidates$taxon_name %in% match_set, ]
+    # S6b 6.8 E: matched by a normalised name key (hybrid sign, case, spacing), and through the registry's accepted ids
+    # when `registry` is supplied, so a synonym or lumped spelling meets the match list's name
+    candidates <- candidates[.dfp_same_taxon(candidates$taxon_name, candidates$.name_key, match_list_taxa, registry), ]
     message(sprintf(
       paste0(
         "generate_domestic_food_priors: match_list_taxa supplied -- restricted ",
@@ -1201,7 +1206,7 @@ generate_domestic_food_priors <- function(
       }
       already_covered <- c(already_covered, stats::na.omit(existing_taxa))
     }
-    residual_pool <- setdiff(match_set, already_covered)
+    residual_pool <- match_set[!.dfp_same_taxon(match_set, .dfp_name_key(match_set), already_covered, registry)] # S6b 6.8 E
 
     if (length(residual_pool) > 0L) {
       has_phylum <- !is.null(taxonomy) && is.data.frame(taxonomy) &&
@@ -1363,7 +1368,7 @@ generate_domestic_food_priors <- function(
 
       proxy_tbl <- tibble::tibble(
         taxon_name                = row$taxon_name,
-        taxon_name_rank           = "species",
+        taxon_name_rank           = row$taxon_name_rank %||% "species", # S6b 6.8 E: genus entries keep their rank
         grid_id                   = grid_id,
         alpha                     = alpha_i,
         beta                      = beta_i,
@@ -1445,4 +1450,34 @@ generate_domestic_food_priors <- function(
   ))
 
   result
+}
+
+#' Name key for comparing list names (S6b 6.8 E): the hybrid sign removed ("Citrus x limon", "Citrus ×limon" and
+#' "Citrus × limon" all give "citrus limon"), case and spacing normalised. Applied to raw names, before cleaning.
+#' @noRd
+.dfp_name_key <- function(x) {
+  x <- as.character(x)
+  x <- gsub("\u00d7", " ", x)                          # the multiplication sign, attached or spaced
+  x <- gsub("(^|\\s)[xX](\\s|$)", " ", x, perl = TRUE)   # a free-standing x
+  tolower(trimws(gsub("\\s+", " ", x)))
+}
+
+#' Which of `names` (with their raw-name keys) name the same taxon as any of `set` (S6b 6.8 E): equal cleaned name,
+#' equal name key, or -- when a frozen `registry` is supplied -- the same registry id through the name table and the
+#' accepted names (registry_ids_for_names(resolve = "names_or_accepted")), so a synonym or a lumped spelling matches.
+#' @noRd
+.dfp_same_taxon <- function(names, keys, set, registry = NULL) {
+  set <- unique(stats::na.omit(as.character(set)))
+  if (!length(names)) return(logical(0))
+  if (!length(set)) return(rep(FALSE, length(names)))
+  set_clean <- unique(stats::na.omit(TaxaTools::clean_taxon_names(set)))
+  hit <- names %in% set_clean | keys %in% .dfp_name_key(set) | .dfp_name_key(names) %in% .dfp_name_key(set_clean)
+  if (!is.null(registry)) {
+    id_n <- as.vector(TaxaTools::registry_ids_for_names(names, registry, resolve = "names_or_accepted",
+                                                        caller = "generate_domestic_food_priors"))
+    id_s <- as.vector(TaxaTools::registry_ids_for_names(set, registry, resolve = "names_or_accepted",
+                                                        caller = "generate_domestic_food_priors"))
+    hit <- hit | (!is.na(id_n) & id_n %in% stats::na.omit(id_s))
+  }
+  hit
 }

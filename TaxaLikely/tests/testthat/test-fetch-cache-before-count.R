@@ -9,7 +9,6 @@
 # query gating an already-cached payload.
 #
 # These tests pin the properties that close that hole for good.
-# See ecosystem_docs/CACHE_POLICY_REVIEW_2026_09_14.md.
 
 # Write a cache file under exactly the key fetch_ncbi_reference_sequences()
 # will compute for these arguments. If the key format ever changes, these

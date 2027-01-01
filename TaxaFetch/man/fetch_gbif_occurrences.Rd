@@ -14,11 +14,14 @@ fetch_gbif_occurrences(
   pause_between_keys = 0.5,
   max_retries = 4L,
   cache_dir = tools::R_user_dir("TaxaFetch", "cache"),
-  beep = FALSE
+  beep = FALSE,
+  exclude_absent = TRUE,
+  keep_person_fields = FALSE
 )
 }
 \arguments{
-\item{keys}{Integer or numeric vector. GBIF taxon usage keys. Typically the
+\item{keys}{Character vector (or numeric, for Backbone keys). GBIF taxon usage keys as character (a number is accepted for a GBIF Backbone key and returned as character),
+read against \code{TaxaTools::taxaid_gbif_taxonomy()}, which every request names. Typically the
 output of \code{\link{get_keys_from_context}} or
 \code{rgbif::name_backbone()}. Duplicates are removed before processing.}
 
@@ -63,12 +66,34 @@ re-running with the same arguments resumes from where it stopped. Set to
 \item{beep}{Logical. If \code{TRUE} and the \code{beepr} package is
 available, plays a sound on completion. Falls back to a system bell
 character if \code{beepr} is absent. Default \code{FALSE}.}
+
+\item{exclude_absent}{Logical. When \code{TRUE} (default), every request
+sends \code{occurrenceStatus = "PRESENT"}, so GBIF returns no absence
+records; GBIF's server matches \code{PRESENT} against both its older
+\code{PRESENT} and newer \code{DETECTED} labels, and excludes
+\code{ABSENT} and \code{NOT_DETECTED}. When \code{FALSE}, the request
+passes \code{occurrenceStatus = NULL} (no status filter), so absences are
+returned; \code{\link{filter_gbif_quality}} can still drop them. Same
+meaning as in \code{\link{download_gbif_occurrences}}.}
+
+\item{keep_person_fields}{Logical, default \code{FALSE}. By default the
+returned table leaves out columns that name people (\code{recordedBy},
+\code{identifiedBy}, \code{rightsHolder} and the like) and free-text
+remarks columns (\code{occurrenceRemarks}, \code{eventRemarks}, ...),
+keeping in \code{remarks_edna} whether a remark named eDNA; \code{TRUE}
+returns them. Same rule as in \code{\link{download_gbif_occurrences}}.
+A checkpoint written to \code{cache_dir} during the fetch holds every
+column; it is removed when the fetch completes.}
 }
 \value{
 A tibble of occurrence records with GBIF's standard columns.
 Only records where the query key appears somewhere in the returned
 record's taxonomic hierarchy are retained (see Details). Returns an
-empty tibble with a warning if no records pass.
+empty tibble with a warning if no records pass. Records of every
+\code{basisOfRecord} are returned, \code{MACHINE_OBSERVATION} included;
+the occurrence pool's basis rule is applied by
+\code{\link{filter_gbif_quality}}, whose default removes machine
+observations (not independent evidence) and reports how many.
 }
 \description{
 Downloads occurrence records from GBIF for a vector of taxon usage keys,

@@ -256,6 +256,8 @@ utils::globalVariables(c(
       # Ensure finest rank regardless of whether taxon_name_rank was in override_cols
       nr$taxon_name_rank <- finest_rank
       nr$hypothesis_type <- "rank_expanded"
+      # created here, so never a restored candidate (see .restored_false_fill())
+      for (mk in intersect(c("is_restored", "restored_measured"), names(nr))) nr[[mk]] <- FALSE
       nr_k <- nr_k + 1L
       new_rows_l[[nr_k]] <- nr
     }
@@ -282,6 +284,23 @@ utils::globalVariables(c(
 # ==============================================================================
 # Internal helper: hierarchical dark diversity group priors
 # ==============================================================================
+
+
+# Lineage for the singleton-mirror rows, from singleton_taxonomy (by source_taxon_name), falling back to the priors
+# table's own rank columns where singleton_taxonomy has none. Replaces a merge(): when the priors table carries rank
+# columns (CI v8's does, phylum..genus), merge() renamed both copies to genus.x / genus.y, so the group pricer found no
+# rank in common and priced every unmodelled candidate at the flat floor ("no_phylum"), silently (found 2026-12-31).
+# A left lookup on taxon_name, as the merge was (sing_tax_norm is deduplicated by taxon_name), keeping row order.
+#' @noRd
+.jp_singleton_lineage <- function(sing_rows, sing_tax_norm, st_rank_cols) {
+  idx <- match(sing_rows$source_taxon_name, sing_tax_norm$taxon_name)
+  for (rc in st_rank_cols) {
+    v <- as.character(sing_tax_norm[[rc]][idx])
+    if (rc %in% names(sing_rows)) v <- dplyr::coalesce(v, dplyr::na_if(as.character(sing_rows[[rc]]), ""))
+    sing_rows[[rc]] <- v
+  }
+  sing_rows
+}
 
 # .compute_dark_diversity_groups()
 #
@@ -316,6 +335,12 @@ utils::globalVariables(c(
     if (!is.null(evidence_df) && col %in% names(evidence_df)) evidence_df[[col]] <- dplyr::na_if(as.character(evidence_df[[col]]), "")
   }
   ranks <- tax_ranks[tax_ranks %in% names(unref_df) & tax_ranks %in% names(singleton_df)]
+  if (n > 0L && !length(ranks)) {
+    cli::cli_warn(c(
+      "Group dark-diversity pricing found no rank column shared by the {n} unmodelled candidate{?s} and the singleton rows; every one keeps the flat floor (dark_diversity_group \"no_phylum\").",
+      "i" = "Candidate columns: {.field {intersect(names(unref_df), c(tax_ranks, outer(tax_ranks, c('.x', '.y'), paste0)))}}; singleton columns: {.field {intersect(names(singleton_df), c(tax_ranks, outer(tax_ranks, c('.x', '.y'), paste0)))}}."
+    ))
+  }
   gsm <- global_singleton_mean
   if (!is.finite(gsm) || gsm <= 0) gsm <- 1 / (n + 1)
   singleton_df$theta_s <- singleton_df$alpha / (singleton_df$alpha + singleton_df$beta)
@@ -564,7 +589,8 @@ utils::globalVariables(c(
 #'   `n_singletons_group`, `n_undetected_group`. Typically the same data frame
 #'   passed as `taxonomy` to `generate_undetected_diversity()` (built from
 #'   `occurrences_std`). Default `NULL` (flat global-floor for all unmodelled
-#'   candidates).
+#'   candidates). Used for pricing only when `group_dark_diversity = TRUE`;
+#'   under the default `FALSE` the flat floor applies even when it is supplied.
 #'
 #' @section Modelled-species floor (scoped by cause):
 #' A modelled species whose prior at the focal habitat falls below the
@@ -669,6 +695,17 @@ utils::globalVariables(c(
 #'   must carry a `taxon_id` column stamped by it
 #'   (`TaxaTools::attach_taxon_ids()`), and every join, match and lineage
 #'   test compares registry taxon ids (see Joining by taxon identifier).
+#' @param group_dark_diversity `FALSE` (default) or `TRUE`. Whether
+#'   `singleton_taxonomy` is used to group-price unmodelled candidates.
+#'   `FALSE` gives every unmodelled candidate the flat global-floor prior,
+#'   as if `singleton_taxonomy` were `NULL`, with no warning; when
+#'   `singleton_taxonomy` is supplied the three diagnostic columns are still
+#'   added, all `NA`. `TRUE` applies the hierarchical group priors described
+#'   under `singleton_taxonomy`, and warns when the candidates and the
+#'   singleton rows share no rank column. Off by default in 1.0: on held-out
+#'   Mugu 12S hidden-reference sets (hidden n1 and sisters-withheld s99.5;
+#'   log score), group pricing scored below the flat floor, CIs wholly below
+#'   zero, so the flat floor is the released behaviour for every dataset.
 #'
 #' @section Joining by taxon identifier:
 #'   With `registry`, a candidate meets its prior when both carry the same
@@ -787,7 +824,8 @@ join_priors <- function(likelihoods,
                         singleton_taxonomy = NULL,
                         backbone_id,
                         taxonomy_cache_dir = NULL,
-                        registry = NULL) {
+                        registry = NULL,
+                        group_dark_diversity = FALSE) {
   # ---- Input validation -----------------------------------------------------
   if (!is.data.frame(likelihoods)) {
     cli::cli_abort("{.arg likelihoods} must be a data frame.")
@@ -802,6 +840,10 @@ join_priors <- function(likelihoods,
       TaxaTools::verify_taxon_names()'s {.arg backbone_id} docs, or \\
       https://verifier.globalnames.org/ for the full list."
     ))
+  }
+
+  if (!is.logical(group_dark_diversity) || length(group_dark_diversity) != 1L || is.na(group_dark_diversity)) {
+    cli::cli_abort("{.arg group_dark_diversity} must be TRUE or FALSE.")
   }
 
   if (!is.null(taxonomy_cache_dir) &&
@@ -1122,11 +1164,38 @@ join_priors <- function(likelihoods,
     .jp_base$taxon_name_rank[blocked_ring] <- "\r.ring_takes_no_clade_prior"
   }
 
+  # Columns both tables carry (other than the join keys) would come back suffixed (genus.x / genus.y) and vanish under
+  # their own names: with rank-bearing priors and likelihoods carrying their lineage, the lineage check below aborted.
+  # Rule: the likelihoods' value is kept and only its NAs are filled from the prior. The exception is a column this
+  # function reads AS the prior after the join: a likelihoods table carrying one (e.g. an earlier join_priors() output
+  # passed in again) would override the prior, so it is refused, naming the column.
+  .jp_keys <- c("taxon_name", "taxon_name_rank", "grid_id", "main_habitat")
+  .jp_shared <- setdiff(intersect(names(.jp_base), names(taxaexpect_priors)), .jp_keys)
+  .jp_payload <- intersect(.jp_shared, c("alpha", "beta", "model_tier", "prior_branch", "undetected_type", "observed_in_habitat"))
+  if (length(.jp_payload)) {
+    cli::cli_abort(c(
+      "{.arg likelihoods} carries column{?s} {.field {(.jp_payload)}} that {.fn join_priors} reads from {.arg taxaexpect_priors}.",
+      "i" = "Drop {cli::qty(length(.jp_payload))}{?it/them} from the likelihoods (is this an earlier {.fn join_priors} output?)."
+    ))
+  }
+  if (length(.jp_shared)) {
+    cli::cli_inform(
+      "join_priors: {length(.jp_shared)} column(s) in both likelihoods and taxaexpect_priors ({paste(.jp_shared, collapse = ', ')}): the likelihoods' value is kept, its NAs filled from the prior."
+    )
+  }
+
   result <- .jp_base |>
     dplyr::left_join(
       taxaexpect_priors,
+      suffix = c("", ".jp_prior"),
       by = c("taxon_name", "taxon_name_rank", "grid_id", "main_habitat")
     )
+  for (.sc in .jp_shared) {
+    .pc <- paste0(.sc, ".jp_prior")
+    .na <- is.na(result[[.sc]])
+    if (any(.na)) result[[.sc]][.na] <- result[[.pc]][.na]
+    result[[.pc]] <- NULL
+  }
 
   result$taxon_name_rank <- .jp_rank_keep[result$.jp_prior_row]
   result$.jp_prior_row <- NULL
@@ -1460,7 +1529,15 @@ join_priors <- function(likelihoods,
   # See .compute_dark_diversity_groups() for the algorithm.
   # Adds diagnostic columns: dark_diversity_group, n_singletons_group,
   # n_undetected_group (NA for modelled rows and when singleton_taxonomy = NULL).
-  if (!is.null(singleton_taxonomy)) {
+  # Only with group_dark_diversity = TRUE (default FALSE, 1.0: on held-out Mugu 12S hidden-reference sets, hidden n1 and
+  # sisters-withheld s99.5, log score, group pricing scored below the flat floor, CIs wholly below zero). FALSE keeps
+  # the flat floor and, when singleton_taxonomy is supplied, the same output schema with the diagnostic columns all NA.
+  if (!is.null(singleton_taxonomy) && !group_dark_diversity) {
+    result$dark_diversity_group <- rep(NA_character_, nrow(result))
+    result$n_singletons_group <- rep(NA_integer_, nrow(result))
+    result$n_undetected_group <- rep(NA_integer_, nrow(result))
+  }
+  if (!is.null(singleton_taxonomy) && group_dark_diversity) {
     tax_rank_cols <- c("genus", "family", "order", "class", "phylum")
     st_rank_cols <- intersect(tax_rank_cols, names(singleton_taxonomy))
 
@@ -1488,12 +1565,7 @@ join_priors <- function(likelihoods,
         drop = FALSE
       ]
       if (nrow(sing_rows) > 0L) {
-        sing_rows <- merge(
-          sing_rows,
-          sing_tax_norm[, c("taxon_name", st_rank_cols), drop = FALSE],
-          by.x = "source_taxon_name", by.y = "taxon_name",
-          all.x = TRUE
-        )
+        sing_rows <- .jp_singleton_lineage(sing_rows, sing_tax_norm, st_rank_cols)
       }
     } else {
       sing_rows <- taxaexpect_priors[integer(0L), , drop = FALSE]
@@ -1663,8 +1735,13 @@ join_priors <- function(likelihoods,
     if ("hypothesis_type" %in% names(result)) "hypothesis_type",
     "grid_id", "main_habitat"
   )
-  result <- result |>
-    dplyr::arrange(dplyr::desc(prior_mean)) |>
+  # Ties on prior_mean are broken by MEASUREMENT before input order: under a registry a taxon held under two names (a synonym and its
+  # accepted name) shares one key and one prior, and the row kept must be the measured one, never a restored copy
+  # (TaxaLikely::restore_suppressed_candidates()) -- a restored row carries a copied score, and posterior_consensus(bar_restored_species)
+  # would bar the call (Mugu COL 16S, 12-17: Mugil ashanteensis's restored row kept over the measured M. cephalus row, six calls at
+  # posterior 1.0 held at genus). Without `is_restored`, prior_mean alone orders the rows. Without a registry, two names never share a key.
+  .restored_last <- if ("is_restored" %in% names(result)) result$is_restored %in% TRUE else rep(FALSE, nrow(result))
+  result <- result[order(-result$prior_mean, .restored_last, method = "radix"), , drop = FALSE] |>
     dplyr::distinct(dplyr::across(dplyr::all_of(dedup_keys)), .keep_all = TRUE)
 
   # Fill taxonomy from taxonomy_lookup (e.g. from match_df reference taxonomy)
@@ -2013,8 +2090,25 @@ join_priors <- function(likelihoods,
   }
 
   if (!is.null(.jp_rg)) result <- .jp_registry_finish(result, .jp_rg, .jp_stamp)
+  result <- .restored_false_fill(result)
   cli::cli_inform(
     "join_priors: {nrow(result)} row(s) ready for {.fn compute_posterior}."
   )
   result
+}
+
+
+# The restoration markers TaxaLikely::evaluate_likelihoods() carries
+# (is_restored, restored_measured) are FALSE on every row this package CREATES
+# (rank-expanded, ring floor, mass and named unreferenced rows): such a row was
+# not added by restore_suppressed_candidates(). Rows inherited from the input
+# keep their values. A marker the input does not carry is not invented, so
+# posterior_consensus(bar_restored_species = TRUE) still refuses an input
+# without it.
+#' @noRd
+.restored_false_fill <- function(df) {
+  for (col in intersect(c("is_restored", "restored_measured"), names(df))) {
+    df[[col]][is.na(df[[col]])] <- FALSE
+  }
+  df
 }

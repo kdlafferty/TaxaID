@@ -7,7 +7,7 @@ editor_options:
 # TaxaMatch
 
 Store and standardize biological match data for the
-[TaxaID](https://github.com/kdlafferty/TaxaID) ecosystem. Ingests raw
+[TaxaID](../README.md) ecosystem. Ingests raw
 match results from external classification tools and produces a
 canonical match object for input to TaxaLikely (likelihood conversion)
 or TaxaAssign (direct assignment).
@@ -166,6 +166,27 @@ Reference accession quality, additional tools:
 -   `verify_removal_candidates()`: re-evaluate only the accessions a
     screen would remove, at a wider evidence window, and report which
     stop being removable, without writing anything back
+
+The reference screen above is for sequences. For an image or sound
+classifier's labelled validation set, use
+`TaxaLikely::train_likelihood_model()` (its default
+`expected_confusion = "auto"` judges each item against its species'
+measured confusion profile) and
+`review_flagged_accessions(data_type = "image")` or `"acoustic"`.
+
+Confusion pairs (expected confusion between two taxa: a mimic, a cryptic
+pair, a marker that cannot separate them):
+
+-   `as_confusion_pairs()`: validate a confusion-pairs table and fill its
+    default columns
+-   `read_confusion_pairs()` / `write_confusion_pairs()`: read and write
+    a confusion-pairs store
+-   `confusion_pairs_from_review()`: turn adjudicated "systematic
+    confusion" reviews into store rows
+-   `confusion_summary()`: which clades each species' references hit in
+    the sequence screen, by species pair (systematic or one-off)
+
+`TaxaLikely::add_mimic_candidates()` reads the store.
 
 ## Acoustic Workflow
 
@@ -343,9 +364,25 @@ match_df <- score_image_inat(
 )
 ```
 
+Scores that already contain a prior: `combined_score` is the vision score
+weighted by iNaturalist's geomodel, so it already carries a geographic
+prior, and when location is sent iNaturalist also chooses which candidates
+to return by it. If TaxaExpect priors are joined downstream, geography would
+be counted twice. So both iNaturalist functions use the image-only vision
+score by default: `score_image_inat(score_source = "vision")` sends the image
+without location (the location is still returned for TaxaExpect), and
+`read_inaturalist_cv_output(score_type = "vision")` reads `vision_score`
+(save those responses without location too). Use `"combined"` only when no
+TaxaExpect prior is used. The same applies to any classifier run with
+its own location or species-list filter: run it without the filter, or
+treat its candidate list as already screened by its own range model.
+`read_speciesnet_output()` reads SpeciesNet's scores from before
+geofencing, so it needs no change.
+
 iNaturalist computer vision (saved JSON): returns a ranked list of up to
-10 candidate taxa (species, genus, or family) with softmax confidence
-scores (0--1) via the public API (`https://api.inaturalist.org/v2/`).
+10 candidate taxa (species, genus, or family) with confidence scores on a
+0--100 scale via the public API (the v1 `computervision/score_image`
+endpoint that `score_image_inat()` also calls).
 Its 108,000+ taxon training set covers general wildlife globally. Use
 `read_inaturalist_cv_output()` on saved JSON response files:
 
@@ -353,8 +390,8 @@ Its 108,000+ taxon training set covers general wildlife globally. Use
 # Save API response as JSON (one file per image), then:
 inat_df <- read_inaturalist_cv_output(
   "inat_results/",        # directory of per-image JSON files
-  score_type     = "combined_score",
-  min_confidence = 0.05,
+  score_type     = "vision",   # the default; image-only score
+  min_confidence = 5,          # scores are on the 0--100 scale
   top_n          = 5L
 ) |> subset(taxon_rank == "species")
 ```
@@ -390,7 +427,7 @@ public API exists at time of writing.
 |------------------|------------------|------------------|------------------|
 | Animl / SpeciesNet | `read_animl_output()` | Confidence 0--1 | `animl` (CRAN) |
 | iNaturalist CV (direct) | `score_image_inat()` | Softmax 0--100 | Free API (token required) |
-| iNaturalist CV (saved JSON) | `read_inaturalist_cv_output()` | Softmax 0--1 | `rinat` (indirect) |
+| iNaturalist CV (saved JSON) | `read_inaturalist_cv_output()` | Softmax 0--100 | `rinat` (indirect) |
 | SpeciesNet (`google/cameratrapai`) | `read_speciesnet_output()` | Confidence 0--1 | Python `speciesnet` |
 | InsectNet | (not yet compatible) | Conformal sets | Web app only |
 
@@ -644,19 +681,14 @@ TaxaMatch standardizes match data for two downstream paths: TaxaLikely
 
 Ecosystem: TaxaTools -\> TaxaMatch -\> TaxaLikely -\> TaxaAssign
 
-See the [TaxaID README](https://github.com/kdlafferty/TaxaID) for
+See the [TaxaID README](../README.md) for
 ecosystem overview and installation instructions.
 
 ## Citation
 
 Lafferty, K.D., TaxaID: A modular R ecosystem for Bayesian taxonomic
-assignment: U.S. Geological Survey software, provisional release, not
-yet citable. <https://github.com/kdlafferty/TaxaID>
-
-The repository URL above is provisional; see the root TaxaID README.
-
-A citable version with a DOI will be released through the USGS software
-release process.
+assignment: U.S. Geological Survey software release,
+<https://doi.org/10.5066/P16BWWPS>.
 
 ## Software Requirements
 
@@ -673,13 +705,12 @@ automatically.
 
 ## AI use and disclaimers
 
-AI-assisted coding tools were used to develop this package: Anthropic
+AI-assisted coding tools (generative AI) were used to develop this
+package: Anthropic
 Claude models (Opus 4.6, 5 and 5.5; Sonnet 4.6, 5 and 5.5; Fable 5, 5.1
-and 5.2) through Claude Code (Anthropic PBC, San Francisco, California),
-from 20 May 2026 to 18 November 2026, for code, tests, documentation and
-review. Nearly every non-merge commit names the model that contributed
-to it in a `Co-Authored-By` trailer; the root README gives each model's
-dates and the count. All code was reviewed, tested and validated by
+and 5.2; Haiku 5.5) through Claude Code (Anthropic PBC, San Francisco, California),
+from 20 May 2026 to 30 December 2026, for code, tests, documentation and
+review. The root README gives each model and the dates it was used. All code was reviewed, tested and validated by
 the author to ensure correctness and reproducibility, and was also
 subject to a human code review.
 

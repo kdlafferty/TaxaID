@@ -7,7 +7,8 @@
 # NOTE: {{site_habitat_lookup}} is a small data frame (spatial_group_id,
 #   main_habitat) giving each site's own habitat type -- required if your
 #   sites span more than one habitat. If every site shares the same
-#   habitat, pass NULL here and {{main_habitat}} is used for every site.
+#   habitat, pass NULL here and {{site_key}} is used for every site (the site's one habitat label: with a habitat
+#   tree, TaxaExpect::habitat_site_key() of its nodes -- the label the kernel priors carry).
 
 detected_ranks <- TaxaTools::detect_ranks({{match_var}})
 
@@ -18,7 +19,7 @@ site_habitat_lookup <- {{site_habitat_lookup}}
 if (is.null(site_habitat_lookup)) {
   site_habitat_lookup <- data.frame(
     spatial_group_id = unique({{site_table_var}}$spatial_group_id),
-    main_habitat      = {{main_habitat}}
+    main_habitat      = {{site_key}}
   )
 }
 # Each site is named by its prior's own site id (the grid_id column of the
@@ -76,7 +77,7 @@ if (isTRUE({{use_taxon_registry}}) && is.null(taxon_registry)) {
   }
   taxon_registry <- TaxaTools::freeze_taxon_registry(TaxaTools::build_taxon_registry(
     .reg_ctx(rbind(.reg_tab({{lik_var}}, "likelihoods"), .reg_tab({{priors_var}}, "priors")), list({{lik_var}}, {{priors_var}})),
-    run_id = format(Sys.time(), "run-%Y%m%d-%H%M%S"), key_backbone_id = 11L,
+    run_id = format(Sys.time(), "run-%Y%m%d-%H%M%S"),
     lookup = function(names, rank, context) TaxaFetch::lookup_gbif_taxa(names, rank, context, cache_dir = {{taxonomy_cache_dir}})
   ))
   invisible(TaxaTools::check_taxon_registry(taxon_registry, mode = "error"))

@@ -135,13 +135,15 @@ if (length(valid_keys) == 0) {
 }
 
 # ---- Explicit checkpoint (not automatic) ------------------------------------
-# Save now so a future session can skip Step 1 by pasting the readRDS() line
-# below -- no file.exists()-gated auto-reload; you decide when to reuse this.
+# Save now so a future session can skip Step 1 by pasting the taxaid_read_keys()
+# line below -- no file.exists()-gated auto-reload; you decide when to reuse this.
+# taxaid_save_keys() stores the keys WITH their taxonomy (and Catalogue of Life
+# release); taxaid_read_keys() refuses them in a session using another taxonomy.
 valid_keys_path <- file.path(OUT_DIR, paste0(OUT_PREFIX, "_valid_keys.rds"))
-saveRDS(valid_keys, valid_keys_path)
+TaxaTools::taxaid_save_keys(valid_keys, valid_keys_path)
 message(sprintf("  Saved: %s", valid_keys_path))
 message(sprintf(
-  "  To reuse without re-resolving keys, paste:\n    valid_keys <- readRDS(\"%s\")",
+  "  To reuse without re-resolving keys, paste:\n    valid_keys <- TaxaTools::taxaid_read_keys(\"%s\")",
   valid_keys_path
 ))
 
@@ -187,7 +189,10 @@ if (length(valid_keys) < GBIF_SMALL_QUERY_THRESHOLD) {
     geometry   = bbox,
     year_range = YEAR_RANGE,
     limit      = GBIF_LIMIT,
-    basis_keep = c("HUMAN_OBSERVATION", "MACHINE_OBSERVATION"),
+    # Same keep-list as filter_gbif_quality()'s default basis_keep (Step 3), so
+    # both dispatch branches build the same pool: machine-only identifications
+    # (acoustic classifiers, camera-trap models) are not independent evidence.
+    basis_keep = c("HUMAN_OBSERVATION", "LIVING_SPECIMEN", "PRESERVED_SPECIMEN"),
     overwrite  = TRUE
   )
 }

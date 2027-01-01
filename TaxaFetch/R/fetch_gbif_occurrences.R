@@ -22,7 +22,8 @@
 #' processing them in chunks to stay within API rate limits. Returns a single
 #' combined tibble of all records that pass hierarchy validation.
 #'
-#' @param keys Integer or numeric vector. GBIF taxon usage keys. Typically the
+#' @param keys Character vector (or numeric, for Backbone keys). GBIF taxon usage keys as character (a number is accepted for a GBIF Backbone key and returned as character),
+#'   read against \code{TaxaTools::taxaid_gbif_taxonomy()}, which every request names. Typically the
 #'   output of \code{\link{get_keys_from_context}} or
 #'   \code{rgbif::name_backbone()}. Duplicates are removed before processing.
 #' @param geometry Character or \code{NULL}. A WKT polygon string defining
@@ -58,11 +59,31 @@
 #' @param beep Logical. If \code{TRUE} and the \code{beepr} package is
 #'   available, plays a sound on completion. Falls back to a system bell
 #'   character if \code{beepr} is absent. Default \code{FALSE}.
+#' @param exclude_absent Logical. When \code{TRUE} (default), every request
+#'   sends \code{occurrenceStatus = "PRESENT"}, so GBIF returns no absence
+#'   records; GBIF's server matches \code{PRESENT} against both its older
+#'   \code{PRESENT} and newer \code{DETECTED} labels, and excludes
+#'   \code{ABSENT} and \code{NOT_DETECTED}. When \code{FALSE}, the request
+#'   passes \code{occurrenceStatus = NULL} (no status filter), so absences are
+#'   returned; \code{\link{filter_gbif_quality}} can still drop them. Same
+#'   meaning as in \code{\link{download_gbif_occurrences}}.
+#' @param keep_person_fields Logical, default \code{FALSE}. By default the
+#'   returned table leaves out columns that name people (\code{recordedBy},
+#'   \code{identifiedBy}, \code{rightsHolder} and the like) and free-text
+#'   remarks columns (\code{occurrenceRemarks}, \code{eventRemarks}, ...),
+#'   keeping in \code{remarks_edna} whether a remark named eDNA; \code{TRUE}
+#'   returns them. Same rule as in \code{\link{download_gbif_occurrences}}.
+#'   A checkpoint written to \code{cache_dir} during the fetch holds every
+#'   column; it is removed when the fetch completes.
 #'
 #' @return A tibble of occurrence records with GBIF's standard columns.
 #'   Only records where the query key appears somewhere in the returned
 #'   record's taxonomic hierarchy are retained (see Details). Returns an
-#'   empty tibble with a warning if no records pass.
+#'   empty tibble with a warning if no records pass. Records of every
+#'   \code{basisOfRecord} are returned, \code{MACHINE_OBSERVATION} included;
+#'   the occurrence pool's basis rule is applied by
+#'   \code{\link{filter_gbif_quality}}, whose default removes machine
+#'   observations (not independent evidence) and reports how many.
 #'
 #' @details
 #' \strong{Hierarchy validation:} GBIF sometimes returns records for synonyms
@@ -150,7 +171,10 @@ fetch_gbif_occurrences <- function(keys,
                                    pause_between_keys = 0.5,
                                    max_retries = 4L,
                                    cache_dir = tools::R_user_dir("TaxaFetch", "cache"),
-                                   beep = FALSE) {
+                                   beep = FALSE,
+                                   exclude_absent = TRUE,
+                                   keep_person_fields = FALSE) {
+  .check_keep_person_fields(keep_person_fields, "fetch_gbif_occurrences")
   # --- Dependency check -------------------------------------------------------
   if (!requireNamespace("rgbif", quietly = TRUE)) {
     stop(
@@ -160,7 +184,8 @@ fetch_gbif_occurrences <- function(keys,
   }
 
   # --- Input checks -----------------------------------------------------------
-  keys <- unique(.gbif_backbone_key(keys, "fetch_gbif_occurrences"))
+  taxonomy <- TaxaTools::taxaid_gbif_taxonomy()
+  keys <- unique(.gbif_taxon_key(keys, "fetch_gbif_occurrences", taxonomy))
   keys <- keys[!is.na(keys)]
 
   if (length(keys) == 0L) {
@@ -178,10 +203,16 @@ fetch_gbif_occurrences <- function(keys,
 
   # --- Checkpoint: load if available ------------------------------------------
   prior_records <- NULL
-  checkpoint_path <- .gbif_checkpoint_path(cache_dir, keys, geometry, year_range, limit)
+  checkpoint_path <- .gbif_checkpoint_path(cache_dir, keys, geometry, year_range, limit, exclude_absent)
 
-  if (!is.null(checkpoint_path) && file.exists(checkpoint_path)) {
-    ckpt <- readRDS(checkpoint_path)
+  ckpt <- if (!is.null(checkpoint_path) && file.exists(checkpoint_path)) readRDS(checkpoint_path)
+  # provenance (S6b 4a): the checkpoint path does not name the taxonomy, so a checkpoint written under another
+  # taxonomy or COL release (or before records existed, read as Backbone) is ignored and the fetch starts fresh
+  if (!is.null(ckpt) && !TaxaTools::taxaid_check_key_provenance(ckpt$provenance, "fetch_gbif_occurrences checkpoint", "cache", taxonomy)) {
+    message("  fetch_gbif_occurrences: ignoring a checkpoint written under another taxonomy or Catalogue of Life release; starting fresh.")
+    ckpt <- NULL
+  }
+  if (!is.null(ckpt)) {
     n_done <- length(orig_keys) - length(ckpt$remaining_keys)
     message(sprintf(
       paste0(
@@ -219,7 +250,9 @@ fetch_gbif_occurrences <- function(keys,
       global_pos         = global_pos,
       total              = total,
       pause_between_keys = pause_between_keys,
-      max_retries        = max_retries
+      max_retries        = max_retries,
+      taxonomy           = taxonomy,
+      exclude_absent     = exclude_absent
     )
     if (chunk_result$aborted) {
       # A chunk that aborted partway through has an unknown number of its
@@ -244,7 +277,8 @@ fetch_gbif_occurrences <- function(keys,
           )),
           remaining_keys = remaining,
           keys_total = orig_keys,
-          timestamp = Sys.time()
+          timestamp = Sys.time(),
+          provenance = TaxaTools::taxaid_key_provenance(taxonomy)
         ), checkpoint_path)
         stop(sprintf(
           paste0(
@@ -280,7 +314,8 @@ fetch_gbif_occurrences <- function(keys,
         )),
         remaining_keys = remaining,
         keys_total = orig_keys,
-        timestamp = Sys.time()
+        timestamp = Sys.time(),
+        provenance = TaxaTools::taxaid_key_provenance(taxonomy)
       ), checkpoint_path)
     }
 
@@ -303,6 +338,9 @@ fetch_gbif_occurrences <- function(keys,
     )
     return(dplyr::tibble())
   }
+
+  # --- Person-name and free-text columns (sec-fixes-2 item 5) ----------------
+  out <- .drop_person_fields(out, keep = keep_person_fields, what = "fetch_gbif_occurrences")
 
   # --- Add bibliographic citation ---------------------------------------------
   if (!"bibliographicCitation" %in% names(out)) {
@@ -349,14 +387,14 @@ fetch_gbif_occurrences <- function(keys,
 #' automatically ignored.
 #'
 #' @param cache_dir Character or NULL.
-#' @param keys Integer vector (already deduped and NA-free).
+#' @param keys Character vector of keys (already deduped and NA-free).
 #' @param geometry WKT string.
 #' @param year_range Character year range.
 #' @param limit Integer per-key record limit.
 #' @return A file path string, or \code{NULL} if \code{cache_dir} is NULL.
 #' @noRd
 
-.gbif_checkpoint_path <- function(cache_dir, keys, geometry, year_range, limit) {
+.gbif_checkpoint_path <- function(cache_dir, keys, geometry, year_range, limit, exclude_absent = TRUE) {
   if (is.null(cache_dir)) {
     return(NULL)
   }
@@ -383,12 +421,14 @@ fetch_gbif_occurrences <- function(keys,
   # checkpoint filename, so any on-disk checkpoint from before this change is
   # a miss after it; the checkpoint cache is disposable by design.
   sig <- sprintf(
-    "%dk_s%s_g%d_%s_l%d",
+    "%dk_s%s_g%d_%s_l%d_a%s",
     length(keys),
-    .cache_hash(sort(keys)),
+    .cache_hash(sort(.gbif_key_text(keys))), # type-independent key set
     geometry_len,
     year_tag,
-    as.integer(limit)
+    as.integer(limit),
+    # absences in or out (S6b 4c): a resume with the other setting would mix filtered and unfiltered chunks
+    if (isTRUE(exclude_absent)) "P" else "A"
   )
   file.path(cache_dir, paste0("gbif_fetch_", sig, ".rds"))
 }
@@ -400,13 +440,16 @@ fetch_gbif_occurrences <- function(keys,
 #' validates that the query key appears in the returned record's taxonomic
 #' hierarchy, and returns the combined results for the chunk.
 #'
-#' @param keys_chunk Integer vector of keys for this chunk.
+#' @param keys_chunk Character vector of keys for this chunk.
 #' @param geometry WKT string, or NULL for an unrestricted global search.
 #' @param year_range Character year range e.g. \code{"2000,2024"}.
 #' @param limit Integer per-key record limit.
 #' @param global_pos Integer. Offset into the full key list for progress
 #'   reporting.
 #' @param total Integer. Total number of keys across all chunks.
+#' @param taxonomy GBIF checklist key the keys are read against (passed to occ_search as checklistKey).
+#' @param exclude_absent Logical. TRUE sends occurrenceStatus = "PRESENT" (GBIF matches PRESENT and
+#'   DETECTED); FALSE sends occurrenceStatus = NULL (no status filter).
 #' @return A named list: \code{$records} (data frame or NULL) and
 #'   \code{$aborted} (logical). When \code{aborted} is TRUE, the outer
 #'   function saves a checkpoint and stops.
@@ -415,7 +458,9 @@ fetch_gbif_occurrences <- function(keys,
 .fetch_chunk <- function(keys_chunk, geometry, year_range, limit,
                          global_pos, total,
                          pause_between_keys = 0.5,
-                         max_retries = 4L) {
+                         max_retries = 4L,
+                         taxonomy = TaxaTools::taxaid_gbif_taxonomy(),
+                         exclude_absent = TRUE) {
   hierarchy_cols <- c(
     "taxonKey", "speciesKey", "genusKey", "familyKey",
     "orderKey", "classKey", "phylumKey", "kingdomKey",
@@ -437,13 +482,30 @@ fetch_gbif_occurrences <- function(keys,
   }
 
   .fetch_one_key <- function(key) {
-    rgbif::occ_data(
+    # S6b search-path fix: under a non-Backbone session the search JSON's top-level keys and names are the BACKBONE's (the
+    # session checklist's are only in classifications[<checklist>], which rgbif drops), so the JSON is read here instead and
+    # keys + names come from the session checklist. The Backbone path below (rgbif) is unchanged.
+    if (!identical(taxonomy, .gbif_backbone_checklist())) {
+      return(.gbif_search_checklist(key, geometry = geometry, year_range = year_range, limit = limit,
+                                    exclude_absent = exclude_absent, taxonomy = taxonomy))
+    }
+    # occ_search, not occ_data: occ_data has no checklistKey in rgbif 3.8.5 or 3.9.0 (read 12-16), and
+    # GBIF reads a key against the Backbone unless told otherwise, so a Catalogue of Life key would
+    # silently match nothing. occ_search returns the same records and the same $data columns except
+    # datasetCategory/dnaSequenceID (read by no TaxaID code); its raw-DNA nucleotideSequence.* columns
+    # are dropped here so the fetch path never carries sequences into caches or outputs.
+    res <- rgbif::occ_search(
       taxonKey      = key,
       geometry      = geometry,
       year          = year_range,
       limit         = limit,
-      hasCoordinate = TRUE
+      hasCoordinate = TRUE,
+      checklistKey  = taxonomy,
+      # Absences are excluded at the server (GBIF matches PRESENT against PRESENT and DETECTED).
+      # NULL is passed explicitly when off, so no status filter is sent whatever rgbif's default is.
+      occurrenceStatus = if (isTRUE(exclude_absent)) "PRESENT" else NULL
     )
+    .drop_sequence_columns(res)
   }
 
   should_abort <- FALSE
@@ -453,7 +515,7 @@ fetch_gbif_occurrences <- function(keys,
     key <- keys_chunk[[i]]
     pos <- global_pos + i
     if (i > 1L) Sys.sleep(pause_between_keys)
-    message(sprintf("  [%d / %d] key %d", pos, total, key))
+    message(sprintf("  [%d / %d] key %s", pos, total, key))
 
     resp <- NULL
     attempt <- 0L
@@ -464,14 +526,14 @@ fetch_gbif_occurrences <- function(keys,
       if (.is_rate_limit(resp) && attempt <= max_retries) {
         wait <- 30 * 2^(attempt - 1L) # 30, 60, 120, 240 sec
         message(sprintf(
-          "  Rate limit (429) for key %d (attempt %d/%d). Waiting %d sec...",
+          "  Rate limit (429) for key %s (attempt %d/%d). Waiting %d sec...",
           key, attempt, max_retries, wait
         ))
         Sys.sleep(wait)
       } else if (.is_service_unavailable(resp) && attempt <= max_retries) {
         wait <- 5 * 2^(attempt - 1L) # 5, 10, 20, 40 sec
         message(sprintf(
-          "  GBIF service unavailable (503) for key %d (attempt %d/%d). Waiting %d sec...",
+          "  GBIF service unavailable (503) for key %s (attempt %d/%d). Waiting %d sec...",
           key, attempt, max_retries, wait
         ))
         Sys.sleep(wait)
@@ -489,13 +551,13 @@ fetch_gbif_occurrences <- function(keys,
           )
         } else {
           sprintf(
-            "key %d failed after all retries -- %s",
-            key, conditionMessage(resp)
+            "key %s failed after all retries -- %s",
+            key, .redact_gbif_secrets(conditionMessage(resp))
           )
         }
         warning(sprintf(
-          "fetch_gbif_occurrences: key %d failed -- %s",
-          key, conditionMessage(resp)
+          "fetch_gbif_occurrences: key %s failed -- %s",
+          key, .redact_gbif_secrets(conditionMessage(resp))
         ), call. = FALSE)
         message(
           "\n  fetch_gbif_occurrences: ", reason,
@@ -522,8 +584,12 @@ fetch_gbif_occurrences <- function(keys,
       next
     }
 
-    m <- as.matrix(df[present_cols])
-    storage.mode(m) <- "integer"
+    # Compared as character: an integer cast would turn a Catalogue of Life key into NA and drop
+    # every record (S6b); format() keeps large numeric keys out of scientific notation.
+    m <- vapply(df[present_cols], function(v) {
+      if (is.numeric(v)) ifelse(is.na(v), NA_character_, format(v, scientific = FALSE, trim = TRUE)) else as.character(v)
+    }, character(nrow(df)))
+    if (!is.matrix(m)) m <- matrix(m, nrow = nrow(df))
     key_found <- rowSums(m == key, na.rm = TRUE) > 0L
     per_key_results[[i]] <- df[key_found, , drop = FALSE]
   }
@@ -533,4 +599,112 @@ fetch_gbif_occurrences <- function(keys,
     records = if (nrow(records) == 0L) NULL else records,
     aborted = should_abort
   )
+}
+
+
+#' Drop raw-DNA columns from an occ_search() result's $data
+#'
+#' occ_search() returns GBIF's nucleotideSequence.* fields (including the
+#' sequence itself) for records that carry them; TaxaID never uses them, and
+#' the fetch path must not carry raw sequences into caches or outputs.
+#' @param res An occ_search() result (a list with $data), or anything else
+#'   (returned unchanged).
+#' @return `res`, with `^nucleotideSequence\\.` columns removed from `$data`.
+#' @noRd
+.drop_sequence_columns <- function(res) {
+  if (is.list(res) && is.data.frame(res$data)) {
+    drop <- grepl("^nucleotideSequence\\.", names(res$data))
+    if (any(drop)) res$data <- res$data[, !drop, drop = FALSE]
+  }
+  res
+}
+
+
+# ---- S6b: occurrence search under a non-Backbone checklist ---------------------------------------------------------------
+.GBIF_OCC_SEARCH <- "https://api.gbif.org/v1/occurrence/search"
+
+#' One GET of GBIF's occurrence search (the single network point of the checklist search path; mocked in tests). A non-200
+#' answer is an error whose message carries the HTTP status, so .fetch_chunk's 429/503 retry logic applies unchanged.
+#' @noRd
+.gbif_search_get <- function(url, timeout = 60) {
+  resp <- httr2::request(url) |> httr2::req_timeout(timeout) |> httr2::req_error(is_error = function(r) FALSE) |>
+    httr2::req_user_agent("TaxaID (https://github.com/DOI-USGS/TaxaID)") |> httr2::req_perform()
+  st <- httr2::resp_status(resp)
+  if (identical(st, 429L)) {   # col-pool-families v4: a rate limit is its own class, with Retry-After (seconds) when GBIF sends it
+    ra <- suppressWarnings(as.numeric(httr2::resp_header(resp, "Retry-After", default = NA_character_)))
+    stop(structure(class = c("taxaid_gbif_http_429", "error", "condition"), list(
+      message = sprintf("GBIF occurrence search returned HTTP 429 (rate limited; Retry-After %s) (%s)", if (is.na(ra)) "not given" else ra, substr(url, 1L, 120L)),
+      call = NULL, retry_after = if (length(ra) == 1L && is.finite(ra)) ra else NA_real_)))
+  }
+  if (st != 200L) stop(sprintf("GBIF occurrence search returned HTTP %d (%s)", st, substr(url, 1L, 120L)), call. = FALSE)
+  httr2::resp_body_json(resp, simplifyVector = FALSE)   # httr2 is imported; jsonlite is only suggested
+}
+
+# top-level search fields that carry the BACKBONE's taxonomy: replaced from the session checklist's classification
+.GBIF_SEARCH_BB_FIELDS <- c("taxonKey", "acceptedTaxonKey", "kingdomKey", "phylumKey", "classKey", "orderKey", "familyKey", "genusKey",
+                            "subgenusKey", "speciesKey", "kingdom", "phylum", "class", "order", "family", "genus", "subgenus", "species",
+                            "scientificName", "acceptedScientificName", "taxonRank", "taxonomicStatus", "genericName", "specificEpithet",
+                            "infraspecificEpithet", "scientificNameAuthorship", "iucnRedListCategory")
+.GBIF_SEARCH_RANKS <- c(kingdom = "KINGDOM", phylum = "PHYLUM", class = "CLASS", order = "ORDER", family = "FAMILY", genus = "GENUS",
+                        species = "SPECIES")
+
+#' One search record as a one-row data frame: its scalar fields (minus the Backbone taxonomy fields, person and raw-DNA fields,
+#' and verbatim URI-named fields), issues joined with ";" (full GBIF codes, as in a DWCA download), and the taxonomy (keys AND
+#' names) from classifications[[taxonomy]]: usage -> taxonKey/scientificName/taxonRank, acceptedUsage -> acceptedTaxonKey,
+#' each Linnaean rank of the classification -> <rank> and <rank>Key. A record without that block keeps NA taxonomy.
+#' @noRd
+.gbif_search_row <- function(r, taxonomy) {
+  drop <- c(.GBIF_SEARCH_BB_FIELDS, "classifications", "issues")
+  keep <- names(r)[vapply(r, function(v) !is.null(v) && !is.list(v) && length(v) == 1L, logical(1))]
+  keep <- keep[!keep %in% drop & !grepl("[:/]", keep) &
+               !grepl("^(recordedBy|identifiedBy|rightsHolder|creator)|nucleotideSequence|dnaSequenceID|[Ee]mail", keep)]
+  row <- lapply(r[keep], function(v) v)
+  if (!"gbifID" %in% names(row) && !is.null(r$key)) row$gbifID <- as.character(r$key)
+  row$issues <- if (length(r$issues)) paste(unlist(r$issues), collapse = ";") else NA_character_
+  cls <- r$classifications[[taxonomy]]
+  u <- cls$usage; a <- cls$acceptedUsage %||% u
+  row$taxonKey <- u$key %||% NA_character_; row$acceptedTaxonKey <- a$key %||% NA_character_
+  row$scientificName <- u$name %||% NA_character_; row$acceptedScientificName <- a$name %||% NA_character_
+  row$taxonRank <- u$rank %||% NA_character_; row$taxonomicStatus <- cls$taxonomicStatus %||% NA_character_
+  row$genericName <- u$genericName %||% NA_character_; row$specificEpithet <- u$specificEpithet %||% NA_character_
+  row$infraspecificEpithet <- u$infraspecificEpithet %||% NA_character_; row$scientificNameAuthorship <- u$authorship %||% NA_character_
+  ranks <- vapply(cls$classification %||% list(), function(e) as.character(e$rank %||% NA), character(1))
+  for (rk in names(.GBIF_SEARCH_RANKS)) {
+    i <- match(.GBIF_SEARCH_RANKS[[rk]], ranks)
+    row[[rk]] <- if (is.na(i)) NA_character_ else as.character(cls$classification[[i]]$name)
+    row[[paste0(rk, "Key")]] <- if (is.na(i)) NA_character_ else as.character(cls$classification[[i]]$key)
+  }
+  row$gbifID <- as.character(row$gbifID)
+  as.data.frame(row, stringsAsFactors = FALSE, check.names = FALSE)
+}
+
+#' Occurrence search for ONE key under a non-Backbone checklist, read from GBIF's JSON (pages of page_size by offset until
+#' endOfRecords, `limit` reached, or GBIF's 100,000-record offset ceiling, which is reported). Returns list(data, meta) in the
+#' shape of rgbif::occ_search's, with the session checklist's keys and names at the top level.
+#' @noRd
+.gbif_search_checklist <- function(key, geometry, year_range, limit, exclude_absent, taxonomy, page_size = 300L) {
+  n_want <- if (is.null(limit) || !is.finite(limit)) Inf else as.numeric(limit)
+  q0 <- c(taxonKey = key, checklistKey = taxonomy, hasCoordinate = "true",
+          occurrenceStatus = if (isTRUE(exclude_absent)) "PRESENT" else NULL,
+          year = if (!is.null(year_range)) year_range else NULL,
+          geometry = if (!is.null(geometry)) geometry else NULL)
+  rows <- list(); offset <- 0; count <- NA_integer_
+  repeat {
+    page <- min(page_size, n_want - offset)
+    if (page <= 0) break
+    if (offset >= 100000) {
+      warning(sprintf("fetch_gbif_occurrences: key %s: GBIF's search stops at 100,000 records (offset limit); %s more exist. Use the download backend.",
+                      key, format(count - offset, big.mark = ",")), call. = FALSE)
+      break
+    }
+    q <- c(q0, limit = as.character(page), offset = format(offset, scientific = FALSE))
+    url <- paste0(.GBIF_OCC_SEARCH, "?", paste(names(q), vapply(q, utils::URLencode, character(1), reserved = TRUE), sep = "=", collapse = "&"))
+    js <- .gbif_search_get(url)
+    count <- as.integer(js$count %||% NA)
+    res <- js$results %||% list()
+    if (length(res)) rows[[length(rows) + 1L]] <- dplyr::bind_rows(lapply(res, .gbif_search_row, taxonomy = taxonomy))
+    offset <- offset + length(res)
+    if (isTRUE(js$endOfRecords) || !length(res)) break
+  }
+  list(data = if (length(rows)) dplyr::bind_rows(rows) else NULL, meta = list(count = count))
 }

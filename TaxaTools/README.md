@@ -7,7 +7,7 @@ editor_options:
 # TaxaTools
 
 Shared taxonomic-name and LLM-provider utilities for the
-[TaxaID](https://github.com/kdlafferty/TaxaID) ecosystem. Every other
+[TaxaID](../README.md) ecosystem. Every other
 TaxaID package imports TaxaTools; it has no dependency on any of them,
 which makes it the ecosystem's foundation package. It can also be used
 standalone for cleaning and verifying taxon name lists, resolving
@@ -70,14 +70,44 @@ downstream package needs solved consistently:
 | `fetch_worms_attributes()` | Look up taxa in the World Register of Marine Species (WoRMS) by name and return curated attributes: the multi-label marine/brackish/freshwater/terrestrial habitat flags, AphiaID, accepted name, taxonomic status, WoRMS classification, and optionally NCBI taxon id and an introduced-species flag. |
 | `resolve_ncbi_taxid()` | Resolve a taxon name to one disambiguated NCBI taxonomy id: a name is not a key, since NCBI can hold several nodes with the same name in unrelated lineages, and a plain name-based search silently resolves to whichever node the service prefers. Disambiguates using the caller's own declared rank first, then containment in the caller's own known higher-rank lineage. |
 | `check_lineage_agreement()` | A cheap, no-API-call guard: given what a caller declared about a taxon's own higher-rank lineage and what a name-based fetch actually returned for it, decides whether the two share a clade (the same organism reclassified, or an exact match) or share nothing (a likely homonym). |
-| `build_taxon_registry()` | Resolve every name a run uses, once, to an identifier under one key authority (by default the GBIF Backbone), recording how each name got there (accepted, synonym, gender variant, run-local, ...). Occurrence-pool keys come first; a name the pool holds under two or more keys, or whose pool key disagrees with the lookup, is reported, and `tiebreak` can decide it by GBIF's own match and then by authorities' lineages. |
+| `build_taxon_registry()` | Resolve every name a run uses, once, to an identifier under one key authority (by default the session taxonomy's: the Catalogue of Life, `key_backbone_id = 1`, or the GBIF Backbone, 11, under `options(TaxaID.gbif_taxonomy = taxaid_gbif_taxonomy("backbone"))`), recording how each name got there (accepted, synonym, gender variant, run-local, ...). Occurrence-pool keys come first; a name the pool holds under two or more keys, or whose pool key disagrees with the lookup, is reported, and `tiebreak` can decide it by GBIF's own match and then by authorities' lineages. |
 | `freeze_taxon_registry()` | Fix the registry's contents before any table is joined; after the freeze an unknown name is an error. |
 | `attach_taxon_ids()` | Add a `taxon_id` column and the registry's stamp to a table, from its verbatim name column. |
 | `join_by_taxon()` | Join two stamped tables on `taxon_id` only, refusing an unstamped table, two different registries, or a name column in the key, and reporting the rows on each side with no partner. |
 | `taxon_in()` | Membership of identifiers in a set of identifiers, never of names. |
-| `parent_at()` | The ancestor identifier of each taxon at a given rank, from the registry's tree. The registry tree holds the ranks on the key authority's own classification paths: under the GBIF Backbone (the default) its seven major ranks (kingdom to species); under an authority whose paths carry intermediate ranks (WoRMS, for example) those too. A rank the authority's path does not carry gives `NA` from `parent_at()`; such ranks come only from the caller's own lineage columns, which pass through unchanged. |
+| `parent_at()` | The ancestor identifier of each taxon at a given rank, from the registry's tree. The registry tree holds the ranks on the key authority's own classification paths: under the GBIF Backbone its seven major ranks (kingdom to species); under an authority whose paths carry intermediate ranks (WoRMS, for example) those too. A rank the authority's path does not carry gives `NA` from `parent_at()`; such ranks come only from the caller's own lineage columns, which pass through unchanged. |
 | `check_taxon_registry()` | The guard: lists every identifier reached by two or more names with the declared relationship, and reports undeclared merges, ambiguous pool keys, a taxon twice in one observation, and table lineages that contradict the registry (a family or order difference is listed, a genus difference is an error). |
 | `registry_ids_for_names()` | The one check every `registry =` argument runs before it reads a registry: the registry must be frozen and unedited since the freeze, and each table passed must carry this registry's stamp; any failure is an error of class `taxon_registry_invalid`. Optionally resolves names to identifiers under one of three rules (`"names"`, `"names_then_accepted"`, `"names_or_accepted"`), each fixed by what the caller's names are. No rule guesses: a name with no single id is `NA` and is listed in the result's `"unresolved"` attribute. |
+
+### Session taxonomy and GBIF keys
+
+The session taxonomy defaults to the Catalogue of Life Extended Release, the
+checklist GBIF serves; `options(TaxaID.gbif_taxonomy = taxaid_gbif_taxonomy("backbone"))`
+reproduces GBIF Backbone keys.
+
+| Function | Purpose |
+|----|----|
+| `taxaid_gbif_taxonomy()` | The one source of the GBIF checklist key (`checklistKey`) TaxaID sends to GBIF. A GBIF taxon key means something only together with the checklist it came from. |
+| `taxaid_col_search()` / `taxaid_col_release()` | Search the Catalogue of Life release GBIF serves (through ChecklistBank) for a name at a rank, and report that release. |
+| `taxaid_col_classification()` | Each Catalogue of Life id's own name and rank, with its kingdom to genus, from ChecklistBank (GBIF's species API answers only Backbone keys). |
+| `taxaid_gbif_accepted_key()` | The GBIF key to use for a matched name: the accepted key for a synonym or misapplied name, since an occurrence search by a synonym's own key returns only the records filed under the synonym. |
+| `taxaid_key_provenance()` / `taxaid_check_key_provenance()` / `taxaid_save_keys()` / `taxaid_read_keys()` | Record which taxonomy keys came from whenever they are written to a file, and check that record when they are read back (a Backbone key and a Catalogue of Life id can look alike). |
+
+### Name links across sources
+
+| Function | Purpose |
+|----|----|
+| `taxaid_name_links()` | Group the names one taxon carries across the reference library, the occurrence pool and survey lists. Links come from the Catalogue of Life release GBIF serves, the reference authority (NCBI, iNaturalist, eBird/Clements or a user crosswalk), specialist checklists asked only when the Catalogue of Life's answer is weak, and a decisions table. Cross-family and cross-phylum or cross-kingdom links are not followed (a warning and a `conflicts` row; a decided lump still links them), and a placeholder name ("Aus sp. 2", "gen. n.", voucher codes) never makes a link or labels a group. Every link records its source and version; offline, the run says which sources were missing. |
+| `taxaid_specialist_sources()` | The default specialist checklists, chosen per name by its higher taxon (WoRMS; ChecklistBank datasets for fungi and birds). Edit the table to add or replace lists. |
+| `taxaid_name_label()` | The label each name takes under the run's name groups; compare labels instead of names in a join. A name in no group is returned unchanged. |
+| `taxaid_link_names()` | Relabel a table's name column to its name groups, keeping the name as it arrived in `<name_col>_verbatim`. |
+| `taxaid_split_prior_mass()` | Pool a group's prior mass within each cell (e.g. site and habitat) and split it among the group's candidates (evenly by default, or by own records where a decision row says so); mass is conserved per group per cell. |
+| `taxaid_split_detector()` | Report names that have references but no occurrences in a family where another name has occurrences but no references: a possible split no link source records. Report only; needs no network. |
+
+The groups reach four functions through `name_groups =` (default `NULL`,
+names as given): `TaxaLikely::classifier_validation_to_raw_df()`,
+`TaxaLikely::evaluate_likelihoods()`, `TaxaLikely::add_mimic_candidates()` and
+`TaxaAssign::posterior_consensus()`.
 
 ### LLM provider interface
 
@@ -162,7 +192,7 @@ runs. Three cautions apply:
 | `taxatools_clear_cache()` | Report and prune a `scientific_to_common(cache_dir = )` directory. Uses the shared caching engine described in the TaxaID README's Caching and resources section. |
 | `build_report_context()` | Domain-agnostic context object carrying verified facts for grounding LLM-drafted text. |
 | `draft_methods_text()` / `draft_results_text()` | Read R code or R objects and draft a Methods or Results section via LLM. |
-| `census_genus_species()` | Enumerate described species per genus (or higher rank) via the GBIF backbone; flags whether a reference set is complete, missing only its rarest member, or genuinely incomplete. |
+| `census_genus_species()` | Enumerate described species per genus (or higher rank) in the session taxonomy (ChecklistBank under the Catalogue of Life, the default; GBIF under the Backbone); flags whether a reference set is complete, missing only its rarest member, or genuinely incomplete. |
 
 ### Cache management and interactive gadget
 
@@ -367,19 +397,14 @@ TaxaTools -> TaxaFetch -> TaxaHabitat -> TaxaExpect -> TaxaAssign -> TaxaFlag
 TaxaTools -> TaxaMatch -> TaxaLikely -> TaxaAssign -> TaxaFlag
 ```
 
-See the [TaxaID README](https://github.com/kdlafferty/TaxaID) for
+See the [TaxaID README](../README.md) for
 ecosystem overview and installation instructions.
 
 ## Citation
 
 Lafferty, K.D., TaxaID: A modular R ecosystem for Bayesian taxonomic
-assignment: U.S. Geological Survey software, provisional release, not
-yet citable. <https://github.com/kdlafferty/TaxaID>
-
-The repository URL above is provisional; see the root TaxaID README.
-
-A citable version with a DOI will be released through the USGS software
-release process.
+assignment: U.S. Geological Survey software release,
+<https://doi.org/10.5066/P16BWWPS>.
 
 ## Software Requirements
 
@@ -395,13 +420,12 @@ automatically.
 
 ## AI use and disclaimers
 
-AI-assisted coding tools were used to develop this package: Anthropic
+AI-assisted coding tools (generative AI) were used to develop this
+package: Anthropic
 Claude models (Opus 4.6, 5 and 5.5; Sonnet 4.6, 5 and 5.5; Fable 5, 5.1
-and 5.2) through Claude Code (Anthropic PBC, San Francisco, California),
-from 20 May 2026 to 18 November 2026, for code, tests, documentation and
-review. Nearly every non-merge commit names the model that contributed
-to it in a `Co-Authored-By` trailer; the root README gives each model's
-dates and the count. All code was reviewed, tested and validated by
+and 5.2; Haiku 5.5) through Claude Code (Anthropic PBC, San Francisco, California),
+from 20 May 2026 to 30 December 2026, for code, tests, documentation and
+review. The root README gives each model and the dates it was used. All code was reviewed, tested and validated by
 the author to ensure correctness and reproducibility, and was also
 subject to a human code review.
 

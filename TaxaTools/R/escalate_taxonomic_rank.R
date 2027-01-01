@@ -29,7 +29,7 @@
 #'   lookup. Default `4L` (NCBI). Set `NULL` to skip straight to
 #'   `fallback_backbone_id`.
 #' @param fallback_backbone_id Integer. Secondary backbone tried if the
-#'   primary backbone doesn't resolve `taxon_name`. Default `11L` (GBIF). Set
+#'   primary backbone doesn't resolve `taxon_name`. Default: the session taxonomy's name source: 1 (Catalogue of Life) by default, 11 (GBIF) under the Backbone; see [taxaid_gbif_taxonomy()]. Set
 #'   `NULL` or equal to `backbone_id` to skip.
 #' @param verbose Logical. Print progress messages. Default `TRUE`.
 #' @param decisions Forwarded verbatim to [verify_taxon_names()]'s own
@@ -57,7 +57,7 @@ escalate_taxonomic_rank <- function(taxon_name,
                                     rank_system = standard_ranks,
                                     max_levels = 2L,
                                     backbone_id = 4L,
-                                    fallback_backbone_id = 11L,
+                                    fallback_backbone_id = .session_data_source(),
                                     verbose = TRUE,
                                     decisions = NULL) {
   # ---- Input validation ------------------------------------------------------

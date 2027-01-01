@@ -905,7 +905,126 @@
 #'   \code{seq_not_species_col}, accepted so existing callers keep working.
 #'   Supplying both is an error rather than a silent precedence rule. The new
 #'   name took this argument's original POSITION, so positional callers are
-#'   unaffected; this alias sits last in the formals.
+#'   unaffected; this alias sits after the arguments it shipped with.
+#' @param data_details \code{NULL} (default) or a named list of single values
+#'   describing how the data were produced, shown to the reviewer verbatim in
+#'   a fixed \code{DATA DETAILS} block: for sequences, for example
+#'   \code{marker}, \code{primer}, \code{amplicon_length}, \code{platform}; for
+#'   sound, the kind of call or recording; for images, the view or life stage.
+#'   Any names may be used. On the probability review the block is inserted
+#'   before the TASK paragraph and the cache key gains it, both only when it
+#'   is supplied, so \code{NULL} leaves the prompt and the key exactly as
+#'   before. See \code{@section Expert review, the action set and list mode}.
+#' @param action_set Logical (default \code{FALSE}). \code{TRUE} asks for an
+#'   ACTION per reported name -- keep, remove, coarsen (to a named coarser
+#'   taxon) or replace (with a named taxon, which may come from the expert's
+#'   local knowledge) -- with a reason and a confidence, instead of the four
+#'   probabilities. See \code{@section Expert review, the action set and list
+#'   mode}.
+#' @param mode \code{"observation"} (default): one review per distinct
+#'   reported name (per name, rank, site and evidence with
+#'   \code{action_set = TRUE}). \code{"list"}: review each site's whole list of
+#'   reported names in one call, with counts if \code{count_col} is given, the
+#'   way an expert curating a species list would; it returns the action set,
+#'   so it implies \code{action_set = TRUE}.
+#' @param method_blind Logical (default \code{FALSE}). \code{TRUE} drops every
+#'   column the review does not need before anything is prompted: on the
+#'   probability review only \code{taxon_col}, \code{taxon_rank_col},
+#'   \code{plausible_taxa_col} and (with \code{sites}) \code{site_col} are
+#'   kept, so no posterior, prior, flag, match identity or provenance column
+#'   can reach the prompt whatever its name, and the input's own columns are
+#'   all returned unchanged with the review columns added. The action set and
+#'   list mode read only the columns named in their arguments, so their
+#'   prompts are method-blind whatever this is set to.
+#' @param evidence \code{NULL} (default) or, with \code{action_set = TRUE} and
+#'   \code{mode = "observation"}, a hit table in long format (one row per
+#'   observation and candidate) with columns \code{observation_col},
+#'   \code{taxon} and at least one of \code{evidence_cols}. Each reviewed row
+#'   is shown its observation's top \code{top_n} hits with those raw scores,
+#'   never any other column. Rows of \code{input_df} are matched to it by
+#'   \code{observation_col}.
+#' @param observation_col Column naming the observation, in both
+#'   \code{input_df} and \code{evidence}. Read only with \code{evidence}.
+#'   Default \code{"observation_id"}.
+#' @param evidence_cols Columns of \code{evidence} to show, in that order;
+#'   those absent are skipped and at least one must be present. The first
+#'   present orders the hits, largest first. A name that reads as a pipeline
+#'   quantity (posterior, prior, plausibility, consensus, likelihood, flag) is
+#'   an error. Default \code{c("identity", "coverage", "score")}.
+#' @param top_n Hits shown per observation with \code{evidence}. Default
+#'   \code{10L}.
+#' @param count_col \code{NULL} (default) or, with \code{mode = "list"}, a
+#'   numeric column of reads or detections; each name's counts are summed
+#'   within its list and shown. \code{NULL} shows no count.
+#'
+#' @section Expert review, the action set and list mode:
+#' Added for 1.0 (rc2), for evaluating expert review as an add-on to ANY
+#' method's output, and off by default: with \code{action_set = FALSE} and
+#' \code{mode = "observation"} nothing in this section happens, and the
+#' prompt, cache key and columns are exactly those of 1.0.0-rc1 (pinned by
+#' the package tests).
+#'
+#' \code{action_set = TRUE} reviews each distinct reported name -- a name at
+#' a rank, with its site when \code{site_col} is present and its evidence when
+#' \code{evidence} is given -- and asks for one action: \code{keep};
+#' \code{remove}; \code{coarsen} to a named taxon at a coarser rank; or
+#' \code{replace} with a named taxon and rank, which may be a taxon that is not
+#' among the candidates or hits (a local relative, say). Unreferenced
+#' replacements are allowed. The prompt is the template
+#' \code{review_prompt_template("observation", data_type)}; it carries the
+#' study context, \code{data_type} (as a \code{DATA TYPE} line),
+#' \code{marker}, \code{data_details}, and nothing that identifies the method
+#' or carries a pipeline quantity. \code{mode = "list"} sends each site's
+#' whole list instead (\code{review_prompt_template("list", data_type)}); with
+#' no \code{site_col} column the whole table is one list, and rows with no
+#' site form their own list. Re-asks show the whole list again and ask only
+#' for the names still unanswered.
+#'
+#' Columns added (the input's own columns are returned unchanged):
+#' \code{expert_action}; \code{expert_taxon} and \code{expert_rank} (what to
+#' report after the action: the reported name for keep, \code{NA} for
+#' remove); \code{expert_replacement_source} (the MODEL's claim for replace,
+#' \code{"evidence"} or \code{"local_knowledge"}); \code{expert_in_evidence}
+#' (this function's own check that the reported taxon is among the evidence
+#' shown -- the hit names, or the list in list mode; \code{NA} with no
+#' evidence or nothing reported); \code{expert_confidence} (a probability);
+#' \code{expert_reason}; \code{expert_verdict}, the verdict as the expert
+#' gave it (\code{keep}, \code{remove}, \code{coarsen} or \code{replace},
+#' equal to \code{expert_action}; never lumped into plausible / implausible,
+#' since a coarsen says the name is right at a coarser rank);
+#' \code{expert_original_taxon} and \code{expert_original_rank} (the call as
+#' reviewed, beside the expert's \code{expert_taxon} and
+#' \code{expert_rank}); and the reproducibility columns \code{expert_model} (the model the provider
+#' reported, e.g. the \code{"model"} attribute \code{TaxaTools::call_api()}
+#' sets), \code{expert_model_label} (the reviewer identity in the cache key),
+#' \code{expert_temperature} (the response's \code{"temperature"} attribute,
+#' else \code{NA}: no temperature is set here), \code{expert_prompt_hash}
+#' (equal to \code{attr(review_prompt_template(...), "template_hash")}),
+#' \code{expert_template_version}, \code{expert_package_version},
+#' \code{expert_cache_key} (per item, also without a cache),
+#' \code{expert_cached} and \code{expert_mode}; in list mode also
+#' \code{expert_list} (the list a row was reviewed in). Attributes:
+#' \code{llm_prompts}, \code{unreviewed_items} and \code{n_unreviewed_rows}.
+#' No input column is changed: a coarsen or any other verdict leaves the
+#' posterior (and every column of \code{input_df}) as it was; applying a
+#' verdict to the call is the caller's step. With \code{verbose = TRUE} the
+#' verdicts are counted as given (keep, coarsen, replace, remove) in one
+#' message.
+#'
+#' What the model returns is data: parsed as JSON, never evaluated, and
+#' checked field by field. An answer is unusable -- re-asked, never cached,
+#' \code{NA} if still unusable -- when its action is not one of the four, a
+#' coarsen or replace has no taxon or no rank from
+#' \code{TaxaTools::extended_ranks}, a coarsen is not coarser than the
+#' reported rank, a replace has no source, or the confidence is not a number
+#' in \[0, 1\]. Names are the model's text, not verified against a taxonomy.
+#' One call per \code{taxa_per_call} items (per list in list mode), plus
+#' re-asks sharing \code{max_retries}; the cache (\code{cache_dir}, files
+#' ending \code{_expert_review.rds}) keys each answer on the template hash,
+#' context, \code{data_details}, reviewer and the item as shown, so editing
+#' any of them is a miss. \code{plausible_taxa_col} and the pipeline-note
+#' arguments are not used by the action set. See also [expert_assign()], the
+#' expert as the assigner.
 #'
 #' @seealso \code{\link{flag_contaminant}} for data-driven contaminant
 #'   detection, \code{\link{flag_handler}} for temporal proximity flagging,
@@ -971,10 +1090,21 @@ review_assignments <- function(input_df,
                                best_identity_col = "best_identity",
                                sites = NULL,
                                site_col = "site",
-                               winner_rank_expanded_col = NULL) {
+                               winner_rank_expanded_col = NULL,
+                               data_details = NULL,
+                               action_set = FALSE,
+                               mode = c("observation", "list"),
+                               method_blind = FALSE,
+                               evidence = NULL,
+                               observation_col = "observation_id",
+                               evidence_cols = c("identity", "coverage", "score"),
+                               top_n = 10L,
+                               count_col = NULL) {
   # Deprecated alias for `seq_not_species_col`, kept so existing callers keep
-  # working. It sits LAST because new arguments go at the end of the formals,
-  # and the new name took the old POSITION so positional callers are unaffected.
+  # working. The new name took the old POSITION so positional callers are
+  # unaffected; the alias sits after the arguments it shipped with, and the
+  # expert-review arguments (rc2) come after it, because new arguments go at
+  # the end of the formals.
   if (!is.null(winner_rank_expanded_col)) {
     if (!missing(seq_not_species_col)) {
       stop(
@@ -986,6 +1116,51 @@ review_assignments <- function(input_df,
     seq_not_species_col <- winner_rank_expanded_col
   }
   on_unreviewed <- match.arg(on_unreviewed)
+
+  # --- Expert review (rc2): every argument below is off by default -----------
+  # With action_set = FALSE, mode = "observation", method_blind = FALSE and
+  # data_details = NULL, nothing in this block changes the call: the
+  # probability review below runs exactly as in 1.0.0-rc1 (pinned by
+  # test-review_assignments_sites.R and test-expert_review_defaults_unchanged.R).
+  mode <- match.arg(mode)
+  .expert_check_flag(action_set, "action_set")
+  .expert_check_flag(method_blind, "method_blind")
+  if (identical(mode, "list")) {
+    if (!missing(action_set) && !isTRUE(action_set)) {
+      stop(
+        "mode = \"list\" returns the action set (keep / remove / coarsen / ",
+        "replace); leave action_set at its default or set it TRUE.",
+        call. = FALSE
+      )
+    }
+    action_set <- TRUE
+  }
+  data_details <- .expert_validate_data_details(data_details)
+  if (isTRUE(action_set)) {
+    return(.expert_review_rows(
+      input_df = input_df, taxon_col = taxon_col,
+      taxon_rank_col = taxon_rank_col, plausible_taxa_col = plausible_taxa_col,
+      context = context, target_group = target_group, marker = marker,
+      data_type = data_type, llm_fn = llm_fn, model_label = model_label,
+      taxa_per_call = taxa_per_call, max_tokens = max_tokens,
+      max_retries = max_retries, pause_seconds = pause_seconds,
+      cache_dir = cache_dir, on_unreviewed = on_unreviewed, verbose = verbose,
+      sites = sites, site_col = site_col, site_col_given = !missing(site_col),
+      data_details = data_details, mode = mode, method_blind = method_blind,
+      evidence = evidence, observation_col = observation_col,
+      evidence_cols = evidence_cols, top_n = top_n, count_col = count_col
+    ))
+  }
+  if (!is.null(evidence)) {
+    stop(
+      "'evidence' is read only by the action set: set action_set = TRUE ",
+      "(mode = \"observation\") to show each row its hits.",
+      call. = FALSE
+    )
+  }
+  if (!is.null(count_col)) {
+    stop("'count_col' is read only with mode = \"list\".", call. = FALSE)
+  }
   # --- Input validation ---
   if (!is.data.frame(input_df)) stop("'input_df' must be a data frame.", call. = FALSE)
 
@@ -999,6 +1174,47 @@ review_assignments <- function(input_df,
 
   if (!is.null(plausible_taxa_col) && !plausible_taxa_col %in% names(input_df)) {
     stop(sprintf("Column '%s' not found in input_df.", plausible_taxa_col), call. = FALSE)
+  }
+
+  # --- method_blind (rc2): prompt from the required columns only ------------
+  # The review is run on a copy holding only the columns it needs, with every
+  # pipeline-note argument switched off, so nothing else in input_df can reach
+  # the prompt whatever it is called. The review columns are then added to the
+  # caller's own table, whose columns come back unchanged.
+  if (isTRUE(method_blind)) {
+    keep_cols <- unique(c(
+      taxon_col, taxon_rank_col, plausible_taxa_col,
+      if (!is.null(sites)) site_col
+    ))
+    keep_cols <- keep_cols[keep_cols %in% names(input_df)]
+    blind <- review_assignments(
+      input_df = input_df[, keep_cols, drop = FALSE],
+      taxon_col = taxon_col, taxon_rank_col = taxon_rank_col,
+      plausible_taxa_col = plausible_taxa_col, irreducible_only = irreducible_only,
+      consensus_posterior_col = NULL, winner_prior_col = NULL,
+      seq_not_species_col = NULL, consensus_provenance = FALSE,
+      plausible_posteriors_col = NULL, consensus_plausibility_col = NULL,
+      consensus_discrimination_col = NULL, dist_nearest_occupied_km_col = NULL,
+      patch_diameter_km_col = NULL, beyond_buffer_col = NULL,
+      inat_in_range_col = NULL, inat_n_observations_col = NULL,
+      inat_matched_name_col = NULL, context = context,
+      target_group = target_group, marker = marker, data_type = data_type,
+      llm_fn = llm_fn, model_label = model_label, taxa_per_call = taxa_per_call,
+      max_tokens = max_tokens, max_retries = max_retries,
+      pause_seconds = pause_seconds, cache_dir = cache_dir,
+      on_unreviewed = on_unreviewed, verbose = verbose,
+      poor_absolute_fit_col = NULL, best_identity_col = NULL, sites = sites,
+      site_col = site_col,
+      # Already validated to a named character vector; hand it back as the
+      # named list the argument takes, which validates to the same values.
+      data_details = if (is.null(data_details)) NULL else as.list(data_details)
+    )
+    out <- input_df
+    for (nm in setdiff(names(blind), keep_cols)) out[[nm]] <- blind[[nm]]
+    for (a in setdiff(names(attributes(blind)), c("names", "row.names", "class"))) {
+      attr(out, a) <- attr(blind, a)
+    }
+    return(out)
   }
 
   # Pipeline-context column-name params are deliberately NOT validated for
@@ -1460,6 +1676,13 @@ review_assignments <- function(input_df,
     if (!is.null(sites)) {
       shared_parts <- c(shared_parts, "geo_sites_v5", .review_sites_digest(sites))
     }
+    # data_details (rc2) adds a block to the prompt, so it is part of the key
+    # -- and, like the sites, ONLY when supplied, which leaves the
+    # data_details = NULL key byte-identical to rc1's. Bump "data_details_v1"
+    # whenever .expert_details_block() or .add_data_details_block() changes.
+    if (!is.null(data_details)) {
+      shared_parts <- c(shared_parts, "data_details_v1", .expert_details_key(data_details))
+    }
     .shared <- paste(shared_parts, collapse = "\u0001")
 
     cache_keys <- vapply(seq_len(nrow(taxa_info)), function(i) {
@@ -1563,7 +1786,7 @@ review_assignments <- function(input_df,
       taxa_batch, ctx, target_group, marker, data_type, use_candidates,
       llm_fn, max_tokens, taxon_rank_col, verbose, pause_seconds,
       batch_label = as.character(b), max_retries = max_retries,
-      prompt_log = prompt_log, sites = sites
+      prompt_log = prompt_log, sites = sites, data_details = data_details
     )
 
     # Persist THIS batch before asking the next one. Every answer here is
@@ -2778,12 +3001,14 @@ review_assignments <- function(input_df,
                                      max_tokens, taxon_rank_col, verbose,
                                      pause_seconds, batch_label, max_retries,
                                      depth = 0L, prompt_log = NULL,
-                                     sites = NULL) {
+                                     sites = NULL, data_details = NULL) {
   prompt <- .build_review_prompt(
     taxa_batch, ctx, target_group, marker,
     data_type, use_candidates,
     sites = sites
   )
+  # rc2: a no-op unless data_details was supplied.
+  prompt <- .add_data_details_block(prompt, data_details)
 
   # Recorded by reference (an environment, not a data-frame attribute) so it
   # survives every rbind()/retry-recursion untouched -- lets a caller inspect
@@ -2843,14 +3068,14 @@ review_assignments <- function(input_df,
       left, ctx, target_group, marker, data_type, use_candidates, llm_fn,
       max_tokens, taxon_rank_col, verbose, pause_seconds,
       paste0(batch_label, "a"), max_retries, depth + 1L, prompt_log,
-      sites = sites
+      sites = sites, data_details = data_details
     )
     Sys.sleep(pause_seconds)
     right_result <- .review_batch_with_retry(
       right, ctx, target_group, marker, data_type, use_candidates, llm_fn,
       max_tokens, taxon_rank_col, verbose, pause_seconds,
       paste0(batch_label, "b"), max_retries, depth + 1L, prompt_log,
-      sites = sites
+      sites = sites, data_details = data_details
     )
     # Each half has already re-asked for its own omissions at its leaf, so
     # the residue attributes just need unioning -- rbind() would drop them.
@@ -2899,10 +3124,10 @@ review_assignments <- function(input_df,
 
       Sys.sleep(pause_seconds)
       reask_label <- paste0(batch_label, "r", attempt, if (singletons) paste0("s", g) else "")
-      reask_prompt <- .build_review_prompt(
+      reask_prompt <- .add_data_details_block(.build_review_prompt(
         sub_batch, ctx, target_group, marker, data_type, use_candidates,
         sites = sites
-      )
+      ), data_details)
       if (!is.null(prompt_log)) assign(reask_label, reask_prompt, envir = prompt_log)
 
       reask_error <- NULL

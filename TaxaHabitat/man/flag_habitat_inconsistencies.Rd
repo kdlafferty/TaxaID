@@ -15,7 +15,11 @@ flag_habitat_inconsistencies(
   depth_oceanic_m = 4000,
   resolution = 4L,
   verbose = TRUE,
-  habitat_scheme = NULL
+  habitat_scheme = NULL,
+  zones = NULL,
+  habitat_tree = NULL,
+  bathy = NULL,
+  bathy_cache_dir = NULL
 )
 }
 \arguments{
@@ -65,9 +69,35 @@ marine points -- does not affect land/ocean classification. Default
 \item{habitat_scheme}{Optional. A \code{habitat_prompt} object or habitat
 scheme dataframe used to resolve habitat names for depth/distance checks.
 If \code{NULL}, checks rely on the \code{habitat_col} values directly.}
+
+\item{zones}{Optional. The output of \code{\link{habitat_point_zones}} for the
+same points: the geography is then taken from it, with no Natural Earth or
+GEBCO call (compute it once and reuse it). Compute zones on the SAME
+occurrence data: GEBCO and Natural Earth are fetched for the bounding box of
+the points given, so zones computed on a different point set can differ
+slightly (resolution, bbox edges). \code{NULL} (default) computes it.}
+
+\item{habitat_tree}{Optional \code{\link{habitat_tree}} (or a flat scheme, converted
+with \code{\link{as_habitat_tree}}). \code{main_habitat} values are then node ids,
+and each point's realm is the tree's (no name matching); a value not in the tree is
+skipped and named. Two checks are added, both conservative. The DEPTH check is
+flag-only: a \code{marine.deep*} node at a coastal or shelf point, or a
+\code{*.intertidal*} / \code{estuarine*} node at a deep point (\code{marine_deep} or
+\code{marine_abyssal}, i.e. deeper than \code{depth_neritic_m}), is
+\code{"questionable"}, never \code{"unlikely"}. A \code{marine.shallow.water}
+(coastal pelagic) node at a deep point is deliberately NOT flagged: pelagic fishes
+range offshore. FRESHWATER IN WATER is report-only: a freshwater-realm point in an
+ocean zone stays \code{"likely"} and is counted in the verification message.
+At a \code{"marine_depth_unknown"} point (no bathymetry there) the depth check is
+skipped and the skipped points are counted.}
+
+\item{bathy, bathy_cache_dir}{Optional local / cached bathymetry, passed to the
+geography engine when the flagger computes the zones itself (see
+\code{\link{habitat_point_zones}}). An error with \code{zones}: the zones
+are then already computed.}
 }
 \value{
-The input \code{occurrence_data} dataframe with four additional columns:
+The input \code{occurrence_data} dataframe with six additional columns:
 \describe{
 \item{elevation_m}{Numeric. GEBCO value at the point: negative values
 are ocean depth in metres; positive values are approximate land
@@ -79,6 +109,10 @@ coastline, rounded to 2 decimal places.}
 \code{"unlikely"}.}
 \item{spatial_flag_reason}{Character. Plain-English explanation including
 numeric context (e.g. distance inland, depth).}
+\item{physical_zone}{Character. \code{"coastal"}, \code{"inland"},
+\code{"marine_shallow"}, \code{"marine_deep"} or \code{"marine_abyssal"}
+(see \code{\link{habitat_point_zones}}).}
+\item{in_coastal_buffer}{Logical. Within \code{coast_buffer_m} of the coastline.}
 }
 }
 \description{

@@ -98,11 +98,13 @@ avoid such mistakes.
     artifacts (camera traps), or equipment carryover introduces real
     detections of taxa not present in the environment. Like conventional
     approaches, TaxaFlag can use information from blanks to remove
-    contaminants from the source. Downstream, however, TaxaFlag uses LLM
-    review to alert the user to candidates that look like contaminants
-    or allochthonous transport from outside the sampling area: eDNA
-    carried by runoff or currents, sounds from playback devices or
-    captive animals.
+    contaminants from the source. Transported eDNA (e.g., carried by
+    runoff or currents) is a different problem: the DNA is present and
+    may be correctly named, but the organism may not live at the site
+    (Darling et al. 2021). Sounds from captive animals are the acoustic
+    counterpart; sounds from playback devices are artifacts. Downstream,
+    TaxaFlag uses LLM review to alert the user to candidates that look
+    like contaminants or like transport from outside the sampling area.
 
 #### Reference database errors/gaps
 
@@ -165,8 +167,8 @@ avoid such mistakes.
     near-identical scores, conventional systems uprank to genus (or
     higher) to avoid a false positive, sacrificing species-level
     resolution. Spatial priors from TaxaExpect can break these ties.
-    Dynamic Bayesian updating further sharpens priors within a sample
-    after high-confidence detections support a species' presence.
+    TaxaID does not raise a prior from its own calls. Only verified,
+    independent records do (see "What a posterior means here").
 
 #### What a posterior means here
 
@@ -180,6 +182,82 @@ called confidently to the nearest referenced one. `poor_absolute_fit` and
 `best_identity_rank` flag that case; they do not change the call. "Calibrated"
 applies only to the per-marker likelihood training on reference-to-reference
 comparisons.
+
+The posterior is about one observation: which of the offered hypotheses
+produced this sequence, image or sound. It is not the probability that the
+species occupies the site. Occupancy is a site-level quantity, which an
+occupancy model estimates from all samples together while allowing for
+imperfect detection. The prior that enters the posterior (theta, from
+TaxaExpect) is each taxon's expected share of the reports near the site. It
+therefore carries whatever occurrence records reflect: abundance, how readily
+people detect and report a species, and where they look. It does not carry
+the detection process of your own instrument, such as calling rates, DNA
+shedding, biomass or primer amplification efficiency. Where those differ
+strongly among confusable candidates, the prior is a simplification.
+
+Only verified, independent records raise the prior. A record counts if
+someone competent confirmed the identification and the confirmation does not
+rest on the classifier: an expert-verified photo or recording, a specimen, or
+a GBIF record, except GBIF machine observations (`MACHINE_OBSERVATION`), which
+`TaxaFetch::filter_gbif_quality()` excludes by default. A photo or recording
+identified only by a classifier does not count, and neither does an eDNA
+match, from the same sample or any other. To
+add such records, stack them onto the occurrence table
+(`TaxaFetch::stack_occurrences()`), run `TaxaFetch::dedupe_occurrences()`,
+and re-estimate the priors (`TaxaExpect::estimate_kernel_priors()`).
+Run new records through `TaxaFetch::filter_gbif_quality()` first, since
+`stack_occurrences()` does not filter. A plausibility review by a language
+model is not verification. Repeat reports of one occasion (same species, same
+calendar day, same place, to about 100 m) count once. People tend to check surprising calls,
+so such records show that a species is present, not its share of detections.
+Many GBIF `HUMAN_OBSERVATION` records were identified with computer-vision
+help, and `basisOfRecord` cannot separate them. See the TaxaFetch vignette,
+"Adding verified records to the prior".
+Development versions had a second pass (`update_prior_from_consensus()`)
+that raised a species' prior from TaxaID's own calls in the same sample. It
+was removed before 1.0, because those calls are not independent evidence:
+other sequences of the same marker could confirm each other.
+
+Linking markers within one water sample is planned. A marker that separates
+two species could then clarify a call from a marker that cannot, without
+changing the site prior. It is not in 1.0.
+
+Coupled classification and occupancy models (e.g., Wright et al. 2020;
+Spiers et al. 2022) estimate occupancy, misclassification and relative
+activity or encounter rates jointly across samples. They are the fuller
+alternative when a study has repeat visits to many sites and a subset of
+detections verified by an expert (e.g., acoustic bat data, Wright et al.
+2020; carabid beetle specimens, Spiers et al. 2022). Because their prior is
+estimated from the survey, they do not replace an independent prior such as
+TaxaExpect's. They also need a model fitted for each study. Whether TaxaID's
+likelihood tables could serve as their classifier input has not been tested.
+
+#### Terms
+
+-   Accuracy: the share of calls that are correct.
+-   Precision: of the calls made, the share that are correct (true
+    positives divided by all positive calls).
+-   Recall: of the detections that truly belong to a taxon, the share
+    called to it.
+-   Resolution: the taxonomic rank of a call. A species call is more
+    resolved than a genus call. These pages say "resolution", not
+    "precision", for this sense.
+-   Calibrated: a probability is calibrated when, among calls given
+    probability p, a fraction p is correct. As stated above, TaxaID's
+    posteriors are relative to the hypotheses offered and have not been
+    shown to be calibrated in this sense.
+
+#### Re-running as records and references grow
+
+Every step reads saved inputs: the match table, the reference library and
+the occurrence records. A detection that looks implausible today can
+become plausible after new local records or new reference sequences are
+added, so the same data can be re-assigned rather than re-collected. Refresh
+the occurrence caches (`TaxaFetch::taxafetch_clear_cache(older_than_days = )`),
+rebuild the priors, and follow the TaxaAssign vignette for updating
+assignments after new reference data. Pass a label of your choice to
+`posterior_consensus(reference_snapshot = )` to record on every row which
+reference state a call used.
 
 ### Package Descriptions
 
@@ -200,7 +278,10 @@ comparisons.
 5.  TaxaHabitat classifies taxa into habitat categories using LLM-based
     biological consensus, from which it assigns a habitat to each
     sampling event. It also helps the user flag errors in occurrence
-    records.
+    records. Habitat can be a flat list of categories or a tree of
+    nodes (realm, then zone, then substrate). With a tree, each point
+    takes the deepest node its evidence resolves, and a site can be
+    described as a weighted mix of habitats to weight the prior.
 6.  TaxaExpect builds spatially explicit Bayesian priors by modeling
     expected species composition (each taxon's relative share of the
     detections at a site) from fetched occurrence records, incorporating
@@ -220,7 +301,8 @@ comparisons.
 Optionally, TaxaID can join its tables on taxon identifiers rather than
 names. `TaxaTools::build_taxon_registry()` resolves every
 name a run uses, once, to an identifier under one key authority (by
-default the GBIF Backbone), recording how each name got there (accepted,
+default the session taxonomy, the Catalogue of Life; see
+`TaxaTools::taxaid_gbif_taxonomy()`), recording how each name got there (accepted,
 synonym, gender variant, run-local). `freeze_taxon_registry()` then fixes
 its contents, and `attach_taxon_ids()` stamps each table with the
 registry's identifiers. The 13 functions across the packages that take a
@@ -230,6 +312,22 @@ unedited, and every table must carry its stamp. `check_taxon_registry()`
 lists the names that share an identifier and any lineage that
 contradicts the registry. The TaxaTools README describes the registry
 in full.
+
+One taxon can carry different names in the reference library, the
+occurrence pool and a survey list. `TaxaTools::taxaid_name_links()`
+groups such names from the Catalogue of Life release GBIF serves, the
+reference library's own taxonomy (NCBI, iNaturalist, eBird/Clements or a
+user crosswalk), specialist checklists asked only when the Catalogue of
+Life's answer is weak (`taxaid_specialist_sources()`), and the user's
+decisions. `taxaid_name_label()` and `taxaid_link_names()` route a join
+through those groups, `taxaid_split_prior_mass()` pools a group's prior
+mass and splits it among the group's candidates, and
+`taxaid_split_detector()` reports names that may be one taxon split
+between references and occurrences. Four functions take the groups as
+`name_groups =` (default `NULL`, names as given):
+`TaxaLikely::classifier_validation_to_raw_df()`,
+`TaxaLikely::evaluate_likelihoods()`, `TaxaLikely::add_mimic_candidates()`
+and `TaxaAssign::posterior_consensus()`.
 
 See each package's README.md file for more details.
 
@@ -329,16 +427,12 @@ section below for the finer-grained, object-level version.
 # Citation
 
 Lafferty, K.D., TaxaID: A modular R ecosystem for Bayesian taxonomic
-assignment: U.S. Geological Survey software, provisional release, not
-yet citable. <https://github.com/kdlafferty/TaxaID>
+assignment: U.S. Geological Survey software release,
+<https://doi.org/10.5066/P16BWWPS>.
 
-**Repository.** The official repository is `DOI-USGS/TaxaID` (U.S.
-Geological Survey); `https://github.com/kdlafferty/TaxaID` mirrors it and
-is the address to install from and to report issues at until the official
-repository is public.
-
-A citable version with a DOI will be released through the USGS software
-release process.
+**Repository.** The official repository is
+<https://github.com/DOI-USGS/TaxaID> (U.S. Geological Survey). Install from
+it and report issues there.
 
 Kevin D. Lafferty
 [![ORCID](https://img.shields.io/badge/ORCID-0000--0001--7583--4593-green)](https://orcid.org/0000-0001-7583-4593)
@@ -349,62 +443,95 @@ Associated Manuscript: Lafferty, K.D. In prep. TaxaID: A modular R
 ecosystem for Bayesian taxonomic assignment from sequence, image, and
 acoustic data.
 
+# Contact
+
+Kevin D. Lafferty, U.S. Geological Survey, Western Ecological Research
+Center, <klafferty@usgs.gov>.
+
+Please report bugs and request features as issues at
+<https://github.com/DOI-USGS/TaxaID/issues> (while that repository is
+private, see **Repository.** above). How to propose changes is described in
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
 # Licensing
 
 Creative Commons 1.0 Universal (CC0 1.0;
 <https://creativecommons.org/publicdomain/zero/1.0/>)
 
-See [LICENSE.md](LICENSE.md) for details.
+See [LICENSE.md](LICENSE.md) for details. Third-party data included in
+the repository, with their sources and terms, are listed in
+[THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
 
 # Use of Large Language Models
 
 TaxaID uses large language models in three distinct ways, and they
 should not be confused.
 
-In the software: several functions call an LLM as part of the analysis.
-TaxaHabitat assigns habitat categories by biological consensus, TaxaFlag
-reviews assignments for ecological plausibility, and TaxaWizard generates
-workflow scripts. All of these route through a common provider interface
-(`TaxaTools::call_api()`), so any supported provider can be used, and
-every one of them except TaxaWizard has a non-LLM alternative. Functions
+In the software: these functions call an LLM as part of the analysis:
+
+- TaxaHabitat `build_habitat_lookup()` assigns habitat categories by
+  biological consensus;
+- TaxaFlag `review_assignments()` and `review_sample_identity()` review
+  assignments and sample identity for ecological plausibility;
+- TaxaMatch `review_flagged_accessions()` gives a second look at flagged
+  reference accessions;
+- TaxaAssign `build_context()` infers site context from taxon names, and
+  `generate_report()` drafts its results text when `llm_fn` is given;
+- TaxaLikely `suggest_unreferenced_species()` suggests species missing
+  from the reference library;
+- TaxaFetch `screen_pdf_structure()` and `call_api_pdf()` read
+  literature PDFs;
+- TaxaTools `common_to_scientific()`, `scientific_to_common()` (with
+  `use_llm = TRUE`), `draft_methods_text()` and `draft_results_text()`;
+- TaxaWizard `workflow_engine()` (used by `workflow_create()` and
+  `workflow_fix()`) generates workflow scripts, and
+  `annotate_script(mode = "llm")` annotates them.
+
+All of these route through a common provider interface
+(`TaxaTools::call_api()`, or an `llm_fn` you supply), so any supported
+provider can be used. The TaxaHabitat and TaxaFlag steps have non-LLM
+alternatives; TaxaWizard's script generation does not. Functions
 that make billed API calls cache their results to disk, so re-running a
 workflow does not pay for the same call twice. A study that uses these
 functions is using generative AI in its analysis, and should disclose
 that in its own products.
 
 In writing the code: the TaxaID source code was written with the
-assistance of Anthropic Claude models, used through Claude Code
-(Anthropic PBC, San Francisco, California), from 20 May 2026 to
-18 November 2026. The models, with the dates each was used, were:
+assistance of generative AI tools: Anthropic Claude large language
+models, used through Claude Code (Anthropic PBC, San Francisco,
+California; versions 2.1.276 to 2.1.346 in the session records, which
+are kept from 20 September 2026), from 20 May 2026 to 30 December 2026.
+The models, with the dates each was used, were:
 
 - Claude Opus 4.6, 20-21 May 2026;
 - Claude Sonnet 4.6, 22 May-30 June 2026;
 - Claude Sonnet 5 (`claude-sonnet-5`), 1 July-27 September 2026;
 - Claude Fable 5, 26 August-2 September 2026;
 - Claude Opus 5 (`claude-opus-5`), 2 September-16 November 2026;
-- Claude Fable 5.1 (`claude-fable-5-1`), 3 September-10 November 2026;
-- Claude Opus 5.5 (`claude-opus-5-5`), 24 September-18 November 2026;
-- Claude Sonnet 5.5 (`claude-sonnet-5-5`), 2 October-18 November 2026,
-  for review sub-sessions;
-- Claude Fable 5.2 (`claude-fable-5-2`), 13-18 November 2026, for review.
+- Claude Fable 5.1 (`claude-fable-5-1`), 3 September-14 December 2026;
+- Claude Opus 5.5 (`claude-opus-5-5`), 24 September-30 December 2026;
+- Claude Sonnet 5.5 (`claude-sonnet-5-5`), 2 October-14 December 2026,
+  for review sub-sessions and to draft one workflow script
+  (`TaxaMatch/inst/workflows/capture_contigs_workflow.R`, reviewed with
+  Claude Opus 5.5);
+- Claude Fable 5.2 (`claude-fable-5-2`), 12 November-13 December 2026,
+  for review and design advice;
+- Claude Haiku 5.5 (`claude-haiku-5-5`), 14 December 2026, in one
+  sub-session.
 
 They were used to write and revise code and tests, to review code, and
-to draft documentation. Nearly every non-merge commit names the
-model that contributed to it in a `Co-Authored-By` trailer -- 1,981 of
-2,043 at `5fa7df57`, counted with `git log --no-merges --grep`
-`='Co-Authored-By: Claude'`; a count of trailer lines rather than
-commits returns one more, because one commit names two models. No trailer
-names Sonnet 5.5 or Fable 5.2, so their use is taken from the Claude Code
-session records rather than checkable there.
-Four commits name "Claude Sonnet" without a version. Opus accounts for
-the largest share, more than half of the trailer lines. Because this assistance was
+to draft documentation. The models and dates above are taken from the
+Claude Code session records. Claude Opus accounts for the largest share
+of the work. Because this assistance was
 continuous rather than confined to particular functions, per-function
 annotation would imply a precision that does not exist, so this
 repository-level statement is the annotation. All of it was reviewed and tested before release: every
 package carries a `testthat` suite, and each was checked with
 `R CMD check` before release. No AI tool is an author. The author
 reviewed the code and takes responsibility for it and the code was
-subject to a human code review as well.
+subject to a human code review as well. Any use of trade, firm, or
+product names is for descriptive purposes only and does not imply
+endorsement by the U.S. Government.
 
 In assisting the user: TaxaWizard has three ways for users to interface
 with LLMs to help write code and generate products.
@@ -525,6 +652,14 @@ Other tools sit beside TaxaID rather than in its place:
     (<https://bebop-obon.github.io/>) collects marine biomolecular
     protocols and points to the MIOP and FAIRe checklists and the NOAA
     'Omics metabarcoding-assay vocabulary.
+-   **Downstream models.** TaxaID stops at the assignment. Occupancy
+    models address imperfect detection: occumb (Fukaya et al. 2022;
+    <https://github.com/fukayak/occumb>) and NeMO (Macé et al. 2026;
+    <https://github.com/bastien-mace/NeMO>) fit multispecies occupancy
+    models to replicated eDNA metabarcoding data. eDITH (Carraro and
+    Altermatt 2024; <https://github.com/lucarraro/eDITH>) models eDNA
+    transport in river networks. Blais et al. (2026) review statistical
+    methods for eDNA data after taxonomic assignment.
 
 Table 1b. Comparison of TaxaID (image path) with standalone image
 classifiers, which produce the raw scores TaxaMatch and TaxaLikely
@@ -557,6 +692,17 @@ InsectNet (Chiranjeevi et al. 2025) returns conformal prediction sets
 with an out-of-distribution score instead of a point score, a framing
 close to TaxaID's H1/H2/H3, but its softmax scores are not exposed, so
 its output cannot feed `train_likelihood_model()`.
+
+With a labelled validation set, `classifier_validation_to_raw_df()` turns
+the classifier's scores into training pairs for `train_likelihood_model()`.
+By default (`expected_confusion = "auto"`) the reference screen then reads a
+label that a species' independent items regularly score as (a hoverfly
+whose images score as a wasp) as that species' measured confusion profile,
+not as a mislabel, and `evaluate_likelihoods()` by default
+(`confusion_profile = NULL`, auto) adds such a mimic as a candidate wherever
+its partner label is scored. Both defaults key on the table's classifier
+mark: a sequence (DNA) library and its model are processed exactly as
+before, and `confusion_profile = FALSE` turns the profile off.
 
 For contamination, decontam (Davis et al. 2018) uses DNA concentration
 and prevalence to identify contaminants before assignment. TaxaFlag's
@@ -644,7 +790,7 @@ packages <- c("TaxaTools", "TaxaFetch", "TaxaHabitat", "TaxaMatch",
                "TaxaWizard")
 
 for (pkg in packages) {
-  remotes::install_github("kdlafferty/TaxaID", subdir = pkg)
+  remotes::install_github("DOI-USGS/TaxaID", subdir = pkg)
 }
 
 # Bioconductor dependency (needed for TaxaLikely reference matrix building)
@@ -706,7 +852,8 @@ flowchart TD
     F3["camera trap classifier output\nAniml · iNat CV · SpeciesNet"] -->|read_animl/inat/speciesnet_output| MD
     MD(["match_df"])
 
-    %% Reference library building → model_params (DNA only)
+    %% Reference library building → model_params (DNA, or a classifier's labelled validation set)
+    R3["labelled validation set\n(image / sound classifier)"] -->|"classifier_validation_to_raw_df\n+ train_likelihood_model"| MP
     R1["taxa names"] -->|"fetch_ncbi_reference_sequences\n+ audit_barcode_coverage"| RD
     R2["CRABS / local FASTA"] -->|"read_crabs_output
 read_reference_fasta"| RD
@@ -718,8 +865,8 @@ read_reference_fasta"| RD
 + TaxaExpect"| PR(["prior_df"])
 
     %% Likelihoods: three entry points
-    MD & MP -->|"evaluate_likelihoods\n(DNA: uses model_params)"| LK
-    MD -->|"assign_scores\n(acoustic / image: no model)"| LK
+    MD & MP -->|"evaluate_likelihoods\n(uses model_params)"| LK
+    MD -->|"assign_scores\n(acoustic / image without a validation set: no model)"| LK
     CON["consensus_df\n(morphology / expert IDs)"] -->|"unreferenced_candidates\n+ assign_scores"| LK
     LK(["likelihoods"])
 
@@ -786,13 +933,12 @@ with no network calls and no API key:
 # from the repository root; fixture paths are resolved via system.file()
 # against the installed (or devtools::load_all()'d) TaxaWizard package
 library(TaxaWizard)
-source(system.file("fast_workflows", "run_fast_smoketest.R", package = "TaxaWizard"))            # a few seconds
-source(system.file("fast_workflows", "run_greatlakes_fast_smoketest.R", package = "TaxaWizard")) # ~6 s
+source(system.file("fast_workflows", "run_fast_smoketest.R", package = "TaxaWizard")) # a few seconds
 ```
 
-Both print warnings about hypotheses below `min_posterior` and about
-genus-level names in `plausible_taxa`. Those are expected: the fixtures
-use a flat placeholder prior, which is labelled in each script. See
+It prints warnings about hypotheses below `min_posterior` and about
+genus-level names in `plausible_taxa`. Those are expected: the fixture
+uses a flat placeholder prior, which is labelled in the script. See
 `TaxaWizard/inst/fast_workflows/README.md`.
 
 For a run with real data and keys, four tutorial scripts chain through
@@ -867,10 +1013,6 @@ Detailed, runnable workflow scripts are provided in each package's
 | Assign habitats | TaxaHabitat | `inst/workflows/assign_habitat_workflow.R` |
 | Build priors | TaxaExpect | `inst/workflows/generate_priors_workflow.R` |
 | Bayesian assignment | TaxaAssign | `inst/TaxaAssign_bayesian_workflow.R` |
-
-For a step-by-step map of the full pipeline (inputs, outputs, and save
-conventions across all packages) see
-[ECOSYSTEM_WORKFLOW.md](ecosystem_docs/ECOSYSTEM_WORKFLOW.md).
 
 # Caching and resources {#caching-and-resources}
 
@@ -952,6 +1094,35 @@ to a fetch/evaluate/review function) is meant to be reused across runs
 and projects; a workflow's own per-run output directory is not a cache
 and should not be treated as one.
 
+# Security
+
+Loading `.rds` files. TaxaID reads its caches and several stores with
+`readRDS()`: confusion-pairs stores (`TaxaMatch::read_confusion_pairs()`),
+saved keys (`TaxaTools::taxaid_read_keys()`), manifests
+(`TaxaTools::check_taxaid_manifest()`), NCBI homonym decisions
+(`TaxaTools::verify_taxon_names(decisions = )`), spatial review decisions
+(`TaxaHabitat::save_spatial_review_decisions()`,
+`apply_spatial_review_decisions()`), the DataONE catalog cache
+(`TaxaFetch::harvest_dataone_catalog()`), `.rds` inputs checked by
+`TaxaWizard::sniff_input()`, and every `cache_dir`. In R before 4.4.0, loading a
+crafted `.rds` file can run code (CVE-2024-27322). Load only `.rds` files
+and cache directories that you or TaxaID wrote, or that come from someone
+you trust, and use R 4.4.0 or later when you load files from others.
+TaxaID itself runs on R 4.1.0 or later.
+
+Person names in occurrence records. GBIF and DataONE records can name the
+people who made, identified or own them. By default the occurrence readers
+(`TaxaFetch::download_gbif_occurrences()`, `fetch_gbif_occurrences()`,
+`get_gbif_occurrences()`, `fetch_dataone_occurrences()` and
+`preview_dataone_occurrences()`) leave person-name columns (`recordedBy`,
+`identifiedBy`, `rightsHolder` and the like) and free-text remarks
+(`occurrenceRemarks`, `eventRemarks`, `notes`, `comments`) out of the
+tables they return, and
+TaxaID never prints them; `keep_person_fields = TRUE` keeps them. The GBIF
+download zip kept in `cache_dir`, and DataONE tables kept in a
+`cache_dir`, still hold every column as published; use them under GBIF's
+data-user agreement and each dataset's licence.
+
 # Troubleshooting
 
 "No LLM provider configured" or an LLM call silently returns a
@@ -999,7 +1170,7 @@ no cache; call it through `evaluate_reference_accessions()` when you
 need one (see [Caching and resources](#caching-and-resources)).
 
 Getting help. If none of the above resolves it, please open an issue at
-<https://github.com/kdlafferty/TaxaID/issues> with your R version, the
+<https://github.com/DOI-USGS/TaxaID/issues> with your R version, the
 exact error message, and a minimal reproducible example if possible.
 This helps other users hitting the same issue find the answer too, and
 keeps a public record other than a private email thread.
@@ -1014,24 +1185,24 @@ describe each in full.
 | Occurrence records standardized to Darwin Core columns, with habitat assignments and spatial quality flags | TaxaFetch `stack_occurrences()`; TaxaHabitat `assign_habitat_biological()`, `flag_habitat_inconsistencies()` |
 | Reference-library assessment: mislabel verdicts, coverage audits, model diagnostics | TaxaMatch `corroborate_references_locally()`, `evaluate_reference_accessions()`; TaxaLikely `audit_barcode_coverage()`, `interpret_model()` |
 | Priors: a Beta prior per taxon at the focal site, including undetected diversity, and the prior field as a map or data frame | TaxaExpect `estimate_kernel_priors()`, `generate_undetected_diversity()`, `plot_theta_surface()` |
-| Assignment: likelihoods calibrated on reference comparisons, posterior probabilities with uncertainty relative to the hypotheses offered, and a consensus taxon per detection with every competing candidate retained | TaxaLikely `evaluate_likelihoods()`; TaxaAssign `compute_posterior()`, `posterior_consensus()`, `score_consensus()` |
-| Quality flags and a Methods and Results report | TaxaFlag `flag_contaminant()`, `flag_handler()`, `review_assignments()`; TaxaAssign `generate_report()`; TaxaTools `assemble_report()` |
+| Assignment: likelihoods calibrated on reference comparisons, posterior probabilities with uncertainty relative to the hypotheses offered, and a consensus taxon per detection with every competing candidate retained; how often calls in each posterior band were right, given a truth set | TaxaLikely `evaluate_likelihoods()`; TaxaAssign `compute_posterior()`, `posterior_consensus()`, `score_consensus()`, `posterior_reliability()` |
+| Quality flags, expert review of any method's calls (or the expert as the assigner) and a Methods and Results report | TaxaFlag `flag_contaminant()`, `flag_handler()`, `review_assignments()`, `expert_assign()`, `review_prompt_template()`; TaxaAssign `generate_report()`; TaxaTools `assemble_report()` |
 
 # Software Inventory
 
 | Package     | Exported Functions | Test Files | Vignette |
 |-------------|--------------------|------------|----------|
-| TaxaTools   | 65                 | 38         | Yes      |
-| TaxaFetch   | 33                 | 30         | Yes      |
-| TaxaHabitat | 15                 | 13         | Yes      |
-| TaxaMatch   | 30                 | 23         | Yes      |
-| TaxaLikely  | 33                 | 48         | Yes      |
-| TaxaExpect  | 17                 | 20         | Yes      |
-| TaxaAssign  | 13                 | 36         | Yes      |
-| TaxaFlag    | 17                 | 25         | Yes      |
-| TaxaWizard  | 9                  | 12         | No       |
+| TaxaTools   | 80                 | 53         | Yes      |
+| TaxaFetch   | 37                 | 60         | Yes      |
+| TaxaHabitat | 24                 | 28         | Yes      |
+| TaxaMatch   | 35                 | 30         | Yes      |
+| TaxaLikely  | 36                 | 62         | Yes      |
+| TaxaExpect  | 19                 | 30         | Yes      |
+| TaxaAssign  | 14                 | 46         | Yes      |
+| TaxaFlag    | 19                 | 34         | Yes      |
+| TaxaWizard  | 9                  | 17         | No       |
 
-**Export surface: 232 = 227 functions + 5 data objects.** The per-package counts
+**Export surface: 273 = 267 functions + 6 data objects.** The per-package counts
 above are checked against the packages themselves whenever the test suite is run
 from a repository checkout, so this table and the code do not drift apart
 silently.
@@ -1062,7 +1233,7 @@ the U.S. Fish and Wildlife Service improve taxonomic assignment for
 metabarcoding studies of Great Lakes fish communities. Throughout, Joe
 Craine and Nick Schulte helped me understand how Jonah Ventures computes
 taxonomic assignment. Anthropic Claude models, used through Claude
-Code, were used from 20 May 2026 to 18 November 2026 to increase
+Code, were used from 20 May 2026 to 30 December 2026 to increase
 robustness, reduce redundancies, strengthen tests, and write and edit
 the documentation required to make TaxaID useful to others as an R
 package; the models and versions are listed under "Use of Large
@@ -1080,6 +1251,11 @@ Pastoor, R. and van der Hoorn, B.B. (2019). Increased performance of DNA
 metabarcoding of macroinvertebrates by taxonomic sorting. *PLOS ONE*,
 14(12), e0226527.
 
+Blais, M.-A., Blanchet, F.G., Clenet, M., Boulerice, L., Laporte, M.,
+Morisette, O. and Chavarie, L. (2026). From data to ecological insight:
+a comprehensive statistical toolkit for environmental DNA.
+*Environmental DNA*, 8(6), e70418. <https://doi.org/10.1002/edn3.70418>
+
 Bokulich, N.A., Kaehler, B.D., Rideout, J.R., Dillon, M., Bolyen, E.,
 Knight, R., Huttley, G.A. and Caporaso, J.G. (2018). Optimizing
 taxonomic classification of marker-gene amplicon sequences with QIIME
@@ -1088,6 +1264,11 @@ taxonomic classification of marker-gene amplicon sequences with QIIME
 Callahan, B.J., McMurdie, P.J., Rosen, M.J., Han, A.W., Johnson, A.J.A.
 and Holmes, S.P. (2016). DADA2: High-resolution sample inference from
 Illumina amplicon data. *Nature Methods*, 13(7), 581--583.
+
+Carraro, L. and Altermatt, F. (2024). eDITH: An R-package to spatially
+project eDNA-based biodiversity across river networks with minimal prior
+information. *Methods in Ecology and Evolution*, 15(5), 806--815.
+<https://doi.org/10.1111/2041-210X.14317>
 
 Chiranjeevi, S., Saadati, M., Deng, Z.K., Koushik, J., Jubery, T.Z.,
 Mueller, D.S., O'Neal, M., Merchant, N., Singh, Aarti, Singh, A.K.,
@@ -1102,6 +1283,10 @@ P.H., Kraft, N., Wayne, R. and Meyer, R.S. (2019). Anacapa Toolkit: An
 environmental DNA toolkit for processing multilocus metabarcode
 datasets. *Methods in Ecology and Evolution*, 10(9), 1469--1475.
 <https://doi.org/10.1111/2041-210X.13214>
+
+Darling, J.A., Jerde, C.L. and Sepulveda, A.J. (2021). What do you mean
+by false positive? *Environmental DNA*, 3(5), 879--883.
+<https://doi.org/10.1002/edn3.194>
 
 Davis, N.M., Proctor, D.M., Holmes, S.P., Relman, D.A. and Callahan,
 B.J. (2018). Simple statistical identification and removal of
@@ -1125,6 +1310,11 @@ Barba, M., Gielly, L., Lopes, C.M., Boyer, F., Pompanon, F., Rayé, G.
 and Taberlet, P. (2015). Replication levels, false presences and the
 estimation of the presence/absence from eDNA metabarcoding data.
 *Molecular Ecology Resources*, 15(3), 543--556.
+
+Fukaya, K., Kondo, N.I., Matsuzaki, S.S. and Kadoya, T. (2022).
+Multispecies site occupancy modelling and study design for spatially
+replicated environmental DNA metabarcoding. *Methods in Ecology and
+Evolution*, 13(1), 183--193. <https://doi.org/10.1111/2041-210X.13732>
 
 Gao, X., Lin, H., Revanna, K. and Dong, Q. (2017). A Bayesian taxonomic
 classification method for 16S rRNA gene sequences with improved
@@ -1156,8 +1346,8 @@ reference databases for metabarcoding sequencing data. *Molecular
 Ecology Resources*, 23(3), 725--738.
 
 Lafferty, K.D., TaxaID: A modular R ecosystem for Bayesian taxonomic
-assignment: U.S. Geological Survey software, provisional release, not
-yet citable. <https://github.com/kdlafferty/TaxaID>
+assignment: U.S. Geological Survey software release,
+<https://doi.org/10.5066/P16BWWPS>.
 
 Leray, M., Victor, B. C., Jeunen, G. J., & Robertson, D. R. (2026).
 Seeing Species Where They Are Not: Why eDNA Needs Better Taxonomic
@@ -1167,6 +1357,11 @@ Liu, C., Wang, J. and Wang, Y. (2026). Ecological context supports
 image-based fungal species recognition in citizen-science observations.
 *Frontiers in Ecology and Evolution*, 14, 1973203.
 https://doi.org/10.3389/fevo.2026.1973203
+
+Macé, B., Manel, S., Valentini, A., Rocle, M., Roset, N. and
+Delrieu-Trottin, E. (2026). NeMO: A flexible R package for nested
+multi-species occupancy modeling and eDNA study optimization.
+*Environmental DNA*, 8(3), e70326. <https://doi.org/10.1002/edn3.70326>
 
 Macher, T.-H., Beermann, A.J. and Leese, F. (2021). TaxonTableTools: a
 comprehensive, platform-independent graphical user interface software to
@@ -1215,6 +1410,12 @@ Ovaskainen, O. (2017). Quantifying uncertainty of taxonomic placement in
 DNA barcoding and metabarcoding. *Methods in Ecology and Evolution*,
 8(4), 398--407.
 
+Spiers, A.I., Royle, J.A., Torrens, C.L. and Joseph, M.B. (2022).
+Estimating species misclassification with occupancy dynamics and
+encounter rates: A semi-supervised, individual-level approach. *Methods
+in Ecology and Evolution*, 13, 1528--1539.
+<https://doi.org/10.1111/2041-210X.13858>
+
 Tabak, M.A., Norouzzadeh, M.S., Wolfson, D.W., Sweeney, S.J.,
 Vercauteren, K.C., Snow, N.P., Halseth, J.M., Di Salvo, P.A., Lewis,
 J.S., White, M.D., Teton, B., Beasley, J.C., Schlichting, P.E.,
@@ -1241,6 +1442,11 @@ bacterial taxonomy. *Applied and Environmental Microbiology*, 73(16),
 
 Wood, D.E., Lu, J. and Langmead, B. (2019). Improved metagenomic
 analysis with Kraken 2. *Genome Biology*, 20, 257.
+
+Wright, W.J., Irvine, K.M., Almberg, E.S. and Litt, A.R. (2020).
+Modelling misclassification in multi-species acoustic data when
+estimating occupancy and relative activity. *Methods in Ecology and
+Evolution*, 11, 71--81. <https://doi.org/10.1111/2041-210X.13315>
 
 Zaiko, A., Greenfield, P., Abbott, C., von Ammon, U., Bilewitch, J.,
 Bunce, M., Cristescu, M.E., Chariton, A., Dowle, E., Geller, J., Ardura

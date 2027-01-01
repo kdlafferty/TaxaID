@@ -26,17 +26,36 @@ utils::globalVariables(c(
 #'   \code{decimalLatitude} and \code{decimalLongitude}.
 #' @param basis_keep Character vector. Values of \code{basisOfRecord} to
 #'   retain. Records not in this vector are removed. Default retains human
-#'   and machine observations and specimen records; excludes fossil and
-#'   unknown sources.
+#'   observations and living and preserved specimens; excludes machine
+#'   observations, fossil and unknown sources. \code{MACHINE_OBSERVATION}
+#'   (a record identified only by a machine: an acoustic classifier, a
+#'   camera-trap model) is excluded by default because it is not verified
+#'   independent evidence and must not raise a species' prior; the removed
+#'   rows are counted in a message and listed in \code{removed_records} with
+#'   \code{filter_reason = "machine_observation"}. To keep them, name them:
+#'   \code{basis_keep = c("HUMAN_OBSERVATION", "MACHINE_OBSERVATION",
+#'   "LIVING_SPECIMEN", "PRESERVED_SPECIMEN")}. The same keep-list is the
+#'   default of \code{\link{fetch_gbif_occurrence_counts}}
+#'   (\code{basis_of_record}). Matching ignores case, whitespace and
+#'   underscores, so camelCase Darwin Core (\code{"HumanObservation"},
+#'   \code{"MachineObservation"}) is read as GBIF's \code{HUMAN_OBSERVATION},
+#'   \code{MACHINE_OBSERVATION}. Records without a \code{basisOfRecord}
+#'   column skip this filter with a message.
 #' @param exclude_edna Logical. If \code{TRUE} (default), records whose
 #'   \code{samplingProtocol}, \code{occurrenceRemarks}, or
 #'   \code{preparations} columns contain eDNA or metabarcoding keywords are
-#'   removed. Set to \code{FALSE} if your workflow specifically targets
+#'   removed, as are records whose logical \code{remarks_edna} column is
+#'   \code{TRUE}. The occurrence readers leave the free-text
+#'   \code{occurrenceRemarks} out of their output by default and record in
+#'   \code{remarks_edna} whether it named eDNA, so the same records are
+#'   removed either way. Set to \code{FALSE} if your workflow specifically targets
 #'   eDNA data. This option is sequence-specific by design: it removes GBIF
 #'   records that are themselves eDNA detections so an eDNA study's priors
-#'   are not built from other eDNA detections, and it has no image/acoustic
-#'   counterpart because none is needed -- GBIF does not carry a comparably
-#'   reliable self-labeling signal for those modalities.
+#'   are not built from other eDNA detections. It has no image/acoustic
+#'   keyword counterpart. For an acoustic or image study, the nearest signal
+#'   is \code{basisOfRecord}: GBIF's \code{MACHINE_OBSERVATION} covers
+#'   records produced by a machine, which \code{basis_keep} excludes by
+#'   default, so priors are not built from other classifiers' output.
 #' @param bad_issues Character vector. GBIF issue codes that indicate likely
 #'   geospatial errors. Records whose \code{issues} field contains any of
 #'   these codes are removed. Default covers the most consequential spatial
@@ -52,8 +71,10 @@ utils::globalVariables(c(
 #'   (uncertainty not reported is not the same as uncertainty being large).
 #'   If the column is absent the filter is skipped with a message.
 #' @param exclude_absent Logical. If \code{TRUE} (default), records where
-#'   \code{occurrenceStatus} is \code{"ABSENT"} (case-insensitive) are
-#'   removed. GBIF downloads can include explicit absence records from
+#'   \code{occurrenceStatus} is \code{"ABSENT"} or \code{"NOT_DETECTED"}
+#'   (GBIF's newer label for an absence; case-insensitive, surrounding
+#'   whitespace ignored) are removed. \code{"PRESENT"}, \code{"DETECTED"}
+#'   (the newer label for a presence) and \code{NA} are kept. GBIF downloads can include explicit absence records from
 #'   systematic surveys where a species was searched for but not found; these
 #'   are non-detections and must not be used as presence data for priors or
 #'   occurrence modelling. If the \code{occurrenceStatus} column is absent the
@@ -143,6 +164,17 @@ utils::globalVariables(c(
 #'   coordinates -- lets a downstream map-review tool plot both together).
 #'   Skipped with a message if \code{CoordinateCleaner} is not installed.
 #'
+#' @param exclude_datasets \code{NULL} (default: nothing excluded) or a data
+#'   frame with columns \code{datasetKey} (GBIF dataset UUIDs) and
+#'   \code{samplingProtocol} (\code{NA} = the whole dataset): records of those
+#'   datasets, or of those protocols within them, are removed (matched exactly,
+#'   case-insensitively; GBIF stores e.g. \code{SBTL_FISH_PISCO}). Use it for a
+#'   dataset whose GBIF copy is known to be wrong while a corrected source is
+#'   read elsewhere. Removed rows are listed in \code{removed_records} with
+#'   \code{filter_reason = "excluded_dataset"}, and
+#'   \code{attr(, "excluded_dataset_counts")} gives the count each row removed.
+#'   Stops if the data has no \code{datasetKey} column (or no
+#'   \code{samplingProtocol} column when protocols are named).
 #' @return The input data frame with low-quality rows removed. Column
 #'   structure is unchanged. A summary message reports the number of
 #'   records retained.
@@ -153,7 +185,9 @@ utils::globalVariables(c(
 #'   record (always present, possibly zero rows -- never \code{NULL}, so it
 #'   can be inspected unconditionally). \code{filter_reason} identifies
 #'   which filter removed the record: \code{"missing_coordinates"},
-#'   \code{"absent_occurrence"}, \code{"basis_of_record"},
+#'   \code{"absent_occurrence"}, \code{"machine_observation"} (a
+#'   \code{MACHINE_OBSERVATION} record not named in \code{basis_keep}),
+#'   \code{"basis_of_record"} (any other excluded basis),
 #'   \code{"flagged_issue_code:<code>"} (the specific \code{bad_issues} code
 #'   that matched, not just that one did), \code{"coordinate_uncertainty"},
 #'   \code{"coordinate_decimal_precision"}, \code{"edna_keyword"},
@@ -271,10 +305,7 @@ utils::globalVariables(c(
 #' }
 filter_gbif_quality <- function(
   data,
-  basis_keep = c(
-    "HUMAN_OBSERVATION", "MACHINE_OBSERVATION",
-    "LIVING_SPECIMEN", "PRESERVED_SPECIMEN"
-  ),
+  basis_keep = c("HUMAN_OBSERVATION", "LIVING_SPECIMEN", "PRESERVED_SPECIMEN"),
   exclude_edna = TRUE,
   exclude_absent = TRUE,
   bad_issues = c(
@@ -293,7 +324,8 @@ filter_gbif_quality <- function(
   exclude_near_gbif_hq = TRUE,
   exclude_country_centroid = TRUE,
   exclude_capital = TRUE,
-  flag_institution = TRUE
+  flag_institution = TRUE,
+  exclude_datasets = NULL
 ) {
   # --- Input checks -----------------------------------------------------------
   if (!is.data.frame(data)) {
@@ -331,17 +363,39 @@ filter_gbif_quality <- function(
   }
   data <- data[keep, , drop = FALSE]
 
+  # --- 1b. Named datasets / protocols (S7 Q3) -----------------------------------
+  # Evaluated here, early, so the rows it removes are attributed to it (the argument is last in the signature).
+  excluded_counts <- NULL
+  if (!is.null(exclude_datasets)) {
+    ex <- .check_exclude_datasets(exclude_datasets, data)
+    hit_any <- rep(FALSE, nrow(data))
+    dk <- tolower(trimws(as.character(data$datasetKey)))
+    sp <- if ("samplingProtocol" %in% names(data)) tolower(trimws(as.character(data$samplingProtocol))) else rep(NA_character_, nrow(data))
+    n_removed <- integer(nrow(ex))
+    for (i in seq_len(nrow(ex))) {
+      h <- !is.na(dk) & dk == ex$datasetKey[i] & (is.na(ex$samplingProtocol[i]) | (!is.na(sp) & sp == ex$samplingProtocol[i]))
+      n_removed[i] <- sum(h & !hit_any); hit_any <- hit_any | h
+      message(sprintf("  exclude_datasets: %s%s -- removed %d record(s).", ex$datasetKey[i],
+                      if (is.na(ex$samplingProtocol[i])) " (whole dataset)" else paste0(" x ", ex$samplingProtocol[i]), n_removed[i]))
+    }
+    excluded_counts <- data.frame(datasetKey = ex$datasetKey, samplingProtocol = ex$samplingProtocol, n_removed = n_removed,
+                                  stringsAsFactors = FALSE)
+    removed_list <- .track_removed(removed_list, data[hit_any, , drop = FALSE], "excluded_dataset")
+    data <- data[!hit_any, , drop = FALSE]
+  }
+
   # --- 2. Absent occurrences --------------------------------------------------
   if (exclude_absent && "occurrenceStatus" %in% names(data)) {
+    # GBIF labels absences ABSENT (older records) or NOT_DETECTED (newer); both are non-detections.
     keep <- is.na(data$occurrenceStatus) |
-      toupper(trimws(data$occurrenceStatus)) != "ABSENT"
+      !toupper(trimws(data$occurrenceStatus)) %in% c("ABSENT", "NOT_DETECTED")
     removed_list <- .track_removed(
       removed_list, data[!keep, , drop = FALSE],
       "absent_occurrence"
     )
     if (any(!keep)) {
       message(sprintf(
-        "  Removed %d absent-occurrence records (occurrenceStatus = ABSENT).",
+        "  Removed %d absent-occurrence records (occurrenceStatus = ABSENT or NOT_DETECTED).",
         sum(!keep)
       ))
     }
@@ -359,15 +413,36 @@ filter_gbif_quality <- function(
     # so this is a no-op for the default basis_keep against real GBIF data,
     # but protects against stray whitespace/case drift from any non-GBIF
     # source merged into the same pipeline.
-    keep <- toupper(trimws(data$basisOfRecord)) %in% toupper(trimws(basis_keep))
+    # Case, whitespace AND underscores are ignored: camelCase Darwin Core
+    # ("HumanObservation", written by the DataONE/BioTIME/PDF readers) is the
+    # same basis as GBIF's "HUMAN_OBSERVATION".
+    bor <- .basis_key(data$basisOfRecord)
+    keep <- bor %in% .basis_key(basis_keep)
+    # MACHINE_OBSERVATION (PI 12-29): a machine-only identification is not
+    # verified independent evidence, so it is out by default -- counted under
+    # its own filter_reason and message, never dropped silently.
+    machine <- !keep & !is.na(bor) & bor == "MACHINEOBSERVATION"
     removed_list <- .track_removed(
-      removed_list, data[!keep, , drop = FALSE],
+      removed_list, data[machine, , drop = FALSE],
+      "machine_observation"
+    )
+    removed_list <- .track_removed(
+      removed_list, data[!keep & !machine, , drop = FALSE],
       "basis_of_record"
     )
-    if (any(!keep)) {
+    if (any(machine)) {
+      message(sprintf(
+        paste0(
+          "  Removed %d MACHINE_OBSERVATION record(s) (identified by a machine, not independent evidence); ",
+          "to keep them, name \"MACHINE_OBSERVATION\" in basis_keep."
+        ),
+        sum(machine)
+      ))
+    }
+    if (any(!keep & !machine)) {
       message(sprintf(
         "  Removed %d records with excluded basis of record.",
-        sum(!keep)
+        sum(!keep & !machine)
       ))
     }
     data <- data[keep, , drop = FALSE]
@@ -449,7 +524,10 @@ filter_gbif_quality <- function(
       names(data)
     )
     edna_cols <- edna_cols[vapply(data[edna_cols], is.character, logical(1L))]
-    if (length(edna_cols) == 0L) {
+    # sec-fixes-2 item 5: the readers drop the free-text occurrenceRemarks and keep, as the logical column remarks_edna,
+    # whether it named eDNA (same pattern), so the records removed here are the same as before
+    has_flag <- "remarks_edna" %in% names(data) && is.logical(data[["remarks_edna"]])
+    if (length(edna_cols) == 0L && !has_flag) {
       message("filter_gbif_quality: no eDNA-detectable character columns found -- skipping eDNA filter.")
     } else {
       # "bulk sample"/"water sample" alone are deliberately excluded from
@@ -457,19 +535,23 @@ filter_gbif_quality <- function(
       # non-eDNA methods (plankton tows, water-quality-linked collection
       # remarks) and would over-exclude legitimate presence data. Real GBIF
       # eDNA/metabarcoding datasets consistently self-label with one of the
-      # three terms below.
-      edna_pattern <- paste("edna", "environmental dna", "metabarcod", sep = "|")
-      search_text <- do.call(
-        paste,
-        c(
-          lapply(edna_cols, function(col) {
-            x <- data[[col]]
-            ifelse(is.na(x), "", x)
-          }),
-          sep = " "
+      # three terms in .EDNA_PATTERN.
+      hit <- rep(FALSE, nrow(data))
+      if (length(edna_cols)) {
+        search_text <- do.call(
+          paste,
+          c(
+            lapply(edna_cols, function(col) {
+              x <- data[[col]]
+              ifelse(is.na(x), "", x)
+            }),
+            sep = " "
+          )
         )
-      )
-      keep <- !grepl(edna_pattern, search_text, ignore.case = TRUE)
+        hit <- grepl(.EDNA_PATTERN, search_text, ignore.case = TRUE)
+      }
+      if (has_flag) hit <- hit | (data[["remarks_edna"]] %in% TRUE)
+      keep <- !hit
       removed_list <- .track_removed(
         removed_list, data[!keep, , drop = FALSE],
         "edna_keyword"
@@ -644,6 +726,7 @@ filter_gbif_quality <- function(
     removed_template
   }
   attr(data, "removed_records") <- removed_records
+  if (!is.null(excluded_counts)) attr(data, "excluded_dataset_counts") <- excluded_counts
 
   data
 }
@@ -718,6 +801,18 @@ filter_gbif_quality <- function(
   c(removed_list, list(removed_rows))
 }
 
+#' Normalise a basisOfRecord value for comparison
+#'
+#' Upper case with whitespace and underscores removed, so "HumanObservation",
+#' "HUMAN_OBSERVATION" and "human_observation" are one basis ("HUMANOBSERVATION").
+#' @noRd
+.basis_key <- function(x) toupper(gsub("[_[:space:]]", "", as.character(x)))
+
+#' A basisOfRecord value as GBIF's API enum (UPPER_SNAKE): "HumanObservation" and
+#' "human_observation" become "HUMAN_OBSERVATION".
+#' @noRd
+.basis_gbif_enum <- function(x) toupper(gsub("([a-z0-9])([A-Z])", "\\1_\\2", trimws(as.character(x))))
+
 #' Count the number of decimal places in a numeric vector
 #'
 #' Uses arithmetic: for each value, increments d from 0 until
@@ -741,4 +836,28 @@ filter_gbif_quality <- function(
     }, integer(1L))
   }
   result
+}
+
+#' Validate filter_gbif_quality(exclude_datasets =) against the data (S7 Q3): a data frame of datasetKey (a GBIF dataset
+#' UUID) and samplingProtocol (NA = the whole dataset), both lower-cased for exact case-insensitive matching. Guards that can
+#' fail: no datasetKey column in the data; a protocol row with no samplingProtocol column in the data.
+#' @noRd
+.check_exclude_datasets <- function(ex, data) {
+  if (!is.data.frame(ex) || !"datasetKey" %in% names(ex)) {
+    stop("filter_gbif_quality: `exclude_datasets` must be a data frame with columns datasetKey and samplingProtocol (NA = whole dataset).",
+         call. = FALSE)
+  }
+  if (!"samplingProtocol" %in% names(ex)) ex$samplingProtocol <- NA_character_
+  ex <- data.frame(datasetKey = tolower(trimws(as.character(ex$datasetKey))),
+                   samplingProtocol = tolower(trimws(as.character(ex$samplingProtocol))), stringsAsFactors = FALSE)
+  bad <- is.na(ex$datasetKey) | !grepl("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", ex$datasetKey)
+  if (any(bad)) stop(sprintf("filter_gbif_quality: exclude_datasets$datasetKey must be GBIF dataset UUIDs (not: %s).",
+                             paste(utils::head(ex$datasetKey[bad], 3L), collapse = ", ")), call. = FALSE)
+  if (!"datasetKey" %in% names(data)) {
+    stop("filter_gbif_quality: `exclude_datasets` was given but the data has no datasetKey column.", call. = FALSE)
+  }
+  if (any(!is.na(ex$samplingProtocol)) && !"samplingProtocol" %in% names(data)) {
+    stop("filter_gbif_quality: `exclude_datasets` names protocols but the data has no samplingProtocol column.", call. = FALSE)
+  }
+  ex
 }

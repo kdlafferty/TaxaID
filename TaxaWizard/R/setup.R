@@ -187,7 +187,7 @@
       p,
       level = "missing",
       install_fix = sprintf(
-        'remotes::install_github("kdlafferty/TaxaID", subdir = "%s")', p
+        'remotes::install_github("DOI-USGS/TaxaID", subdir = "%s")', p
       )
     )
   })
@@ -1122,6 +1122,12 @@ readRDS <- NULL
 #'   \item{\code{evidence}}{Character scalar explaining the call.}
 #' }
 #' @seealso \code{\link{workflow_check}}
+#' @section Loading .rds files:
+#' For an \code{.rds} file (under the size limit), \code{sniff_input()} reads
+#' it with \code{readRDS()} to see what it holds. In R before 4.4.0, loading a
+#' crafted \code{.rds} file can run code (CVE-2024-27322). Point it only at
+#' \code{.rds} files that you or TaxaID wrote, or that come from someone you
+#' trust, and use R 4.4.0 or later for files from others.
 #' @export
 #' @examples
 #' tmp <- tempfile(fileext = ".fasta")
@@ -1429,7 +1435,7 @@ sniff_input <- function(path) {
 
   out <- unique(out)
   # Longest first: a real path beats a suffix of itself that also happens to
-  # exist (e.g. "/Users" inside "/Users/x/My Data.rds").
+  # exist (e.g. "/Users" inside "/Users/<name>/My Data.rds").
   out <- out[order(nchar(out), decreasing = TRUE)]
   utils::head(out, max_paths)
 }

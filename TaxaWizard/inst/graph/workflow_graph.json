@@ -7,6 +7,11 @@
         "description": "DADA2 sequence table, FASTA file, or DNAStringSet"
       },
       {
+        "id": "capture_contigs",
+        "label": "Capture Contigs",
+        "description": "Hybridization-capture (bait-set) contigs assembled by a capture pipeline: one row per sample x contig with sampleID, contig_name, rel_abund and contig_sequence (e.g. a Jonah Ventures jonah.baits <run>_tax_table.tsv), optionally with contig_umis.tsv. Not amplicon ESV tables (those are sequences)."
+      },
+      {
         "id": "match_df",
         "label": "Match Data",
         "description": "Standardized R data frame already in memory with observation_id, score, and taxonomy columns. Use this ONLY if data is already read into R. Raw BirdNET CSV files = birdnet_detections. Raw image classifier files = image_classifier_output."
@@ -101,7 +106,17 @@
       {
         "id": "taxon_registry",
         "label": "Taxon Registry",
-        "description": "One frozen registry for the run: every name the run joins on (match, likelihoods, references, occurrences, priors) resolved once to a GBIF Backbone taxon id, so later steps match taxa by id and report GBIF accepted names"
+        "description": "One frozen registry for the run: every name the run joins on (match, likelihoods, references, occurrences, priors) resolved once to a GBIF taxon id in the session taxonomy (the Catalogue of Life unless set otherwise), so later steps match taxa by id and report GBIF accepted names"
+      },
+      {
+        "id": "pool_keys",
+        "label": "Pool Family Keys",
+        "description": "One row per candidate genus GBIF placed (TaxaFetch::pool_family_keys(): genus key, family, family key, status ok / ok_genus_key / ok_via_species / ok_via_species_genus_changed), in the session taxonomy; the occurrence step requests the pool by these family keys"
+      },
+      {
+        "id": "name_links",
+        "label": "Name Links",
+        "description": "The run's name groups (TaxaTools::taxaid_name_links()): names that are one taxon across the references, the occurrence pool and the surveys; the priors are split among each group's candidates and the likelihoods relabelled to them before join_priors(), and posterior_consensus() reads them as name_groups"
       }
     ],
     "outputs": [
@@ -139,6 +154,11 @@
         "id": "report",
         "label": "Pipeline Report",
         "description": "Per-stage markdown report for the whole run: each package reports on its own stage and assemble_report() stitches them into one document, with generate_report() adding an LLM-written Results narrative. This is how a run becomes reproducible prose rather than a pile of .rds files."
+      },
+      {
+        "id": "target_report",
+        "label": "Target Detection Report",
+        "description": "Per group x listed target taxon (e.g. a bait design): detected in k of n replicates, clade support only, evaluated with nothing found, or not evaluable; off-target calls as rows"
       }
     ]
   },
@@ -176,6 +196,26 @@
         "key:ENTREZ_KEY",
         "bin:blastn",
         "pkg:rBLAST"
+      ]
+    },
+    {
+      "id": "contigs_to_seq",
+      "from": [
+        "capture_contigs"
+      ],
+      "to": "sequences",
+      "label": "Cut capture contigs to the amplicon region",
+      "description": "Use this when the user has hybridization-capture (bait-set) data as assembled contigs per sample, not amplicon ESVs. Cuts each contig to the stretch of the gene the study's amplicon ESVs cover (match_reference_region, both strands) so the likelihood model sees the same region it was trained on, and returns a per-sample sequence table for seq_to_match. Contigs that do not cover the region are counted per sample and kept with the capture pipeline's own taxonomy, never scored. One count column per run: distinct UMIs when contig_umis is supplied for every contig, otherwise mapped reads (rel_abund). Counts are presence support, not abundance.",
+      "packages": [
+        "TaxaLikely"
+      ],
+      "functions": [
+        "match_reference_region"
+      ],
+      "snippet": "contigs_to_seq.R",
+      "time_estimate": "1-10 min (depends on the number of contigs)",
+      "requires": [
+        "pkg:Biostrings"
       ]
     },
     {
@@ -318,7 +358,7 @@
       ],
       "to": "taxon_registry",
       "label": "Build the run's taxon registry (one GBIF id per taxon)",
-      "description": "After the priors are built, resolve every name in the match object, the likelihoods, the reference database, the standardized occurrences and the finished prior table ONCE to a GBIF Backbone taxon id (TaxaFetch::lookup_gbif_taxa, cached), freeze the registry, stop on an error-class finding, and stamp the occurrence table. The prior and posterior steps reuse this one registry: a synonym meets its accepted name, one taxon under two names is one hypothesis, lineage comes from the GBIF tree, and outputs carry GBIF accepted names.",
+      "description": "After the priors are built, resolve every name in the match object, the likelihoods, the reference database, the standardized occurrences and the finished prior table ONCE to a GBIF taxon id in the session taxonomy (TaxaFetch::lookup_gbif_taxa, cached), freeze the registry, stop on an error-class finding, and stamp the occurrence table. The prior and posterior steps reuse this one registry: a synonym meets its accepted name, one taxon under two names is one hypothesis, lineage comes from the GBIF tree, and outputs carry GBIF accepted names.",
       "packages": [
         "TaxaTools",
         "TaxaFetch"
@@ -333,6 +373,54 @@
       "snippet": "tables_to_registry.R",
       "time_estimate": "seconds (cached) to minutes (first run: one GBIF request per new name)",
       "requires": []
+    },
+    {
+      "id": "taxa_to_pool_keys",
+      "from": [
+        "taxa"
+      ],
+      "to": "pool_keys",
+      "label": "Choose the occurrence pool's family keys (GBIF's own family of every candidate genus)",
+      "description": "Before the occurrence fetch, ask GBIF's name match (session taxonomy, with each genus's kingdom/phylum context, its lineage family for a homonym retry and up to 3 matched binomials) for the family every candidate genus is filed under, and request the pool by those family KEYS, not by lineage family names (under the Catalogue of Life a lineage can name a family the index no longer uses, and the genus's records are then lost). A genus GBIF cannot place stops the run unless allowed; the full unplaced list is kept; check_pool_family_coverage() stops when GBIF holds records in the search polygon for a placed genus the request does not cover.",
+      "packages": [
+        "TaxaFetch"
+      ],
+      "functions": [
+        "pool_family_keys",
+        "check_pool_family_coverage",
+        "make_bbox_wkt"
+      ],
+      "snippet": "taxa_to_pool_keys.R",
+      "time_estimate": "seconds (cached) to minutes (first run: one GBIF match per genus, one count per uncovered genus)",
+      "requires": [
+        "net:gbif"
+      ]
+    },
+    {
+      "id": "tables_to_name_links",
+      "from": [
+        "reference_df",
+        "std_occurrences",
+        "likelihoods",
+        "priors"
+      ],
+      "to": "name_links",
+      "label": "Link names across references, pool and surveys; split the priors among each group's candidates",
+      "description": "After the priors and before the taxon registry and join_priors(): link every name the run joins (the likelihoods' candidates, the reference species, the occurrence pool, the survey list) with TaxaTools::taxaid_name_links() (Catalogue of Life, the reference library's own taxonomy, specialist checklists, decision rows); pool and split each group's prior mass per cell with taxaid_split_prior_mass() (rows it cannot pool pass through and are reported from its invalid_prior_rows attribute); relabel the likelihoods to the candidate labels with taxaid_link_names(). This two-step is the supported route in 1.0: join_priors() takes no name groups. posterior_consensus() reads the links as name_groups.",
+      "packages": [
+        "TaxaTools"
+      ],
+      "functions": [
+        "taxaid_name_links",
+        "taxaid_split_prior_mass",
+        "taxaid_link_names"
+      ],
+      "snippet": "tables_to_name_links.R",
+      "time_estimate": "seconds (cached) to minutes (first run: one lookup per name per source)",
+      "requires": [
+        "net:gbif",
+        "net:ncbi"
+      ]
     },
     {
       "id": "dist_to_priors_by_group",
@@ -581,13 +669,12 @@
       ],
       "to": "consensus",
       "label": "Posterior consensus via LCA",
-      "description": "Select most probable taxon per sample using cumulative threshold, then refine via empirical Bayes update. Optionally computes group-level occurrence priors (compute_group_priors(), 2026-07-30) so consensus_prior reflects a real group-level sum instead of a candidate-scoped max. Optionally downranks a coarse LCA to a species via a clamp-excluded species_reference (2026-09-12/13), then derives consensus_OTU/primary_taxon via add_slash_taxon().",
+      "description": "Select most probable taxon per sample using cumulative threshold. Optionally computes group-level occurrence priors (compute_group_priors(), 2026-07-30) so consensus_prior reflects a real group-level sum instead of a candidate-scoped max. Optionally downranks a coarse LCA to a species via a clamp-excluded species_reference (2026-09-12/13), then derives consensus_OTU/primary_taxon via add_slash_taxon().",
       "packages": [
         "TaxaAssign"
       ],
       "functions": [
         "posterior_consensus",
-        "update_prior_from_consensus",
         "compute_group_priors",
         "add_slash_taxon"
       ],
@@ -625,7 +712,7 @@
       ],
       "to": "consensus",
       "label": "Full Bayesian consensus -- trained likelihood model combined with occurrence-based priors",
-      "description": "Use this when the user wants the full Bayesian pipeline -- a trained likelihood model combined with spatially explicit occurrence priors -- rather than a simple score rule. Needs model_params and priors already built. Evaluates likelihoods, joins priors, computes posteriors, then runs two consensus rounds with a confirmation update between them. Requires pre-trained model and priors. Use when standard defaults are acceptable. Auto-creates taxon_name column if missing. IMPORTANT: this edge does NOT call combine_multisite_priors() -- if observations span multiple distinct sites, use the manual lik_prior_to_post_multisite path instead (via post_to_consensus), or duplicate per-site candidate rows will reach compute_posterior() uncombined.",
+      "description": "Use this when the user wants the full Bayesian pipeline -- a trained likelihood model combined with spatially explicit occurrence priors -- rather than a simple score rule. Needs model_params and priors already built. Evaluates likelihoods, joins priors, computes posteriors, then runs the consensus. Requires pre-trained model and priors. Use when standard defaults are acceptable. Auto-creates taxon_name column if missing. IMPORTANT: this edge does NOT call combine_multisite_priors() -- if observations span multiple distinct sites, use the manual lik_prior_to_post_multisite path instead (via post_to_consensus), or duplicate per-site candidate rows will reach compute_posterior() uncombined.",
       "packages": [
         "TaxaAssign",
         "TaxaLikely",
@@ -638,8 +725,7 @@
         "filter_top_hypotheses",
         "join_priors",
         "compute_posterior",
-        "posterior_consensus",
-        "update_prior_from_consensus"
+        "posterior_consensus"
       ],
       "wrapper": false,
       "snippet": "match_to_consensus_bayes.R",
@@ -689,6 +775,25 @@
         "flag_watch_candidates"
       ],
       "snippet": "consensus_to_flagged.R",
+      "time_estimate": "seconds",
+      "requires": []
+    },
+    {
+      "id": "consensus_to_target_report",
+      "from": [
+        "consensus",
+        "posteriors"
+      ],
+      "to": "target_report",
+      "label": "Report detections of a target-taxon list",
+      "description": "Use this when the study was designed for a list of taxa (a hybridization-capture bait set, or any focal-species list) and the user wants one answer per listed taxon per composite or field sample. Reads the consensus calls and joins them to the per-replicate detections: detected in k of n replicates (support from a referenced sequence, an elimination among unreferenced relatives, or a ring), supported only at a coarser rank, evaluated with nothing found, or not evaluable with the reason (no reference, reference unknown, name unresolved). Off-target calls follow as rows with in_target_list = FALSE at the rank each reached. Reporting only: the target list never enters a likelihood, prior, posterior or call. Optional: the coverage audit (reference status) and flag_hopped_detections() output (k after index-hop removal).",
+      "packages": [
+        "TaxaAssign"
+      ],
+      "functions": [
+        "summarize_target_detections"
+      ],
+      "snippet": "consensus_to_target_report.R",
       "time_estimate": "seconds",
       "requires": []
     },

@@ -24,7 +24,9 @@ posterior_consensus(
   robust_prior_s = 0,
   cross_phylum_eps = 0,
   reference_snapshot = NULL,
-  registry = NULL
+  registry = NULL,
+  bar_restored_species = FALSE,
+  name_groups = NULL
 )
 }
 \arguments{
@@ -352,8 +354,7 @@ merge: \code{\link[=rbind]{rbind()}} and \code{\link[dplyr:bind_rows]{dplyr::bin
 attributes, so after old rows and recomputed rows are combined the
 attribute names one snapshot for both, while the column still says which
 row came from which. It changes no call. \code{NULL} adds neither, so the
-result is exactly as without the argument. \code{\link[=update_prior_from_consensus]{update_prior_from_consensus()}}
-reports a consensus that mixes labelled and unlabelled rows. See the
+result is exactly as without the argument. See the
 "Updating assignments after new reference data" section of
 \code{vignette("taxonomic-assignment", package = "TaxaAssign")}.}
 
@@ -373,6 +374,39 @@ reference's coarser rank columns are replaced by that id's ancestors in
 the registry's tree, and groups that land on one id are summed. A name
 with no single id in the registry is an error, as in
 \code{TaxaTools::attach_taxon_ids()}.}
+
+\item{bar_restored_species}{\code{TRUE} or \code{FALSE} (default). With
+\code{consensus_method = "credible_node"} only. \code{TRUE} bars every candidate
+added by \code{\link[TaxaLikely:restore_suppressed_candidates]{TaxaLikely::restore_suppressed_candidates()}} from being the
+called taxon at any rank finer than genus, whether its score was measured
+from the query's own alignment or imputed. The function restores a
+congener to test whether the anchor's apparent win is real; the restored
+row was not among the read's own hits, so it may inform the back-off to a
+coarser node but is not itself the call. The row keeps its posterior in
+the total and in every node at genus or coarser; only the nodes finer than
+genus are formed without it, and the call is the existing search over what
+remains (no new threshold): the finest node holding
+\code{cumulative_threshold}, else no call. Restored rows are found by the
+column \code{is_restored}, which \code{\link[TaxaLikely:evaluate_likelihoods]{TaxaLikely::evaluate_likelihoods()}} carries
+and \code{\link[=join_priors]{join_priors()}}, \code{\link[=add_unreferenced_prior_mass]{add_unreferenced_prior_mass()}} and
+\code{\link[=compute_posterior]{compute_posterior()}} keep; with \code{TRUE} it must be present with no \code{NA},
+and \code{rank_system} must include \code{"genus"}. \code{TRUE} therefore requires
+\code{\link[TaxaLikely:restore_suppressed_candidates]{TaxaLikely::restore_suppressed_candidates()}} upstream and aborts
+otherwise: a workflow that never restores has nothing to bar and leaves
+the argument \code{FALSE}. The column \code{restored_measured} (whether the row's
+score was measured from the query's own alignment) is carried for
+reporting only and is not read here. Nothing may find restored rows by
+\code{hypothesis_type}: they carry the type of the row they were copied from.
+A call the reference would narrow back onto a barred taxon (see
+\code{species_reference}) keeps its coarser node. Adds the column
+\code{restored_call_barred}.}
+
+\item{name_groups}{\code{NULL} (default) or the run's name groups
+(\code{\link[TaxaTools:taxaid_name_links]{TaxaTools::taxaid_name_links()}}, or a data frame with \code{name} and
+\code{group}). Given, \code{consensus_scope_n_named} counts the named rows of one
+name group in one scope once (\code{\link[TaxaTools:taxaid_name_label]{TaxaTools::taxaid_name_label()}},
+\code{level = "group"}): two names of one taxon are one candidate the records
+offered. Recorded in \code{attr(, "consensus_settings")} only when given.}
 }
 \value{
 A dataframe with one row per \code{observation_id}:
@@ -469,6 +503,11 @@ with no class for ray-finned fishes). A message names such ranks.
 runner-up phylum holds at least \code{cross_phylum_eps} of the posterior;
 the call is the finest node at phylum or coarser holding the
 threshold, or none.}
+\item{\code{restored_call_barred}}{Present only with
+\code{bar_restored_species = TRUE}. \code{TRUE} when the call differs from the
+one made with no row barred: a restored candidate would have been the
+call, or would have formed it, at a rank finer than genus. Computed by
+making the call both ways, never inferred from the call's rank.}
 \item{\code{robust_lower_posterior}}{With \code{consensus_method = "credible_node"} and \code{robust_prior_s > 0}: the lower bound of the
 reported taxon's posterior over the imprecise-prior neighbourhood
 (see \code{robust_prior_s}). \code{NA} otherwise.}
@@ -509,19 +548,16 @@ plausible set. Use with \code{winner_likelihood} / \code{winner_likelihood_cov}
 to detect implausible winners (e.g. a low-prior taxon winning due to
 a reference error). \code{NA} when \code{prior_mean} is absent from
 \code{posterior_df} (e.g. a hand-built input) or when
-\code{consensus_taxon} is \code{NA}. NOTE: when \code{prior_mean} was sourced from
-TaxaExpect, this value can be substantially inflated by
-\code{update_prior_from_consensus()}'s cross-observation confirmation
-boost -- it is NOT interchangeable with \code{winner_theta_mean} below for
-occurrence-plausibility purposes; see that function's own "Rescaling
-onto the occurrence scale" section.}
+\code{consensus_taxon} is \code{NA}. NOTE: \code{prior_mean} is the prior actually
+used and may differ from the occurrence share, so this value is NOT
+interchangeable with \code{winner_theta_mean} below for
+occurrence-plausibility purposes.}
 \item{\code{winner_theta_mean}}{The consensus taxon's raw occurrence-model
 share (\code{theta_mean}, from TaxaExpect --
 the fraction of local records attributable to this taxon; a
 compositional share, not a presence probability). Unlike
-\code{winner_prior}, this is immune to \code{update_prior_from_consensus()}'s
-confirmation boost by construction, since that boost only ever
-modifies \code{prior_mean}. \code{NA} when \code{theta_mean} is absent from
+\code{winner_prior}, it is the occurrence share itself, whatever prior
+was finally used. \code{NA} when \code{theta_mean} is absent from
 \code{posterior_df} or when \code{consensus_taxon} is \code{NA}.}
 \item{\code{winner_likelihood}}{Point-estimate sequence-match likelihood
 (\code{score_likelihood}) of the consensus taxon. \code{NA} when absent from
@@ -576,6 +612,17 @@ be wrong about the record's completeness. Greater than \code{1} means the
 occurrence prior broke a tie among candidates the sequence scores
 identically, which is WEAKER, not stronger. \code{NA} when the call did
 not land on a named unreferenced row.}
+\item{\code{rings_mode}, \code{fallback_ring_call}}{Present only when
+\code{posterior_df} carries \code{rings_mode} (written by
+\code{TaxaLikely::unreferenced_candidates()}). \code{rings_mode} is the
+observation's ring mode (\code{"per_clade"}, \code{"anchor"}, \code{"all_ranks"}).
+\code{fallback_ring_call} is \code{TRUE} when the mode is \code{"all_ranks"} (rings
+at every rank: \code{unreferenced_candidates()}'s auto choice when the
+label set is supplied, or given explicitly) and the call landed on
+a ring at order or coarser: such a ring is valued at its clade's
+median and wins on prior mass, so the prior decided the call. A
+message counts them, and \code{attr(result, "rings_fallback")} holds
+\code{n_calls}, \code{n_all_ranks} and \code{n_fallback_ring_calls}.}
 \item{\code{winner_rank_expanded}}{Logical. \code{TRUE} when the winning
 hypothesis was manufactured by \code{join_priors()}'s coarse-rank
 expansion (\code{.expand_coarse_rank_rows()}) rather than resolved from a
@@ -683,8 +730,8 @@ with a transport winner's interpretation carried separately by
 \code{model_tier} column with no \code{prior_branch} column is an error (see
 above).
 \code{consensus_prior} is a \code{theta_mean}-based group share, not
-\code{prior_mean}, because \code{prior_mean} can be inflated by the
-confirmation boost above, which would let one confirmed-elsewhere
+\code{prior_mean}, because \code{prior_mean} is the prior actually
+used and may differ from the occurrence share, which would let one
 candidate make its whole group look occurrence-expected regardless
 of real occurrence support. Requires \code{group_priors}: when supplied and it has a
 matching (\code{rank}, \code{taxon}) row for \code{consensus_rank}/
@@ -716,11 +763,13 @@ artefact of the table's rank coverage. Cover a rank by naming it in
 }
 
 Attribute \code{consensus_settings}: a named list of the arguments this call
-used (everything except \code{posterior_df}). \code{\link[=update_prior_from_consensus]{update_prior_from_consensus()}}
-reads it so that Round 2's species guard uses the same settings. Given a
-registry, \code{consensus_settings$registry} holds the whole frozen registry
-(\code{NULL} without one), so Round 2 replays it; a saved consensus therefore
-carries the registry too. Row subsetting keeps it; \code{\link[=merge]{merge()}},
+used (everything except \code{posterior_df}), so that
+\code{do.call(posterior_consensus, c(list(posterior_df), settings))} replays
+the same rule, and \code{\link[=generate_report]{generate_report()}} reads \code{consensus_method} from it.
+Given a registry, \code{consensus_settings$registry} holds the whole frozen
+registry (\code{NULL} without one), so a replay uses it; a saved consensus therefore
+carries the registry too. \code{bar_restored_species} appears in it only when
+\code{TRUE}. Row subsetting keeps it; \code{\link[=merge]{merge()}},
 \code{\link[dplyr:summarise]{dplyr::summarise()}} or rebuilding the data frame drop it.
 
 When \code{reference_snapshot} is set: attribute \code{reference_snapshot} and a

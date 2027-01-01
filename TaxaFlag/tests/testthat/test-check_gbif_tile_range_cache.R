@@ -25,7 +25,7 @@ skip_if_not_installed("png")
 # A point-occupied mock, same shape as test-check_gbif_tile_range.R's first
 # test -- deterministic, no escalation, cheap to reason about.
 .mock_point_occupied <- function(call_counter = NULL) {
-  function(base_url, zoom, x, y, taxon_key, tile_size) {
+  function(base_url, zoom, x, y, taxon_key, tile_size, ...) {
     if (!is.null(call_counter)) {
       assign("n", get("n", call_counter) + 1L, call_counter)
     }
@@ -34,6 +34,9 @@ skip_if_not_installed("png")
     m
   }
 }
+
+.op_bb <- options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c") # S6b 6.5: this file's fixtures are GBIF Backbone keys/ids; restored on the
+# LAST line (test-zzz_taxonomy_option_unset.R fails if it leaks). Unset, the session taxonomy is the Catalogue of Life.
 
 test_that("(a) a second identical call is served entirely from cache: zero fetch calls, same verdict", {
   cache_dir <- .new_cache_dir()
@@ -128,7 +131,7 @@ test_that("(c) a foreign/corrupted key stored at the expected hash path forces a
     cache_dir = cache_dir
   )
   expect_gt(get("n", ctr), 0L) # forced a real fetch, not the colliding file's row
-  expect_equal(out$taxon_key, taxon_key)
+  expect_equal(out$taxon_key, as.character(taxon_key)) # keys are character (S6b)
   expect_true(out$point_occupied) # the REAL mocked verdict, not the bogus cached one
 })
 
@@ -138,7 +141,7 @@ test_that("(d) a fetch that errors (unusable) is never cached -- the next call r
 
   ctr <- new.env()
   assign("n", 0L, ctr)
-  mock_fail <- function(base_url, zoom, x, y, taxon_key, tile_size) {
+  mock_fail <- function(base_url, zoom, x, y, taxon_key, tile_size, ...) {
     assign("n", get("n", ctr) + 1L, ctr)
     stop("simulated unusable tile response")
   }
@@ -236,7 +239,7 @@ test_that("(g) a verdict built on a tile GBIF did not return is reported but nev
   cache_dir <- .new_cache_dir()
   on.exit(unlink(cache_dir, recursive = TRUE), add = TRUE)
   ctr <- new.env(); assign("n", 0L, ctr)
-  failing <- function(base_url, zoom, x, y, taxon_key, tile_size) {
+  failing <- function(base_url, zoom, x, y, taxon_key, tile_size, ...) {
     assign("n", get("n", ctr) + 1L, ctr)
     structure(matrix(0, tile_size, tile_size), fetch_failed = TRUE)   # what a 5xx returns
   }
@@ -253,3 +256,5 @@ test_that("(g) a verdict built on a tile GBIF did not return is reported but nev
                         zoom = .zoom, escalate = FALSE, cache_dir = cache_dir)
   expect_gt(get("n", ctr), n1)                                 # asked GBIF again
 })
+
+options(.op_bb) # S6b 6.5: restore (see the top of this file)

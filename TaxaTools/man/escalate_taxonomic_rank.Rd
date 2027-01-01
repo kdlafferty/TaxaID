@@ -10,7 +10,7 @@ escalate_taxonomic_rank(
   rank_system = standard_ranks,
   max_levels = 2L,
   backbone_id = 4L,
-  fallback_backbone_id = 11L,
+  fallback_backbone_id = .session_data_source(),
   verbose = TRUE,
   decisions = NULL
 )
@@ -33,7 +33,7 @@ lookup. Default \code{4L} (NCBI). Set \code{NULL} to skip straight to
 \code{fallback_backbone_id}.}
 
 \item{fallback_backbone_id}{Integer. Secondary backbone tried if the
-primary backbone doesn't resolve \code{taxon_name}. Default \code{11L} (GBIF). Set
+primary backbone doesn't resolve \code{taxon_name}. Default: the session taxonomy's name source: 1 (Catalogue of Life) by default, 11 (GBIF) under the Backbone; see \code{\link[=taxaid_gbif_taxonomy]{taxaid_gbif_taxonomy()}}. Set
 \code{NULL} or equal to \code{backbone_id} to skip.}
 
 \item{verbose}{Logical. Print progress messages. Default \code{TRUE}.}

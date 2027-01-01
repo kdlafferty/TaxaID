@@ -209,7 +209,30 @@
 #'   The fit stores that weight under every name its records carry for the
 #'   taxon, so [plot_theta_surface()], which matches records by name, weights
 #'   them as the fit did.
+#' @param site_weight_col `NULL` (default) or the name of a numeric column of
+#'   per-record site weights in `[0, 1]`, no `NA` (for example from
+#'   `TaxaHabitat::habitat_site_weights()`: a taxon's affinity for the site's
+#'   own habitat parts). A record's contribution to `W`, `n_eff`, `theta` and
+#'   the regional composition is multiplied by its weight. The singleton and
+#'   doubleton tallies (`f1`, `f2`) still count WHOLE detections: the weight
+#'   is applied after they are counted, so `missing_mass` and
+#'   `theta_present` are weighted (they are built from the weighted
+#'   composition, in the units of `theta`) while `f1` and `f2` are not.
+#'   `NULL` reproduces the unweighted fit exactly. The column name is
+#'   recorded in `$params$site_weight_col`.
 #'
+#' @param site_mix `NULL` (default) or a habitat-tree site mix: a data frame
+#'   with `node_id` and `share` (>= 0, summing to 1). With `habitat_tree` and
+#'   `habitat_weights`, an unplaceable record weighs `sum(share * r)` over the
+#'   mix (the taxon's absolute node ratings) instead of the sum of its ratings
+#'   at the site nodes.
+#' @param habitat_tree `NULL` (default) or a `TaxaHabitat::habitat_tree()`.
+#'   With a tree, `site_habitat` may be one or more node ids; a record is in the
+#'   stratum when its habitat (a node id, or the last node of a `" > "` path)
+#'   lies at or under one of them; `habitat_levels` is not used (the tree's
+#'   nodes are the levels); and the priors' `main_habitat` is
+#'   [habitat_site_key()]`(site_habitat)`, the label a driver gives the site's
+#'   samples. Without a tree everything is unchanged.
 #' @return An object of class `"taxaexpect_kernel_priors"`: a list with
 #'   \describe{
 #'     \item{priors}{Data frame: `taxon_name`, `grid_id`, `main_habitat`,
@@ -281,7 +304,10 @@ estimate_kernel_priors <- function(occurrence_data,
                                    support_weight = exp(-3),
                                    habitat_levels = NULL,
                                    habitat_weights = NULL,
-                                   registry = NULL) {
+                                   registry = NULL,
+                                   site_weight_col = NULL,
+                                   site_mix = NULL,
+                                   habitat_tree = NULL) {
   # ---- validation -----------------------------------------------------------
   if (!is.data.frame(occurrence_data) || nrow(occurrence_data) == 0L) {
     stop("occurrence_data must be a non-empty data frame.")
@@ -310,8 +336,14 @@ estimate_kernel_priors <- function(occurrence_data,
   }
   .chk_num(lambda_km, "lambda_km", min_ok = .Machine$double.eps)
   .chk_num(m, "m", min_ok = 0)
-  if (!is.character(site_habitat) || length(site_habitat) != 1L || is.na(site_habitat)) {
-    stop("site_habitat must be a single non-NA character value.")
+  if (is.null(habitat_tree)) {
+    if (!is.character(site_habitat) || length(site_habitat) != 1L || is.na(site_habitat)) {
+      stop("site_habitat must be a single non-NA character value.")
+    }
+    site_label <- site_habitat
+  } else {
+    # a habitat tree: one or more site nodes; the priors carry the canonical site key (habitat_site_key())
+    site_label <- habitat_site_key(site_habitat)
   }
   use_cov <- !is.null(covariate_col)
   if (use_cov) {
@@ -352,6 +384,7 @@ estimate_kernel_priors <- function(occurrence_data,
       stop(sprintf("count_col '%s' must be numeric, non-negative and non-NA.", count_col))
     }
   }
+  .chk_site_weight_col(occurrence_data, site_weight_col)
   if (is.null(site_id)) {
     site_id <- sprintf("Site_%.4f_%.4f", site_lat, site_lon)
   }
@@ -368,7 +401,8 @@ estimate_kernel_priors <- function(occurrence_data,
     hw_names <- stats::setNames(as.character(hw_k$taxon_name), hw_k$taxon_id)
     hw_k$taxon_name <- hw_k$taxon_id
     hw <- .habitat_record_weights(hab, as.character(occurrence_data$taxon_id), site_habitat,
-                                  habitat_levels, hw_k, "estimate_kernel_priors")
+                                  habitat_levels, hw_k, "estimate_kernel_priors",
+                                  habitat_tree = habitat_tree, site_mix = site_mix)
     if (!is.null(hw$lookup)) {
       # stored for plot_theta_surface(), which matches records by NAME: one row under each name the fit's records
       # carry for an id (the synonym a record is filed under included), then the lookup's own name, so the surface
@@ -387,12 +421,13 @@ estimate_kernel_priors <- function(occurrence_data,
     }
   } else {
     hw <- .habitat_record_weights(hab, occurrence_data[[taxon_col]], site_habitat,
-                                  habitat_levels, habitat_weights, "estimate_kernel_priors")
+                                  habitat_levels, habitat_weights, "estimate_kernel_priors",
+                                  habitat_tree = habitat_tree, site_mix = site_mix)
   }
   keep <- hw$keep & !is.na(occurrence_data[[taxon_col]]) &
     !is.na(occurrence_data[[lat_col]]) & !is.na(occurrence_data[[lon_col]])
   if (!any(keep)) {
-    stop(sprintf("No usable records with %s == '%s'.", habitat_col, site_habitat))
+    stop(sprintf("No usable records with %s == '%s'.", habitat_col, site_label))
   }
   if (!is.null(count_col)) keep <- keep & occurrence_data[[count_col]] > 0
   rec <- occurrence_data[keep, , drop = FALSE]
@@ -408,6 +443,9 @@ estimate_kernel_priors <- function(occurrence_data,
   # n_eff, never a detection that makes its taxon a singleton.
   n_whole <- n_rec * as.numeric(hw$weight[keep] >= 1)
   n_rec <- n_rec * hw$weight[keep]
+  # Site weight: applied AFTER n_whole, so a down-weighted record is still a
+  # whole detection for f1/f2 while it counts as its fraction everywhere else.
+  if (!is.null(site_weight_col)) n_rec <- n_rec * as.numeric(rec[[site_weight_col]])
   if (!is.null(habitat_levels)) {
     message(sprintf(
       paste0(
@@ -416,8 +454,8 @@ estimate_kernel_priors <- function(occurrence_data,
         "taxa with no weight left out; %s record(s) of %d taxa at weight 0 ",
         "contribute nothing."
       ),
-      format(hw$n_unplaceable, big.mark = ","), site_habitat,
-      sum(n_rec[!(as.character(rec[[habitat_col]]) %in% site_habitat)]),
+      format(hw$n_unplaceable, big.mark = ","), site_label,
+      sum(n_rec[if (is.null(habitat_tree)) !(as.character(rec[[habitat_col]]) %in% site_habitat) else !.key_under(as.character(rec[[habitat_col]]), site_habitat)]),
       format(hw$n_no_weight, big.mark = ","), hw$n_taxa_no_weight,
       format(hw$n_zero_weight, big.mark = ","), hw$n_taxa_zero_weight
     ))
@@ -661,7 +699,7 @@ estimate_kernel_priors <- function(occurrence_data,
   priors <- data.frame(
     taxon_name = sp,
     grid_id = site_id,
-    main_habitat = site_habitat,
+    main_habitat = site_label,
     alpha = alpha,
     beta = beta,
     theta_mean = theta,
@@ -702,7 +740,7 @@ estimate_kernel_priors <- function(occurrence_data,
   priors <- tibble::as_tibble(priors)
   singletons <- tibble::as_tibble(singletons)
 
-  structure(list(
+  out <- structure(list(
     priors = priors,
     n_eff = n_eff,
     W = W,
@@ -719,6 +757,8 @@ estimate_kernel_priors <- function(occurrence_data,
       sampling_group_col = sampling_group_col,
       n_sampling_groups = length(grp_levels),
       site_habitat = site_habitat, site_id = site_id,
+      site_key = site_label,   # the priors' main_habitat (habitat_site_key() under a tree); refits and labels read it
+      habitat_tree = habitat_tree, site_mix = site_mix,   # so refits from params (kernel_budget_sensitivity, plot_theta_surface) use the same stratum
       lambda_km = lambda_km, m = m,
       covariate_col = covariate_col,
       site_covariate = site_covariate,
@@ -733,7 +773,7 @@ estimate_kernel_priors <- function(occurrence_data,
       lon_col = lon_col, habitat_col = habitat_col,
       count_col = count_col,
       habitat_levels = habitat_levels,
-      habitat_weights = hw$lookup,
+      habitat_weights = if (is.null(habitat_tree)) hw$lookup else habitat_weights,   # tree: the node-column lookup a refit needs
       n_records_unplaceable = hw$n_unplaceable,
       # Weighted record total (fractional once unplaceable records count at
       # their taxon's weight) and the whole-detection count that f1/f2 are
@@ -742,6 +782,9 @@ estimate_kernel_priors <- function(occurrence_data,
       n_records_whole = sum(n_whole)
     )
   ), class = "taxaexpect_kernel_priors")
+  # Recorded only when used, so an unweighted fit's params are unchanged.
+  if (!is.null(site_weight_col)) out$params$site_weight_col <- site_weight_col
+  out
 }
 
 # A record count that may be fractional: whole numbers print without
@@ -752,7 +795,7 @@ estimate_kernel_priors <- function(occurrence_data,
 print.taxaexpect_kernel_priors <- function(x, ...) {
   cat(sprintf(
     "taxaexpect_kernel_priors: %d taxa at %s (%s)\n  n_eff = %.0f effective records (of %s in stratum), lambda = %g km%s, m = %g\n  singletons: %d, Good-Turing missing mass: %.3g\n",
-    nrow(x$priors), x$params$site_id, x$params$site_habitat,
+    nrow(x$priors), x$params$site_id, .site_label_of(x$params),
     # The stratum count is a sum of record weights, fractional once
     # unplaceable records count at their taxon's habitat weight.
     x$n_eff, .fmt_count(x$params$n_records_stratum), x$params$lambda_km,

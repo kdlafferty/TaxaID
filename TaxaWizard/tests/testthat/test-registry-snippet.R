@@ -41,6 +41,9 @@
   }
 }
 
+.op_bb <- options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c") # S6b 6.5: this file's fixtures are GBIF Backbone keys/ids; restored on the
+# LAST line (test-zzz_taxonomy_option_unset.R fails if it leaks). Unset, the session taxonomy is the Catalogue of Life.
+
 test_that("the canonical path builds the registry AFTER the priors", {
   root <- .rs_inst(); skip_if(!nzchar(root), "TaxaWizard snippets not found")
   cp <- .rs_gen_env(root)$CANONICAL_PATH
@@ -174,8 +177,9 @@ test_that("lik_prior_to_post joins the kernel priors under the fit's own site id
   root <- .rs_inst(); skip_if(!nzchar(root), "TaxaWizard snippets not found")
   skip_if_not(requireNamespace("TaxaAssign", quietly = TRUE), "TaxaAssign not available")
   env <- .rs_gen_env(root)
-  over <- list(lat = "34.4", lon = "-119.8", main_habitat = '"Rocky"', backbone_id = "11", taxonomy_cache_dir = "NULL",
-               use_taxon_registry = "FALSE")
+  # site_key: the site's one habitat label (habitat tree, step 9: the snippet's main_habitat is {{site_key}})
+  over <- list(lat = "34.4", lon = "-119.8", main_habitat = '"Rocky"', site_key = '"Rocky"', backbone_id = "11",
+               taxonomy_cache_dir = "NULL", use_taxon_registry = "FALSE")
   sid <- .rs_kernel_site_id(root, env, over)
   snip <- paste(readLines(file.path(root, "graph", "snippets", "lik_prior_to_post.R"), warn = FALSE), collapse = "\n")
   run <- .rs_kernel_run(root, env, sid)
@@ -190,7 +194,8 @@ test_that("lik_prior_to_post_multisite joins the kernel priors under the fit's o
   root <- .rs_inst(); skip_if(!nzchar(root), "TaxaWizard snippets not found")
   skip_if_not(requireNamespace("TaxaAssign", quietly = TRUE), "TaxaAssign not available")
   env <- .rs_gen_env(root)
-  over <- list(lat = "34.4", lon = "-119.8", main_habitat = '"Rocky"', backbone_id = "11", taxonomy_cache_dir = "NULL",
+  # site_key: the site's one habitat label (habitat tree, step 9b: the multisite snippet's main_habitat is {{site_key}})
+  over <- list(lat = "34.4", lon = "-119.8", main_habitat = '"Rocky"', site_key = '"Rocky"', backbone_id = "11", taxonomy_cache_dir = "NULL",
                use_taxon_registry = "FALSE", site_habitat_lookup = "NULL")
   sid <- .rs_kernel_site_id(root, env, over)
   snip <- paste(readLines(file.path(root, "graph", "snippets", "lik_prior_to_post_multisite.R"), warn = FALSE), collapse = "\n")
@@ -213,3 +218,5 @@ test_that("lik_prior_to_post_multisite joins the kernel priors under the fit's o
   ej <- jr[jr$taxon_name == "Embiotoca jacksoni", ]
   expect_equal(ej$prior_mean[match(c("E1", "E2"), ej$observation_id)], c(0.2, 0.05))
 })
+
+options(.op_bb) # S6b 6.5: restore (see the top of this file)

@@ -1,7 +1,7 @@
 utils::globalVariables(c(
   "posterior_mean", "posterior_point_est", "posterior_sd",
   "confidence_score", "hypothesis_type", "is_resolved",
-  "consensus_taxon", "consensus_rank", "prior_updated"
+  "consensus_taxon", "consensus_rank"
 ))
 
 # generate_report.R
@@ -188,7 +188,6 @@ generate_report <- function(result,
     !is.null(unreferenced_result),
     !is.null(unref_stats) &&
       unref_stats$has_family_expansion,
-    stats$has_empirical_bayes,
     llm_model_name,
     kernel_priors = identical(prior_kind, "kernel"),
     prior_kind = prior_kind,
@@ -201,6 +200,9 @@ generate_report <- function(result,
       if (is.null(cm) || !length(cm)) "credible_node" else as.character(cm)[[1L]]
     }
   )
+
+  rings_text <- .build_rings_mode_text(consensus)
+  if (!is.null(rings_text)) methods_text <- paste(methods_text, rings_text, sep = "\n\n")
 
   # --- Build Results ----------------------------------------------------------
   if (!is.null(llm_fn)) {
@@ -271,7 +273,7 @@ generate_report <- function(result,
       paste(format(cite[[2L]], style = "text"), collapse = " ")
     },
     error = function(e) {
-      "Lafferty, K. (2026). TaxaID: A Modular R Ecosystem for Bayesian Taxonomic Assignment. In preparation."
+      "Lafferty, K.D., TaxaID: A modular R ecosystem for Bayesian taxonomic assignment: U.S. Geological Survey software release, https://doi.org/10.5066/P16BWWPS"
     }
   )
 
@@ -348,8 +350,6 @@ generate_report <- function(result,
   has_confidence <- FALSE
   hyp_breakdown <- NULL
   n_unreferenced_wins <- 0L
-  has_empirical_bayes <- FALSE
-  n_prior_updated <- 0L
   n_consensus_unreferenced <- 0L
 
   if (!is.null(result) && is.data.frame(result)) {
@@ -381,13 +381,6 @@ generate_report <- function(result,
       )
     }
 
-    has_empirical_bayes <- "prior_updated" %in% names(result)
-    n_prior_updated <- if (has_empirical_bayes) {
-      sum(result$prior_updated, na.rm = TRUE)
-    } else {
-      0L
-    }
-
     if ("hypothesis_type" %in% names(consensus)) {
       n_consensus_unreferenced <- sum(
         consensus$hypothesis_type %in% c("unreferenced_species", "unreferenced_genus"),
@@ -411,8 +404,6 @@ generate_report <- function(result,
     n_unique_taxa = n_unique_taxa,
     hyp_breakdown = hyp_breakdown,
     n_unreferenced_wins = n_unreferenced_wins,
-    has_empirical_bayes = has_empirical_bayes,
-    n_prior_updated = n_prior_updated,
     n_consensus_unreferenced = n_consensus_unreferenced,
     n_upranked = n_upranked,
     n_downranked = n_downranked,
@@ -528,7 +519,6 @@ generate_report <- function(result,
 #' @noRd
 .build_methods_text <- function(workflow, params, data_type, marker,
                                 has_unreferenced, has_family_expansion,
-                                has_empirical_bayes,
                                 llm_model_name = NULL,
                                 kernel_priors = FALSE,
                                 prior_kind = "occurrence",
@@ -807,12 +797,6 @@ generate_report <- function(result,
   cum_thresh <- if (!is.null(params$cumulative_threshold)) params$cumulative_threshold else 0.9
   min_post <- if (!is.null(params$min_posterior)) params$min_posterior else 0.05
 
-  confirm_q <- params$confirmation_quantile
-  confirm_a0 <- params$confirmation_discount
-  has_eb <- !is.null(confirm_q) || has_empirical_bayes
-  if (is.null(confirm_q)) confirm_q <- 0.9 # default
-  if (is.null(confirm_a0)) confirm_a0 <- 0.25 # default
-
   # Which rule actually ran, passed in by the caller: the two methods are
   # different algorithms and min_posterior does not apply to the default one,
   # so one paragraph cannot describe both. A Methods section that named the
@@ -848,33 +832,48 @@ generate_report <- function(result,
   }
   sections <- c(sections, cons_text)
 
-  # --- Empirical Bayes ---
-  if (has_eb) {
-    eb_text <- sprintf(
-      paste0(
-        "Following the initial consensus, a single-pass empirical Bayes ",
-        "refinement was applied: each observation's posterior support for a species ",
-        "was treated as fractional evidence of site-level presence (soft assignment; ",
-        "cf. classification vs. standard EM, Celeux & Govaert 1992). Per species, ",
-        "this support was summed across observations, the target observation's own ",
-        "support excluded, and the total discounted by a power-prior factor of %s ",
-        "to account for non-independence among same-site observations (Ibrahim & ",
-        "Chen 2000). The discounted mass entered a saturating weight that moved each ",
-        "unresolved observation's prior smoothly toward the support-weighted %s%% ",
-        "quantile of per-observation support (never lowering an existing prior), ",
-        "after which posteriors were recomputed and the consensus algorithm re-run ",
-        "for the affected observations. This update is continuous in all inputs ",
-        "(no confirmation threshold) and used only cross-observation evidence."
-      ),
-      confirm_a0, round(confirm_q * 100, 1)
-    )
-    sections <- c(sections, eb_text)
-  }
-
   # --- Software citation and LLM caveat ---
   sections <- c(sections, .build_citation_text(llm_model_name))
 
   paste(sections, collapse = "\n\n")
+}
+
+
+# Methods sentence for the unreferenced-ring mode, from the consensus table's
+# rings_mode column (posterior_consensus() copies it from
+# TaxaLikely::unreferenced_candidates()). NULL when the column is absent, so a
+# report without it is unchanged.
+.build_rings_mode_text <- function(consensus) {
+  if (!is.data.frame(consensus) || !"rings_mode" %in% names(consensus)) {
+    return(NULL)
+  }
+  modes <- sort(unique(unlist(strsplit(stats::na.omit(as.character(consensus$rings_mode)), "|", fixed = TRUE))))
+  if (!length(modes)) {
+    return(NULL)
+  }
+  txt <- character(0)
+  if ("per_clade" %in% modes) {
+    txt <- c(txt, paste0(
+      "Unreferenced hypotheses were one genus ring per genus and one family ring per family among ",
+      "each observation's candidates, each valued from its own clade's candidates; no ring above ",
+      "family was built without a trained model."
+    ))
+  }
+  if ("anchor" %in% modes) {
+    txt <- c(txt, "Unreferenced hypotheses were the genus and family rings of each observation's best candidate.")
+  }
+  if ("all_ranks" %in% modes) {
+    n_fb <- if ("fallback_ring_call" %in% names(consensus)) sum(consensus$fallback_ring_call %in% TRUE) else NA_integer_
+    txt <- c(txt, sprintf(
+      paste0(
+        "Unreferenced hypotheses were built at every rank (genus, family and coarser), one ring per ",
+        "clade among each observation's candidates; %s call(s) landed on a ring at order or coarser, ",
+        "where the prior, not the evidence, decided the call."
+      ),
+      if (is.na(n_fb)) "an unknown number of" else as.character(n_fb)
+    ))
+  }
+  paste(txt, collapse = " ")
 }
 
 
@@ -965,16 +964,6 @@ generate_report <- function(result,
       sprintf(
         "- Consensus assignments to unreferenced taxa: %d",
         stats$n_consensus_unreferenced
-      )
-    )
-  }
-
-  if (stats$has_empirical_bayes) {
-    lines <- c(
-      lines, "",
-      sprintf(
-        "EMPIRICAL BAYES: %d row(s) had priors updated based on cross-observation evidence.",
-        stats$n_prior_updated
       )
     )
   }
@@ -1074,11 +1063,6 @@ generate_report <- function(result,
           "- Third paragraph: Reference database completeness and unreferenced ",
           "species findings (what unreferenced means, how many, outcomes).\n"
         )
-      } else {
-        ""
-      },
-      if (stats$has_empirical_bayes) {
-        "- A paragraph on the effect of empirical Bayes refinement.\n"
       } else {
         ""
       }
@@ -1238,14 +1222,6 @@ generate_report <- function(result,
       ))
     }
     paras <- c(paras, paste(unref_lines, collapse = " "))
-  }
-
-  # Empirical Bayes (posterior workflows only)
-  if (stats$has_empirical_bayes && stats$n_prior_updated > 0) {
-    paras <- c(paras, sprintf(
-      "Empirical Bayes refinement updated priors for %d observation(s) based on cross-observation evidence from confidently identified species.",
-      stats$n_prior_updated
-    ))
   }
 
   paste(paras, collapse = "\n\n")

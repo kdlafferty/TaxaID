@@ -4,14 +4,22 @@
 \alias{unreferenced_candidates}
 \title{Add unreferenced taxon placeholder rows to a match object}
 \usage{
-unreferenced_candidates(match_df, rank_system = NULL)
+unreferenced_candidates(
+  match_df,
+  rank_system = NULL,
+  rings = c("auto", "per_clade", "anchor", "all_ranks"),
+  reference_species = NULL
+)
 }
 \arguments{
 \item{match_df}{Data frame. Canonical match object from
 \code{TaxaMatch::standardize_match_data()} or equivalent. Must contain
 \code{observation_id}, \code{taxon_name}, and \code{taxon_name_rank}.
 Taxonomy columns matching \code{rank_system} (e.g., \code{family},
-\code{genus}, \code{species}) are used to derive H2/H3 taxon names.
+\code{genus}, \code{species}) are used to derive ring taxon names.
+Classifier readers supply genus only; add family and coarser columns
+with \code{TaxaTools::fill_higher_ranks()} first, or only genus rings
+can be built.
 A \code{score_original} column is optional; when present it identifies
 the best anchor candidate.}
 
@@ -19,45 +27,134 @@ the best anchor candidate.}
 (e.g., \code{c("family", "genus", "species")}).  When \code{NULL}
 (default), auto-detected from column names using
 \code{TaxaTools::extended_ranks}.  At least two ranks are required.}
+
+\item{rings}{One of \code{"auto"} (default), \code{"per_clade"},
+\code{"anchor"}, \code{"all_ranks"}. See the section above.}
+
+\item{reference_species}{Character vector or \code{NULL} (default). The
+label set: every species the reference library or the classifier can
+return (the same vector \code{\link[=audit_acoustic_coverage]{audit_acoustic_coverage()}} takes). Decides
+\code{rings = "auto"} (supplied: \code{"all_ranks"}; \code{NULL}:
+\code{"anchor"}) and becomes \code{attr(result,
+"referenced_names")}.}
 }
 \value{
 A data frame with the same columns as \code{match_df}, plus
 \code{hypothesis_type} (\code{"specific_candidate"} for original rows;
-\code{"unreferenced_species"} or \code{"unreferenced_genus"} for added
-rows).  Added rows have
-\code{score_original = NA} (and any other score columns set to \code{NA}).
+a ring type for added rows) and \code{rings_mode} (the mode actually
+used, on every row). Added rows have
+\code{score_original = NA} and, when \code{match_df} carries
+\code{is_restored}, \code{is_restored = FALSE} (a ring is not a
+restored candidate, whichever candidate anchors it).
+Attributes \code{referenced_names} and \code{referenced_names_source} as above.
 }
 \description{
 Given a canonical match object (one row per \code{observation_id} x reference
-accession), adds placeholder rows for taxon hypotheses absent from the
-reference database:
+accession or classifier label), adds placeholder rows ("rings") for taxon
+hypotheses absent from the reference set:
 \itemize{
-\item \code{"unreferenced_species"} -- genus is represented in the
-reference but the species is not.
-\item \code{"unreferenced_genus"} -- family is represented but the genus
-is not.
+\item \code{"unreferenced_species"} -- a genus ring: some species of this
+genus that is not in the reference set.
+\item \code{"unreferenced_genus"} -- a family ring: some genus of this
+family that is not in the reference set.
+\item under \code{rings = "all_ranks"} only, coarser rings typed
+\code{paste0("unreferenced_", <the rank one finer>)} (an order ring is
+\code{"unreferenced_family"}), the convention a trained model's outer
+rings use.
 }
 }
-\details{
-Both placeholder rows are anchored on the best-scoring H1 candidate for
-each observation (highest median \code{score_original} across accessions;
-first row if no scores are present).  This is the same anchor convention
-used by \code{\link[=evaluate_likelihoods]{evaluate_likelihoods()}}.
+\note{
+For a fully runnable, non-\verb{\dontrun{}} demonstration (including how
+\code{match_df} is derived), see \code{inst/example_function_inputs.R} Section 3
+in the package source.
+}
+\section{Which rings are built (\code{rings})}{
+
+In plain words: when a classifier label may be a species that is not in
+your reference set, TaxaID adds "unreferenced" hypotheses: another species
+of the same genus, of the same family, and so on up. By default it adds
+the rings next to the best label (\code{"anchor"}). If you give
+\code{reference_species} (the species your classifier or reference actually
+covers), it adds rings at every rank (\code{"all_ranks"}), because it can then
+tell which relatives are missing. You can set \code{rings = "all_ranks"},
+\code{"anchor"} or \code{"per_clade"} explicitly; a message says which mode was
+used and why.
+\describe{
+\item{\code{"per_clade"}}{One genus ring per distinct usable genus among the
+observation's \code{specific_candidate} rows and one family ring per
+distinct usable family, each anchored on that clade's best-scoring
+member (highest median \code{score_original} per taxon, first row if no
+scores). This is the structure \code{\link[=evaluate_likelihoods]{evaluate_likelihoods()}} builds for a
+trained model. No ring above family is built: without a trained model
+there is no measured value for how an unreferenced species of another
+family scores. Usable = non-missing, non-blank and not a placeholder
+such as \code{"unclassified"}.}
+\item{\code{"anchor"}}{The rows of TaxaLikely 1.0 (and of every call before
+30 Dec 2026): one genus ring and one family ring per observation,
+both from the observation's single best candidate.}
+\item{\code{"all_ranks"}}{One ring per distinct usable clade at EVERY rank of
+\code{rank_system} coarser than the finest, each anchored on that clade's
+best candidate. A plausible unreferenced species with no relative
+among the candidates is then still reachable, through the ring at its
+lowest common rank with them; with the label set known,
+\code{TaxaAssign::add_unreferenced_prior_mass()} gives each ring the prior
+mass of exactly the species missing from it. The cost: a coarse ring
+valued at its clade's median competes on prior mass alone, so the
+prior decides such calls. Every row carries \code{rings_mode = "all_ranks"}, and \code{TaxaAssign::posterior_consensus()} counts the
+calls that land on a ring at order or coarser. On a
+family/genus/species \code{rank_system} it builds the same rings as
+\code{"per_clade"}.}
+\item{\code{"auto"} (default)}{\code{"all_ranks"} when \code{reference_species} is
+supplied, \code{"anchor"} when it is not (Kevin Lafferty, 30 Dec 2026), so
+a call that passes no label set gives the same rows as before. The
+choice and its reason are printed. Any explicit value is used as
+given; when it differs from the auto choice, a message names that
+choice.}
+}
+The genus and family rings take the hypothesis types
+\code{"unreferenced_species"} and \code{"unreferenced_genus"} in every mode, so
+nothing downstream sees a new type except the coarser \code{"all_ranks"} rings.
+Inputs: \code{rings} needs nothing more; \code{"all_ranks"} and \code{"per_clade"} read
+the rank columns of \code{match_df} (family and coarser rings need family and
+coarser columns). Cost: one row per ring; \code{"all_ranks"} adds at most one
+row per observation per clade per rank.
+}
+
+\section{Valuation and the sister-species tie}{
+
+\code{\link[=assign_scores]{assign_scores()}} values each ring from its OWN clade (the median ratio of
+the candidates sharing the ring's genus, family or coarser value), so a
+ring seeded by a weak candidate is weak and one seeded by the top match is
+strong. With no trained model an unreferenced congener of a listed
+species takes that relative's value: the evidence cannot separate them,
+and the prior decides. That is an assumption, not a measurement (sister
+species can sound or look different). A labelled validation set scored by
+the classifier measures it: see \code{\link[=classifier_validation_to_raw_df]{classifier_validation_to_raw_df()}} and
+\code{\link[=train_likelihood_model]{train_likelihood_model()}}.
+}
+
+\section{Referenced names}{
+
+\code{TaxaAssign::add_unreferenced_prior_mass()} needs \code{referenced_names}, the
+species the label set holds. The result carries
+\code{attr(result, "referenced_names")} and
+\code{attr(result, "referenced_names_source")}: \code{reference_species} itself
+when supplied (\code{"reference_species"}), otherwise the species labels
+observed as candidates anywhere in \code{match_df} (\code{"observed_labels"}), which
+is a LOWER bound on the label set: a genus counts as referenced only if
+one of its species was returned somewhere in the dataset.
 
 The expanded data frame is passed to \code{\link[=assign_scores]{assign_scores()}} to obtain
 \code{score_likelihood} values.
 }
-\note{
-For a fully runnable, non-\verb{\dontrun{}} demonstration (including how
-\code{match_df} is derived), see \code{inst/review_function_inputs.R} Section 3
-in the package source.
-}
+
 \examples{
 \dontrun{
 # Expand a match object before assign_scores()
 hyp_df <- unreferenced_candidates(
   match_df,
-  rank_system = c("family", "genus", "species")
+  rank_system = c("family", "genus", "species"),
+  reference_species = label_set
 )
 table(hyp_df$hypothesis_type)
 # specific_candidate  unreferenced_species  unreferenced_genus
@@ -65,5 +162,5 @@ table(hyp_df$hypothesis_type)
 
 }
 \seealso{
-\code{\link[=assign_scores]{assign_scores()}}
+\code{\link[=assign_scores]{assign_scores()}}, \code{\link[=expand_unreferenced_hypotheses]{expand_unreferenced_hypotheses()}}
 }

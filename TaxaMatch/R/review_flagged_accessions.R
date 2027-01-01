@@ -57,7 +57,7 @@
 #' always includes at least `listed_taxon`/`hierarchy_flag`, both required
 #' by `review_flagged_accessions()` itself.
 #' @noRd
-.accession_review_fingerprint <- function(df) {
+.accession_review_fingerprint <- function(df, data_type = "sequence") {
   cols <- intersect(.ACCESSION_REVIEW_RELEVANT_COLS, names(df))
   if (length(cols) == 0L) {
     return(rep(NA_character_, nrow(df)))
@@ -68,7 +68,41 @@
     has <- !is.na(df[[cn]])
     fp[has] <- paste0(fp[has], "|", cn, "=", as.character(df[[cn]][has]))
   }
+  # An image or sound review is a different question from a sequence review of
+  # the same id: its key carries the data type and the profile columns its
+  # prompt shows. Sequence fingerprints are unchanged, so existing caches hit.
+  if (!identical(data_type, "sequence")) {
+    fp <- paste0(fp, "|data_type=", data_type)
+    for (cn in intersect(.ITEM_REVIEW_PROFILE_COLS, names(df))) {
+      has <- !is.na(df[[cn]])
+      fp[has] <- paste0(fp[has], "|", cn, "=", as.character(df[[cn]][has]))
+    }
+  }
   fp
+}
+
+#' Columns an image or sound item review shows, beyond the sequence ones
+#' @noRd
+.ITEM_REVIEW_PROFILE_COLS <- c(
+  "in_profile_partners", "top_labels", "profile_summary", "independence_group"
+)
+
+#' Review vocabulary per data type
+#'
+#' Sequences keep their five categories (cached verdicts stay valid);
+#' `"systematic_confusion"` is accepted for a sequence as a synonym of
+#' `"poor_marker_resolution"`. Images and sounds use four.
+#' @noRd
+.review_explanations <- function(data_type = "sequence") {
+  if (identical(data_type, "sequence")) {
+    c(
+      "genuine_mislabel", "poor_marker_resolution",
+      "sister_family_thin_coverage",
+      "hybrid_or_specimen_code_artifact", "uncertain"
+    )
+  } else {
+    c("genuine_mislabel", "systematic_confusion", "poor_item_quality", "uncertain")
+  }
 }
 
 #' Load the Persistent Accession-Review Cache
@@ -243,13 +277,33 @@
 #' @param pause_seconds Numeric (default `1`). Seconds to pause between LLM
 #'   calls.
 #' @param verbose Logical (default `TRUE`). Print progress messages.
+#' @param data_type `"sequence"` (default), `"image"` or `"acoustic"`. The
+#'   sequence review is unchanged. For an image or sound validation table
+#'   (the reference-consistency table of
+#'   `TaxaLikely::train_likelihood_model(expected_confusion =
+#'   "phylogeny_or_profile")`, with its `species` column named
+#'   `listed_taxon`), the prompt is a modality guide that judges a flagged
+#'   item against its species' measured confusion profile, and the
+#'   categories are `"genuine_mislabel"`, `"systematic_confusion"` (mimicry,
+#'   convergence, a cryptic pair: the label is right), `"poor_item_quality"`
+#'   (the label is right; the item is uninformative) and `"uncertain"`.
+#'   Optional columns shown when present: `top_labels`, `profile_summary`,
+#'   `in_profile_partners`, `independence_group`. The cache key carries the
+#'   data type, so a sequence verdict is never served for an image item. A
+#'   `"systematic_confusion"` verdict is written to the confusion-pairs store
+#'   with [confusion_pairs_from_review()]; a label error goes the existing
+#'   way ([resolve_review_overrides()], [remove_incongruent_references()]).
+#'   For a sequence, `"systematic_confusion"` is accepted as a synonym of
+#'   `"poor_marker_resolution"`.
 #'
 #' @return `evaluated_df` with 4 columns appended (`NA` for out-of-scope
 #'   rows):
 #' \describe{
 #'   \item{`accession_likely_explanation`}{One of `"genuine_mislabel"`,
 #'     `"poor_marker_resolution"`, `"sister_family_thin_coverage"`,
-#'     `"hybrid_or_specimen_code_artifact"`, `"uncertain"` -- the LLM's own
+#'     `"hybrid_or_specimen_code_artifact"`, `"uncertain"` (images and sounds:
+#'     `"genuine_mislabel"`, `"systematic_confusion"`, `"poor_item_quality"`,
+#'     `"uncertain"`) -- the LLM's own
 #'     categorization of WHY the accession was flagged, never a re-decided
 #'     `hierarchy_flag`.}
 #'   \item{`accession_review_confidence`}{`"high"` / `"moderate"` / `"low"`.}
@@ -329,11 +383,13 @@ review_flagged_accessions <- function(evaluated_df,
                                       pause_seconds = 1,
                                       verbose = TRUE,
                                       local_min_overlap = NULL,
-                                      on_unreviewed = c("warn", "error", "ignore")) {
+                                      on_unreviewed = c("warn", "error", "ignore"),
+                                      data_type = c("sequence", "image", "acoustic")) {
   if (!is.data.frame(evaluated_df)) {
     stop("'evaluated_df' must be a data frame.", call. = FALSE)
   }
   on_unreviewed <- match.arg(on_unreviewed)
+  data_type <- match.arg(data_type)
   if (is.null(local_min_overlap)) {
     lp <- attr(evaluated_df, "local_corroboration_params")
     if (is.list(lp) && is.numeric(lp$min_overlap)) local_min_overlap <- lp$min_overlap
@@ -402,7 +458,7 @@ review_flagged_accessions <- function(evaluated_df,
 
   review_batch <- evaluated_df[in_scope, , drop = FALSE]
   review_batch <- review_batch[!duplicated(review_batch$accession), , drop = FALSE]
-  review_batch$.fingerprint <- .accession_review_fingerprint(review_batch)
+  review_batch$.fingerprint <- .accession_review_fingerprint(review_batch, data_type = data_type)
 
   # ---- Split into cache hits (unchanged inputs since last review) and rows
   # that genuinely need a fresh LLM call -----------------------------------
@@ -464,7 +520,7 @@ review_flagged_accessions <- function(evaluated_df,
       batch_out <- .review_accession_batch_with_retry(
         acc_batch, llm_fn, max_tokens, verbose, pause_seconds,
         batch_label = as.character(b), max_retries = max_retries, prompt_log = prompt_log,
-        local_min_overlap = local_min_overlap
+        local_min_overlap = local_min_overlap, data_type = data_type
       )
       batch_out$accession_review_cache_hit <- FALSE
       batch_results[[b]] <- batch_out
@@ -611,7 +667,10 @@ review_flagged_accessions <- function(evaluated_df,
 #' uses, not re-derived from scratch. Keep in sync with that guide if it's
 #' updated.
 #' @noRd
-.build_accession_review_prompt <- function(acc_batch, local_min_overlap = NULL) {
+.build_accession_review_prompt <- function(acc_batch, local_min_overlap = NULL, data_type = "sequence") {
+  if (!identical(data_type, "sequence")) {
+    return(.build_item_review_prompt(acc_batch, data_type))
+  }
   guide_block <- paste0(
     "You are an expert molecular systematist doing a second-look review of ",
     "flagged NCBI reference accessions for a DNA barcode reference-database ",
@@ -733,6 +792,89 @@ review_flagged_accessions <- function(evaluated_df,
 }
 
 
+#' Build the LLM prompt for a batch of image or sound reference items
+#'
+#' The modality guide for `review_flagged_accessions(data_type = "image" |
+#' "acoustic")`. A flagged item's label is judged against its species'
+#' measured confusion profile: a systematic resemblance (mimicry, convergent
+#' calls, a cryptic pair) means the label is right; a one-off departure is a
+#' mislabel or an uninformative item. Optional columns are shown when present:
+#' `top_labels`, `profile_summary`, `in_profile_partners`,
+#' `independence_group` (see `.ITEM_REVIEW_PROFILE_COLS`).
+#' @noRd
+.build_item_review_prompt <- function(acc_batch, data_type = c("image", "acoustic")) {
+  data_type <- match.arg(data_type)
+  item_word <- if (data_type == "image") "image" else "recording"
+  guide_block <- paste0(
+    "You are an expert taxonomist and naturalist doing a second-look review of ",
+    "flagged reference ", item_word, "s in a labelled validation set used to calibrate an ",
+    if (data_type == "image") "image classifier" else "acoustic classifier (e.g. a bird-song recognizer)",
+    " (TaxaLikely::train_likelihood_model(expected_confusion = \"phylogeny_or_profile\")).\n\n",
+    "BACKGROUND: each ", item_word, " has a listed species (its label) and the classifier's top ",
+    "returned labels with scores. The screen asks whether those top labels agree with the listed ",
+    "species: either related (same family or finer) or in that species' MEASURED CONFUSION ",
+    "PROFILE, i.e. labels that several independent other ", item_word, "s of the same species ",
+    "also score as. hierarchy_flag = \"incongruent\" means most of this ", item_word, "'s top labels ",
+    "are neither. For images and sounds, similarity does not follow relatedness reliably, so a ",
+    "flag can mean structurally different things:\n\n",
+    "1. GENUINE MISLABEL: this ", item_word, " is not the listed species. Its top labels match ",
+    "what another species looks or sounds like, and the listed species' other ", item_word,
+    "s do not score that way (the departure is one-off, not in the profile).\n",
+    "2. SYSTEMATIC CONFUSION (the label is right): the listed species is known to resemble the ",
+    "labels it scores as: Batesian or Muellerian mimicry (a hoverfly scored as a wasp), vocal ",
+    "mimicry (a mockingbird scored as the species it imitates), convergent calls or plumage, or a ",
+    "cryptic pair. Use your knowledge of such resemblances; the profile summary says how often the ",
+    "listed species' other ", item_word, "s do the same.\n",
+    "3. POOR ITEM QUALITY (the label is right): the ", item_word, " is uninformative ",
+    if (data_type == "image") "(blurred, distant, partial, the wrong life stage or sex, several animals in frame)" else "(noisy, faint, clipped, overlapping songs, a call rather than the song)",
+    ", so its scores say little about its identity.\n",
+    "4. UNCERTAIN: none of the above can be told apart from the information given.\n\n",
+    "Your job is NOT to decide removal -- a person reads your comment before acting on it.\n"
+  )
+  acc_lines <- vapply(seq_len(nrow(acc_batch)), function(i) {
+    row <- acc_batch[i, ]
+    add_if <- function(col, fmt) {
+      if (col %in% names(row) && !is.na(row[[col]])) sprintf(fmt, row[[col]]) else NULL
+    }
+    parts <- c(
+      sprintf("listed_taxon=\"%s\"", row$listed_taxon),
+      sprintf("hierarchy_flag=%s", row$hierarchy_flag),
+      add_if("top_labels", "top_labels=[%s]"),
+      add_if("best_disagreeing_taxon", "best_disagreeing_label=\"%s\""),
+      add_if("best_disagreeing_pident", "best_disagreeing_score=%.1f%%"),
+      add_if("best_agreeing_pident", "best_agreeing_score=%.1f%%"),
+      add_if("n_independent_top_matches", "n_top_labels=%d"),
+      add_if("frac_independent_below_min_congruent_rank", "frac_top_labels_out_of_profile=%.2f"),
+      add_if("profile_summary", "species_profile=[%s]"),
+      add_if("in_profile_partners", "measured_confusion_partners=\"%s\""),
+      add_if("independence_group", "session=%s")
+    )
+    sprintf("- accession=%s: %s", row$accession, paste(unlist(parts), collapse = ", "))
+  }, character(1))
+  cats <- .review_explanations(data_type)
+  paste0(
+    guide_block, "\n",
+    "TASK: review each flagged ", item_word, " below and return a JSON array with one ",
+    "object per item. Return ONLY the JSON array -- no markdown fences, no ",
+    "explanation before or after.\n\n",
+    "Each object must have these fields:\n",
+    "  \"accession\": the exact accession (item id) as provided,\n",
+    "  \"accession_likely_explanation\": one of ",
+    paste0("\"", cats, "\"", collapse = ", "), ",\n",
+    "  \"accession_review_confidence\": one of \"high\", \"moderate\", \"low\",\n",
+    "  \"accession_review_comment\": a brief free-text note (1-3 sentences), or null\n\n",
+    "GUIDELINES:\n",
+    "- Use \"systematic_confusion\" only for a resemblance you can name (the complex, the ",
+    "model species, the shared call), or one the species profile shows; say which in the comment.\n",
+    "- Be conservative with \"genuine_mislabel\" -- a departure the profile already shows is ",
+    "not one.\n",
+    "- If uncertain, use \"uncertain\" with \"low\" or \"moderate\" confidence.\n\n",
+    "ITEMS TO REVIEW:\n",
+    paste(acc_lines, collapse = "\n")
+  )
+}
+
+
 #' Call LLM for One Accession-Review Batch, Retrying Smaller Sub-batches on
 #' Truncation/Failure
 #'
@@ -747,8 +889,8 @@ review_flagged_accessions <- function(evaluated_df,
 .review_accession_batch_with_retry <- function(acc_batch, llm_fn, max_tokens, verbose,
                                                pause_seconds, batch_label, max_retries,
                                                depth = 0L, prompt_log = NULL,
-                                               local_min_overlap = NULL) {
-  prompt <- .build_accession_review_prompt(acc_batch, local_min_overlap = local_min_overlap)
+                                               local_min_overlap = NULL, data_type = "sequence") {
+  prompt <- .build_accession_review_prompt(acc_batch, local_min_overlap = local_min_overlap, data_type = data_type)
   if (!is.null(prompt_log)) assign(batch_label, prompt, envir = prompt_log)
 
   call_error <- NULL
@@ -765,13 +907,13 @@ review_flagged_accessions <- function(evaluated_df,
       "LLM call failed for accession-review batch %s: %s. Using NA defaults.",
       batch_label, call_error
     ), call. = FALSE)
-    result <- .parse_accession_review_response(NULL, acc_batch)
+    result <- .parse_accession_review_response(NULL, acc_batch, data_type = data_type)
     attr(result, "status") <- NULL
     attr(result, "pending_warnings") <- NULL
     return(result)
   }
 
-  parsed <- .parse_accession_review_response(raw, acc_batch)
+  parsed <- .parse_accession_review_response(raw, acc_batch, data_type = data_type)
   status <- attr(parsed, "status")
   pending <- attr(parsed, "pending_warnings")
 
@@ -793,13 +935,13 @@ review_flagged_accessions <- function(evaluated_df,
     left_result <- .review_accession_batch_with_retry(
       left, llm_fn, max_tokens, verbose, pause_seconds,
       paste0(batch_label, "a"), max_retries, depth + 1L, prompt_log,
-      local_min_overlap = local_min_overlap
+      local_min_overlap = local_min_overlap, data_type = data_type
     )
     Sys.sleep(pause_seconds)
     right_result <- .review_accession_batch_with_retry(
       right, llm_fn, max_tokens, verbose, pause_seconds,
       paste0(batch_label, "b"), max_retries, depth + 1L, prompt_log,
-      local_min_overlap = local_min_overlap
+      local_min_overlap = local_min_overlap, data_type = data_type
     )
     return(rbind(left_result, right_result))
   }
@@ -819,7 +961,7 @@ review_flagged_accessions <- function(evaluated_df,
 #' smaller batch before emitting anything. Mirrors
 #' `TaxaFlag::review_assignments()`'s `.parse_review_response()`.
 #' @noRd
-.parse_accession_review_response <- function(response, acc_batch) {
+.parse_accession_review_response <- function(response, acc_batch, data_type = "sequence") {
   expected_acc <- acc_batch$accession
 
   make_default <- function(accessions = expected_acc) {
@@ -914,11 +1056,7 @@ review_flagged_accessions <- function(evaluated_df,
     }
   }
 
-  valid_explanations <- c(
-    "genuine_mislabel", "poor_marker_resolution",
-    "sister_family_thin_coverage",
-    "hybrid_or_specimen_code_artifact", "uncertain"
-  )
+  valid_explanations <- .review_explanations(data_type)
 
   result <- data.frame(
     accession = as.character(parsed$accession),
@@ -928,6 +1066,14 @@ review_flagged_accessions <- function(evaluated_df,
     stringsAsFactors = FALSE
   )
 
+  # One vocabulary for both modalities: for a sequence, "systematic_confusion"
+  # (the label is right; the marker cannot separate the pair) is the existing
+  # "poor_marker_resolution", so the rank sanity check of
+  # resolve_review_overrides() still applies to it.
+  if (identical(data_type, "sequence")) {
+    syn <- result$accession_likely_explanation %in% "systematic_confusion"
+    result$accession_likely_explanation[syn] <- "poor_marker_resolution"
+  }
   # An LLM occasionally invents a category outside the requested enum --
   # normalised to "uncertain" rather than left as free-form text a caller
   # would have to defensively re-validate before using this column in a
@@ -1041,7 +1187,9 @@ review_flagged_accessions <- function(evaluated_df,
 #'   `accession_review_confidence` columns).
 #' @param keep_explanations Character vector (default
 #'   `c("poor_marker_resolution", "sister_family_thin_coverage",
-#'   "hybrid_or_specimen_code_artifact")`) -- the
+#'   "hybrid_or_specimen_code_artifact", "systematic_confusion",
+#'   "poor_item_quality")`; the last two are the image and sound categories,
+#'   which a sequence review never returns) -- the
 #'   `accession_likely_explanation` values that should override an automatic
 #'   removal. Deliberately excludes `"uncertain"` from the default: an LLM
 #'   verdict that is ITSELF uncertain should not automatically override a
@@ -1054,6 +1202,9 @@ review_flagged_accessions <- function(evaluated_df,
 #'   at this rank or finer (`finest_common_rank`): a marker's resolving power
 #'   can only fail between close relatives. `NULL` disables the check, which
 #'   is also skipped when `review_result` has no `finest_common_rank` column.
+#'   It applies to the two sequence categories only: an image or sound item
+#'   reviewed `"systematic_confusion"` (a mimic) shares nothing finer than
+#'   order or class with its model by construction, so no rank bound applies.
 #' @param min_confidence Character vector (default `c("high", "moderate")`).
 #'   Only a `accession_review_confidence` value in this set is trusted as an
 #'   override -- a `"low"`-confidence review falls through to removal
@@ -1080,7 +1231,9 @@ resolve_review_overrides <- function(review_result,
                                      keep_explanations = c(
                                        "poor_marker_resolution",
                                        "sister_family_thin_coverage",
-                                       "hybrid_or_specimen_code_artifact"
+                                       "hybrid_or_specimen_code_artifact",
+                                       "systematic_confusion",
+                                       "poor_item_quality"
                                      ),
                                      min_confidence = c("high", "moderate"),
                                      resolution_rank = "order") {

@@ -95,6 +95,9 @@
 #'   within it are treated as shoreline and left unresolved. Default `1000`,
 #'   matching [flag_habitat_inconsistencies()].
 #' @param verbose Logical. Report what was resolved.
+#' @param habitat_tree `NULL` (default) or a [habitat_tree()]: with a tree the
+#'   input is returned unchanged, with a message, because the tree's point rule
+#'   in [assign_habitat_biological()] already applies geography.
 #' @return `occurrence_data` with `main_habitat` filled in where geography was
 #'   decisive, plus a `habitat_source` column. The `"habitat_proportions"`
 #'   attribute is preserved.
@@ -113,9 +116,15 @@ resolve_habitat_by_geography <- function(occurrence_data,
                                          lon_col = "decimalLongitude",
                                          candidate_mass = 0.8,
                                          coast_buffer_m = 1000,
-                                         verbose = TRUE) {
+                                         verbose = TRUE,
+                                         habitat_tree = NULL) {
   if (!is.data.frame(occurrence_data)) {
     stop("resolve_habitat_by_geography: 'occurrence_data' must be a dataframe.")
+  }
+  if (!is.null(habitat_tree)) {
+    message("resolve_habitat_by_geography: a habitat tree is in use; its point rule (assign_habitat_biological(habitat_tree =, ",
+            "zones =)) already applies geography, so occurrence_data is returned unchanged.")
+    return(occurrence_data)
   }
   for (col in c(habitat_col, lat_col, lon_col, "point_id")) {
     if (!col %in% names(occurrence_data)) {

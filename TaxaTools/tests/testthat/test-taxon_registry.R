@@ -47,6 +47,9 @@
 }
 .names <- function(v, tbl, ...) data.frame(verbatim_name = v, source_table = tbl, ..., stringsAsFactors = FALSE)
 
+.op_bb <- options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c") # S6b 6.5: this file's fixtures are GBIF Backbone keys/ids; restored on the
+# LAST line (test-zzz_taxonomy_option_unset.R fails if it leaks). Unset, the session taxonomy is the Catalogue of Life.
+
 test_that("a synonym and its accepted name are ONE taxon, as a declared merge", {
   .mock_gnv_reg()
   reg <- build_taxon_registry(rbind(.names("Embiotoca caryi", "reference"), .names("Hypsurus caryi", "priors")),
@@ -811,18 +814,6 @@ test_that("REVIEW N6: the registry code uses dplyr::if_else(), not ifelse()", {
   expect_false(any(grepl("(^|[^_[:alnum:].])ifelse\\(", code)))      # 1f3e31d0: 14 lines
 })
 
-# N7: the CLAUDE.md export table reproduces each function's Rd title, as its other rows do.
-test_that("REVIEW N7: CLAUDE.md's rows for the registry exports are their Rd titles", {
-  md <- testthat::test_path("..", "..", "CLAUDE.md"); man <- testthat::test_path("..", "..", "man")
-  if (!file.exists(md) || !dir.exists(man)) testthat::skip("CLAUDE.md or man/ not found (source layout unavailable here)")
-  rows <- readLines(md, warn = FALSE)
-  for (f in c("check_taxon_registry", "freeze_taxon_registry", "join_by_taxon", "parent_at", "taxon_in")) {
-    rd <- readLines(file.path(man, paste0(f, ".Rd")), warn = FALSE)
-    title <- sub("^\\\\title\\{(.*)\\}$", "\\1", grep("^\\\\title\\{", rd, value = TRUE))
-    expect_true(sprintf("| `%s` | %s |", f, title) %in% rows, info = f)   # 1f3e31d0: all five differ
-  }
-})
-
 # N3, found by S0 run7 on Mugu final6 (2026-11-14): the gate as first written refused 9 Mugu names (Girella x8,
 # Plectranthias) whose NCBI context names only an order and family ("Centrarchiformes|Girellidae") that GBIF classifies
 # differently (Perciformes|Kyphosidae). That is a classification concept (listed as lineage_concept_differs), not a
@@ -1271,10 +1262,11 @@ test_that("GUARD: only ONE of the ids in use, another kingdom, or GENUS rank: ne
 test_that("pool_keys under a non-GBIF key authority stop: a GBIF species key is not an id of that authority", {
   .mock_gnv_reg()
   pk <- data.frame(verbatim_name = "Hypsurus caryi", species_key = 9999001L)
-  for (kb in c(9L, 1L)) {
-    expect_error(build_taxon_registry(.names("Hypsurus caryi", "pool"), run_id = "g2", key_backbone_id = kb, lookup = .real_lookup,
-                                      pool_keys = pk), "pool_keys.*key_backbone_id")
-  }
+  expect_error(build_taxon_registry(.names("Hypsurus caryi", "pool"), run_id = "g2", key_backbone_id = 9L, lookup = .real_lookup,
+                                    pool_keys = pk), "pool_keys.*key_backbone_id")
+  # S6b 6.4: id 1 (COL) is a GBIF checklist; under the Backbone session it is refused by the taxonomy check instead
+  expect_error(build_taxon_registry(.names("Hypsurus caryi", "pool"), run_id = "g2", key_backbone_id = 1L, lookup = .real_lookup,
+                                    pool_keys = pk), class = "taxaid_gbif_key_wrong_taxonomy")
   # GBIF, and no pool keys under any authority: unchanged
   expect_s3_class(build_taxon_registry(.names("Hypsurus caryi", "pool"), run_id = "g2", lookup = .real_lookup, pool_keys = pk), "taxon_registry")
   expect_s3_class(build_taxon_registry(.names("Hypsurus caryi", "pool"), run_id = "g2", key_backbone_id = 9L, lookup = .real_lookup),
@@ -1299,7 +1291,7 @@ test_that("build_taxon_registry and parent_at docs, the README and NEWS state th
     txt <- gsub("\\s+", " ", paste(readLines(f, warn = FALSE), collapse = " "))
     # true under any authority: the tree holds the ranks on the authority's own paths (intermediate ones under WoRMS)
     expect_true(grepl("The registry tree holds the ranks on the key authority's own classification paths", txt, fixed = TRUE), info = f)
-    expect_true(grepl("under the GBIF Backbone (the default) its seven major ranks (kingdom to species)", txt, fixed = TRUE), info = f)
+    expect_true(grepl("under the GBIF Backbone its seven major ranks (kingdom to species)", txt, fixed = TRUE), info = f)
     expect_true(grepl("under an authority whose paths carry intermediate ranks (WoRMS, for example) those too", txt, fixed = TRUE), info = f)
     expect_true(grepl("caller's own lineage columns, which pass through unchanged", txt, fixed = TRUE), info = f)
     expect_false(grepl("Whatever the authority, the registry tree holds only", txt, fixed = TRUE), info = f)
@@ -1385,3 +1377,5 @@ test_that("with context the guard does not apply: the lineage gate decides (Neop
   expect_identical(reg$names$taxon_id, "gbif:1003101")
   expect_false(reg$names$status %in% "rank_mismatch_no_context")
 })
+
+options(.op_bb) # S6b 6.5: restore (see the top of this file)

@@ -49,7 +49,6 @@ exclusions: list(
     "inst/biotime_workflow.R" = list(commented_code_linter = Inf),
     "inst/dataone_quickstart.R" = list(commented_code_linter = Inf),
     "inst/Dataone_workflow.R" = list(commented_code_linter = Inf),
-    "inst/extra_functions_review_inputs.R" = list(commented_code_linter = Inf),
     "inst/Merge_sources_workflow.R" = list(commented_code_linter = Inf),
     "inst/pdf_workflow_test_v4.R" = list(commented_code_linter = Inf),
     "inst/llm_provider_examples.R" = list(

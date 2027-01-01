@@ -386,9 +386,13 @@ check_geographic_outliers <- function(
     # possibly answer this call; reading it anyway is exactly how the old bug
     # produced silent "insufficient_global_data" for every row. Treat that as
     # a cache MISS and recompute rather than trusting it.
+    # provenance (S6b 4a): the key hash holds key TEXT only, the same under both taxonomies; verdicts from another
+    # taxonomy (or with no record, read as Backbone) are a miss; from another COL release, reused with a warning
     if (!is.null(loaded_verdicts) && is.data.frame(loaded_verdicts) &&
         "gbifID" %in% names(loaded_verdicts) &&
-        any(requested_gbif_ids %in% loaded_verdicts$gbifID)) {
+        any(requested_gbif_ids %in% loaded_verdicts$gbifID) &&
+        TaxaTools::taxaid_check_key_provenance(attr(loaded_verdicts, "key_provenance"),
+                                               "check_geographic_outliers verdict cache", "snapshot")) {
       cached_verdicts <- loaded_verdicts
       message(sprintf(
         "check_geographic_outliers: reusing cached verdicts for %d species (%s). Delete to recompute.",
@@ -398,8 +402,9 @@ check_geographic_outliers <- function(
       message(sprintf(
         paste0(
           "check_geographic_outliers: cache file %s matches this call's key ",
-          "but contains none of the requested gbifID(s) -- treating it as a ",
-          "stale or foreign cache and recomputing."
+          "but contains none of the requested gbifID(s), or was made under another ",
+          "taxonomy -- treating it as a stale or foreign ",
+          "cache and recomputing."
         ),
         basename(.verdict_path)
       ))
@@ -433,13 +438,19 @@ check_geographic_outliers <- function(
     )
 
     if (nrow(global_occ) == 0L) {
+      # S6b: an all-empty global fetch means the test could not run for ANY rare species (under COL it was the search
+      # path dropping every record, 12-16): say so, classed, and cache no verdict (this branch returns before the write)
+      warning(structure(class = c("taxaid_outlier_global_empty", "warning", "condition"), list(
+        message = sprintf(paste0("check_geographic_outliers: the global fetch returned no records for any of the %d rare species; ",
+                                 "their verdicts are \"insufficient_global_data\" and are NOT cached. Check the keys' taxonomy."),
+                          length(rare_keys)), call = NULL)))
       local_occurrences$outlier_status[is_rare_row] <- "insufficient_global_data"
-      attr(local_occurrences, "capped_keys") <- integer(0)
+      attr(local_occurrences, "capped_keys") <- character(0)
       return(local_occurrences)
     }
     # Empty after a successful escalation; under "warn", the keys whose cloud
     # is still a truncated prefix.
-    capped_keys <- as.integer(attr(global_occ, "capped_keys") %||% integer(0))
+    capped_keys <- as.character(attr(global_occ, "capped_keys") %||% character(0))
 
     global_counts <- global_occ |>
       dplyr::distinct(species, decimalLongitude, decimalLatitude) |>
@@ -503,6 +514,7 @@ check_geographic_outliers <- function(
     attr(cached_verdicts, "capped_keys") <- capped_keys
     attr(cached_verdicts, "backend") <- if (length(rare_keys) >= 50L) "download" else "fetch"
     attr(cached_verdicts, "fetch_date") <- Sys.Date()
+    attr(cached_verdicts, "key_provenance") <- TaxaTools::taxaid_key_provenance()
     if (!is.null(.verdict_path)) {
       saveRDS(cached_verdicts, .verdict_path)
       message(sprintf(
@@ -526,7 +538,7 @@ check_geographic_outliers <- function(
   local_occurrences$global_n_unique[is_rare_row] <- matched_n_unique
   local_occurrences$outlier_status[is_rare_row] <- status
 
-  capped_keys <- as.integer(attr(cached_verdicts, "capped_keys") %||% integer(0))
+  capped_keys <- as.character(attr(cached_verdicts, "capped_keys") %||% character(0))
   if (length(capped_keys) > 0L) {
     message(sprintf(
       paste0(

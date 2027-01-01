@@ -146,6 +146,123 @@ test_that("basis_of_record match is case/whitespace-insensitive (2026-08 human r
 })
 
 # =============================================================================
+# Filter 2b: MACHINE_OBSERVATION excluded by default (PI decision 12-29)
+# =============================================================================
+# A record identified only by a machine (acoustic classifier, camera-trap
+# model) is not verified independent evidence and must not raise a prior.
+# Fixture: every other filter would KEEP every row, so the basis rule alone
+# decides; the machine row is a clean, precise, in-range record.
+
+.make_basis_mix <- function() {
+  data.frame(
+    gbifID = c("h1", "m1", "p1", "l1"),
+    decimalLatitude = c(34.12, 34.13, 34.14, 34.15),
+    decimalLongitude = c(-120.11, -120.12, -120.13, -120.14),
+    basisOfRecord = c("HUMAN_OBSERVATION", "MACHINE_OBSERVATION", "PRESERVED_SPECIMEN", "LIVING_SPECIMEN"),
+    species = c("Girella nigricans", "Girella nigricans", "Embiotoca jacksoni", "Embiotoca jacksoni"),
+    stringsAsFactors = FALSE
+  )
+}
+.basis_only <- function(df, ...) {
+  filter_gbif_quality(df, ...,
+    exclude_edna = FALSE, bad_issues = character(0), max_coord_uncertainty = Inf,
+    exclude_equal_coords = FALSE, exclude_near_zero = FALSE, exclude_near_gbif_hq = FALSE,
+    exclude_country_centroid = FALSE, exclude_capital = FALSE, flag_institution = FALSE
+  )
+}
+
+test_that("default basis_keep drops a planted MACHINE_OBSERVATION record and keeps human/specimen records", {
+  out <- suppressMessages(.basis_only(.make_basis_mix()))
+  expect_identical(sort(out$gbifID), c("h1", "l1", "p1"))
+  expect_false("MACHINE_OBSERVATION" %in% out$basisOfRecord)
+  expect_false("MACHINE_OBSERVATION" %in% eval(formals(filter_gbif_quality)$basis_keep))
+})
+
+test_that("the machine-observation drop is case/whitespace-insensitive, like the rest of the basis filter", {
+  df <- .make_basis_mix()
+  df$basisOfRecord[2] <- " machine_observation "
+  out <- suppressMessages(.basis_only(df))
+  expect_false("m1" %in% out$gbifID)
+  rr <- attr(out, "removed_records")
+  expect_identical(rr$gbifID[rr$filter_reason == "machine_observation"], "m1")
+})
+
+test_that("an explicit basis_keep override that names MACHINE_OBSERVATION keeps it", {
+  out <- suppressMessages(.basis_only(.make_basis_mix(),
+    basis_keep = c("HUMAN_OBSERVATION", "MACHINE_OBSERVATION", "LIVING_SPECIMEN", "PRESERVED_SPECIMEN")
+  ))
+  expect_identical(sort(out$gbifID), c("h1", "l1", "m1", "p1"))
+  rr <- attr(out, "removed_records")
+  expect_identical(sum(rr$filter_reason == "machine_observation"), 0L)
+})
+
+test_that("the machine-observation count is reported: a message and its own filter_reason in removed_records", {
+  df <- rbind(.make_basis_mix(), transform(.make_basis_mix()[2, ], gbifID = "m2"))
+  msgs <- testthat::capture_messages(out <- .basis_only(df))
+  expect_true(any(grepl("Removed 2 MACHINE_OBSERVATION record", msgs, fixed = TRUE)))
+  rr <- attr(out, "removed_records")
+  expect_identical(sort(rr$gbifID[rr$filter_reason == "machine_observation"]), c("m1", "m2"))
+  # machine rows are not ALSO counted as a generic basis exclusion
+  expect_identical(sum(rr$filter_reason == "basis_of_record"), 0L)
+  # a non-machine excluded basis keeps its own reason
+  df2 <- rbind(df, transform(.make_basis_mix()[1, ], gbifID = "f1", basisOfRecord = "FOSSIL_SPECIMEN"))
+  rr2 <- attr(suppressMessages(.basis_only(df2)), "removed_records")
+  expect_identical(rr2$gbifID[rr2$filter_reason == "basis_of_record"], "f1")
+  expect_identical(sum(rr2$filter_reason == "machine_observation"), 2L)
+})
+
+test_that("empty cases: no machine rows reports nothing removed; all-machine input returns zero rows with the count; zero-row input", {
+  # no MACHINE_OBSERVATION rows: nothing removed for that reason, no machine message
+  df <- .make_basis_mix()[-2, ]
+  msgs <- testthat::capture_messages(out <- .basis_only(df))
+  expect_equal(nrow(out), 3L)
+  expect_false(any(grepl("MACHINE_OBSERVATION", msgs, fixed = TRUE)))
+  expect_identical(sum(attr(out, "removed_records")$filter_reason == "machine_observation"), 0L)
+  # every row a machine observation: all dropped, and the drop is reported, not silent
+  dm <- .make_basis_mix()[c(2, 2), ]
+  dm$gbifID <- c("m1", "m2")
+  msgs <- testthat::capture_messages(out <- .basis_only(dm))
+  expect_equal(nrow(out), 0L)
+  expect_true(any(grepl("Removed 2 MACHINE_OBSERVATION record", msgs, fixed = TRUE)))
+  # zero-row input: returned as-is, no error
+  out0 <- suppressMessages(.basis_only(.make_basis_mix()[0, ]))
+  expect_equal(nrow(out0), 0L)
+})
+
+test_that("basis matching normalises case and underscores: camelCase, UPPER_SNAKE and lower_snake are one basis", {
+  # DataONE, BioTIME and PDF extraction write camelCase Darwin Core ("HumanObservation");
+  # GBIF writes UPPER_SNAKE. All four planted forms must be read as the same two bases.
+  df <- .make_basis_mix()[c(1, 1, 1, 2, 2), ]
+  df$gbifID <- c("h_camel", "h_upper", "h_lower", "m_camel", "m_upper")
+  df$basisOfRecord <- c("HumanObservation", "HUMAN_OBSERVATION", "human_observation", "MachineObservation", "MACHINE_OBSERVATION")
+  msgs <- testthat::capture_messages(out <- .basis_only(df))
+  expect_identical(sort(out$gbifID), c("h_camel", "h_lower", "h_upper"))
+  rr <- attr(out, "removed_records")
+  expect_identical(sort(rr$gbifID[rr$filter_reason == "machine_observation"]), c("m_camel", "m_upper"))
+  expect_identical(sum(rr$filter_reason == "basis_of_record"), 0L)
+  expect_true(any(grepl("Removed 2 MACHINE_OBSERVATION record", msgs, fixed = TRUE)))
+  # the keep-list is normalised too: a camelCase basis_keep keeps every human form, and names the machine one
+  out2 <- suppressMessages(.basis_only(df, basis_keep = "HumanObservation"))
+  expect_identical(sort(out2$gbifID), c("h_camel", "h_lower", "h_upper"))
+  out3 <- suppressMessages(.basis_only(df, basis_keep = c("human_observation", "MachineObservation")))
+  expect_identical(sort(out3$gbifID), sort(df$gbifID))
+})
+
+test_that("one rule: the occurrence-count path defaults to the same basis keep-list as filter_gbif_quality", {
+  fq <- eval(formals(filter_gbif_quality)$basis_keep)
+  fc <- eval(formals(fetch_gbif_occurrence_counts)$basis_of_record)
+  expect_identical(sort(fc), sort(fq))
+  expect_false("MACHINE_OBSERVATION" %in% fc)
+})
+
+test_that("one rule: the shipped fetch workflow does not keep MACHINE_OBSERVATION in any code line", {
+  wf <- system.file("workflows", "fetch_occurrences_workflow.R", package = "TaxaFetch")
+  expect_true(nzchar(wf)) # a missing file must fail, not skip
+  code <- sub("#.*$", "", readLines(wf, warn = FALSE))
+  expect_false(any(grepl("MACHINE_OBSERVATION", code, fixed = TRUE)))
+})
+
+# =============================================================================
 # Filter 3: GBIF issue codes
 # =============================================================================
 

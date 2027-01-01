@@ -300,6 +300,17 @@ plot_theta_surface <- function(kernel_fit,
   # that fit. That is a silent failure of the site-identity invariant, so it is
   # refused rather than approximated. The 18S workflow shows the supported
   # shape: fit each group on its own record subset, then map that fit.
+  # A site-weighted fit multiplies each record by a per-record weight this
+  # function does not apply, so the surface would be the unweighted field.
+  # Refused for the same reason as sampling_group_col below.
+  if (!is.null(p$site_weight_col)) {
+    stop(
+      "plot_theta_surface: 'kernel_fit' was built with site_weight_col = '",
+      p$site_weight_col, "', which this function does not apply -- the surface ",
+      "would show the UNWEIGHTED field. Map an unweighted fit, or the fit's own ",
+      "$priors table."
+    )
+  }
   if (!is.null(p$sampling_group_col)) {
     stop(
       "plot_theta_surface: 'kernel_fit' was built with sampling_group_col = '",
@@ -343,7 +354,8 @@ plot_theta_surface <- function(kernel_fit,
     # A fit built with habitat_levels/habitat_weights counted unplaceable
     # records at their taxon's weight; the surface must count them the same
     # way or the site-identity invariant fails.
-    habitat_levels = p$habitat_levels, habitat_weights = p$habitat_weights
+    habitat_levels = p$habitat_levels, habitat_weights = p$habitat_weights,
+    habitat_tree = p$habitat_tree, site_mix = p$site_mix, site_label = .site_label_of(p)   # 12-18: the fit's tree stratum
   )
 
   # Computed from the SAME `mask` argument that clips `surf` below, so a drawn
@@ -555,15 +567,17 @@ as.data.frame.taxaexpect_theta_surface <- function(x, row.names = NULL, optional
                                   lambda_covariate, lambda_latitude,
                                   taxon, n_grid, bbox,
                                   taxon_col, lat_col, lon_col, habitat_col,
-                                  habitat_levels = NULL, habitat_weights = NULL) {
+                                  habitat_levels = NULL, habitat_weights = NULL,
+                                  habitat_tree = NULL, site_mix = NULL, site_label = paste(site_habitat, collapse = "+")) {
   hab <- occurrence_data[[habitat_col]]
   hw <- .habitat_record_weights(hab, occurrence_data[[taxon_col]], site_habitat,
-                                habitat_levels, habitat_weights, "plot_theta_surface")
+                                habitat_levels, habitat_weights, "plot_theta_surface",
+                                habitat_tree = habitat_tree, site_mix = site_mix)
   keep <- hw$keep & !is.na(occurrence_data[[taxon_col]]) &
     !is.na(occurrence_data[[lat_col]]) & !is.na(occurrence_data[[lon_col]])
   rec <- occurrence_data[keep, , drop = FALSE]
   if (nrow(rec) == 0L) {
-    stop(sprintf("plot_theta_surface: no usable records with %s == '%s'.", habitat_col, site_habitat))
+    stop(sprintf("plot_theta_surface: no usable records with %s == '%s'.", habitat_col, site_label))
   }
   taxa <- as.character(rec[[taxon_col]])
   rec_lat <- as.numeric(rec[[lat_col]])
@@ -862,7 +876,7 @@ as.data.frame.taxaexpect_theta_surface <- function(x, row.names = NULL, optional
 #' @noRd
 .theta_surface_condition_label <- function(params) {
   hab_col <- if (is.null(params$habitat_col)) "habitat" else params$habitat_col
-  parts <- sprintf("%s: %s", hab_col, params$site_habitat)
+  parts <- sprintf("%s: %s", hab_col, .site_label_of(params))
   if (!is.null(params$covariate_col)) {
     parts <- c(parts, if (is.null(params$covariate_at)) {
       sprintf(
@@ -896,9 +910,8 @@ as.data.frame.taxaexpect_theta_surface <- function(x, row.names = NULL, optional
   # is a per-taxon list) -- computed once, for the dedicated support panel
   # only (see roxygen @section Why no opacity fade for why it is never
   # multiplied into a taxon panel's colour). W spans orders of magnitude
-  # (weights are exp(-d/lambda)), so it is log10-scaled, matching the same
-  # choice already validated in
-  # eDNA/CaliforniaIntertidal/theta_surface_render.R.
+  # (weights are exp(-d/lambda)), so it is log10-scaled, the same choice
+  # validated earlier in a standalone rendering script.
   support_raw <- if (identical(support_field, "W")) {
     log10(pmax(as.numeric(surf$W), .Machine$double.xmin))
   } else {

@@ -9,7 +9,7 @@ verify_taxon_names(
   backbone_id,
   batch_size = 500,
   timeout_sec = 30,
-  fallback_backbone_id = 11L,
+  fallback_backbone_id = .session_data_source(),
   decisions = NULL,
   cache_dir = NULL,
   cache_ttl_days = 365,
@@ -41,7 +41,9 @@ this backbone's Global Names Verifier API is queried instead purely to
 suggest a corrected spelling, which is then re-resolved through NCBI
 itself (the correction is never accepted from this backbone directly, so
 NCBI's own classification -- the reason the direct bypass exists at all --
-is preserved). Default \code{11} (GBIF). Must not be \code{4}.}
+is preserved). Default: the session taxonomy's name source (1, Catalogue of
+Life, by default; 11, GBIF, under the Backbone; see
+\code{\link{taxaid_gbif_taxonomy}}). Must not be \code{4}.}
 
 \item{decisions}{Only used when \code{backbone_id = 4} (NCBI); a supplied
 value is ignored, with a warning, for any other backbone. A name is not
@@ -277,6 +279,15 @@ another's. \code{backbone_id = 4} (NCBI) does not go through this API path
 at all (see \code{.verify_via_ncbi()}) and so never gets synonym
 resolution, but its own \code{matched_rank} is populated identically from
 its own classification lineage.
+}
+
+\section{Loading .rds files}{
+
+When \code{decisions} is a file path, \code{verify_taxon_names()} reads it
+with \code{readRDS()}. In R before 4.4.0, loading a crafted \code{.rds}
+file can run code (CVE-2024-27322). Load only \code{.rds} files that you
+or TaxaID wrote, or that come from someone you trust, and use R 4.4.0 or
+later to load files from others.
 }
 
 \examples{

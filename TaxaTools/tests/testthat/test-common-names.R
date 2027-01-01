@@ -4,6 +4,9 @@
 
 # ---- input validation (no LLM needed) ---------------------------------------
 
+.op_bb <- options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c") # S6b 6.5: this file's fixtures are GBIF Backbone keys/ids; restored on the
+# LAST line (test-zzz_taxonomy_option_unset.R fails if it leaks). Unset, the session taxonomy is the Catalogue of Life.
+
 test_that("non-character common_names raises error", {
   expect_error(
     common_to_scientific(123),
@@ -637,7 +640,7 @@ test_that("GBIF common names are looked up on a Backbone key, so rgbif 3.9.0 sti
       list(matchType = "EXACT", usageKey = k, speciesKey = k)
     },
     name_usage = function(key, data, ...) {
-      if (!identical(key, 2389310L)) return(list(data = data.frame()))
+      if (!identical(key, "2389310")) return(list(data = data.frame())) # keys are character (S6b)
       list(data = data.frame(language = c("eng", "eng"), vernacularName = c("Rainbow seaperch", "Rainbow surfperch")))
     },
     .package = "rgbif"
@@ -673,3 +676,5 @@ test_that("an rgbif too old to name a checklist is refused in words, not worked 
   expect_true(chk("scientific_to_common", v = package_version("3.8.4")))
   expect_true(chk("scientific_to_common", v = package_version("3.9.0")))
 })
+
+options(.op_bb) # S6b 6.5: restore (see the top of this file)

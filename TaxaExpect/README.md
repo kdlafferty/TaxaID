@@ -8,7 +8,7 @@ editor_options:
 
 Estimate spatially explicit Bayesian priors for expected species
 composition: a multi-species distribution model in service of taxonomic
-assignment. Part of the [TaxaID](https://github.com/kdlafferty/TaxaID)
+assignment. Part of the [TaxaID](../README.md)
 ecosystem.
 
 ## Overview
@@ -229,6 +229,19 @@ Prior estimation:
     `"taxon_threshold"` with a `habitat_lookup` when habitat should
     constrain it. `main_habitat` on the returned rows records the site's
     habitat, not the taxon's, in both modes
+-   `checklist_site_records()`: turn a checklist of taxa known at the
+    site into occurrence records at the site coordinates, bound to the
+    regional records before `estimate_kernel_priors()`
+-   `habitat_site_key()`: the `main_habitat` label for a site with one
+    or more habitat-tree nodes, built the same way for the priors and
+    for the samples so `TaxaAssign::join_priors()` matches them
+-   Only verified, independent records should raise a prior: stack them
+    onto the occurrence table with `TaxaFetch::stack_occurrences()`,
+    run `TaxaFetch::dedupe_occurrences()` (one row per species,
+    calendar day and place) and re-estimate. GBIF `MACHINE_OBSERVATION`
+    records are excluded by `TaxaFetch::filter_gbif_quality()` by
+    default. See the TaxaFetch vignette, "Adding verified records to
+    the prior"
 -   `generate_undetected_diversity()`: singleton-mirror and global-floor
     `resident_undetected` priors from a kernel fit
 -   `generate_presence_curve_evidence()` /
@@ -361,19 +374,14 @@ computation).
 
 Ecosystem: TaxaFetch -\> TaxaHabitat -\> TaxaExpect -\> TaxaAssign
 
-See the [TaxaID README](https://github.com/kdlafferty/TaxaID) for
+See the [TaxaID README](../README.md) for
 ecosystem overview and installation instructions.
 
 ## Citation
 
 Lafferty, K.D., TaxaID: A modular R ecosystem for Bayesian taxonomic
-assignment: U.S. Geological Survey software, provisional release, not
-yet citable. <https://github.com/kdlafferty/TaxaID>
-
-The repository URL above is provisional; see the root TaxaID README.
-
-A citable version with a DOI will be released through the USGS software
-release process.
+assignment: U.S. Geological Survey software release,
+<https://doi.org/10.5066/P16BWWPS>.
 
 ## Software Requirements
 
@@ -387,13 +395,12 @@ automatically.
 
 ## AI use and disclaimers
 
-AI-assisted coding tools were used to develop this package: Anthropic
+AI-assisted coding tools (generative AI) were used to develop this
+package: Anthropic
 Claude models (Opus 4.6, 5 and 5.5; Sonnet 4.6, 5 and 5.5; Fable 5, 5.1
-and 5.2) through Claude Code (Anthropic PBC, San Francisco, California),
-from 20 May 2026 to 18 November 2026, for code, tests, documentation and
-review. Nearly every non-merge commit names the model that contributed
-to it in a `Co-Authored-By` trailer; the root README gives each model's
-dates and the count. All code was reviewed, tested and validated by
+and 5.2; Haiku 5.5) through Claude Code (Anthropic PBC, San Francisco, California),
+from 20 May 2026 to 30 December 2026, for code, tests, documentation and
+review. The root README gives each model and the dates it was used. All code was reviewed, tested and validated by
 the author to ensure correctness and reproducibility, and was also
 subject to a human code review.
 

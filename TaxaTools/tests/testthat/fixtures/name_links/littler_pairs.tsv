@@ -1,0 +1,43 @@
+old_name	current_name	records	ncbi_old	ncbi_current	slash
+Cylindrocarpus rugosus	Petrospongium rugosum	76	329477	329477	FALSE
+Pterocladia capillacea	Pterocladiella capillacea	56	70838	70838	FALSE
+Halidrys dioica	Stephanocystis dioica	46	265027	NA	FALSE
+Ulva lobata	Ulva lactuca	48	236204	63410	FALSE
+Porphyra perforata	Pyropia perforata	47	182771	182771	FALSE
+Endarachne binghamiae	Petalonia binghamiae	31	698476	698476	FALSE
+Hesperophycus harveyanus	Pelvetiopsis californica	30	471162	NA	FALSE
+Pachydictyon coriaceum	Dictyota coriacea	27	499617	499617	FALSE
+Pelvetia fastigiata	Silvetia compressa	48	48072	93836	FALSE
+Hipponix cranioides	Antisabia cranioides	21	3193834	3193834	FALSE
+Microcladia coulteri	Ceramothamnion coulteri	19	710543	710543	FALSE
+Laurencia splendens	Osmundea splendens	16	217286	217286	FALSE
+Gracilaria verrucosa	Gracilariopsis longissima	14	172976	172976	FALSE
+Ceramium codicola	Ceramothamnion codicola	11	216888	216888	FALSE
+Florideophyceae	Chondria nidifica | Gracilariopsis andersonii	10	NA	NA	TRUE
+Cystoseira osmundacea	Stephanocystis osmundacea	8	2567786	2567786	FALSE
+Pterocladia media	Pterocladiella media	8	1911541	1911541	FALSE
+Amphiroa zonata	Amphiroa beauvoisii	7	1148760	650517	FALSE
+Pterosiphonia pennata	Xiphosiphonia pennata	7	1261578	1261578	FALSE
+Dictyotaceae	Dictyota flabellata | Dictyota coriacea	6	NA	NA	TRUE
+Enteromorpha intestinalis	Ulva intestinalis	6	3116	3116	FALSE
+Microcladia borealis	Herpochondria borealis	6	326257	326257	FALSE
+Porphyrella californica	Pyropia santacruzensis	6	NA	NA	FALSE
+Enteromorpha flexuosa	Ulva flexuosa	6	83791	83791	FALSE
+Laminaria dentigera	Hedophyllum dentigerum	5	2725246	2725246	FALSE
+Cladophora sakaii	Lychaete sakaii	4	162071	162071	FALSE
+Ulva angusta	Ulva californica	4	3136088	83794	FALSE
+Cystoseira neglecta	Stephanocystis neglecta	4	265026	1924105	FALSE
+Dictyopteris johnstonei	Dictyota coriacea	3	NA	499617	FALSE
+Bangia fusco-purpurea	Bangia fuscopurpurea	2	2816323	101920	FALSE
+Codium cuneatum	Codium simulans	2	NA	589376	FALSE
+Gracilaria sjoestedtii	Gracilariopsis sjoestedtii	2	172979	172979	FALSE
+Leathesia nana	Leathesia marina	2	NA	1053873	FALSE
+Microcladia	Ceramothamnion coulteri	2	326256	710543	FALSE
+Ophiocladus simpliciusculus	Ophidocladus simpliciusculus	2	NA	1261574	FALSE
+Agarum fimbriatum	Neoagarum fimbriatum	1	572309	572309	FALSE
+Cystoseira setchellii	Stephanocystis setchellii	1	265025	NA	FALSE
+Enteromorpha clathrata	Ulva clathrata	1	99494	99494	FALSE
+Enteromorpha compressa	Ulva compressa	1	63659	63659	FALSE
+Gracilaria andersonii	Gracilariopsis andersonii	1	172979	172979	FALSE
+Neotiara crenata	Mitra lowei	1	3205020	NA	FALSE
+Porphyra lanceolata	Pyropia lanceolata	1	182767	182767	FALSE

@@ -103,7 +103,7 @@ leave a placeholder in play, never remove a real one.
 }
 \note{
 For a fully runnable, non-\verb{\dontrun{}} demonstration (including how
-\code{result}/\code{cov} are derived), see \code{inst/review_function_inputs.R}
+\code{result}/\code{cov} are derived), see \code{inst/example_function_inputs.R}
 Section 7 in the package source.
 }
 \section{Census confidence}{

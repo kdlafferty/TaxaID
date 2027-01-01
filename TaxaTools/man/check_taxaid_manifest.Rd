@@ -48,6 +48,14 @@ and every TaxaID package sits at 0.1.0 so the version is silent by
 construction. The code hash is the signal.
 }
 
+\section{Loading .rds files}{
+
+\code{check_taxaid_manifest()} reads \code{path} with \code{readRDS()}. In R before
+4.4.0, loading a crafted \code{.rds} file can run code (CVE-2024-27322). Load
+only \code{.rds} files that you or TaxaID wrote, or that come from someone you
+trust, and use R 4.4.0 or later to load files from others.
+}
+
 \examples{
 \dontrun{
 check_taxaid_manifest(file.path(OUT_DIR, "build_manifest.rds"))

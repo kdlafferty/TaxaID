@@ -11,7 +11,8 @@ preview_dataone_occurrences(
   large_mb = 50,
   assume_mbps = 5,
   extra_dwc_map = NULL,
-  verbose = TRUE
+  verbose = TRUE,
+  keep_person_fields = FALSE
 )
 }
 \arguments{
@@ -38,6 +39,11 @@ uses the built-in map only.}
 
 \item{verbose}{Logical. Print per-dataset progress messages. Default
 \code{TRUE}.}
+
+\item{keep_person_fields}{Logical, default \code{FALSE}. By default each
+\code{sample} table leaves out person-name and free-text remarks
+columns, as \code{\link{fetch_dataone_occurrences}} does; \code{TRUE}
+keeps them.}
 }
 \value{
 A tibble of class \code{c("dataone_preview", "tbl_df", "tbl",

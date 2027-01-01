@@ -42,10 +42,12 @@
 }
 
 
-#' Look Up Taxon Names in GBIF's Backbone, With Identifiers
+#' Look Up Taxon Names in GBIF's Session Taxonomy, With Identifiers
 #'
-#' Matches each name against GBIF's backbone taxonomy (the release GBIF
-#' occurrence records are keyed on) and returns the record's identifiers: its
+#' Matches each name against the session taxonomy GBIF serves
+#' (`TaxaTools::taxaid_gbif_taxonomy()`: the Catalogue of Life by default, or
+#' the GBIF Backbone; the checklist GBIF occurrence records are keyed on) and
+#' returns the record's identifiers: its
 #' own key, its accepted key, and the key of every rank in its classification.
 #' The output has the columns of
 #' \code{TaxaTools::verify_taxon_names(return_ids = TRUE)}, so it can be passed
@@ -141,8 +143,10 @@ lookup_gbif_taxa <- function(names, rank = NULL, context = NULL, cache_dir = NUL
 
   mt <- g$matchType
   matched <- mt %in% c("EXACT", "FUZZY", "VARIANT", "HIGHERRANK") & !is.na(g$usageKey)
-  syn <- .lgt_is_synonym(g$gbif_synonym, g$gbif_status, g$gbif_acceptedUsageKey, g$usageKey)
-  cur <- dplyr::if_else(!is.na(g$gbif_acceptedUsageKey), g$gbif_acceptedUsageKey, g$usageKey)
+  # S6b 4b: get_keys_from_context()'s usageKey is the ACCEPTED key; the matched record's own key is verbatim_usageKey
+  own <- g$verbatim_usageKey
+  syn <- .lgt_is_synonym(g$gbif_synonym, g$gbif_status, g$gbif_acceptedUsageKey, own)
+  cur <- dplyr::if_else(!is.na(g$gbif_acceptedUsageKey), g$gbif_acceptedUsageKey, own)
   mr <- tolower(g$gbif_rank)
 
   path <- ranks <- ids <- acc <- rep(NA_character_, n)
@@ -166,7 +170,7 @@ lookup_gbif_taxa <- function(names, rank = NULL, context = NULL, cache_dir = NUL
     score = NA_real_,
     verified = mt != "ERROR",
     matched = matched,
-    record_id = dplyr::if_else(matched, as.character(g$usageKey), NA_character_),
+    record_id = dplyr::if_else(matched, as.character(own), NA_character_),
     current_record_id = dplyr::if_else(matched, as.character(cur), NA_character_),
     classification_ids = ids,
     data_source_id = 11L,

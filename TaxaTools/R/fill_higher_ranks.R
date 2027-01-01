@@ -77,7 +77,7 @@ utils::globalVariables(c(
 #' @param backbone_id Integer.  Primary backbone for API fallback.
 #'   Default `4L` (NCBI).  Set `NULL` to skip the API entirely.
 #' @param fallback_backbone_id Integer.  Secondary backbone used when
-#'   `backbone_id` returns no match.  Default `11L` (GBIF).  Set `NULL` or
+#'   `backbone_id` returns no match.  Default: the session taxonomy's name source: 1 (Catalogue of Life) by default, 11 (GBIF) under the Backbone; see [taxaid_gbif_taxonomy()].  Set `NULL` or
 #'   equal to `backbone_id` to skip.
 #' @param verbose Logical.  Print progress messages for API lookups.
 #'   Default `TRUE`.
@@ -225,7 +225,7 @@ fill_higher_ranks <- function(taxon_names,
                               fill_ranks = "family",
                               record_source = FALSE,
                               backbone_id = 4L,
-                              fallback_backbone_id = 11L,
+                              fallback_backbone_id = .session_data_source(),
                               verbose = TRUE,
                               decisions = NULL,
                               lineage = NULL,

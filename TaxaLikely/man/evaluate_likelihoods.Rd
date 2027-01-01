@@ -19,7 +19,9 @@ evaluate_likelihoods(
   evidence_col = NULL,
   evidence_max_ratio = 1,
   verbose = FALSE,
-  h1_clamp = TRUE
+  h1_clamp = TRUE,
+  confusion_profile = NULL,
+  name_groups = NULL
 )
 }
 \arguments{
@@ -148,6 +150,32 @@ typically a species trained on very few divergent reference pairs (for
 example one mislabelled reference), where the unclamped bivariate normal
 ranks a 100\% match below a much weaker match to a congener. \code{FALSE}
 reproduces the unclamped density exactly.}
+
+\item{confusion_profile}{\code{NULL} (default, auto), \code{TRUE} or \code{FALSE}. Image
+and sound only. \code{TRUE} adds, for each observation, one row per species M
+of the model's measured \code{Confusion_Lookup} whose partner label L is a
+candidate of the observation and which is not itself a candidate (a
+mimic the classifier scores as its model). \code{TRUE} requires a model
+trained on a classifier validation table with
+\code{train_likelihood_model(expected_confusion = "phylogeny_or_profile")}
+(its default \code{"auto"} choice for such a table; the model carries
+\code{Evidence_Type = "classifier"} and \code{Confusion_Lookup}); any other model
+aborts. \code{NULL} is \code{TRUE} when the model is a classifier model whose
+\code{Confusion_Lookup} has at least one usable row (a non-missing
+\code{mean_score}, direction \code{"a_to_b"} or \code{"both"}), else \code{FALSE}; one
+message says which, for classifier models only. A sequence model never
+carries the classifier mark, so for it \code{NULL} is \code{FALSE}, silently, and
+the output is that of \code{FALSE} exactly. \code{FALSE} is off. See
+\verb{@section Measured confusion profiles}.}
+
+\item{name_groups}{\code{NULL} (default) or the run's name groups
+(\code{\link[TaxaTools:taxaid_name_links]{TaxaTools::taxaid_name_links()}}, or a data frame with \code{name} and
+\code{candidate}). Read only when \code{confusion_profile} is \code{TRUE} (given, or
+chosen by the \code{NULL} auto default): the lookup's
+\code{taxon_a}/\code{taxon_b} meet the candidates by their candidate label
+(\code{\link[TaxaTools:taxaid_name_label]{TaxaTools::taxaid_name_label()}}), so a partner held under a synonym
+gets its profile row (with \code{confusion_partner} the candidate's own name)
+and a mimic present under a synonym is not added a second time.}
 }
 \value{
 A named list with two components:
@@ -364,9 +392,29 @@ species-level training data).
 }
 \note{
 For a fully runnable, non-\verb{\dontrun{}} demonstration (including how
-\code{match_df}/\code{model} are derived), see \code{inst/review_function_inputs.R}
+\code{match_df}/\code{model} are derived), see \code{inst/example_function_inputs.R}
 Section 6 in the package source.
 }
+\section{Measured confusion profiles}{
+
+With \code{confusion_profile = TRUE} (or the default \code{NULL} on a classifier
+model with a measured lookup), M's row is valued at the density of L's
+observed transformed score under M's measured profile on L (the mean and
+variance of M's validation items' scores on L), in place of L's own H1
+score density: \verb{score_likelihood(M) = score_likelihood(L) * N(s_L; mu_ML, var_ML) / N(s_L; mu_L, var_L)}, with \code{mu_L}/\code{var_L} L's
+trained H1 score mean and variance (floored at the global variance, as H1
+is). M is then a referenced species in evidence space: its reference is
+its validation items. Its row is \code{hypothesis_type = "specific_candidate"}
+with \code{evidence_source = "confusion_profile"} and \code{confusion_partner = L}
+(both columns are added to every row only when the option is on); an
+observation whose ratios then exceed 1 is renormalised to its maximum.
+Sequence models never carry the classifier mark, so the default \code{NULL} is
+\code{FALSE} for them and their output is unchanged. Matching is by name (case
+ignored), or through \code{name_groups} when given; a message counts the lookup
+partners that match no candidate in any observation, the sign of a partner
+listed under another name than the candidates carry.
+}
+
 \section{Confusion risk}{
 
 \code{species_confusion_risk}/\code{genus_confusion_risk}/\code{family_confusion_risk} are

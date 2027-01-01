@@ -65,11 +65,18 @@ message(
 # ==============================================================================
 # rank_system supplied explicitly (family, genus, species) rather than relying
 # on auto-detection -- TaxaMatch's script already populated exactly these
-# three columns in Step 2 for this purpose. This tutorial does not continue to
-# TaxaAssign/join_priors(), so there is no occurrence-based prior to cover
-# unrepresented families; adding
-# an unreferenced_family catch-all here would have nothing downstream to
-# absorb its posterior mass meaningfully.
+# three columns in Step 2 for this purpose.
+#
+# Rings and the label set: with the classifier's label set (reference_species)
+# the default rings = "auto" builds a ring at every rank of rank_system for
+# every matched clade ("all_ranks"), because the species missing from the label
+# set can then be told apart. The iNaturalist vision model's label set is NOT
+# available locally (it is not published as a list), so this section passes no
+# reference_species and "auto" gives rings = "anchor", printing why: the genus
+# and family rings of each observation's best candidate, the rows before
+# 30 Dec 2026. Pass rings = "all_ranks" to build rings at every rank anyway
+# (their calls the prior decides; posterior_consensus() counts them). If you
+# hold a label list for your classifier, pass it as reference_species.
 # ==============================================================================
 
 message("\n--- Step 1b: unreferenced_candidates() ---")
@@ -77,30 +84,38 @@ message("\n--- Step 1b: unreferenced_candidates() ---")
 taxalikely_image_hyp <- TaxaLikely::unreferenced_candidates(
   taxamatch_image_match_obj,
   rank_system = c("family", "genus", "species")
+  # reference_species = <your classifier's label list>, when you have one
 )
 
 message("  hypothesis_type distribution:")
 print(table(taxalikely_image_hyp$hypothesis_type))
 
 # ==============================================================================
-# 1c. assign_scores() -- similarity_softmax
+# 1c. assign_scores() -- probability + residual
 # ==============================================================================
-# score_type = "similarity_softmax", NOT "probability": CONFIRMED BY ACTUALLY
-# RUNNING THIS SCRIPT -- score_original (= combined_score from the CV API) is
-# an UNBOUNDED raw score, not a 0-1 probability (observed values from ~0.4 up
-# to ~3000 across real photos in this tutorial set depending on how
-# unambiguous the image was). assign_scores(score_type = "probability")
-# actively warns/errors when scores exceed 1 for exactly this reason.
-# "similarity_softmax" is the score_type designed for arbitrary-scale
-# similarity scores: it exponentiates and ratio-normalizes per observation,
-# which is the correct treatment here.
+# score_image_inat() now returns score_original = vision_score by default
+# (score_source = "vision"; the image is sent without location, so no
+# geographic prior is inside the score). vision_score is on iNaturalist's
+# 0-100 scale; divided by 100 it is read here as a share of the classifier's
+# full label set, and its 10 returned candidates sum to well under 1 when the
+# image is ambiguous (16.9 of 100 for the coyote example, measured 2026-12-15).
+# score_type = "probability" with unreferenced_evidence = "residual" gives every
+# unreferenced (H2/H3) row the classifier's mass on taxa it did not list,
+# 1 - sum(p), so an ambiguous photo backs off to a coarser node.
+# "residual" ASSUMES softmax shares over one label set: that iNat vision_score
+# qualifies is UNVERIFIED (not documented by iNaturalist). Use
+# unreferenced_evidence = "median" to keep the earlier behaviour.
+# NOTE: this step is not yet confirmed by a live run of this script.
 # ==============================================================================
 
-message("\n--- Step 1c: assign_scores(score_type = \"similarity_softmax\") ---")
+message("\n--- Step 1c: assign_scores(score_type = \"probability\", unreferenced_evidence = \"residual\") ---")
+
+taxalikely_image_hyp$score_original <- taxalikely_image_hyp$score_original / 100
 
 taxalikely_image_likelihoods <- TaxaLikely::assign_scores(
   taxalikely_image_hyp,
-  score_type = "similarity_softmax"
+  score_type = "probability",
+  unreferenced_evidence = "residual"
 )
 
 # ---- Honesty check: does the winning likelihood match ground truth? --------
@@ -141,11 +156,14 @@ message("\nSection 1 (IMAGE) complete.")
 #   hypothesis_type    -- character; "specific_candidate" / "unreferenced_species"
 #                         / "unreferenced_genus"
 #   score_original     -- numeric; NA for unreferenced_* rows
-#   score_likelihood   -- numeric; softmax-normalized point estimate, the
-#                         primary column TaxaAssign consumes. CONFIRMED BY
-#                         ACTUALLY RUNNING THIS SCRIPT: BOTH "similarity_softmax"
-#                         (here) and "probability" (ACOUSTIC section below)
-#                         ratio-normalize by the WINNING candidate's own score
+#   score_likelihood   -- numeric; the primary column TaxaAssign consumes.
+#                         IMAGE section (here, unreferenced_evidence =
+#                         "residual"): listed taxa keep their raw share
+#                         (vision_score / 100) and H2/H3 rows get 1 - sum(p),
+#                         so the magnitudes ARE comparable across observations.
+#                         ACOUSTIC section below ("probability", default
+#                         "median"): CONFIRMED BY ACTUALLY RUNNING THIS SCRIPT,
+#                         it ratio-normalizes by the WINNING candidate's own score
 #                         within each observation_id (assign_scores.R:
 #                         `sc_softmax / max_ss`) -- so the winning row's
 #                         score_likelihood is ALWAYS exactly 1.0, regardless of
@@ -161,7 +179,8 @@ message("\nSection 1 (IMAGE) complete.")
 #                         (those columns come from evaluate_likelihoods(), the
 #                         DNA/sequence pathway's Monte-Carlo step; the image/
 #                         acoustic pathway has no analogous simulation step)
-#   score_method       -- character; "similarity_softmax" for every row
+#   score_method       -- character; "probability+residual" for every image
+#                         row (IMAGE section)
 #   family, genus, species -- taxonomy columns carried through from the match
 #                         object
 #   true_species        -- character; TUTORIAL-ONLY ground-truth label, not
@@ -233,16 +252,30 @@ message(sprintf(
 # ==============================================================================
 # 2b. unreferenced_candidates()
 # ==============================================================================
-# Identical call shape to Section 1 (IMAGE) -- rank_system explicit, same
-# three columns TaxaMatch's script populated. This is the exact "acoustic and
-# image use the same pathway" property.
+# Same call shape as Section 1 (IMAGE) -- rank_system explicit, same three
+# columns TaxaMatch's script populated -- plus BirdNET's label set, which IS
+# published: the BirdNET_GLOBAL_6K_V2.4_Labels.txt file shipped with BirdNET,
+# one "Scientific name_Common name" per line. With it, rings = "auto" resolves
+# to "all_ranks" (a ring at every rank of every matched clade; on this
+# family/genus/species system, genus and family rings). Set BIRDNET_LABELS_PATH
+# to your copy; without the file the call uses rings = "anchor" and prints why.
 # ==============================================================================
 
 message("\n--- Step 2b: unreferenced_candidates() ---")
 
+BIRDNET_LABELS_PATH <- "BirdNET_GLOBAL_6K_V2.4_Labels.txt"
+birdnet_label_set <- if (file.exists(BIRDNET_LABELS_PATH)) {
+  sub("_.*$", "", readLines(BIRDNET_LABELS_PATH, warn = FALSE))
+} else {
+  message("  BirdNET label file not found at ", BIRDNET_LABELS_PATH,
+          "; the label set is unknown here, so rings = \"auto\" gives the anchor rings.")
+  NULL
+}
+
 taxalikely_acoustic_hyp <- TaxaLikely::unreferenced_candidates(
   taxamatch_acoustic_match_obj,
-  rank_system = c("family", "genus", "species")
+  rank_system = c("family", "genus", "species"),
+  reference_species = birdnet_label_set
 )
 
 message("  hypothesis_type distribution:")
@@ -254,13 +287,16 @@ print(table(taxalikely_acoustic_hyp$hypothesis_type))
 # score_type = "probability" here, in deliberate CONTRAST to Section 1's
 # "similarity_softmax": CONFIRMED BY ACTUALLY RUNNING THIS SCRIPT -- BirdNET
 # confidence (TaxaMatch's `score`/`score_original` column) is ALREADY a
-# bounded 0-1 neural-net softmax output, unlike the iNat CV path's unbounded
-# combined_score. TaxaLikely::assign_scores()'s own roxygen documents
-# `score_type = "probability"` as intended for exactly this case ("Neural-net
-# softmax outputs (e.g., BirdNET...)"). Passing "similarity_softmax" here
-# would double-apply a softmax transform to an already-softmax-shaped score.
+# bounded 0-1 score. It is a per-class score, not a softmax over one label
+# set. TaxaLikely::assign_scores()'s roxygen documents
+# `score_type = "probability"` for bounded 0-1 neural-net scores such as
+# BirdNET's. Passing "similarity_softmax" here would apply a softmax-style
+# transform to an already bounded score.
 # ==============================================================================
 
+# BirdNET stays on unreferenced_evidence = "median" (the default): BirdNET's
+# confidences are per-class scores, not shares of one label set, so
+# "residual" does not apply (see ?TaxaLikely::assign_scores).
 message("\n--- Step 2c: assign_scores(score_type = \"probability\") ---")
 
 taxalikely_acoustic_likelihoods <- TaxaLikely::assign_scores(

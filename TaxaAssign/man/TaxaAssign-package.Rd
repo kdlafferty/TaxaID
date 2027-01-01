@@ -6,7 +6,7 @@
 \alias{TaxaAssign}
 \title{TaxaAssign: Bayesian Taxonomic Assignment from Match Scores and Priors}
 \description{
-Estimates the posterior probability that a biological sample (sequence, image, sound) was produced by a particular taxon, using Bayes' theorem. Combines per-taxon likelihoods (from TaxaLikely) with spatial priors (from TaxaExpect) to compute posteriors via Monte Carlo simulation. Provides consensus taxonomy assignment at the appropriate rank (species, genus, family, etc.), empirical Bayes prior refinement, score-based consensus for comparison, and automated report generation. Part of the TaxaID ecosystem.
+Estimates the posterior probability that a biological sample (sequence, image, sound) was produced by a particular taxon, using Bayes' theorem. Combines per-taxon likelihoods (from TaxaLikely) with spatial priors (from TaxaExpect) to compute posteriors via Monte Carlo simulation. Provides consensus taxonomy assignment at the appropriate rank (species, genus, family, etc.), score-based consensus for comparison, and automated report generation. Part of the TaxaID ecosystem.
 
 Estimates the posterior probability that a biological sample (sequence,
 image, sound) was produced by a particular taxon, using Bayes' theorem.
@@ -26,8 +26,6 @@ then determines consensus taxonomy at the appropriate rank.
 \itemize{
 \item \code{\link{posterior_consensus}} -- LCA from posterior probabilities
 \item \code{\link{score_consensus}} -- conventional score-based consensus
-\item \code{\link{update_prior_from_consensus}} -- empirical Bayes
-refinement
 }
 }
 
@@ -56,8 +54,9 @@ likelihoods for named unreferenced taxa (lives in TaxaLikely, next to
 \seealso{
 Useful links:
 \itemize{
+  \item \doi{10.5066/P16BWWPS}
   \item \url{https://github.com/kdlafferty/TaxaID}
-  \item Report bugs at \url{https://github.com/kdlafferty/TaxaID/issues}
+  \item Report bugs at \url{https://github.com/DOI-USGS/TaxaID/issues}
 }
 
 }

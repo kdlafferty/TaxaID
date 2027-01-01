@@ -1,0 +1,9 @@
+# Code owners for TaxaID. The last matching pattern takes precedence.
+# A code owner's review is required only when the repository setting
+# "Require review from Code Owners" is enabled on the protected main branch.
+
+# Default owner for everything in the repository.
+* @kdlafferty
+
+# CI workflows: changes here always need the maintainer's review.
+/.github/workflows/ @kdlafferty

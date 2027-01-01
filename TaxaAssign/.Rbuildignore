@@ -14,7 +14,6 @@
 ^DISCLAIMER\.md$
 ^\.lintr$
 ^.*\.bak_.*$
-^inst/extra_functions_review_inputs\.R$
 # The per-package review correspondence: the reviewer comments and our
 # responses. They stay in the repository as the record of the review, but
 # they are development history rather than documentation and were shipping

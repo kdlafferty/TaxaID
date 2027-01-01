@@ -23,6 +23,74 @@
 
 std_occurrences <- {{input_var}}
 
+# Step 0 (optional): the site's own habitat and its species checklist enter
+# the prior. Both are off by default (NULL), and the prior is then exactly the
+# unweighted kernel fit.
+#   {{site_weight_parts}}: the habitat-lookup columns that make up the site's
+#     habitat. Each record is weighted by its taxon's affinity for those parts,
+#     max(p_site, f) (TaxaHabitat::habitat_site_weights()). Analyst overrides,
+#     {{habitat_overrides}} (NULL, or a data frame decided and frozen before the
+#     run), are applied to a copy of the lookup first
+#     (TaxaHabitat::apply_habitat_overrides()). The weight enters both the
+#     calibration (predictor only) and the estimator.
+#   {{site_checklist}}: NULL, or a data frame of taxa known at the site, already
+#     matched to the occurrence names (taxon_name) with a `rank` column
+#     ("species" or "genus"). {{site_checklist_columns}} names its source-code
+#     columns and {{site_checklist_code_key}} what each code means. Each entry
+#     becomes k records AT the site, k = its distinct sources
+#     (TaxaExpect::checklist_site_records()); they REPLACE any one-row
+#     "literature" stand-in for the checklist, so do not add those as well.
+#     They enter the estimator only; the bandwidth is calibrated on the
+#     occurrence records.
+.cal_weight_col <- NULL
+if (!is.null({{site_weight_parts}})) {
+  .site_lookup <- TaxaHabitat::apply_habitat_overrides({{habitat_lookup_var}}, {{habitat_overrides}})
+  std_occurrences$site_weight <- as.numeric(TaxaHabitat::habitat_site_weights(
+    std_occurrences, .site_lookup, {{site_weight_parts}}, {{site_stratum}}
+  ))
+  .cal_weight_col <- "site_weight"
+}
+if (!is.null({{site_mix}})) {  # [habitat tree] record weighting from the site's habitat mix (off by default)
+  .site_lookup <- TaxaHabitat::apply_habitat_overrides({{habitat_lookup_var}}, {{habitat_overrides}})  # [habitat tree]
+  std_occurrences$site_weight <- as.numeric(TaxaHabitat::habitat_site_weights(  # [habitat tree]
+    std_occurrences, .site_lookup, NULL, {{site_stratum}}, site_mix = {{site_mix}}))  # [habitat tree]
+  .cal_weight_col <- "site_weight"  # [habitat tree]
+}  # [habitat tree]
+std_occurrences_fit <- std_occurrences
+.fit_weight_col <- .cal_weight_col
+if (!is.null({{site_checklist}})) {
+  if (!"genus" %in% names(std_occurrences)) {
+    stop("site_checklist needs a genus column in the occurrence data to split genus entries over the local species.")
+  }
+  .site_recs <- TaxaExpect::checklist_site_records(
+    {{site_checklist}},
+    columns      = {{site_checklist_columns}},
+    code_key     = {{site_checklist_code_key}},
+    site_lat     = {{lat}},
+    site_lon     = {{lon}},
+    site_stratum = {{site_key}},
+    pool         = unique(std_occurrences[!is.na(std_occurrences$genus), c("taxon_name", "genus")])
+  )
+  print(attr(.site_recs, "report"))
+  # A site record joins its taxon's own detection process; a taxon with no
+  # occurrence record has none to join, and its site records are left out.
+  .grp_of <- tapply(as.character(std_occurrences[[{{sampling_group_col}}]]), std_occurrences$taxon_name,
+                    function(v) names(which.max(table(v))))
+  .site_recs[[{{sampling_group_col}}]] <- unname(.grp_of[.site_recs$taxon_name])
+  if (anyNA(.site_recs[[{{sampling_group_col}}]])) {
+    message("Checklist site records left out (taxon has no occurrence record, so no sampling group): ",
+            paste(unique(.site_recs$taxon_name[is.na(.site_recs[[{{sampling_group_col}}]])]), collapse = ", "))
+    .site_recs <- .site_recs[!is.na(.site_recs[[{{sampling_group_col}}]]), , drop = FALSE]
+  }
+  if (is.null(.fit_weight_col)) {
+    std_occurrences_fit$site_weight <- 1
+    .fit_weight_col <- "site_weight"
+  }
+  std_occurrences_fit <- dplyr::bind_rows(std_occurrences_fit, .site_recs[, intersect(
+    names(.site_recs), c("taxon_name", "decimalLatitude", "decimalLongitude", "main_habitat", "site_weight", {{sampling_group_col}})
+  ), drop = FALSE])
+}
+
 # Step 1: calibrate the kernel bandwidth with the SAME sampling_group_col the
 # estimator uses below.
 #
@@ -43,9 +111,11 @@ std_occurrences <- {{input_var}}
 # widening UPWARD. Keep this in step with the canonical workflow template.
 kernel_cal <- TaxaExpect::calibrate_kernel_bandwidth(
   std_occurrences,
-  site_habitat       = {{site_habitat}},
+  habitat_tree       = {{habitat_tree_used}}, site_mix = {{site_mix}},  # [habitat tree]
+  site_habitat       = {{site_stratum}},
   lambda_grid        = c(1, 2, 5, 10, 25, 50, 100),
-  sampling_group_col = {{sampling_group_col}}
+  sampling_group_col = {{sampling_group_col}},
+  site_weight_col    = .cal_weight_col
 )
 message(sprintf(
   "Calibrated kernel bandwidth: lambda = %g km (LOBO loss %.3f)",
@@ -99,13 +169,15 @@ if (!is.null(kernel_cal$by_group)) {
 # by design (no single budget exists across detection processes) -- $budget
 # is the authoritative per-group table.
 kernel_priors_fit <- TaxaExpect::estimate_kernel_priors(
-  std_occurrences,
+  std_occurrences_fit,
+  habitat_tree       = {{habitat_tree_used}}, site_mix = {{site_mix}},  # [habitat tree]
   site_lat           = {{lat}},
   site_lon           = {{lon}},
-  site_habitat       = {{site_habitat}},
+  site_habitat       = {{site_stratum}},
   lambda_km          = kernel_cal$best$lambda_km,
   site_id            = sprintf("Site_%.2f_%.2f", {{lat}}, {{lon}}),
-  sampling_group_col = {{sampling_group_col}}
+  sampling_group_col = {{sampling_group_col}},
+  site_weight_col    = .fit_weight_col
 )
 print(kernel_priors_fit)
 message("Per-group budget:")
@@ -141,9 +213,10 @@ message(sprintf(
 if (isTRUE({{include_domestic_priors}})) {
   kernel_priors_pooled <- TaxaExpect::estimate_kernel_priors(
     std_occurrences,
+    habitat_tree = {{habitat_tree_used}},  # [habitat tree]
     site_lat     = {{lat}},
     site_lon     = {{lon}},
-    site_habitat = {{site_habitat}},
+    site_habitat = {{site_stratum}},
     lambda_km    = kernel_cal$best$lambda_km,
     site_id      = kernel_priors_fit$params$site_id
   )

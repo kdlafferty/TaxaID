@@ -66,6 +66,9 @@ library(testthat)
 # Input validation -- no API needed
 # =============================================================================
 
+.op_bb <- options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c") # S6b 6.5: this file's fixtures are GBIF Backbone keys/ids; restored on the
+# LAST line (test-zzz_taxonomy_option_unset.R fails if it leaks). Unset, the session taxonomy is the Catalogue of Life.
+
 test_that("stops if hierarchy_df is not a dataframe", {
   expect_error(
     get_keys_from_context("not a df"),
@@ -134,14 +137,14 @@ test_that("original columns are preserved in output", {
   expect_true(all(names(.hierarchy_full) %in% names(out)))
 })
 
-test_that("usageKey is integer type", {
+test_that("usageKey is character type (S6b: keys are character end to end)", {
   skip_if_not_installed("rgbif")
   local_mocked_bindings(
     name_backbone = .mock_backbone_exact,
     .package = "rgbif"
   )
   out <- get_keys_from_context(.hierarchy_full)
-  expect_type(out$usageKey, "integer")
+  expect_type(out$usageKey, "character")
 })
 
 test_that("matchType is character type", {
@@ -349,7 +352,7 @@ test_that(".recover_higherrank() uses the unfiltered majority vote with no kingd
     .higherrank_result(), "Testgenus", "genus", .valid_ranks_coarse_to_fine
   )
   expect_equal(out$matchType, "LOOKUP_RECOVERED")
-  expect_equal(out$usageKey, 100L) # majority nubKey, 3/5 hits
+  expect_equal(out$usageKey, "100") # majority nubKey, 3/5 hits
 })
 
 test_that(".recover_higherrank() narrows to the supplied kingdom before voting", {
@@ -362,7 +365,7 @@ test_that(".recover_higherrank() narrows to the supplied kingdom before voting",
     context = list(kingdom = "Chromista")
   )
   expect_equal(out$matchType, "LOOKUP_RECOVERED")
-  expect_equal(out$usageKey, 200L) # only Chromista hit, differs from the
+  expect_equal(out$usageKey, "200") # only Chromista hit, differs from the
   # unfiltered majority vote above
 })
 
@@ -375,7 +378,7 @@ test_that(".recover_higherrank() falls back to unfiltered voting when the kingdo
     .higherrank_result(), "Testgenus", "genus", .valid_ranks_coarse_to_fine,
     context = list(kingdom = "Plantae") # no Plantae rows in the mock hits
   )
-  expect_equal(out$usageKey, 100L) # unfiltered majority, since narrowing emptied the set
+  expect_equal(out$usageKey, "100") # unfiltered majority, since narrowing emptied the set
 })
 
 # =============================================================================
@@ -392,3 +395,5 @@ test_that("live API: returns EXACT match for a well-known species", {
   expect_equal(out$matchType, "EXACT")
   expect_false(is.na(out$usageKey))
 })
+
+options(.op_bb) # S6b 6.5: restore (see the top of this file)

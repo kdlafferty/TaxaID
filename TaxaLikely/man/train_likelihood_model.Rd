@@ -17,7 +17,8 @@ train_likelihood_model(
   score_transform = "sqrt_mismatch",
   min_pair_coverage = 0.8,
   shrinkage = c("empirical_bayes", "fixed"),
-  exclude_reference_suspects = TRUE
+  exclude_reference_suspects = TRUE,
+  expected_confusion = c("auto", "phylogeny", "phylogeny_or_profile")
 )
 }
 \arguments{
@@ -138,6 +139,23 @@ every pair involving a reference the reference-consistency table marks
 evaluation. \code{FALSE} attaches the table as a report only and fits on all
 of \code{raw_df}. See
 \verb{@section Reference-consistency table}.}
+
+\item{expected_confusion}{\code{"auto"} (default), \code{"phylogeny"} or
+\code{"phylogeny_or_profile"}. What the reference-consistency screen expects
+a correctly labelled reference to score as. \code{"auto"} is
+\code{"phylogeny_or_profile"} for a table marked
+\code{attr(, "evidence_type") = "classifier"} (one message says so) and
+\code{"phylogeny"}, silently, for any other table, so a sequence library is
+fitted exactly as with \code{"phylogeny"}. \code{"phylogeny"} is the
+sequence rule, unchanged: a hit sharing no rank at or finer than family
+with the label counts against it. \code{"phylogeny_or_profile"} is for a
+classifier validation table only (\code{\link[=classifier_validation_to_raw_df]{classifier_validation_to_raw_df()}},
+which marks its output \code{attr(, "evidence_type") = "classifier"}; any
+other table aborts): a label \code{L} that several independent OTHER items of
+the same species also score as is that species' measured confusion
+partner and counts FOR the label. A hoverfly whose images regularly
+score as a wasp is then in profile, not a mislabel. See
+\verb{@section Expected confusion (classifier tables)}.}
 }
 \value{
 A named list (class \code{"taxa_model_params"}) with slots:
@@ -277,7 +295,7 @@ rank for more robust estimation.
 }
 \note{
 For a fully runnable, non-\verb{\dontrun{}} demonstration (including how
-\code{reference_df} is derived), see \code{inst/review_function_inputs.R}
+\code{reference_df} is derived), see \code{inst/example_function_inputs.R}
 Section 2 in the package source.
 }
 \section{Model structure}{
@@ -522,6 +540,44 @@ outside the library and remains the arbiter; the table is a cheap first
 filter that also reaches references never matched by a query. When
 \code{raw_df} lacks \code{coverage} or a family/species column the table has no
 rows and its \code{"status"} attribute says why.
+
+The table's expectation is phylogenetic, a sequence rule: do not pass an
+image or sound classifier table with \code{expected_confusion = "phylogeny"};
+the default \code{"auto"} does not (see
+\verb{@section Expected confusion (classifier tables)}).
+}
+
+\section{Expected confusion (classifier tables)}{
+
+The reference-consistency screen's expectation is phylogenetic, and it is
+built for sequences, where similarity follows relatedness and a reference
+whose closest independent matches lie outside its family is most likely
+mislabelled. Image and sound classifiers break that premise (mimics,
+convergent calls), so a classifier table must NOT be screened with
+\code{expected_confusion = "phylogeny"}: every hoverfly image that scores as a
+wasp would be marked \code{suspect} and, by default, dropped. The default
+\code{"auto"} picks \code{"phylogeny_or_profile"} for a table marked
+\code{evidence_type = "classifier"}, with one message; such a table passed
+with an explicit \code{"phylogeny"} gets a message saying so.
+
+Under \code{"phylogeny_or_profile"} the screen's vote, thresholds and verdict
+arithmetic are unchanged; three things differ. (a) Independence is the
+table's own \code{independence_group} column (an observation, photographer- or
+recording-session id), not the GenBank submission-batch rule. (b) A label
+\code{L} counts as agreeing with an item of species \code{X} when at least
+\code{min_independent_partners} (the screen's default, 3) independent OTHER
+items of \code{X} hold \code{L} in their top \code{top_n} labels. (c) Those (X, L) pairs
+are returned as \code{result$Confusion_Lookup} (and a model trained on a
+classifier table carries \code{result$Evidence_Type = "classifier"}; both are
+what \code{evaluate_likelihoods(confusion_profile = TRUE)} reads), a \code{TaxaMatch} confusion-pairs
+table (\code{source = "measured"}, \code{n_items}, Jeffreys \code{share}, and the mean
+and variance of X's transformed score on L), which
+\code{TaxaMatch::write_confusion_pairs()} can store and
+\code{\link[=add_mimic_candidates]{add_mimic_candidates()}} can read. A species with fewer than
+\code{min_independent_partners} independent items can declare neither a pair
+nor an error: its items read \code{"insufficient_independent_evidence"} and are
+never suspects. A single item of \code{X} that scores as something none of
+\code{X}'s other items do stays out of profile and is flagged as before.
 }
 
 \section{H1 bimodality (recorded, not warned)}{

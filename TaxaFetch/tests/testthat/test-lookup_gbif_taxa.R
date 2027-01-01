@@ -37,11 +37,14 @@
   list(matchType = "NONE", confidence = 100L))
 .lookup <- function(...) list(data = data.frame(rank = "GENUS", nubKey = 777L, kingdom = "Animalia", stringsAsFactors = FALSE))
 
+.op_bb <- options(TaxaID.gbif_taxonomy = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c") # S6b 6.5: this file's fixtures are GBIF Backbone keys/ids; restored on the
+# LAST line (test-zzz_taxonomy_option_unset.R fails if it leaks). Unset, the session taxonomy is the Catalogue of Life.
+
 test_that("a SYNONYM record with no synonym flag is a synonym; the flag-only rule would have called it accepted", {
   skip_if_not_installed("rgbif")
   local_mocked_bindings(name_backbone = .backbone, .package = "rgbif")
   g <- suppressMessages(suppressWarnings(get_keys_from_context(data.frame(species = "Embiotoca caryi"), return_keys = TRUE)))
-  expect_false(isTRUE(g$gbif_synonym))                     # the old rule's input: it reads accepted here
+  expect_true(g$gbif_synonym)                              # rc4: filled from gbif_status (was NA, which a flag-only rule read as accepted)
   x <- suppressMessages(lookup_gbif_taxa("Embiotoca caryi"))
   expect_true(x$is_synonym)
   expect_identical(x$record_id, "2389311")                 # its own record
@@ -229,3 +232,5 @@ test_that("REVIEW N6: lookup_gbif_taxa's code uses dplyr::if_else(), not ifelse(
   code <- sub("#.*$", "", readLines(src, warn = FALSE))
   expect_false(any(grepl("(^|[^_[:alnum:].])ifelse\\(", code)))      # 1f3e31d0: 10 lines
 })
+
+options(.op_bb) # S6b 6.5: restore (see the top of this file)

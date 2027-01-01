@@ -8,7 +8,9 @@ consensus_habitat(
   habitats_df,
   habitat_cols = NULL,
   taxon_col = "taxon_name",
-  threshold = 0.3
+  threshold = 0.3,
+  habitat_tree = NULL,
+  zones = NULL
 )
 }
 \arguments{
@@ -30,6 +32,15 @@ Lower values include more marginal habitats; higher values restrict
 assignment to clearly dominant habitats. For transitional areas (e.g.,
 estuaries), a lower threshold (0.2) may better capture mixed habitats.
 Default \code{0.3}.}
+
+\item{habitat_tree}{Optional \code{\link{habitat_tree}}: the deepest-level rule of
+\code{\link{assign_habitat_biological}} over the whole assemblage at one site
+(each taxon once; \code{habitats_df} with absolute node ratings). Below
+\code{threshold} \code{main_habitat} is \code{NA}, as for the flat rule. Adds
+\code{habitat_path}, \code{habitat_level} and \code{habitat_conflict}.}
+
+\item{zones}{Optional one-row \code{\link{habitat_point_zones}} table for the site
+(only with \code{habitat_tree}); \code{NULL}: the assemblage alone decides.}
 }
 \value{
 A one-row data frame with columns:

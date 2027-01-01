@@ -224,7 +224,7 @@ generate_undetected_diversity <- function(model_obj,
       grid_id         = kp$params$site_id,
       theta_obs       = sing$effective_records / n_eff_for,
       n_total_at_site = N_total,
-      main_habitat    = kp$params$site_habitat
+      main_habitat    = .site_label_of(kp$params)   # the site key under a tree (was the node vector: multi-node sites failed, 12-18)
     )
     model_obj <- list(
       N_total = N_total, singletons = singletons,
