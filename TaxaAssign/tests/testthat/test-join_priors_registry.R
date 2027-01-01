@@ -12,9 +12,9 @@
 }
 .jp <- function(...) suppressWarnings(suppressMessages(join_priors(..., site = .jr_site, rank_system = c("family", "genus", "species"), backbone_id = 11L)))
 
-test_that("registry is the LAST formal of join_priors and defaults to NULL", {
+test_that("registry precedes the last formal (group_dark_diversity, 2027-01-01) of join_priors and defaults to NULL", {
   f <- formals(join_priors)
-  expect_identical(utils::tail(names(f), 1L), "registry")
+  expect_identical(utils::tail(names(f), 2L), c("registry", "group_dark_diversity"))
   expect_null(f$registry)
 })
 

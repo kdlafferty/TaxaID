@@ -961,7 +961,7 @@ test_that("REVIEW JP: taxonomy_cache_dir follows the released formals (then regi
                 "expansion_taxonomy", "expansion_min_prior", "expansion_cumulative_prior",
                 "singleton_taxonomy", "backbone_id")
   expect_identical(f[seq_along(released)], released)
-  expect_identical(f[-seq_along(released)], c("taxonomy_cache_dir", "registry"))
+  expect_identical(f[-seq_along(released)], c("taxonomy_cache_dir", "registry", "group_dark_diversity"))
   expect_null(formals(join_priors)$taxonomy_cache_dir)
 })
 
@@ -1065,8 +1065,71 @@ test_that("join_priors group-prices unmodelled candidates in their genus through
   stx <- tibble(taxon_name = c("Fundulus parvipinnis", "Gillichthys detectus"), genus = c("Fundulus", "Gillichthys"),
     family = c("Fundulidae", "Gobiidae"))
   out <- suppressWarnings(suppressMessages(join_priors(lik, pri, site = list(grid_id = "G1", main_habitat = "Estuarine"),
-    singleton_taxonomy = stx, backbone_id = 11L)))
+    singleton_taxonomy = stx, backbone_id = 11L, group_dark_diversity = TRUE)))
   g <- out$dark_diversity_group[out$taxon_name %in% c("Gillichthys mirabilis", "Gillichthys seta")]
   expect_identical(g, c("genus:Gillichthys", "genus:Gillichthys"))
   expect_true(is.na(out$dark_diversity_group[out$taxon_name == "Fundulus parvipinnis"]))
+})
+
+# ---- group_dark_diversity (2027-01-01): off by default in 1.0 --------------------------------------------------------------
+# On held-out Mugu 12S hidden-reference sets (hidden n1 and sisters-withheld s99.5; log score), group pricing scored below
+# the flat floor, CIs wholly below zero (F'), so 1.0 keeps rc4's flat floor ON PURPOSE for every
+# dataset; the merge fix stays, reachable with group_dark_diversity = TRUE. rc4 gave the flat floor on rank-bearing priors
+# (CI v8, Mugu, GL, the harness) through the merge defect; the default now gives the same priors, with the 3 diagnostic
+# columns NA instead of rc4's "no_phylum" / 0 (the one expected difference).
+.gdd_fix <- function() {
+  lik <- tibble(observation_id = "ESV_1", taxon_name = c("Fundulus parvipinnis", "Gillichthys mirabilis", "Gillichthys seta"),
+    taxon_name_rank = "species", hypothesis_type = "specific_candidate", score_likelihood = 0.5, score_likelihood_mean = 0.5,
+    score_likelihood_sd = 0.05, species = c("Fundulus parvipinnis", "Gillichthys mirabilis", "Gillichthys seta"),
+    genus = c("Fundulus", "Gillichthys", "Gillichthys"), family = c("Fundulidae", "Gobiidae", "Gobiidae"))
+  # rank-bearing priors (CI v8 / Mugu / GL shape): the singleton mirror carries its own genus / family
+  pri <- tibble(taxon_name = c("Fundulus parvipinnis", "mirror_1", NA_character_), taxon_name_rank = "species",
+    grid_id = c("G1", NA, NA), main_habitat = c("Estuarine", NA, NA), alpha = c(5, 1, 1), beta = c(5, 999, 99999),
+    undetected_type = c(NA, "singleton_mirror", "global_floor"), source_taxon_name = c(NA, "Gillichthys detectus", NA),
+    genus = c("Fundulus", "Gillichthys", NA), family = c("Fundulidae", "Gobiidae", NA))
+  stx <- tibble(taxon_name = c("Fundulus parvipinnis", "Gillichthys detectus"), genus = c("Fundulus", "Gillichthys"),
+    family = c("Fundulidae", "Gobiidae"))
+  list(lik = lik, pri = pri, stx = stx)
+}
+.gdd_run <- function(x, ...) suppressWarnings(suppressMessages(join_priors(x$lik, x$pri,
+  site = list(grid_id = "G1", main_habitat = "Estuarine"), backbone_id = 11L, ...)))
+.gdd_pcols <- c("observation_id", "taxon_name", "prior_alpha", "prior_beta", "prior_mean")
+.gdd_diag <- c("dark_diversity_group", "n_singletons_group", "n_undetected_group")
+
+test_that("group_dark_diversity is the LAST formal of join_priors and defaults to FALSE", {
+  f <- formals(join_priors)
+  expect_identical(utils::tail(names(f), 1L), "group_dark_diversity")
+  expect_identical(f$group_dark_diversity, FALSE)
+})
+
+test_that("default (FALSE) on rank-bearing priors = the flat floor (rc4's priors): same priors as no singleton_taxonomy, diag NA", {
+  x <- .gdd_fix()
+  flat <- .gdd_run(x)                                     # singleton_taxonomy = NULL: the flat floor by definition
+  def <- .gdd_run(x, singleton_taxonomy = x$stx)          # the 1.0 default
+  expect_identical(as.data.frame(def[, .gdd_pcols]), as.data.frame(flat[, .gdd_pcols]))
+  expect_true(all(.gdd_diag %in% names(def)))             # rc4's schema when singleton_taxonomy is supplied
+  expect_true(all(is.na(def$dark_diversity_group)) && all(is.na(def$n_singletons_group)) && all(is.na(def$n_undetected_group)))
+  expect_type(def$dark_diversity_group, "character"); expect_type(def$n_singletons_group, "integer")
+  # the default never calls the pricer, so it cannot warn from it (a pricer that errors is not reached)
+  local_mocked_bindings(.compute_dark_diversity_groups = function(...) stop("PRICER CALLED"))
+  expect_no_error(.gdd_run(x, singleton_taxonomy = x$stx))
+  expect_error(.gdd_run(x, singleton_taxonomy = x$stx, group_dark_diversity = TRUE), "PRICER CALLED")   # planted: TRUE reaches it
+})
+
+test_that("group_dark_diversity = TRUE group-prices the rank-bearing fixture (the merge fix) and moves its priors off the floor", {
+  x <- .gdd_fix()
+  flat <- .gdd_run(x)
+  on <- .gdd_run(x, singleton_taxonomy = x$stx, group_dark_diversity = TRUE)
+  um <- c("Gillichthys mirabilis", "Gillichthys seta")
+  expect_identical(on$dark_diversity_group[match(um, on$taxon_name)], c("genus:Gillichthys", "genus:Gillichthys"))
+  expect_false(isTRUE(all.equal(on$prior_mean[match(um, on$taxon_name)], flat$prior_mean[match(um, flat$taxon_name)])))
+  expect_identical(on$prior_mean[on$taxon_name == "Fundulus parvipinnis"], flat$prior_mean[flat$taxon_name == "Fundulus parvipinnis"])
+})
+
+test_that("group_dark_diversity must be a single TRUE or FALSE", {
+  x <- .gdd_fix()
+  for (bad in list(NA, "TRUE", c(TRUE, FALSE), 1L, NULL)) {
+    expect_error(join_priors(x$lik, x$pri, site = list(grid_id = "G1", main_habitat = "Estuarine"), backbone_id = 11L,
+      singleton_taxonomy = x$stx, group_dark_diversity = bad), "TRUE or FALSE")
+  }
 })
