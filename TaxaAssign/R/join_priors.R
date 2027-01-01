@@ -1175,7 +1175,7 @@ join_priors <- function(likelihoods,
   if (length(.jp_payload)) {
     cli::cli_abort(c(
       "{.arg likelihoods} carries column{?s} {.field {(.jp_payload)}} that {.fn join_priors} reads from {.arg taxaexpect_priors}.",
-      "i" = "Drop {?it/them} from the likelihoods (is this an earlier {.fn join_priors} output?)."
+      "i" = "Drop {cli::qty(length(.jp_payload))}{?it/them} from the likelihoods (is this an earlier {.fn join_priors} output?)."
     ))
   }
   if (length(.jp_shared)) {
@@ -1187,8 +1187,8 @@ join_priors <- function(likelihoods,
   result <- .jp_base |>
     dplyr::left_join(
       taxaexpect_priors,
-      by = .jp_keys,
-      suffix = c("", ".jp_prior")
+      suffix = c("", ".jp_prior"),
+      by = c("taxon_name", "taxon_name_rank", "grid_id", "main_habitat")
     )
   for (.sc in .jp_shared) {
     .pc <- paste0(.sc, ".jp_prior")
