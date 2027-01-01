@@ -16,7 +16,8 @@ join_priors(
   singleton_taxonomy = NULL,
   backbone_id,
   taxonomy_cache_dir = NULL,
-  registry = NULL
+  registry = NULL,
+  group_dark_diversity = FALSE
 )
 }
 \arguments{
@@ -97,7 +98,8 @@ Adds three diagnostic columns to output: \code{dark_diversity_group},
 \code{n_singletons_group}, \code{n_undetected_group}. Typically the same data frame
 passed as \code{taxonomy} to \code{generate_undetected_diversity()} (built from
 \code{occurrences_std}). Default \code{NULL} (flat global-floor for all unmodelled
-candidates).}
+candidates). Used for pricing only when \code{group_dark_diversity = TRUE};
+under the default \code{FALSE} the flat floor applies even when it is supplied.}
 
 \item{backbone_id}{Taxonomic backbone ID used for the taxonomy fallback
 fill (see Details). Required, no default -- the correct value depends on
@@ -131,6 +133,18 @@ described above. Given a registry, \code{likelihoods} and \code{taxaexpect_prior
 must carry a \code{taxon_id} column stamped by it
 (\code{TaxaTools::attach_taxon_ids()}), and every join, match and lineage
 test compares registry taxon ids (see Joining by taxon identifier).}
+
+\item{group_dark_diversity}{\code{FALSE} (default) or \code{TRUE}. Whether
+\code{singleton_taxonomy} is used to group-price unmodelled candidates.
+\code{FALSE} gives every unmodelled candidate the flat global-floor prior,
+as if \code{singleton_taxonomy} were \code{NULL}, with no warning; when
+\code{singleton_taxonomy} is supplied the three diagnostic columns are still
+added, all \code{NA}. \code{TRUE} applies the hierarchical group priors described
+under \code{singleton_taxonomy}, and warns when the candidates and the
+singleton rows share no rank column. Off by default in 1.0: on held-out
+Mugu 12S hidden-reference sets (hidden n1 and sisters-withheld s99.5;
+log score), group pricing scored below the flat floor, CIs wholly below
+zero, so the flat floor is the released behaviour for every dataset.}
 }
 \value{
 A data frame ready for \code{\link[=compute_posterior]{compute_posterior()}}, with columns
